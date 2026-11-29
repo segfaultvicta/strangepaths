@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "bake:oikoumene": "node scripts/bake-oikoumene.mjs"
+  },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.19",
     "wheelnav": "^1.7.1"

@@ -1,0 +1,2728 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The World That Was · Sanctuary</title>
+<style>
+:root{color-scheme:dark;--ink:#f6eef8;--muted:#c0b2c8;--dim:#897e9b;--base:#101018;--card:#191622;--line:#3b3049;--accent:#efb6f8;--gold:#f6c58d}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,sans-serif}button,input,select{font:inherit}button,input,select,summary{accent-color:var(--accent)}button,select,input[type=number]{color:var(--ink);background:#251d30;border:1px solid #524261;border-radius:6px;padding:.42rem .68rem}button{cursor:pointer}button:hover{background:#392949}button[aria-pressed=true]{background:#4d315c;border-color:#b27cc7}*:focus-visible{outline:2px solid #ffd88f;outline-offset:3px}a{color:var(--accent)}main{max-width:1450px;margin:auto;padding:clamp(14px,3vw,38px)}h2{font:400 25px/1.05 Georgia,serif;margin:0}.view{position:relative;background:#0b0815;border:1px solid var(--line);border-radius:10px;overflow:hidden}canvas{display:block;width:100%;height:clamp(330px,54vw,600px);touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:15px}.calendar-date{background:#121019;border-radius:5px;padding:8px 10px;margin-bottom:11px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.calendar-date b{font-weight:600}.calendar-clock{color:var(--muted);font-variant-numeric:tabular-nums}.fallback{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:80%;background:var(--card);padding:12px}.error{color:#ffd191}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.timeline{position:relative;margin:0 0 10px}
+.track{position:absolute;inset:7px 7px;overflow:hidden;border-radius:3px;background:#2c2539;pointer-events:none}
+.track span{position:absolute}
+.season{top:0;bottom:0;background:#553864}
+.event{top:0;bottom:52%;width:2px;transform:translateX(-50%);background:#e7aafa}
+.event.visible{bottom:0;background:#ffd191}
+.yearmark{top:0;bottom:0;border-left:1px dashed #fff}
+.scrub{display:block;position:relative;appearance:none;width:100%;height:34px;margin:0;border:0;background:transparent;cursor:ew-resize}
+.scrub::-webkit-slider-runnable-track{height:24px;background:transparent}
+.scrub::-moz-range-track{height:24px;background:transparent}
+.scrub::-webkit-slider-thumb{appearance:none;width:14px;height:24px;background:#fff;border:2px solid #252030;border-radius:4px}
+.scrub::-moz-range-thumb{box-sizing:border-box;width:14px;height:24px;background:#fff;border:2px solid #252030;border-radius:4px}
+.timeline-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:center}
+.timeline-controls label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 6px;color:var(--muted);font-size:.78rem}
+.timeline-controls output{color:var(--ink);font-variant-numeric:tabular-nums}
+.timeline-controls input{width:100%;display:block;margin:3px 0 0;cursor:ew-resize}
+
+.sky-system{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:14px}
+.sky-system .view #sky{height:100%;min-height:465px}
+.orbit-panel{overflow:hidden;padding:15px}
+
+
+.orbit-figures{display:grid;min-width:0;gap:9px}
+.orbit-figure{min-width:0;overflow:hidden;background:#040309;border:1px solid #40364d;border-radius:7px;padding:8px 10px}
+.orbit-heading{display:flex;gap:5px 12px;flex-wrap:wrap;justify-content:space-between;align-items:baseline}
+
+
+canvas.diagram{width:100%;height:auto;aspect-ratio:2.53;cursor:default;touch-action:auto}
+@media(max-width:950px){.sky-system{grid-template-columns:minmax(0,1fr)}.sky-system .view #sky{height:clamp(330px,54vw,540px);min-height:0}.orbit-figures{grid-template-columns:repeat(2,minmax(0,1fr))}canvas.diagram{aspect-ratio:1.8}}
+@media(max-width:620px){canvas.diagram{aspect-ratio:2.3}.orbit-figures{grid-template-columns:minmax(0,1fr);gap:10px}}
+.diagram-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.diagram-tools button{font-size:.73rem;padding:.2rem .45rem}
+
+canvas.diagram,canvas.moon-globe{cursor:grab;touch-action:none}
+canvas.diagram:active,canvas.moon-globe:active{cursor:grabbing}
+canvas.diagram:focus-visible,canvas.moon-globe:focus-visible{outline-offset:-3px}
+.moon-globe{height:clamp(245px,30vw,330px)}
+
+.support-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:14px}
+@media(max-width:880px){.support-grid{grid-template-columns:minmax(0,1fr)}}
+.globe-stage{position:relative}
+.globe-sites{position:absolute;inset:0;pointer-events:none}
+.globe-spot{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:28px;height:28px;
+  padding:0;border:0;border-radius:50%;background:transparent;pointer-events:auto}
+.globe-spot[hidden]{display:none}
+.globe-spot:hover,.globe-spot[aria-pressed=true]{background:transparent;border:0}
+.globe-spot::before{content:"";width:10px;height:10px;border:1px solid #26192d;border-radius:50%;
+  background:#f2e5fa;box-shadow:0 0 0 1px #f2e5fa}
+.globe-spot[aria-pressed=true]::before{background:#ffce86;box-shadow:0 0 0 2px #493151,0 0 0 3px #ffce86}
+.globe-spot:hover,.globe-spot:focus-visible{z-index:1}
+.globe-spot:hover::after,.globe-spot:focus-visible::after{content:attr(aria-label);position:absolute;bottom:100%;
+  left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px 6px;border-radius:4px;
+  background:#17121f;border:1px solid #6b5579;color:var(--ink);font-size:.74rem;pointer-events:none}
+</style>
+<main>
+<div class="sky-system">
+<section class="view" aria-label="Surface sky">
+<canvas id="sky" tabindex="0" aria-label="Sky view. Drag or use arrow keys to look around. Select an observation site on the moon globe."></canvas>
+<p class="fallback" id="fallback" hidden>The sky renderer is unavailable. The calendars and orbital view remain available.</p>
+</section>
+<section class="card orbit-panel" aria-label="Orbital diagrams">
+<div class="orbit-figures">
+<div class="orbit-figure">
+<div class="orbit-heading"><div class="diagram-tools" aria-label="Solar view rotation">
+<button type="button" data-reset="systemOrbit" aria-label="Reset solar view">Reset</button>
+</div></div>
+<canvas class="diagram" id="systemOrbit" tabindex="0" role="img" aria-label="Solar orbit and precessing line of nodes"></canvas>
+</div>
+<div class="orbit-figure">
+<div class="orbit-heading"><div class="diagram-tools" aria-label="Lunar orbit view rotation">
+<button type="button" id="followMoon" aria-label="Near side of Drakon, follow the moon" aria-pressed="false">Near side</button>
+<button type="button" data-reset="moonOrbit" aria-label="Reset Drakon view">Reset</button>
+</div></div>
+<canvas class="diagram" id="moonOrbit" tabindex="0" role="img" aria-label="Moon orbit relative to the solar plane, with the Sun and lunar spin axis"></canvas>
+</div>
+</div>
+</section>
+</div>
+<div class="support-grid">
+<section class="card calendar-panel" aria-label="Calendars and playback">
+<div class="calendar-date"><b id="calendarDate"></b><span class="calendar-clock" id="calendarClock"></span></div>
+<div class="timeline">
+<div class="track" id="track" aria-hidden="true"></div>
+<input class="scrub" id="scrub" type="range" min="0" max="1" step="any" value="0" aria-label="Time"
+  aria-describedby="scrubHelp">
+<span class="visually-hidden" id="scrubHelp">Arrow keys scrub. Page Up and Page Down jump to the previous and next Eclipse New Year.</span>
+</div>
+<div class="timeline-controls">
+<div><label for="rate">Speed <output id="rateValue" aria-hidden="true"></output></label><input id="rate" type="range" min="0" max="1" step=".001" value="0"></div>
+<div><label for="zoom">Zoom <output id="zoomValue" aria-hidden="true"></output></label><input id="zoom" type="range" min="0" max="1" step=".001"></div>
+</div>
+</section>
+<section class="card globe-panel" aria-label="Moon globe">
+<div class="orbit-heading">
+<div class="diagram-tools" aria-label="Globe rotation">
+<button type="button" data-reset="moonGlobe" aria-label="Reset moon globe">Reset</button>
+</div>
+</div>
+<div class="globe-stage">
+<canvas id="moonGlobe" class="moon-globe" tabindex="0" role="img" aria-label="Moon globe with day, night and eclipse shadow"></canvas>
+<div class="globe-sites" role="group" aria-label="Observation sites">
+<button type="button" class="globe-spot" data-site="near" aria-label="Synydron" aria-pressed="true" hidden></button>
+<button type="button" class="globe-spot" data-site="pole" aria-label="Telesterion" aria-pressed="false" hidden></button>
+<button type="button" class="globe-spot" data-site="rim" aria-label="Theoria Hypsiste" aria-pressed="false" hidden></button>
+<button type="button" class="globe-spot" data-site="far" aria-label="Teratourgeion" aria-pressed="false" hidden></button>
+<button type="button" class="globe-spot" data-site="alsos" aria-label="Alsos Machedatos" aria-pressed="false" hidden></button>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const tau = 2 * Math.PI;
+const rad = Math.PI / 180;
+const tilt = 45 * rad;
+const eccentricity = .02;
+const spinLean = 2 * rad;
+const leanCos = Math.cos(spinLean), leanSin = Math.sin(spinLean);
+const orbitMinorRatio = Math.sqrt(1 - eccentricity ** 2);
+const solarYear = 365;
+const solarEccentricity = .20;
+const eclipseYear = 260;
+const earthHoursPerDay = 24;
+const nodeRegression = 1 / eclipseYear - 1 / solarYear;
+const rotationsRelativeToNode = 1 + 1 / eclipseYear;
+const epochDeclination = -34.5 * rad;
+const epochLongitude = Math.asin(Math.sin(epochDeclination) / Math.sin(tilt));
+const epochSpin = Math.atan2(Math.cos(tilt) * Math.sin(epochLongitude), Math.cos(epochLongitude));
+const periapsis = epochSpin - Math.PI / 2;
+const periCos = Math.cos(periapsis), periSin = Math.sin(periapsis);
+const sunRadius = .265 * rad;
+const giantRadius = 103700;
+const moonRadius = 6371;
+const distance = moonRadius + giantRadius / Math.sin(35 * rad);
+const noonOffset = .5;
+const calendarRound = 52 * solarYear;
+const wrap = (number, limit) => ((number % limit) + limit) % limit;
+const clamp = (number, min, max) => Math.max(min, Math.min(max, number));
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = vector => {const length = Math.hypot(...vector); return vector.map(value => value / length);};
+const angle = (a, b) => Math.acos(clamp(dot(a, b), -1, 1));
+const alt = direction => Math.asin(clamp(direction[2], -1, 1));
+const az = direction => wrap(Math.atan2(direction[0], direction[1]), tau);
+const point = (bearing, altitude) => [Math.sin(bearing)*Math.cos(altitude), Math.cos(bearing)*Math.cos(altitude), Math.sin(altitude)];
+const theoriaSummit = {lat:-22.125, lon:125.125};
+const groundReliefScale=1.62;
+const sites = {
+  near:{name:"Synydron", lat:-6.25, lon:5.9, azimuth:174, elevation:24},
+  pole:{name:"Telesterion", lat:90, lon:0, azimuth:173, elevation:11},
+  alsos:{name:"Alsos Machedatos", lat:-15, lon:103, azimuth:72, elevation:5},
+  rim:{name:"Theoria Hypsiste", ...theoriaSummit, azimuth:250, elevation:-7},
+  far:{name:"Teratourgeion", lat:-12.1, lon:-160.8, azimuth:344, elevation:4}
+};
+// The summit crater belongs to the atlas. The observer stands on its outer slope.
+const teratourgeionSummit = {lat:-10, lon:-164};
+let site = sites.near;
+let selectedSite = "near";
+let elapsed = 0;
+let bearing = 0;
+let altitude = 89.9 * rad;
+const fieldOfView = 90 * rad;
+let locationCache = null;
+const seasonCache = new Map();
+const eventCache = new Map();
+let timelineCache = null;
+let windowStart = 0;
+let windowSpan = solarYear;
+let playbackRate = 0;
+
+function locationFor(latitude, longitude, height=0) {
+  const phi = latitude * rad;
+  const lambda = longitude * rad;
+  const sinP = Math.sin(phi), cosP = Math.cos(phi);
+  const sinL = Math.sin(lambda), cosL = Math.cos(lambda);
+  const east = [-sinL, cosL, 0];
+  const north = [-sinP*cosL, -sinP*sinL, cosP];
+  const zenith = [cosP*cosL, cosP*sinL, sinP];
+  const local = vector => [dot(vector,east), dot(vector,north), dot(vector,zenith)];
+  return {local, zenith, height};
+}
+
+function meanSeasonLongitude(time) {
+  return epochLongitude + tau * wrap((time - noonOffset) / eclipseYear, 1);
+}
+
+function solarOrbitAt(time) {
+  // The solar calendar opens at aphelion, halfway around the ellipse from perihelion.
+  const mean = tau * wrap(.5 + (time - newYearTotality) / solarYear, 1);
+  let eccentric = mean;
+  for (let step = 0; step < 5; step++) {
+    eccentric -= (eccentric - solarEccentricity * Math.sin(eccentric) - mean)
+      / (1 - solarEccentricity * Math.cos(eccentric));
+  }
+  const anomaly = wrap(Math.atan2(Math.sqrt(1 - solarEccentricity ** 2) * Math.sin(eccentric),
+    Math.cos(eccentric) - solarEccentricity), tau);
+  const range = 1 - solarEccentricity * Math.cos(eccentric);
+  return {
+    anomaly, range, angularOffset: anomaly - mean,
+    longitude: epochLongitude + tau * (newYearTotality - noonOffset) / solarYear + (anomaly - Math.PI),
+    radius: Math.asin(Math.sin(sunRadius) / range), flux: 1 / range ** 2
+  };
+}
+
+function seasonalLongitude(time, solar = solarOrbitAt(time)) {
+  return meanSeasonLongitude(time) + contactLongitude(solar.radius) - epochContact;
+}
+
+function sunInOrbitPlane(longitude) {
+  return [Math.cos(longitude), Math.cos(tilt) * Math.sin(longitude), Math.sin(tilt) * Math.sin(longitude)];
+}
+
+// Position from the giant to the moon, in units of the orbit’s semimajor axis.
+function orbitPoint(anomaly) {
+  const x = Math.cos(anomaly) - eccentricity;
+  const y = Math.sin(anomaly) * orbitMinorRatio;
+  return [-periCos*x + periSin*y, -periSin*x - periCos*y, 0];
+}
+
+function moonFrame(time) {
+  const mean = tau * wrap((time - noonOffset) * rotationsRelativeToNode + .25, 1);
+  let anomaly = mean;
+  for (let step = 0; step < 3; step++) {
+    anomaly -= (anomaly - eccentricity * Math.sin(anomaly) - mean) / (1 - eccentricity * Math.cos(anomaly));
+  }
+  const spin = mean + periapsis;
+  const c = Math.cos(spin), s = Math.sin(spin);
+  const toBody = ([x, y, z]) => {
+    const equatorX = leanCos*x - leanSin*z;
+    return [equatorX*c + y*s, y*c - equatorX*s, leanSin*x + leanCos*z];
+  };
+  const fromBody = ([x, y, z]) => {
+    const equatorX = x*c - y*s;
+    return [leanCos*equatorX + leanSin*z, x*s + y*c, -leanSin*equatorX + leanCos*z];
+  };
+  return {moon:orbitPoint(anomaly), toBody, fromBody};
+}
+
+function starAt(time, frame = moonFrame(time), solar = solarOrbitAt(time)) {
+  return frame.toBody(sunInOrbitPlane(seasonalLongitude(time, solar)));
+}
+
+function covered(separation, large, small) {
+  if (separation >= large + small) return 0;
+  if (separation <= large - small) return 1;
+  const a = Math.acos(clamp((separation**2 + small**2 - large**2)/(2*separation*small), -1, 1));
+  const b = Math.acos(clamp((separation**2 + large**2 - small**2)/(2*separation*large), -1, 1));
+  return clamp((small**2*(a-Math.sin(a)*Math.cos(a)) + large**2*(b-Math.sin(b)*Math.cos(b)))/(Math.PI*small**2),0,1);
+}
+
+function giantAt(frame, where) {
+  const center = frame.toBody(frame.moon);
+  const observerRadius=moonRadius+(where.height??0);
+  const offset=center.map((value,i)=>-distance*value-observerRadius*where.zenith[i]);
+  const range = Math.hypot(...offset);
+  const giant = where.local(offset.map(value => value/range));
+  const size = giantRadius/range;
+  return {giant, size, radius:Math.asin(size)};
+}
+
+function skyAt(time, where, frame = moonFrame(time)) {
+  const {giant,size,radius} = giantAt(frame,where);
+  const solar = solarOrbitAt(time);
+  const sun = where.local(starAt(time,frame,solar));
+  const alignment = clamp(dot(sun,giant),-1,1);
+  const separation = Math.acos(alignment);
+  return {sun, giant, size, radius, separation, solar, phase:(1-alignment)/2, coverage:covered(separation,radius,solar.radius)};
+}
+
+const referenceSite = locationFor(0,0);
+const globalView = {local:vector => vector, zenith:[0,0,0]};
+
+function closestConjunction(time, where) {
+  let low = time-.18;
+  let high = time+.18;
+  const edge = t => { const sky=skyAt(t,where); return sky.separation-sky.radius; };
+  for (let step=0;step<25;step++) {
+    const a = (2*low+high)/3;
+    const b = (low+2*high)/3;
+    if (edge(a) < edge(b)) high=b;
+    else low=a;
+  }
+  return (low+high)/2;
+}
+
+const epochSunRadius = Math.asin(Math.sin(sunRadius) / (1 + solarEccentricity));
+
+function firstSouthernTotality() {
+  let outside = 0;
+  let inside = noonOffset;
+  for (let step = 0; step < 46; step++) {
+    const time = (outside + inside) / 2;
+    const frame = moonFrame(time);
+    const {giant, radius} = giantAt(frame, referenceSite);
+    const sun = referenceSite.local(frame.toBody(sunInOrbitPlane(meanSeasonLongitude(time))));
+    if (dot(sun, giant) < Math.cos(radius - epochSunRadius)) outside = time;
+    else inside = time;
+  }
+  return inside;
+}
+const newYearTotality = firstSouthernTotality();
+const cycle = newYearTotality + calendarRound;
+const contactFrame = moonFrame(newYearTotality);
+const contactGiant = giantAt(contactFrame, referenceSite);
+const contactU = dot(contactGiant.giant, referenceSite.local(contactFrame.toBody(sunInOrbitPlane(0))));
+const contactV = dot(contactGiant.giant, referenceSite.local(contactFrame.toBody(sunInOrbitPlane(tau / 4))));
+const contactCenter = Math.atan2(contactV, contactU);
+const contactSide = Math.sign(Math.sin(meanSeasonLongitude(newYearTotality) - contactCenter));
+
+// At the appointed contact the moon returns to this same orbital and rotational
+// phase. Solve its Sun–Drakon separation for the Sun's current angular radius.
+function contactLongitude(radius) {
+  const alignment = Math.cos(contactGiant.radius - radius) / Math.hypot(contactU, contactV);
+  return contactSide * Math.acos(clamp(alignment, -1, 1));
+}
+const epochContact = contactLongitude(epochSunRadius);
+
+function nodeAngles(time, solar) {
+  const mean = -tau * wrap((time - noonOffset) * nodeRegression, 1);
+  const wobble = solar.angularOffset - (contactLongitude(solar.radius) - epochContact);
+  return {actual:mean + wobble, wobble};
+}
+
+function visibleNear(conjunction, where) {
+  const middle = closestConjunction(conjunction, where);
+  if (skyAt(middle,where).coverage<=0) return null;
+  let best = null;
+  let score = -Infinity;
+  for (let index=-45;index<=45;index++) {
+    const time = middle+index*.003;
+    const reading = skyAt(time,where);
+    if (reading.coverage < .001 || alt(reading.sun) <= -reading.solar.radius) continue;
+    const rank = reading.coverage*clamp((alt(reading.sun)+reading.solar.radius)/(2*reading.solar.radius),0,1) - Math.abs(index)*.000001;
+    if (rank > score) { score=rank; best=time; }
+  }
+  return best;
+}
+function eclipseSeasons(year) {
+  const start = newYearTotality + year * solarYear;
+  const seasons = [];
+  const threshold = Math.asin((giantRadius+moonRadius)/(distance*(1-eccentricity)));
+  let bandStart = null;
+  for (let i=0; i<=solarYear; i++) {
+    const solar = solarOrbitAt(start + i);
+    const inSeason = Math.abs(Math.sin(tilt) * Math.sin(seasonalLongitude(start + i, solar))) <= Math.sin(threshold + solar.radius);
+    if (inSeason && bandStart===null) bandStart=i;
+    if (bandStart!==null && (!inSeason || i===solarYear)) {
+      seasons.push([year * solarYear + bandStart,year * solarYear + i]);
+      bandStart=null;
+    }
+  }
+  return seasons;
+}
+
+function eclipseEvents(year, where) {
+  const start = newYearTotality + year * solarYear;
+  const end = start + solarYear;
+  const events = [];
+  for (let guess=Math.floor(start)+noonOffset; guess<end+.18; guess++) {
+    const t = closestConjunction(guess,globalView);
+    const alignment = skyAt(t,globalView);
+    const moonDisc = Math.asin(moonRadius*alignment.size/giantRadius);
+    if (t<start-.0001 || t>=end || alignment.separation>alignment.radius+moonDisc+alignment.solar.radius) continue;
+    events.push({day:Math.max(t,start)-newYearTotality, visible:visibleNear(guess,where)!==null});
+  }
+  return events;
+}
+
+const eclipseSigns = [
+  "Warp-and-Weft", "Key-and-Gate", "Lantern-and-Eye", "Beating Heart", "Duelist’s Mask",
+  "Unburnt Book", "Sundered Wolf", "Hollow Skull", "Golden Lion", "Fiend Engine",
+  "Soldier-and-Brother", "Falling Leaf", "Dreaming Serpent"
+];
+const solarMonths = [
+  "Pachnon", "Glaukon", "Selason", "Auxesis", "Epiklysis", "Ardeusis",
+  "Ombroessa", "Anthoessa", "Koralloessa", "Eschareion", "Typheion", "Kaumateion",
+  "Sykophoria", "Botryophoria", "Stachyophoria", "Phyllokrypta", "Omichlokrypta", "Spodokrypta"
+];
+const yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
+const yearEndDays = ["Kenōsis", "Anapsis", "Zētēsis", "Euthyna", "Nostos"];
+const monthLength = 20;
+
+function formatDate(time) {
+  const minutes = Math.floor((time + 1e-8) * 1440);
+  const dayInRound = Math.floor(minutes / 1440) % calendarRound;
+  const eclipseSign = eclipseSigns[dayInRound % eclipseSigns.length];
+  const solarDay = dayInRound % solarYear;
+  const month = solarMonths[Math.floor(solarDay / monthLength)];
+  const solarDate = month ? (solarDay % monthLength + 1) + " " + month
+    : yearEndDays[solarDay - solarMonths.length * monthLength];
+  const solarYearIndex = Math.floor(dayInRound / solarYear);
+  const eclipseYearIndex = Math.floor(dayInRound / eclipseYear);
+  const yearDirection = yearDirections[solarYearIndex % yearDirections.length];
+  const yearNumbers = (solarYearIndex + 1) + ":" + (eclipseYearIndex + 1);
+  const hours = String(Math.floor(minutes % 1440 / 60)).padStart(2,"0");
+  const minute = String(minutes % 60).padStart(2,"0");
+  return {
+    date: eclipseSign + " " + solarDate + ", " + yearDirection + " " + yearNumbers,
+    clock: hours + ":" + minute
+  };
+}
+
+const scrub = byId("scrub");
+const track = byId("track");
+const rateControl = byId("rate");
+const zoomControl = byId("zoom");
+const rateCurveScale = .015;
+const fastestRate = 12;
+
+function markTrack(className, day, duration) {
+  const mark = document.createElement("span");
+  mark.className = className;
+  mark.style.left = (day - windowStart) / windowSpan * 100 + "%";
+  if (duration !== undefined) mark.style.width = duration / windowSpan * 100 + "%";
+  return mark;
+}
+
+function renderTimeline() {
+  const width = track.clientWidth;
+  if (!width) return;
+  const pixelsPerDay = width / windowSpan;
+  const showEvents = pixelsPerDay >= .55;
+  const showSeasons = pixelsPerDay * eclipseYear >= 25;
+  const end = windowStart + windowSpan;
+  if (timelineCache?.start === windowStart && timelineCache.span === windowSpan &&
+      timelineCache.width === width && timelineCache.site === selectedSite) return;
+
+  const marks = [];
+  if (showSeasons) {
+    for (let year = Math.floor(windowStart / solarYear); year < Math.ceil(end / solarYear); year++) {
+      if (!seasonCache.has(year)) seasonCache.set(year,eclipseSeasons(year));
+      for (const [start,stop] of seasonCache.get(year)) {
+        const left = Math.max(start,windowStart), right = Math.min(stop,end);
+        if (right > left) marks.push(markTrack("season",left,right-left));
+      }
+    }
+  }
+  if (showEvents) {
+    for (let year = Math.floor(windowStart / solarYear); year < Math.ceil(end / solarYear); year++) {
+      const key = selectedSite + ":" + year;
+      if (!eventCache.has(key)) eventCache.set(key,eclipseEvents(year,locationCache));
+      for (const event of eventCache.get(key)) {
+        if (event.day >= windowStart && event.day <= end) {
+          marks.push(markTrack(event.visible ? "event visible" : "event",event.day));
+        }
+      }
+    }
+  }
+  for (let day = Math.ceil((windowStart - 1e-9) / eclipseYear) * eclipseYear;
+       day <= end + 1e-9; day += eclipseYear) {
+    marks.push(markTrack("yearmark",day));
+  }
+  track.replaceChildren(...marks);
+  timelineCache = {start:windowStart,span:windowSpan,width,site:selectedSite};
+}
+
+function centerWindow(day) {
+  windowStart = clamp(day - windowSpan / 2,0,calendarRound - windowSpan);
+}
+
+function updateReadings() {
+  const civilTime = clamp(elapsed - newYearTotality,0,calendarRound);
+  const {date,clock} = formatDate(civilTime);
+  byId("calendarDate").textContent = date;
+  byId("calendarClock").textContent = clock;
+  if (civilTime < windowStart - 1e-9 || civilTime > windowStart + windowSpan + 1e-9) {
+    centerWindow(civilTime);
+  }
+  scrub.value = clamp((civilTime - windowStart) / windowSpan,0,1);
+  const newYear = Math.abs(civilTime - Math.round(civilTime / eclipseYear) * eclipseYear) < 1e-8;
+  scrub.setAttribute("aria-valuetext",date + ", " + clock + (newYear ? ", Eclipse New Year" : ""));
+  renderTimeline();
+  drawOrbits(skyAt(elapsed,locationCache));
+}
+
+function setTime(time) {
+  elapsed = clamp(time,newYearTotality,cycle);
+  updateReadings();
+}
+
+function chooseSite(key) {
+  selectedSite = key;
+  site = sites[key];
+  const height=key==="rim"?theoriaHeight()/1000:0;
+  locationCache=locationFor(site.lat,site.lon,height);
+  document.querySelectorAll("[data-site]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.site===key));
+  bearing = site.azimuth * rad;
+  altitude = site.elevation * rad;
+  updateReadings();
+}
+
+const canvas = byId("sky");
+const context = canvas.getContext("2d",{alpha:false});
+const smooth = (a,b,value) => {
+  const x=clamp((value-a)/(b-a),0,1);
+  return x*x*(3-2*x);
+};
+const mix = (a,b,f) => a+(b-a)*f;
+const sin = Math.sin, cos = Math.cos, exp = Math.exp, hypot = Math.hypot;
+const hash = (x,y) => {
+  let value = Math.imul(x,374761393)+Math.imul(y,668265263);
+  value = Math.imul(value ^ value>>>13,1274126177);
+  return ((value ^ value>>>16)>>>0)/4294967296;
+};
+function noise(x,y) {
+  const i=Math.floor(x), j=Math.floor(y);
+  const u=x-i, v=y-j;
+  const a=u*u*(3-2*u), b=v*v*(3-2*v);
+  return mix(mix(hash(i,j),hash(i+1,j),a),mix(hash(i,j+1),hash(i+1,j+1),a),b);
+}
+function cloud(x,y) {
+  return .59*noise(x,y)+.27*noise(x*2.07,y*2.07)+.10*noise(x*4.15,y*4.15)+.04*noise(x*8.2,y*8.2);
+}
+// Longitudes and latitudes of the ten persistent storms, in radians.
+// The amber storm is broader and deeper than the surrounding vortices.
+const storms = [
+  {x:-.12,y:-.06,w:.37,h:.205,turn:1, warm:.87,strength:.81},
+  {x:-.51,y:.29,w:.174,h:.116,turn:-1,warm:.28,strength:.49},
+  {x:-.15,y:.39,w:.125,h:.088,turn:1,warm:.39,strength:.36},
+  {x:.23,y:.30,w:.187,h:.110,turn:-1,warm:.63,strength:.54},
+  {x:.56,y:.41,w:.131,h:.084,turn:1,warm:.17,strength:.44},
+  {x:.48,y:.025,w:.194,h:.127,turn:1,warm:.32,strength:.58},
+  {x:-.57,y:-.18,w:.141,h:.092,turn:-1,warm:.19,strength:.42},
+  {x:-.37,y:-.43,w:.171,h:.101,turn:1,warm:.56,strength:.43},
+  {x:.035,y:-.43,w:.13,h:.107,turn:-1,warm:.26,strength:.48},
+  {x:.39,y:-.35,w:.162,h:.094,turn:1,warm:.32,strength:.39}
+];
+
+function periodicNoise(longitude, y, columns) {
+  const x=(longitude/tau+.5)*columns;
+  const i=Math.floor(x), j=Math.floor(y);
+  const u=x-i, v=y-j;
+  const a=u*u*(3-2*u), b=v*v*(3-2*v);
+  const left=wrap(i,columns), right=(left+1)%columns;
+  return mix(mix(hash(left,j),hash(right,j),a),mix(hash(left,j+1),hash(right,j+1),a),b);
+}
+
+const strikeVariants = [0, 1, 2];
+
+function buildCloudMap() {
+  const width=1440, height=720;
+  const color=new Uint8ClampedArray(width*height*3);
+  const lightningMaps=strikeVariants.map(()=>new Uint8Array(width*height*3));
+  const strikeBearings=storms.map((_,i)=>strikeVariants.map(variant=>{
+    const angle=.75+i*2.293+variant*2.1;
+    return {cosine:cos(angle),sine:sin(angle)};
+  }));
+  const sheets=new Float32Array(strikeVariants.length);
+  const forks=new Float32Array(strikeVariants.length);
+  const owners=new Uint8Array(strikeVariants.length);
+  for(let row=0;row<height;row++){
+    const latitude=((row+.5)/height-.5)*Math.PI;
+    const latitudeScale=Math.max(.24,cos(latitude));
+    for(let col=0;col<width;col++){
+      const longitude=((col+.5)/width-.5)*tau;
+      let x=longitude, y=latitude;
+      let stormWeight=0, stormColor=0, stormWarmth=0;
+      sheets.fill(0);
+      forks.fill(0);
+      owners.fill(0);
+      for(let i=0;i<storms.length;i++){
+        const eye=storms[i];
+        const delta=longitude-eye.x;
+        const around=delta>Math.PI?delta-tau:delta< -Math.PI?delta+tau:delta;
+        const across=latitude-eye.y;
+        if(Math.abs(across)>eye.h*2.2 || Math.abs(around)*latitudeScale>eye.w*3.45) continue;
+        const qx=around*latitudeScale/eye.w;
+        const qy=across/eye.h + .10*qx;
+        const r=hypot(qx,qy);
+        const downwind=Math.max(0,qx*eye.turn);
+        const wake=exp(-((qy-.36*sin(downwind*2.25))**2)*3.5) *
+          smooth(.25,1.0,downwind)*(1-smooth(1.1,3.25,downwind));
+        y+=eye.h*.39*wake*sin(downwind*2.8+i*.43);
+        if(r>1.9) continue;
+        const a=Math.atan2(qy,qx);
+        const curl=eye.turn*2.7*exp(-r*r*.95);
+        const wx=r*cos(a+curl), wy=r*sin(a+curl);
+        const influence=(1-smooth(.84,1.88,r))*.85;
+        x+=(wx-qx)*eye.w*influence/latitudeScale;
+        y+=(wy-qy)*eye.h*influence;
+        const largeEddy=cloud(5.2*wx+i*6.7,5.4*wy+5.2);
+        const fineEddy=cloud(18*wx+i*4.2,16*wy);
+        const fray=.07*sin(4*a+i)+.072*sin(7*a-2*r+i);
+        const core=smooth(.08,.40,r);
+        const coil=.5+.5*sin(17*r+1.85*eye.turn*a+4.0*largeEddy+1.4*fineEddy);
+        const filaments=smooth(.38,.94,coil)*core;
+        const bank=exp(-(((r-.60+fray)/.34)**2));
+        const breaks=.34+.66*smooth(.29,.73,largeEddy);
+        const strength=eye.strength*(1-smooth(.74,1.52,r+.16*(largeEddy-.5)));
+        if(strength>stormWeight){
+          stormWeight=strength;
+          stormWarmth=eye.warm;
+          stormColor=clamp(.36+.22*largeEddy+.19*fineEddy+.28*filaments*breaks+.13*bank*breaks,0,1);
+        }
+
+        // Shape the light with the cloud bank so flashes pick out separate wisps.
+        const undercloud = .34 + .66 * smooth(.24,.75,largeEddy);
+        const opening = 1 - smooth(.40,.68,fineEddy);
+        for(const variant of strikeVariants) {
+          const {cosine,sine}=strikeBearings[i][variant];
+          const along=qx*cosine+qy*sine;
+          const crosswise=qy*cosine-qx*sine;
+          const arc=smooth(.34,.56,along)*(1-smooth(.86,1.12,along));
+          if(arc===0) continue;
+          const path=.075*sin(25*along+i+variant)+.024*sin(68*along);
+          const mainFork=1-smooth(.010,.034,Math.abs(crosswise-path));
+          const branch=(1-smooth(.009,.030,Math.abs(crosswise-path-.58*Math.max(0,along-.65))))*
+            smooth(.63,.72,along)*(1-smooth(.83,.92,along));
+          const sheet=arc*exp(-(((crosswise-.03)/.27)**2))*undercloud;
+          if(sheet>sheets[variant]) {
+            sheets[variant]=sheet;
+            forks[variant]=arc*Math.max(mainFork,branch*.72)*opening;
+            owners[variant]=i;
+          }
+        }
+      }
+
+      const wave=periodicNoise(x,7*y+2,11);
+      const fine=periodicNoise(x+.10*wave,36*y,51);
+      const wind=y+.10*sin(3*x+5*y)+.13*(wave-.5)+.023*(fine-.5);
+      const belts=.5+.5*sin(28*wind+1.0*sin(8*wind));
+      const cirrus=.5+.5*sin(97*wind+4*periodicNoise(x,13*y,23)+2.9*fine);
+      const grains=periodicNoise(x+.07*fine,158*wind,227);
+      const streaks=periodicNoise(x+.11*wave,65*wind+2*fine,31);
+      const body=clamp(.13+.31*belts+.31*streaks+.12*cirrus+.17*grains,0,1);
+      const warmBand=smooth(.59,.86,body+.17*(wave-.5))*(.4+.6*fine);
+      const coolBand=smooth(.41,.73,periodicNoise(x,5*y-7,6))*.32;
+      let red=mix(.15,.73,body), green=mix(.091,.56,body), blue=mix(.25,.84,body);
+      red=mix(red,.75+.22*body,warmBand);
+      green=mix(green,.50+.27*body,warmBand);
+      blue=mix(blue,.48+.13*body,warmBand);
+      red=mix(red,.22+.29*body,coolBand);
+      green=mix(green,.26+.37*body,coolBand);
+      blue=mix(blue,.43+.48*body,coolBand);
+
+      const copper=mix(.48,.91,stormColor);
+      const silver=mix(.43,.83,stormColor);
+      red=mix(red,mix(silver,copper,stormWarmth),stormWeight);
+      green=mix(green,mix(.33+.47*stormColor,.22+.48*stormColor,stormWarmth),stormWeight);
+      blue=mix(blue,mix(.55+.40*stormColor,.27+.40*stormColor,stormWarmth),stormWeight);
+      const index=(row*width+col)*3;
+      color[index]=255*red;
+      color[index+1]=255*green;
+      color[index+2]=255*blue;
+      for(const variant of strikeVariants) {
+        const map=lightningMaps[variant];
+        map[index]=owners[variant];
+        map[index+1]=255*sheets[variant];
+        map[index+2]=255*forks[variant];
+      }
+    }
+  }
+  return {width,height,color,lightningMaps};
+}
+const cloudMap=buildCloudMap();
+const nightSky = [ .014, .012, .037 ];
+const flowWidth = 144, flowHeight = 73;
+const flow = new Float32Array(flowWidth*flowHeight*2);
+const flowBands = new Float32Array(flowWidth*flowHeight);
+const flowStorms = storms.map(()=>[]);
+const stormLightning = storms.map((_,index)=>({start:1.5 + hash(index,84)*4,burst:0}));
+const lightningSheet = strikeVariants.map(()=>new Float32Array(storms.length));
+const lightningFork = strikeVariants.map(()=>new Float32Array(storms.length));
+
+for(let row=0;row<flowHeight;row++) {
+  const latitude = Math.PI * (row/(flowHeight-1) - .5);
+  const latitudeScale = Math.max(.3,cos(latitude));
+  for(let col=0;col<flowWidth;col++) {
+    const longitude = tau * (col/flowWidth - .5);
+    const index = row*flowWidth+col;
+    flowBands[index] = cos(latitude)**2 * sin(8*latitude + .55*sin(3*longitude));
+    storms.forEach((eye,storm)=>{
+      const dx=wrap(longitude-eye.x+Math.PI,tau)-Math.PI;
+      const dy=latitude-eye.y;
+      const r2=(dx*latitudeScale/eye.w)**2 + (dy/eye.h)**2;
+      if(r2>=2.9) return;
+      const weight = (1-r2/2.9)**2;
+      flowStorms[storm].push({index:index*2, weight, curlX:-dy*eye.w/(eye.h*latitudeScale)*weight,
+        curlY:dx*eye.h*latitudeScale/eye.w*weight});
+    });
+  }
+}
+
+let weatherVisualSeconds=0;
+function updateWeather(moment) {
+  weatherVisualSeconds=moment;
+  const shear = .054*sin(moment*.103) + .022*sin(moment*.041);
+  for(let i=0;i<flowBands.length;i++) {
+    flow[2*i]=flowBands[i]*shear;
+    flow[2*i+1]=0;
+  }
+  for(const variant of strikeVariants) {
+    lightningSheet[variant].fill(0);
+    lightningFork[variant].fill(0);
+  }
+  storms.forEach((eye,i)=>{
+    const phase = moment * (.064 + .004*(i%5)) + i*1.62;
+    const twist=.31*sin(phase)*eye.turn;
+    const driftX=.024*sin(phase*.59+i), driftY=.012*cos(phase*.71+i);
+    for(const point of flowStorms[i]) {
+      flow[point.index] += point.curlX*twist + point.weight*driftX;
+      flow[point.index+1] += point.curlY*twist + point.weight*driftY;
+    }
+
+    const flash=stormLightning[i];
+    const age=moment-flash.start;
+    if(age<0) return;
+    if(age>.52) {
+      flash.burst++;
+      flash.start=moment + 2.1 + 5.2*hash(i,flash.burst+110);
+      return;
+    }
+    const seed=flash.burst*13+i;
+    const variant=Math.floor(hash(seed,91)*strikeVariants.length);
+    const first=smooth(0,.045,age)*(1-smooth(.085,.24,age));
+    const after=hash(seed,96)<.42 ? .56*smooth(.26,.31,age)*(1-smooth(.34,.49,age)) : 0;
+    const strength=.34 + .55*hash(seed,103);
+    lightningSheet[variant][i]=(first+after)*strength;
+    if(hash(seed,99)<.29) lightningFork[variant][i]=first*strength;
+  });
+}
+
+function flowSample(index, right, down, downRight, axis, u, v) {
+  return mix(mix(flow[index+axis],flow[right+axis],u),
+    mix(flow[down+axis],flow[downRight+axis],u),v);
+}
+
+function drakonAxes(frame, transform) {
+  const prime = unit(frame.moon);
+  return {
+    prime: transform(prime),
+    east: transform(cross([0,0,1],prime)),
+    north: transform([0,0,1])
+  };
+}
+
+function drakonSurface(axes, sun, ambient) {
+  const {prime,east,north}=axes;
+  const rotation=tau*wrap(elapsed*earthHoursPerDay/14,1);
+  const {width,height,color,lightningMaps}=cloudMap;
+  return (nx,ny,nz, limb, rgb)=>{
+    const latitude = Math.asin(clamp(nx*north[0]+ny*north[1]+nz*north[2],-1,1));
+    const longitude = Math.atan2(nx*east[0]+ny*east[1]+nz*east[2],nx*prime[0]+ny*prime[1]+nz*prime[2]);
+    const u = wrap((longitude+rotation)/tau+.5,1);
+    const v = latitude/Math.PI+.5;
+    const fxGrid=u*flowWidth, fyGrid=v*(flowHeight-1);
+    const col=Math.floor(fxGrid), row=Math.floor(fyGrid);
+    const nextCol=(col+1)%flowWidth, nextRow=Math.min(row+1,flowHeight-1);
+    const aFlow=2*(row*flowWidth+col), bFlow=2*(row*flowWidth+nextCol);
+    const cFlow=2*(nextRow*flowWidth+col), dFlow=2*(nextRow*flowWidth+nextCol);
+    const du=fxGrid-col, dv=fyGrid-row;
+    const drift=flowSample(aFlow,bFlow,cFlow,dFlow,0,du,dv);
+    const lift=flowSample(aFlow,bFlow,cFlow,dFlow,1,du,dv);
+    const x = wrap(u+drift/tau,1)*width-.5;
+    const y = clamp((v+lift/Math.PI)*height-.5,0,height-1);
+    const ix=Math.floor(x), iy=Math.floor(y);
+    const fx=x-ix, fy=y-iy;
+    const x0=ix<0?width-1:ix, x1=(x0+1)%width;
+    const row0=iy*width, row1=Math.min(iy+1,height-1)*width;
+    const a=3*(row0+x0), b=3*(row0+x1), c=3*(row1+x0), d=3*(row1+x1);
+    const flash = 3*((fy<.5?row0:row1)+(fx<.5?x0:x1));
+    let sheet=0, fork=0;
+    for(const variant of strikeVariants) {
+      const map=lightningMaps[variant];
+      const owner=map[flash];
+      sheet += lightningSheet[variant][owner]*map[flash+1];
+      fork += lightningFork[variant][owner]*map[flash+2];
+    }
+    sheet=Math.min(1,sheet/255);
+    fork=Math.min(1,fork/255);
+    const sunlit = Math.max(0,nx*sun[0]+ny*sun[1]+nz*sun[2]);
+    const lighting = ambient + (1.025-ambient)*sunlit**.69;
+    const edge = .29 * limb**4 * sunlit;
+    const downstream=3*(row0+wrap(x0+3*Math.sign(drift),width));
+    const mixing = Math.min(.14,2*Math.abs(drift)+2*Math.abs(lift));
+    for(let i=0;i<3;i++) {
+      const cloudColor=mix(mix(color[a+i],color[b+i],fx),mix(color[c+i],color[d+i],fx),fy);
+      rgb[i] = mix(cloudColor,color[downstream+i],mixing)/255 * lighting;
+    }
+    rgb[0] = mix(rgb[0],.63,edge)+.23*sheet+.50*fork;
+    rgb[1] = mix(rgb[1],.32,edge)+.29*sheet+.58*fork;
+    rgb[2] = mix(rgb[2],.81,edge)+.48*sheet+.75*fork;
+  };
+}
+const stars = Array.from({length:1700},(_,i)=>{
+  const z=2*hash(i,357)-1, theta=tau*hash(i,122), ring=Math.sqrt(1-z*z);
+  return {direction:[ring*cos(theta),ring*sin(theta),z],l:hash(i,721)**3};
+});
+let imageData = null;
+function surfaceSunAppearance({solar,separation,radius}) {
+  const scale = solar.range ** -.5;
+  // Ease back to the physical disc near Drakon’s limb so eclipse contacts still line up.
+  const clearOfDrakon = smooth(.75*rad, 2.5*rad, separation-radius);
+  return {
+    discRadius: solar.radius * mix(1,scale,clearOfDrakon),
+    glareFalloff: 135 / scale**2,
+    glareBrightness: solar.flux ** .9
+  };
+}
+
+// The global map provides the land and sea at each standpoint. The display
+// scale and small stretches of generated ground give each view a readable foreground.
+const surfaceTerrainStyles={
+  near:{compression:6.8,start:.85,end:10,base:.3,exaggeration:2.3,roughness:.65,stone:[106,100,79]},
+  pole:{compression:3.0,start:12,end:73,base:.7,exaggeration:1.2,roughness:.42,stone:[69,103,79]},
+  alsos:{compression:4.1,start:8,end:58,base:.6,exaggeration:2.1,roughness:.8,stone:null},
+  rim:{compression:2.35,start:22,end:91,base:1.2,exaggeration:4.9,roughness:1.0,stone:null},
+  far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85]}
+};
+
+function makeTerrainSampler(key){
+  const observer=sites[key];
+  const style=surfaceTerrainStyles[key];
+  const latitude=observer.lat*rad, longitude=observer.lon*rad;
+  const zenith=[cos(latitude)*cos(longitude),cos(latitude)*sin(longitude),sin(latitude)];
+  const eastward=[-sin(longitude),cos(longitude),0];
+  const northward=[-sin(latitude)*cos(longitude),-sin(latitude)*sin(longitude),cos(latitude)];
+  return (east,north)=>{
+    const range=Math.hypot(east,north);
+    const distanceScale=1+style.compression*smooth(style.start,style.end,range);
+    const azimuthRadius=range*distanceScale/moonRadius;
+    const arc=range===0?0:sin(azimuthRadius)/range;
+    const base=cos(azimuthRadius);
+    const globeX=base*zenith[0]+arc*(east*eastward[0]+north*northward[0]);
+    const globeY=base*zenith[1]+arc*(east*eastward[1]+north*northward[1]);
+    const globeZ=base*zenith[2]+arc*north*northward[2];
+    const x=wrap(Math.atan2(globeY,globeX)/tau+.5,1)*mapWidth-.5;
+    const y=clamp((.5-Math.asin(clamp(globeZ,-1,1))/Math.PI)*mapHeight-.5,0,mapHeight-1);
+    const col=wrap(Math.floor(x),mapWidth), next=(col+1)%mapWidth;
+    const row=Math.floor(y)*mapWidth, lower=Math.min(mapHeight-1,Math.floor(y)+1)*mapWidth;
+    const u=x-Math.floor(x), v=y-Math.floor(y);
+    const regionalHeight=mix(mix(terrainElevation[row+col],terrainElevation[row+next],u),
+      mix(terrainElevation[lower+col],terrainElevation[lower+next],u),v)/1000;
+    const uplift=style.exaggeration*Math.max(0,regionalHeight-style.base)
+      *smooth(style.base,style.base+2.4,regionalHeight);
+    const detailWeight=(1-smooth(1.1,9,range))*smooth(.025,.12,regionalHeight);
+    let relief=0, tint=0;
+    if(detailWeight>0){
+      const along=east*.84+north*.54;
+      const across=north*.84-east*.54;
+      const rolling=noise(along*.52+16,across*.96+4);
+      const hollows=noise(along*2.3+rolling*.65+9,across*.93-13);
+      const rock=noise(along*17+4,across*10.3+hollows*1.3-2);
+      const crevices=noise(along*94-6,across*76+8);
+      const close=1-smooth(.035,.18,range);
+      const broken=noise(along*290+7,across*205+crevices*.8);
+      const grit=noise(along*860+3,across*710-4);
+      relief=style.roughness*detailWeight*((rolling-.5)*.030+(hollows-.5)*.012
+        +(rock-.5)*.0026+(crevices-.5)*.00065*(1-smooth(.20,1.2,range))
+        +close*((broken-.5)*.00072+(grit-.5)*.00018));
+      tint=detailWeight*((rolling-.5)*13+(hollows-.5)*9+(rock-.5)*15+(crevices-.5)*6
+        +close*((broken-.5)*22+(grit-.5)*12));
+      if(key==="pole"){
+        relief+=detailWeight*.007*smooth(.38,.74,rolling*.43+hollows*.57);
+      }
+    }
+    if(key==="far" && regionalHeight>0 && range<65){
+      const ridges=cloud(east*.12+27,north*.24-13);
+      const seams=noise(east*.77+ridges*.9,north*.62+14);
+      const ash=(1-smooth(40,65,range))*smooth(.4,2.1,regionalHeight);
+      relief+=ash*((ridges-.5)*.075+(seams-.5)*.018);
+      tint+=ash*((ridges-.5)*22+(seams-.5)*11);
+    }
+    let canopy=0;
+    if((key==="pole" || key==="alsos") && regionalHeight>0 && range<8){
+      // Rounded crowns cluster at the margins of a shallow clearing.
+      const gladeBearing=observer.azimuth*rad;
+      const along=east*sin(gladeBearing)+north*cos(gladeBearing);
+      const across=east*cos(gladeBearing)-north*sin(gladeBearing);
+      const boundary=across+.015*(noise(along*12+7,3)-.5);
+      const clearing=smooth(.014,.052,Math.abs(boundary));
+      const opening=along>0?mix(key==="alsos"?.08:.22,1,clearing):1;
+      const density=smooth(.024,.061,range)*opening*(1-smooth(4,8,range));
+      if(density>0){
+        const patch=noise(east*13+1,north*11-4);
+        const crown=noise(east*136+77+patch,north*147-51);
+        const clustered=smooth(.22,.77,patch*.35+crown*.65);
+        canopy=density*clustered;
+        relief+=(key==="alsos"?.008+.013*patch:.012+.015*patch)*canopy;
+      }
+    }
+    // Keep the very top clear of generated bumps. Refine the descent off the
+    // atlas cell so the eye-level view reads as a summit.
+    if(key==="rim" && range<12){
+      const shoulder=.078*(1-exp(-range/.5))*(1-smooth(3,12,range));
+      relief=relief*smooth(.012,.11,range)-shoulder;
+    }
+    return {height:groundReliefScale*Math.max(0,regionalHeight+uplift+relief),row,lower,col,next,u,v,
+      water:regionalHeight<=0,tint,canopy};
+  };
+}
+
+// Bake the terrain into view directions on first visit. Time and camera orientation
+// can then change without marching new rays through the terrain every frame.
+const surfaceVistas=new Map();
+function buildSurfaceVista(key){
+  const sampleTerrain=makeTerrainSampler(key);
+  const {stone}=surfaceTerrainStyles[key];
+  const columns=1536, rows=596, highest=1, bottom=-1;
+  const rowScale=(rows-1)/(highest-bottom);
+  const depths=new Float32Array(columns*rows);
+  const colors=new Uint8ClampedArray(columns*rows*3);
+  const normals=new Int8Array(columns*rows*3);
+  const material=new Uint8Array(columns*rows);
+  const eye=sampleTerrain(0,0).height+.00172;
+  const distances=[];
+  for(let distance=.00024;distance<545;distance*=1.053) distances.push(distance);
+
+  for(let column=0;column<columns;column++){
+    const azimuth=(column+.5)*tau/columns;
+    const eastward=sin(azimuth), northward=cos(azimuth);
+    let lastRow=-1, lastDistance=0, lastSlope=-Infinity;
+    for(const distance of distances){
+      const east=distance*eastward, north=distance*northward;
+      const surface=sampleTerrain(east,north);
+      const slope=(surface.height-eye-distance*distance/(2*moonRadius))/distance;
+      const rise=slope/Math.hypot(1,slope);
+      const row=Math.min(rows-1,Math.floor((rise-bottom)*rowScale));
+      if(row>lastRow){
+        for(let band=lastRow+1;band<=row;band++){
+          const z=bottom+band/rowScale;
+          const raySlope=z/Math.sqrt(Math.max(.00001,1-z*z));
+          const f=lastDistance===0?0:clamp((raySlope-lastSlope)/(slope-lastSlope),0,1);
+          const depth=mix(lastDistance,distance,f);
+          const hitEast=depth*eastward, hitNorth=depth*northward;
+          const hit=sampleTerrain(hitEast,hitNorth);
+          const step=clamp(depth*.010,.00038,.58);
+          const eastSlope=(sampleTerrain(hitEast+step,hitNorth).height
+            -sampleTerrain(hitEast-step,hitNorth).height)/(2*step);
+          const northSlope=(sampleTerrain(hitEast,hitNorth+step).height
+            -sampleTerrain(hitEast,hitNorth-step).height)/(2*step);
+          const normal=hit.water?[0,0,1]:unit([-eastSlope,-northSlope,1]);
+          const index=band*columns+column, offset=index*3;
+          depths[index]=depth+.001;
+          material[index]=hit.water?1:hit.canopy>.30?2:0;
+          const nearStone=stone && !hit.water ? .42*(1-smooth(.06,1.2,depth)):0;
+          const {row,lower,col,next,u,v}=hit;
+          for(let channel=0;channel<3;channel++){
+            const upper=mix(terrain.colors[(row+col)*4+channel],
+              terrain.colors[(row+next)*4+channel],u);
+            const bottom=mix(terrain.colors[(lower+col)*4+channel],
+              terrain.colors[(lower+next)*4+channel],u);
+            const tint=mix(upper,bottom,v)+hit.tint;
+            const leaf=hit.canopy*(channel===1?8:-13);
+            colors[offset+channel]=(nearStone?mix(tint,stone[channel]+hit.tint,nearStone):tint)+leaf;
+            normals[offset+channel]=Math.round(normal[channel]*127);
+          }
+        }
+        lastRow=row;
+      }
+      lastDistance=distance;
+      lastSlope=slope;
+      if(lastRow===rows-1) break;
+    }
+  }
+  return {columns,rows,rowScale,highest,bottom,depths,colors,normals,material};
+}
+
+function surfaceVistaSample(east,north,z,vista){
+  if(!vista || z>vista.highest) return -1;
+  const column=Math.floor(wrap(Math.atan2(east,north)/tau,1)*vista.columns);
+  const row=clamp(Math.round((z-vista.bottom)*vista.rowScale),0,vista.rows-1);
+  const index=row*vista.columns+column;
+  return vista.depths[index]>0?index:-1;
+}
+
+// Stable plant positions keep the light attached to the terrain as the camera turns.
+const telesterionColors=[
+  [83,244,223],[255,97,194],[255,185,84],[176,121,255],
+  [167,255,111],[255,125,111],[119,166,255]
+];
+let telesterionFlowers;
+function makeTelesterionFlowers(){
+  const ground=makeTerrainSampler("pole");
+  const eye=ground(0,0).height+.00172;
+  const flowers=[];
+  for(let patch=0;patch<72;patch++){
+    const bearing=tau*(patch+.85*hash(patch,411))/72;
+    const range=patch%3===0?.006+hash(patch,413)*.028:
+      patch%3===1?.026+hash(patch,413)*.066:.072+hash(patch,413)*.31;
+    const centerEast=sin(bearing)*range, centerNorth=cos(bearing)*range;
+    const spread=range*.22;
+    const palette=Math.floor(telesterionColors.length*hash(patch,415));
+    for(let stem=0;stem<11;stem++){
+      const seed=patch*11+stem;
+      const east=centerEast+(hash(seed,417)-.5)*spread;
+      const north=centerNorth+(hash(seed,419)-.5)*spread;
+      const under=ground(east,north);
+      if(under.water) continue;
+      const up=under.height-eye-(east*east+north*north)/(2*moonRadius)
+        +.00022+.0016*hash(seed,421);
+      const spreadRadius=(.0002+.00047*hash(seed,423))*(range>.072?2.2:1);
+      const color=telesterionColors[(palette+(stem%4===0?1:0))%telesterionColors.length];
+      flowers.push({position:[east,north,up],range:Math.hypot(east,north),spreadRadius,
+        color,phase:tau*hash(seed,425),petals:4+Math.floor(4*hash(seed,427))});
+    }
+  }
+  return flowers.sort((a,b)=>b.range-a.range);
+}
+
+function drawTelesterionFlowers(ctx,width,height,forward,right,up,focal,vista,night){
+  telesterionFlowers??=makeTelesterionFlowers();
+  ctx.save();
+  ctx.globalCompositeOperation="screen";
+  for(const flower of telesterionFlowers){
+    const depth=dot(flower.position,forward);
+    if(depth<=.001) continue;
+    const x=width/2+focal*dot(flower.position,right)/depth;
+    const y=height/2-focal*dot(flower.position,up)/depth;
+    if(x< -30 || x>width+30 || y< -30 || y>height+30) continue;
+    const distance=Math.hypot(...flower.position);
+    const cell=surfaceVistaSample(flower.position[0],flower.position[1],flower.position[2]/distance,vista);
+    if(cell>=0 && vista.depths[cell]<flower.range-.0017) continue;
+    const radius=clamp(focal*flower.spreadRadius/depth,.65,18);
+    const pulse=.76+.20*sin(weatherVisualSeconds*.84+flower.phase)
+      +.04*sin(weatherVisualSeconds*1.91-flower.phase);
+    const intensity=night*pulse*(1-.46*smooth(.09,.38,flower.range));
+    const [r,g,b]=flower.color;
+    if(radius>2){
+      const bloom=ctx.createRadialGradient(x,y,radius*.13,x,y,radius*2.55);
+      bloom.addColorStop(0,"rgba("+r+","+g+","+b+","+intensity*.43+")");
+      bloom.addColorStop(.42,"rgba("+r+","+g+","+b+","+intensity*.12+")");
+      bloom.addColorStop(1,"rgba("+r+","+g+","+b+",0)");
+      ctx.globalAlpha=1;
+      ctx.fillStyle=bloom;
+      ctx.fillRect(x-radius*2.55,y-radius*2.55,radius*5.1,radius*5.1);
+    }
+    ctx.globalAlpha=intensity;
+    ctx.fillStyle="rgb("+r+","+g+","+b+")";
+    ctx.beginPath();
+    if(radius<=1.35){
+      ctx.arc(x,y,radius,0,tau);
+    } else {
+      for(let petal=0;petal<flower.petals;petal++){
+        const angle=flower.phase+tau*petal/flower.petals;
+        const px=x+cos(angle)*radius*.60, py=y+sin(angle)*radius*.60;
+        ctx.moveTo(px+cos(angle)*radius*.48,py+sin(angle)*radius*.48);
+        ctx.ellipse(px,py,radius*.48,radius*.25,angle,0,tau);
+      }
+    }
+    ctx.fill();
+    if(radius>1.35){
+      ctx.globalAlpha=.94*intensity;
+      ctx.fillStyle="#f6ffdf";
+      ctx.beginPath();
+      ctx.arc(x,y,Math.max(.45,radius*.18),0,tau);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+let alsosTrees;
+function drawAlsosTrees(ctx,width,height,forward,right,up,focal,vista,day){
+  if(!alsosTrees){
+    const sample=makeTerrainSampler("alsos");
+    const eye=sample(0,0).height+.00172;
+    const heading=sites.alsos.azimuth*rad;
+    alsosTrees=Array.from({length:86},(_,i)=>{
+      const az=heading+tau*(i/86+(hash(i,581)-.5)*.029);
+      const range=.016+.15*hash(i,583)**1.7;
+      const east=range*sin(az), north=range*cos(az);
+      const height=.007+.018*hash(i,587);
+      const z=sample(east,north).height-eye-range*range/(2*moonRadius);
+      return {east,north,z,range,height,seed:i};
+    }).sort((a,b)=>b.range-a.range);
+  }
+  const light=.19+.81*day;
+  ctx.save();
+  for(const tree of alsosTrees){
+    const {east,north,z,range,seed}=tree;
+    const top=[east,north,z+tree.height];
+    const d=dot(top,forward);
+    if(d<=.006) continue;
+    const x=width/2+focal*dot(top,right)/d;
+    const y=height/2-focal*dot(top,up)/d;
+    const size=focal*tree.height/d;
+    if(x+size<0 || x-size>width || y+size<0 || y>height) continue;
+    const hit=surfaceVistaSample(east,north,top[2]/Math.hypot(...top),vista);
+    if(hit>=0 && vista.depths[hit]<range-.003) continue;
+    const base=[east,north,z];
+    const baseDepth=dot(base,forward);
+    if(baseDepth<=.002) continue;
+    const bx=width/2+focal*dot(base,right)/baseDepth;
+    const by=height/2-focal*dot(base,up)/baseDepth;
+    const bend=(hash(seed,589)-.5)*size*.22;
+    ctx.strokeStyle="rgb("+[57,49,38].map(value=>Math.round(value*light)).join(",")+")";
+    ctx.lineWidth=Math.max(1,size*.062);
+    ctx.beginPath();
+    ctx.moveTo(bx,by);
+    ctx.quadraticCurveTo(bx+bend,by-size*.55,x,y+size*.18);
+    ctx.stroke();
+    for(let branch=0;branch<5;branch++){
+      const spread=(hash(seed,593+branch)-.5)*size*.78;
+      const cy=y+size*(.14+hash(seed,607+branch)*.30);
+      const cx=x+spread;
+      ctx.lineWidth=Math.max(.65,size*.032);
+      ctx.beginPath();
+      ctx.moveTo(bx+bend*.5,by-size*.37);
+      ctx.lineTo(cx,cy);
+      ctx.stroke();
+      const tint=hash(seed,617+branch);
+      ctx.fillStyle="rgb("+[37+tint*19,68+tint*32,38+tint*15]
+        .map(value=>Math.round(value*light)).join(",")+")";
+      ctx.beginPath();
+      const crown=size*(.12+.10*tint);
+      for(let tip=0;tip<11;tip++){
+        const angle=tip*tau/11;
+        const radius=crown*(.65+.45*hash(seed+tip,641+branch));
+        const px=cx+cos(angle)*radius*1.42, py=cy+sin(angle)*radius*.75;
+        if(tip===0) ctx.moveTo(px,py);
+        else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawSurfaceSky() {
+  if (!context) {byId("fallback").hidden=false; return;}
+  const width = Math.min(900,Math.max(1,canvas.clientWidth));
+  const height = Math.max(1,Math.round(width*canvas.clientHeight/Math.max(1,canvas.clientWidth)));
+  if (!imageData || canvas.width!==width || canvas.height!==height) {
+    canvas.width=width;
+    canvas.height=height;
+    imageData=context.createImageData(width,height);
+  }
+  const forward=point(bearing,altitude), right=point(bearing+tau/4,0), up=cross(right,forward);
+  const frame=moonFrame(elapsed);
+  const reading=skyAt(elapsed,locationCache,frame);
+  const [sx,sy,sz]=reading.sun;
+  const [gx,gy,gz]=reading.giant;
+  const paintDrakon=drakonSurface(drakonAxes(frame,vector=>locationCache.local(frame.toBody(vector))),reading.sun,.065);
+  const drakonRGB=[0,0,0];
+  const plane=Math.tan(fieldOfView/2);
+  const pixel=2*plane/height;
+  const size=reading.size, size2=size*size;
+  const giantLimit=Math.sqrt(1-(size*1.035)**2);
+  const exactLimb=Math.sqrt(1-size2);
+  const {discRadius,glareFalloff,glareBrightness}=surfaceSunAppearance(reading);
+  const sunLimit=cos(discRadius);
+  const solarBrightness = reading.solar.flux ** .6;
+  const day=clamp(smooth(-.19,.12,sz) * (1-.93*reading.coverage) * solarBrightness, 0, 1);
+  const blush=exp(-Math.abs(sz)*10)*(1-.68*reading.coverage);
+  const planetGlow=reading.phase*Math.max(0,gz+.16);
+  const skyR=mix(nightSky[0],.17,day), skyG=mix(nightSky[1],.37,day), skyB=mix(nightSky[2],.61,day);
+  const lowR=mix(.035,.34,day)+planetGlow*.09, lowG=mix(.017,.31,day)+planetGlow*.033, lowB=mix(.053,.31,day)+planetGlow*.12;
+  if(surfaceTerrainStyles[selectedSite] && !surfaceVistas.has(selectedSite)){
+    surfaceVistas.set(selectedSite,buildSurfaceVista(selectedSite));
+  }
+  const vista=surfaceVistas.get(selectedSite);
+  const polar=selectedSite==="pole";
+  const seaHorizon=locationCache.height>0
+    ? -Math.sqrt(1-(moonRadius/(moonRadius+locationCache.height))**2):0;
+  const floralNight=polar?1-smooth(-.26,-.065,sz):0;
+  const data=imageData.data;
+  let index=0;
+  for(let y=0;y<height;y++){
+    const v=(height/2-y-.5)*pixel;
+    const rowX=forward[0]+v*up[0], rowY=forward[1]+v*up[1], rowZ=forward[2]+v*up[2];
+    for(let x=0;x<width;x++){
+      const u=(x+.5-width/2)*pixel;
+      const norm=1/Math.sqrt(1+u*u+v*v);
+      const rx=(rowX+u*right[0])*norm, ry=(rowY+u*right[1])*norm, rz=rowZ*norm;
+      const sunCos=rx*sx+ry*sy+rz*sz;
+      const giantCos=rx*gx+ry*gy+rz*gz;
+      let r,g,b;
+      const hit=surfaceVistaSample(rx,ry,rz,vista);
+      if(hit>=0){
+        const offset=hit*3, depth=vista.depths[hit], material=vista.material[hit];
+        const nx=vista.normals[offset]/127, ny=vista.normals[offset+1]/127;
+        const nz=vista.normals[offset+2]/127;
+        const diffuse=Math.max(0,nx*sx+ny*sy+nz*sz);
+        const skylight=.24*day*smooth(18,82,depth)+(selectedSite==="far"?.11*day:0);
+        const light=.14+.38*day+.46*day*diffuse+skylight;
+        const haze=(1-exp(-depth*.009))*(.24+.32*day);
+        r=mix(vista.colors[offset]/255*light,skyR+lowR*.35,haze);
+        g=mix(vista.colors[offset+1]/255*light,skyG+lowG*.35,haze);
+        b=mix(vista.colors[offset+2]/255*light,skyB+lowB*.35,haze);
+        if(material===1){
+          const wx=rx*depth, wy=ry*depth;
+          const flow=sin(wx*22+wy*36+weatherVisualSeconds*2);
+          const shine=.010*(.25+.75*day)*(1+flow);
+          const reflected=.22*(1-Math.abs(rz))**3*day;
+          r=mix(r,skyR,reflected)+shine*.73;
+          g=mix(g,skyG,reflected)+shine*.94;
+          b=mix(b,skyB,reflected)+shine;
+        } else if(polar && material===2){
+          const glow=floralNight*smooth(.58,.88,noise(154*rx*depth+3,171*ry*depth-6))
+            *(.25+.75*noise(27*rx*depth,35*ry*depth))*(1-smooth(3,18,depth));
+          r+=.055*glow;g+=.22*glow;b+=.19*glow;
+        }
+      } else if(selectedSite==="rim" && rz<seaHorizon){
+        // The distant sea still meets the true horizon below the exaggerated foreground.
+        r=skyR+lowR*.28;
+        g=skyG+lowG*.36;
+        b=skyB+lowB*.43;
+      } else {
+        const horizon=exp(-Math.max(0,rz)*7);
+        const dusk=blush*horizon*(.17+.83*Math.max(0,sunCos)**5);
+        const glare=exp(-Math.max(0,1-sunCos)*glareFalloff)*(1-reading.coverage*.94)*.60*glareBrightness;
+        r=skyR+lowR*horizon+.61*dusk+glare;
+        g=skyG+lowG*horizon+.23*dusk+.65*glare;
+        b=skyB+lowB*horizon+.14*dusk+.38*glare;
+        if(sunCos>sunLimit){r=1;g=.96;b=.78;}
+        if(giantCos>giantLimit && (selectedSite!=="rim" || rz>seaHorizon)){
+          const miss=1-giantCos*giantCos;
+          if(giantCos>exactLimb){
+            const intercept=giantCos-Math.sqrt(Math.max(0,size2-miss));
+            const nx=(intercept*rx-gx)/size, ny=(intercept*ry-gy)/size, nz=(intercept*rz-gz)/size;
+            const limb=clamp(1+nx*rx+ny*ry+nz*rz,0,1);
+            paintDrakon(nx,ny,nz,limb,drakonRGB);
+            const alpha=smooth(0,Math.max(.000045,pixel*size*.52),giantCos-exactLimb);
+            r=mix(r,drakonRGB[0],alpha);
+            g=mix(g,drakonRGB[1],alpha);
+            b=mix(b,drakonRGB[2],alpha);
+          }
+          const distanceFromEdge=Math.abs(Math.sqrt(miss)/size-1);
+          const halo=exp(-distanceFromEdge*96)*(.12+.5*exp(-Math.max(0,1-sunCos)*170));
+          r+=.61*halo;g+=.24*halo;b+=.88*halo;
+        }
+      }
+      const vignette=1-.10*Math.min(1,(u/plane*.51)**2+(v/plane*.66)**2);
+      data[index++]=r*255*vignette;
+      data[index++]=g*255*vignette;
+      data[index++]=b*255*vignette;
+      data[index++]=255;
+    }
+  }
+  context.putImageData(imageData,0,0);
+  const visibility=1-smooth(.02,.43,day);
+  if(visibility>0){
+    const node = -nodeAngles(elapsed, reading.solar).actual;
+    const cn=cos(node), sn=sin(node);
+    const ct=cos(tilt), st=sin(tilt);
+    const toLocal = star => {
+      const x=star[0]*cn-star[1]*sn, y=star[0]*sn+star[1]*cn;
+      return locationCache.local(frame.toBody([x,y*ct-star[2]*st,y*st+star[2]*ct]));
+    };
+    drawStars(context,width,height,{forward,right,up},1/pixel,toLocal,ray =>
+      ray[2]<=seaHorizon || dot(ray,reading.giant)>exactLimb ? 0 : (surfaceVistaSample(...ray,vista)<0?visibility:0));
+  }
+  if(selectedSite==="alsos"){
+    drawAlsosTrees(context,width,height,forward,right,up,1/pixel,vista,day);
+  }
+  if(floralNight>.005){
+    drawTelesterionFlowers(context,width,height,forward,right,up,1/pixel,vista,floralNight);
+  }
+}
+
+function drawStars(ctx,width,height,{forward,right,up},focalLength,transform,visibility) {
+  ctx.fillStyle="#e8ddff";
+  for(const star of stars) {
+    const direction = transform ? transform(star.direction) : star.direction;
+    const depth = dot(direction,forward);
+    if(depth<=0) continue;
+    const x=width/2+focalLength*dot(direction,right)/depth;
+    const y=height/2-focalLength*dot(direction,up)/depth;
+    if(x<0||x>=width||y<0||y>=height) continue;
+    ctx.globalAlpha=star.l*(visibility ? visibility(direction) : 1);
+    const size=.65+star.l*.85;
+    ctx.fillRect(x,y,size,size);
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawSpace(ctx,width,height,camera) {
+  ctx.fillStyle="#040309";
+  ctx.fillRect(0,0,width,height);
+  drawStars(ctx,width,height,{...camera,forward:camera.view.map(value=>-value)},height/2);
+}
+
+const drakonCanvas = document.createElement("canvas");
+const drakonContext = drakonCanvas.getContext("2d");
+let drakonPixels;
+
+function drawDrakon(ctx,center,radius,camera,geometry,sun) {
+  const size = Math.min(240,Math.max(12,Math.ceil(radius*2*devicePixelRatio)));
+  if(drakonCanvas.width!==size || !drakonPixels) {
+    drakonCanvas.width = drakonCanvas.height = size;
+    drakonPixels = drakonContext.createImageData(size,size);
+  }
+  // A little fill light keeps the cloud bands readable when inspecting the night side.
+  const paint=drakonSurface(geometry.drakonAxes,sun,.17);
+  const {view,right,up}=camera;
+  const {data}=drakonPixels;
+  const rgb=[0,0,0];
+  for(let row=0;row<size;row++) {
+    const v=1-2*(row+.5)/size;
+    for(let col=0;col<size;col++) {
+      const u=2*(col+.5)/size-1;
+      const r2=u*u+v*v, i=(row*size+col)*4;
+      if(r2>=1) {
+        data[i+3]=0;
+        continue;
+      }
+      const z=Math.sqrt(1-r2);
+      paint(u*right[0]+v*up[0]+z*view[0],u*right[1]+v*up[1]+z*view[1],
+        u*right[2]+v*up[2]+z*view[2],1-z,rgb);
+      const rim = .085*(1-z)**8;
+      data[i]=(rgb[0]+rim)*255;
+      data[i+1]=(rgb[1]+rim*.6)*255;
+      data[i+2]=(rgb[2]+rim*1.5)*255;
+      data[i+3]=255*clamp((1-Math.sqrt(r2))*size/2,0,1);
+    }
+  }
+  drakonContext.putImageData(drakonPixels,0,0);
+  ctx.drawImage(drakonCanvas,center[0]-radius,center[1]-radius,2*radius,2*radius);
+}
+
+document.querySelectorAll("[data-site]").forEach(button=>button.addEventListener("click",()=>chooseSite(button.dataset.site)));
+function pausePlayback() {
+  if (playbackRate === 0) return;
+  rateControl.value = 0;
+  updateSpeed();
+}
+
+function seek(day) {
+  pausePlayback();
+  setTime(newYearTotality + day);
+}
+
+function updateSpeed() {
+  // Exponential response with a true zero at the left end.
+  const slider = rateControl.valueAsNumber;
+  playbackRate = slider === 1 ? fastestRate
+    : rateCurveScale * Math.expm1(slider * Math.log1p(fastestRate / rateCurveScale));
+  let text = "0 · Paused";
+  if (playbackRate > 0) {
+    const [amount,unit] = playbackRate >= 1 ? [playbackRate,"days"]
+      : playbackRate >= 1 / 24 ? [playbackRate * 24,"hours"]
+      : playbackRate >= 1 / 1440 ? [playbackRate * 1440,"min"]
+      : [playbackRate * 86400,"sec"];
+    text = Number(amount.toPrecision(2)) + " " + unit + "/sec";
+  }
+  byId("rateValue").textContent = text;
+  rateControl.setAttribute("aria-valuetext",text);
+  if (playbackRate > 0 && elapsed === cycle) setTime(newYearTotality);
+}
+rateControl.addEventListener("input",updateSpeed);
+updateSpeed();
+
+function updateZoomLabel() {
+  const text = windowSpan === calendarRound ? "Full round · 52 years"
+    : windowSpan >= solarYear * 2 ? Number((windowSpan / solarYear).toPrecision(2)) + " years"
+    : windowSpan === 1 ? "1 day" : windowSpan < 2 ? Number(windowSpan.toPrecision(2)) + " days" : Math.round(windowSpan) + " days";
+  byId("zoomValue").textContent = text;
+  zoomControl.setAttribute("aria-valuetext",text + " in view");
+}
+zoomControl.value = 1 - Math.log(windowSpan) / Math.log(calendarRound);
+zoomControl.addEventListener("input",()=>{
+  windowSpan = calendarRound ** (1 - zoomControl.valueAsNumber);
+  centerWindow(elapsed - newYearTotality);
+  updateZoomLabel();
+  updateReadings();
+});
+updateZoomLabel();
+
+scrub.addEventListener("input",()=>seek(windowStart + scrub.valueAsNumber * windowSpan));
+scrub.addEventListener("keydown",event=>{
+  const day = elapsed - newYearTotality;
+  const offset = windowSpan / Math.max(100,track.clientWidth);
+  const arrow = event.shiftKey ? 1 / 1440 : Math.max(offset,1 / 1440);
+  let target;
+  switch (event.key) {
+    case "ArrowLeft": case "ArrowDown": target = day - arrow; break;
+    case "ArrowRight": case "ArrowUp": target = day + arrow; break;
+    case "Home": target = windowStart; break;
+    case "End": target = windowStart + windowSpan; break;
+    case "PageUp": target = (Math.ceil((day - 1e-8) / eclipseYear) - 1) * eclipseYear; break;
+    case "PageDown": target = (Math.floor((day + 1e-8) / eclipseYear) + 1) * eclipseYear; break;
+    default: return;
+  }
+  event.preventDefault();
+  seek(target);
+});
+
+let pointerStart;
+scrub.addEventListener("pointerdown",event=>{pointerStart = event.clientX;});
+scrub.addEventListener("pointercancel",()=>{pointerStart = undefined;});
+scrub.addEventListener("pointerup",event=>{
+  const wasClick = pointerStart !== undefined && Math.abs(event.clientX - pointerStart) < 4;
+  pointerStart = undefined;
+  const pixelsPerDay = track.clientWidth / windowSpan;
+  if (!wasClick || pixelsPerDay * eclipseYear < 26) return;
+  const day = windowStart + (event.clientX - track.getBoundingClientRect().left) / pixelsPerDay;
+  const newYear = Math.round(day / eclipseYear) * eclipseYear;
+  if (newYear >= windowStart - 1e-9 && newYear <= windowStart + windowSpan + 1e-9 &&
+      Math.abs(newYear - day) * pixelsPerDay <= 5) seek(newYear);
+});
+
+const orbitCanvases = [byId("systemOrbit"), byId("moonOrbit")];
+const followMoonButton = byId("followMoon");
+let followingMoon = false;
+
+function setMoonTracking(active) {
+  followingMoon = active;
+  followMoonButton.setAttribute("aria-pressed",active);
+}
+const globeCanvas = byId("moonGlobe");
+const globeSpots = Array.from(document.querySelectorAll(".globe-spot"),button=>{
+  const site=sites[button.dataset.site];
+  return {button,direction:locationFor(site.lat,site.lon).zenith};
+});
+const viewDefaults = {
+  systemOrbit:{yaw:-tau/4,pitch:tau/4},
+  moonOrbit:{yaw:epochLongitude+56*rad,pitch:32*rad},
+  moonGlobe:{yaw:0,pitch:14*rad}
+};
+const views = Object.fromEntries(Object.entries(viewDefaults).map(([id,view])=>[id,{...view}]));
+
+function cameraBasis(yaw,pitch) {
+  const view = [cos(pitch)*cos(yaw),cos(pitch)*sin(yaw),sin(pitch)];
+  const right = [-sin(yaw),cos(yaw),0];
+  return {view,right,up:cross(view,right)};
+}
+function canvasFrame(element) {
+  const width = element.clientWidth;
+  const height = element.clientHeight;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
+  if (element.width !== pixelWidth || element.height !== pixelHeight) {
+    element.width = pixelWidth;
+    element.height = pixelHeight;
+  }
+  const ctx = element.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  return {ctx, width, height};
+}
+
+function strokePath(ctx, points, color, dash = [], lineWidth = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function disc(ctx, [x, y], radius, color, outline) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, tau);
+  if (color) { ctx.fillStyle = color; ctx.fill(); }
+  if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+function orbitGeometry(time, solar = solarOrbitAt(time)) {
+  const nodes = nodeAngles(time, solar);
+  const frame = moonFrame(time);
+  const ct = cos(tilt), st = sin(tilt);
+  const rotatePlane = node => {
+    const cn = cos(node), sn = sin(node);
+    return ([x, y, z]) => {
+      const inPlane = y * ct + z * st;
+      return [x * cn - inPlane * sn, x * sn + inPlane * cn, -y * st + z * ct];
+    };
+  };
+  const toSolarPlane = rotatePlane(nodes.actual);
+  return {
+    solar, nodes, toSolarPlane, drakonAxes:drakonAxes(frame,toSolarPlane),
+    toSurfaceFrame: vector => toSolarPlane(frame.fromBody(vector)),
+    moon: toSolarPlane(frame.moon)
+  };
+}
+
+function drawSolarOrbit(element, geometry) {
+  const {ctx, width, height} = canvasFrame(element);
+  if (!width || !height) return;
+  ctx.font = "12px system-ui, sans-serif";
+  const center = [width * .5, height * .5];
+  const camera = views.systemOrbit;
+  const basis = cameraBasis(camera.yaw,camera.pitch);
+  const {right,up} = basis;
+  drawSpace(ctx,width,height,basis);
+  const apsis = geometry.solar.longitude - geometry.solar.anomaly + Math.PI;
+  // Exaggerate the ellipse in this diagram for legibility.
+  const diagramEccentricity = .46;
+  const majorAxis = [cos(apsis),sin(apsis),0];
+  const radius = Math.min(height * .42 / (1 + diagramEccentricity * Math.abs(dot(majorAxis,up))), width * .27);
+  const project = vector => [center[0]+radius*dot(vector,right),center[1]-radius*dot(vector,up)];
+  const atAngle = anomaly => {
+    const r = (1 - diagramEccentricity ** 2) / (1 + diagramEccentricity * cos(anomaly));
+    return project([r * cos(apsis + anomaly), r * sin(apsis + anomaly), 0]);
+  };
+  const giant = atAngle(geometry.solar.anomaly);
+  strokePath(ctx,Array.from({length:97},(_,i)=>atAngle(i*tau/96)),"#806990");
+  drawArrow(ctx,atAngle(.47),atAngle(.65),"#e0b7ef");
+  strokePath(ctx, [center, giant], "#a07b63", [], 1.2);
+
+  const nodeLength = Math.min(radius * .63, width * .13);
+  const nodeEnds = node => {
+    const axis = [cos(node), sin(node), 0];
+    return [-1, 1].map(sign => [
+      giant[0] + sign * dot(axis, right) * nodeLength,
+      giant[1] - sign * dot(axis, up) * nodeLength
+    ]);
+  };
+  strokePath(ctx, nodeEnds(geometry.nodes.actual), "#d2a2f3", [], 1.8);
+  drawEschara(ctx,center,9);
+  const toward = [cos(geometry.solar.longitude),sin(geometry.solar.longitude),0];
+  drawDrakon(ctx,giant,Math.min(17,height*.087),basis,geometry,toward);
+}
+
+function drawEschara(ctx,center,radius) {
+  const glow = ctx.createRadialGradient(...center, radius*.4, ...center, radius*4.2);
+  glow.addColorStop(0, "#fff4d5");
+  glow.addColorStop(.22, "#ffd48cb8");
+  glow.addColorStop(.52, "#f6a35c4a");
+  glow.addColorStop(1, "#e88a4100");
+  disc(ctx,center,radius*4.2,glow);
+  disc(ctx,center,radius,"#ffdda4");
+  disc(ctx,center,radius*.72,"#fffbed");
+}
+
+function drawMoonOrbit(element, geometry, coverage) {
+  const {ctx, width, height} = canvasFrame(element);
+  if (!width || !height) return;
+  ctx.font = "12px system-ui, sans-serif";
+  const toward = [cos(geometry.solar.longitude), sin(geometry.solar.longitude), 0];
+  const center = [width * .5, height * .5];
+  const camera = views.moonOrbit;
+  if(followingMoon) {
+    const [x,y,z] = geometry.moon;
+    camera.yaw = Math.atan2(y,x);
+    camera.pitch = Math.atan2(z,hypot(x,y));
+  }
+  const basis = cameraBasis(camera.yaw,camera.pitch);
+  const {view,right,up} = basis;
+  drawSpace(ctx,width,height,basis);
+  const scale = Math.min(height * .39, width * .32);
+  const project = vector => [center[0]+scale*dot(vector,right),center[1]-scale*dot(vector,up)];
+  const depth = vector => dot(vector,view);
+  const circle = Array.from({length:81}, (_, i) => {
+    const a = i * tau / 80;
+    return [cos(a), sin(a), 0];
+  });
+  const orbit = circle.map((_, i) => geometry.toSolarPlane(orbitPoint(tau * i / 80)));
+  const bodyRadius = scale * giantRadius / distance;
+  // Place Eschara toward the edge in its projected direction. Looking along
+  // the light axis leaves the planet's phase as the cue.
+  const sx=dot(toward,right), sy=-dot(toward,up);
+  const projection=hypot(sx,sy);
+  if(projection>.08) {
+    const x=sx/projection, y=sy/projection;
+    const inset=Math.min(width,height)*.09;
+    const limit=Math.min((width/2-inset)/Math.abs(x),(height/2-inset)/Math.abs(y));
+    const offset=Math.min(scale*1.9,limit);
+    ctx.globalAlpha=smooth(.08,.28,projection);
+    drawEschara(ctx,[center[0]+x*offset,center[1]+y*offset],6.5/geometry.solar.range);
+    ctx.globalAlpha=1;
+  }
+  strokePath(ctx,circle.map(project),"#a490b495",[3,4]);
+  strokePath(ctx,orbit.map(project),"#9974b2",[],1.45);
+  const moonRadiusOnScreen = Math.max(5.5, scale * moonRadius / distance * 1.2);
+  const moonInFront = depth(geometry.moon) >= 0;
+  if(!followingMoon && !moonInFront) drawOrbitMoon(ctx,project,depth,geometry,coverage,scale,moonRadiusOnScreen);
+  drawDrakon(ctx,center,bodyRadius,basis,geometry,toward);
+  for(let i=1;i<orbit.length;i++){
+    if(depth(orbit[i-1])+depth(orbit[i])>0){
+      strokePath(ctx, [project(orbit[i-1]),project(orbit[i])], "#d2a2f3", [], 2);
+    }
+  }
+  if(!followingMoon && moonInFront) drawOrbitMoon(ctx,project,depth,geometry,coverage,scale,moonRadiusOnScreen);
+}
+
+function drawOrbitMoon(ctx,project,depth,geometry,coverage,scale,moonRadiusOnScreen) {
+  const moon = project(geometry.moon);
+  const eclipsed = coverage > .001;
+  if(eclipsed) disc(ctx, moon, 12, "#e9bbfa30", "#ecbdf6");
+  disc(ctx, moon, moonRadiusOnScreen, eclipsed ? "#a882c6" : "#d6c8e6", "#f6e7ff");
+  const axis = geometry.toSurfaceFrame([0, 0, 1]);
+  const axisLength = (moonRadiusOnScreen + 9) / scale;
+  const poles = [-1, 1].map(sign =>
+    project(geometry.moon.map((coordinate,i) => coordinate + sign * axis[i] * axisLength))
+  );
+  const axisColor = "#eee6f49e";
+  if (hypot(poles[1][0] - poles[0][0], poles[1][1] - poles[0][1]) < 3) {
+    disc(ctx, moon, 2, null, axisColor);
+  } else {
+    strokePath(ctx, poles, "#30243e", [2, 2], 2.2);
+    strokePath(ctx, poles, axisColor, [2, 2], 1);
+  }
+  const normal = geometry.toSurfaceFrame(locationCache.zenith);
+  const normalPoint = length => project(geometry.moon.map((coordinate,i)=>coordinate+normal[i]*length));
+  const foot = normalPoint(moonRadiusOnScreen/scale);
+  const tip = normalPoint((moonRadiusOnScreen+28)/scale);
+  strokePath(ctx,[foot,tip],"#ffce86",depth(normal)<0?[3,2]:[],2);
+  disc(ctx,tip,2.3,"#ffce86","#3b2542");
+
+}
+
+function drawOrbits(reading) {
+  const geometry = orbitGeometry(elapsed, reading.solar);
+  drawSolarOrbit(orbitCanvases[0], geometry);
+  drawMoonOrbit(orbitCanvases[1], geometry, reading.coverage);
+  drawMoonGlobe();
+  const sunAboveHorizon = alt(reading.sun) > -reading.solar.radius;
+  let shadow = sunAboveHorizon ? "Direct Sun" : "Sun below horizon";
+  if (reading.coverage >= .999) shadow = "Total eclipse";
+  else if (reading.coverage > .001) shadow = "Partial eclipse";
+  orbitCanvases[0].setAttribute("aria-label", "View centered on Eschara. Drakon’s elliptical path is exaggerated for readability. The purple line shows where the orbital planes meet. Drag or use arrow keys to orbit Eschara.");
+  orbitCanvases[1].setAttribute("aria-label", "View centered on Drakon. The moon follows the solid violet orbit. A pale dashed line marks its spin axis and a gold line marks the observer’s site. Drag or use arrow keys to orbit Drakon. " + shadow + ".");
+}
+
+function drawArrow(ctx, start, end, color) {
+  const dx=end[0]-start[0], dy=end[1]-start[1];
+  const length=hypot(dx,dy);
+  if(length<1) return;
+  const x=dx/length, y=dy/length;
+  strokePath(ctx,[start,end],color,[],1.6);
+  strokePath(ctx,[
+    [end[0]-7*x+4*y,end[1]-7*y-4*x],end,
+    [end[0]-7*x-4*y,end[1]-7*y+4*x]
+  ],color,[],1.6);
+}
+
+const globeTexture = document.createElement("canvas");
+globeTexture.width=globeTexture.height=320;
+const globeContext = globeTexture.getContext("2d");
+const globePixels = globeContext.createImageData(globeTexture.width,globeTexture.height);
+const mapWidth=1440, mapHeight=720;
+const globeLight=[
+  [.62,.64,.78], [1.05,1.04,1.02], [.86,.72,.93], [.62,.44,.76]
+];
+
+// The ocean-facing edge of the dry highlands has a low shelf and a steep rock face.
+const easternCliffCoast=[
+  [215,-39],[221,-35],[225,-29],[227,-24],[231,-20],[231,-16],
+  [226,-11],[227,-6],[227,0],[232,5],[235,10],[236,16],
+  [229,22],[230,27],[232,32],[231,37],[228,43],[225,48],[220,53]
+];
+
+// This coast runs from the polar lowlands around the highland continent and back.
+const northernContinent=[
+  [-58,78],[-35,77],[-13,76],[8,74],[27,77],[45,76],[61,81],[83,81],
+  [100,77],[104,71],[100,66],[93,60],[103,54],[98,46],[103,37],
+  [86,34],[83,31],[85,29],[80,26],[81,24],[86,23],[85,21],[88,19],
+  [92,18],[91,16],[96,15],[96,12],[93,11],[94,9],[91,7],
+  [92,3],[91,0],[94,-2],[96,-2.5],[95,-4],[98,-7],[96,-8.5],
+  [97,-10],[95,-11],[93,-14],[94,-17],[98,-18.5],[95,-21],[98,-25],
+  [105,-27],[110,-25],[114,-22],[118,-20],[120,-21],[120,-23.4],
+  [123,-24.9],[126,-24.0],[129,-23.3],[133,-25],[123,-27],[116,-32],[121,-42],
+  [131,-49],[139,-45],[144,-55],[149,-60],[157,-59],[165,-53],[169,-45],
+  [174,-40],[182,-37],[189,-38],[198,-37],[207,-39],...easternCliffCoast,[218,58],
+  [217,66],[208,71],[213,76],[232,80],[251,81],[270,79],[286,78],[302,78]
+];
+const synydronIslands=[
+  [[-12,-3],[-8,-6],[-5,-7],[-3,-10],[1,-9],[3,-6],[7,-8],[11,-5],
+    [10,-2],[7,1],[9,4],[5,8],[1,7],[-2,10],[-6,9],[-10,6],[-9,2],[-13,0]],
+  [[-21,8],[-19,5],[-15,6],[-13,9],[-15,11],[-17,14],[-20,12]],
+  [[-17,-7],[-14,-11],[-10,-11],[-9,-8],[-13,-6]],
+  [[13,-10],[15,-13],[19,-14],[22,-10],[19,-7],[16,-8],[15,-6]],
+  [[17,3],[20,1],[22,2],[24,6],[21,8],[19,6]],
+  [[25,-6],[27,-8],[29,-6],[28,-3]]
+];
+// Scattered tidal vents share hot regions, with overlapping aprons and isolated cones.
+// Entries are longitude, latitude, half-width, half-height, metres, palette and shape seed.
+const tidalIslands=[
+  [-49,-16,5.5,4.7,2350,0,1.7],[-44,-11,2.5,2.1,1380,2,.7],
+  [-40,-24,3.5,3.0,2000,1,3.2],[-51,-26,2.6,2.3,1330,3,1.1],
+  [-31,-16,2.1,2.8,1400,2,3.5],[-28,-29,2.9,2.5,1390,3,2.6],
+  [-18,-39,2.0,1.8,1090,0,5.3],[-30,20,3.6,3.0,1800,0,1.2],
+  [-25,24,2,1.8,1030,1,3],[-44,11,2.8,2.2,1500,2,4],
+  [32,20,4.6,4.1,2400,1,2.5],[37,23,3.0,2.3,1860,0,4.0],
+  [40,15,2.0,1.8,1260,2,5.1],[27,30,3.4,2.7,1740,3,3.5],
+  [53,26,3.8,2.9,2050,0,1.4],[61,35,2.8,2.6,1490,2,4.6],
+  [40,-21,4.3,3.7,2230,2,2.8],[46,-17,2.7,2.2,1480,1,.4],
+  [52,-30,3.5,3.0,1960,3,4.4],[37,-34,2.6,2.5,1150,0,5.7],
+  [60,-23,2.8,2.0,1340,1,3.6],[66,-36,2.1,2.0,1120,2,.9]
+];
+const mainIslandVents=[
+  [-4,4.3,4.4,3.5,2950,1,1.4],
+  [3.6,2,3.8,3.5,2410,0,3.3],
+  [5.5,-4.8,3.5,2.4,2120,2,.8],
+  [-8,-2.3,3.2,2.8,1740,3,4.5]
+];
+const tidalShoals=[[-55,-8,2.6,1.8],[-33,-23,2.1,1.6],[-24,16,2.8,1.4],
+  [38,31,2.8,1.4],[48,33,2.4,1.5],[48,-38,2.4,1.7],[59,-36,2.6,1.8]];
+const tidalVents=[...tidalIslands,...mainIslandVents];
+
+function volcanicFootprint([lon,lat,width,height,,,phase=0],size=1,drift=0){
+  return Array.from({length:16},(_,i)=>{
+    const angle=tau*i/16;
+    const edge=1+.16*sin(3*angle+phase)+.10*cos(5*angle-phase);
+    return [lon+width*(size*edge*cos(angle)+drift),lat+height*(size*edge*sin(angle)-drift*.4)];
+  });
+}
+
+const offshoreIslands=[
+  [[76,23],[69,25],[68,29],[72,34],[77,32],[78,28]],
+  [[81,39],[76,41],[79,45],[84,46],[86,43]],
+  [[107,-39],[103,-38],[99,-34],[101,-31],[106,-34]],
+  [[220,-54],[226,-55],[234,-51],[229,-48],[223,-49]],
+  [[256,-19],[260,-22],[266,-20],[268,-15],[264,-11],[259,-13]]
+];
+// Author the peninsula in a stereographic view of the pole, so the coastline
+// stays continuous through the longitude seam and across the pole itself.
+function southernSpiralPoint(t){
+  const distance=.011+.333*(1-t)**1.16;
+  const angle=(154-284*t**1.15)*rad;
+  return [distance*cos(angle),distance*sin(angle)];
+}
+
+function buildSouthernSpiral(){
+  const size=768, scale=size/1.05, center=size/2;
+  const steps=180;
+  const left=[],right=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps;
+    const [x,y]=southernSpiralPoint(t);
+    const [beforeX,beforeY]=southernSpiralPoint(Math.max(0,t-.001));
+    const [afterX,afterY]=southernSpiralPoint(Math.min(1,t+.001));
+    const ux=afterX-beforeX, uy=afterY-beforeY;
+    const length=Math.hypot(ux,uy);
+    const halfWidth=.014+.017*sin(Math.PI*t)+.006*t
+      +.0022*sin(t*33)+.0012*sin(t*101);
+    left.push([x-uy*halfWidth/length,y+ux*halfWidth/length]);
+    right.push([x+uy*halfWidth/length,y-ux*halfWidth/length]);
+  }
+  const path=[...left,...right.reverse()];
+  const atlasStart=Math.floor((90+44)*mapHeight/180);
+  const rows=mapHeight-atlasStart;
+  const layer=document.createElement("canvas");
+  layer.width=size;
+  layer.height=size;
+  const ctx=layer.getContext("2d",{willReadFrequently:true});
+  ctx.setTransform(scale,0,0,-scale,center,center);
+  ctx.lineJoin="round";
+
+  function project(landMask){
+    ctx.clearRect(-1,-1,2,2);
+    ctx.beginPath();
+    ctx.moveTo(...path[0]);
+    for(let i=1;i<path.length;i++) ctx.lineTo(...path[i]);
+    ctx.closePath();
+    if(!landMask){
+      for(const [color,width] of [["#2f4e66",.046],["#3a6574",.027],["#4e7d82",.012],["#a8b597",.0038]]){
+        ctx.strokeStyle=color;
+        ctx.lineWidth=width;
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle=landMask?"#fff":"#819273";
+    ctx.fill();
+    const [tipX,tipY]=southernSpiralPoint(1);
+    ctx.beginPath();
+    ctx.arc(tipX,tipY,.0185,0,tau);
+    ctx.fill();
+    const polarPixels=ctx.getImageData(0,0,size,size).data;
+
+    const projected=document.createElement("canvas");
+    projected.width=mapWidth;
+    projected.height=rows;
+    const result=projected.getContext("2d");
+    const pixels=result.createImageData(mapWidth,rows);
+    const azimuths=Array.from({length:mapWidth},(_,col)=>{
+      const longitude=tau*((col+.5)/mapWidth-.5);
+      return [cos(longitude),sin(longitude)];
+    });
+    for(let row=0;row<rows;row++){
+      const latitude=Math.PI*(.5-(atlasStart+row+.5)/mapHeight);
+      const distance=Math.tan((latitude+Math.PI/2)/2)*scale;
+      for(let col=0;col<mapWidth;col++){
+        const [x,y]=azimuths[col];
+        const sourceX=Math.floor(center+x*distance);
+        const sourceY=Math.floor(center-y*distance);
+        if(sourceX<0 || sourceX>=size || sourceY<0 || sourceY>=size) continue;
+        const index=4*(sourceY*size+sourceX), target=4*(row*mapWidth+col);
+        for(let channel=0;channel<4;channel++) pixels.data[target+channel]=polarPixels[index+channel];
+      }
+    }
+    result.putImageData(pixels,0,0);
+    return projected;
+  }
+
+  return {atlasStart,land:project(true),color:project(false)};
+}
+
+const southernSpiral=buildSouthernSpiral();
+
+const snowyDivide=[[theoriaSummit.lon,theoriaSummit.lat],[137,-12],[144,2],[154,17],[166,26],[175,30]];
+const valleyRim=snowyDivide.slice(1);
+const inset=fractions=>valleyRim.map(([lon,lat],i)=>[
+  mix(lon,174,fractions[i]),mix(lat,-14,fractions[i])
+]);
+const innerRiver=[[171,22],...inset([.32,.29,.34,.32,.31]).slice(0,-1).reverse(),
+  [146,-21],[139,-27.5],[136,-27],[134,-25.6],[130.65,-24.5]];
+const alsosDeltas=[
+  {
+    // A wave-rounded lobe with two short outlets and a detached mouth bar.
+    shelf:[[97,-8],[93,-8.5],[88,-10],[86.6,-13],[88,-16],[92,-18],[96,-17]],
+    lowland:[[99,-9.5],[95,-9.8],[91.5,-11],[89.5,-12.5],[90.2,-14.6],
+      [92.7,-16.2],[96,-16.4],[99,-15]],
+    bars:[[[87.7,-12.6],[88.6,-13.1],[88.7,-14.5],[87.9,-14.1]]],
+    river:[[135,-9],[128,-10],[121,-9],[116,-13],[109,-11],[102,-13],
+      [96,-13],[93,-13],[89,-13.4]],
+    outlets:[[[94.5,-13],[93.1,-14.2],[90.6,-15.1]]]
+  },
+  {
+    // Several active distributaries build a wider, uneven fan at the confluence.
+    shelf:[[96,8],[90,8.2],[86,6.5],[83,4],[83.5,1],[87,-2],[92,-4],[97,-2]],
+    lowland:[[97,6.4],[93,6.4],[90.1,6.8],[88.3,5.2],[85.3,4.4],
+      [87.3,2.5],[85.6,.6],[88.1,-1.4],[91,-.6],[93.1,-2.1],[96,-1.2]],
+    bars:[
+      [[84.8,5.4],[86.1,5.8],[87.3,6.6],[86,6.5]],
+      [[84.2,1],[85.2,1.7],[86.6,1.7],[85.5,1.1]],
+      [[88.3,-2.1],[89.8,-2.9],[91.1,-2.4],[90,-2.1]]
+    ],
+    river:[[142,3],[135,3],[129,0],[121,2],[116,-1],[108,1],[102,1],
+      [97,2],[94,2.4],[91,3.4],[88.6,3.1],[85.4,4.2]],
+    outlets:[
+      [[92.5,2.9],[91,4.4],[90.2,6.5]],
+      [[89.8,3.25],[89.5,1.9],[87.4,.5],[85.7,.25]],
+      [[95.5,2.2],[93.7,.8],[93.1,-.7],[91.8,-2.1]]
+    ]
+  },
+  {
+    // A narrow, coast-hugging lobe near the northern headland.
+    shelf:[[87,29.8],[82.3,30.4],[78.5,29.5],[78,26.4],[79.2,23.8],[83.4,22.2],[88,23.7]],
+    lowland:[[87,28.2],[83.3,28.8],[80.8,28.4],[79.7,27],[80.5,25.2],
+      [82.2,24.8],[83.2,23.5],[86,24.6]],
+    bars:[[[78.5,28.1],[79.1,29.1],[80,29.3],[79.7,28.8]]],
+    river:[[165,26],[155,24],[145,25],[136,22],[128,21],[123,23],[115,21],
+      [103,24],[97,22],[90,25],[86,25.6],[83,26.2],[79.8,26.8]],
+    outlets:[[[84.5,25.9],[83,27.4],[81,28.7]]]
+  }
+];
+
+function paintAtlas(landMask=false) {
+  const map=document.createElement("canvas");
+  map.width=mapWidth;
+  map.height=mapHeight;
+  const ctx=map.getContext("2d",{willReadFrequently:true});
+  const scale=mapWidth/360;
+  ctx.setTransform(scale,0,0,-scale,mapWidth/2,mapHeight/2);
+  ctx.lineCap="round";
+  ctx.lineJoin="round";
+  ctx.fillStyle="#263c59";
+  ctx.fillRect(-180,-90,360,180);
+
+  function trace(points,closed) {
+    if(!closed) ctx.moveTo(...points[0]);
+    for(let i=closed?0:1;i<points.length-1+Number(closed);i++){
+      const [x,y]=points[i];
+      const [nextX,nextY]=points[(i+1)%points.length];
+      const endX=(x+nextX)/2, endY=(y+nextY)/2;
+      if(closed && i===0){
+        const [lastX,lastY]=points[points.length-1];
+        ctx.moveTo((x+lastX)/2,(y+lastY)/2);
+      }
+      ctx.quadraticCurveTo(x,y,endX,endY);
+    }
+    if(closed) ctx.closePath();
+    else ctx.lineTo(...points[points.length-1]);
+  }
+
+  function draw(points,{fill,stroke,width=1,closed=true}={}) {
+    for(const shift of [-360,0,360]){
+      ctx.save();
+      ctx.translate(shift,0);
+      ctx.beginPath();
+      trace(points,closed);
+      if(fill){ctx.fillStyle=fill;ctx.fill();}
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+      ctx.restore();
+    }
+  }
+
+  const islands=[...synydronIslands,...tidalIslands.map(vent=>volcanicFootprint(vent)),...offshoreIslands];
+  function paintShores(stroke,width) {
+    for(const coast of islands) draw(coast,{stroke,width});
+    draw(wrappedShore(northernContinent),{stroke,width,closed:false});
+  }
+
+  function wrappedShore(coast) {
+    const [beforeLon,beforeLat]=coast[coast.length-2];
+    const [afterLon,afterLat]=coast[1];
+    return [[beforeLon-360,beforeLat],...coast,[afterLon+360,afterLat]];
+  }
+
+  function tracePolarLand(coast,edge) {
+    const points=wrappedShore(coast);
+    ctx.beginPath();
+    for(const shift of [-360,0,360]){
+      ctx.save();
+      ctx.translate(shift,0);
+      trace(points,false);
+      ctx.lineTo(points[points.length-1][0],edge);
+      ctx.lineTo(points[0][0],edge);
+      ctx.closePath();
+      ctx.restore();
+    }
+  }
+
+  function fillPolarLand(coast,edge,fill) {
+    tracePolarLand(coast,edge);
+    ctx.fillStyle=fill;
+    ctx.fill();
+  }
+
+  function paintSouthernSpiral(layer){
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.drawImage(layer,0,southernSpiral.atlasStart);
+    ctx.restore();
+  }
+
+  if(landMask){
+    ctx.fillStyle="#000";
+    ctx.fillRect(-180,-90,360,180);
+    fillPolarLand(northernContinent,90,"#fff");
+    paintSouthernSpiral(southernSpiral.land);
+    for(const coast of islands) draw(coast,{fill:"#fff"});
+    for(const {lowland,bars} of alsosDeltas){
+      draw(lowland,{fill:"#fff"});
+      for(const bar of bars) draw(bar,{fill:"#fff"});
+    }
+    return ctx.getImageData(0,0,mapWidth,mapHeight).data;
+  }
+
+  paintShores("#2f4e66",12);
+  paintShores("#3a6574",7);
+  paintShores("#4e7d82",3.2);
+  const cliffFaceCoast=easternCliffCoast.slice(1,-1);
+  draw(cliffFaceCoast,{stroke:"#29445e",width:11,closed:false});
+  draw(cliffFaceCoast,{stroke:"#3d606f",width:2.5,closed:false});
+
+  // Reefs and banks follow the archipelago's shelves.
+  for(const arc of [
+    [[-23,7],[-24,12],[-19,16],[-15,14]],
+    [[-13,7],[-10,10],[-6,12],[0,11]],
+    [[4,-10],[8,-9],[13,-6],[13,-3]],
+    [[14,-15],[19,-16],[24,-13],[25,-9]],
+    [[20,10],[24,10],[27,7],[27,3]]
+  ]) draw(arc,{stroke:"#7cb0a1",width:1.1,closed:false});
+
+  paintShores("#a8b597",.65);
+  const lowlands="#819273";
+  paintSouthernSpiral(southernSpiral.color);
+  fillPolarLand(northernContinent,90,lowlands);
+  for(const coast of islands) draw(coast,{fill:"#809575"});
+  // Warm deposits spill asymmetrically around dark vents. Vegetation returns around them.
+  const minerals=[
+    {leaf:"#51794c",outer:"#c9aa58",fresh:"#ecd375",vent:"#664758"},
+    {leaf:"#668c51",outer:"#cc8259",fresh:"#efad69",vent:"#65444c"},
+    {leaf:"#438172",outer:"#c99f80",fresh:"#e8bb92",vent:"#594653"},
+    {leaf:"#587a56",outer:"#ab766e",fresh:"#d59682",vent:"#644650"}
+  ];
+  for(const shoal of tidalShoals){
+    draw(volcanicFootprint(shoal,1.28),{fill:"#3b6573"});
+    draw(volcanicFootprint(shoal,.75),{fill:"#5c8d89"});
+    draw(volcanicFootprint(shoal,.36,.13),{fill:"#a5ad7c"});
+  }
+  for(const vent of tidalVents){
+    const palette=minerals[vent[5]];
+    const weathered=vent[6]>4.2;
+    draw(volcanicFootprint(vent,.96),{fill:palette.leaf});
+    draw(volcanicFootprint(vent,weathered?.46:.67,-.09),{fill:palette.outer});
+    if(!weathered) draw(volcanicFootprint(vent,.41,-.15),{fill:palette.fresh});
+    draw(volcanicFootprint(vent,weathered?.11:.16,-.03),{fill:palette.vent});
+  }
+
+  // The Alsos follows the coast, with open country between it and the polar jungle.
+  draw([[97,-23],[96,-16],[100,-7],[99,2],[96,10],[94,19],[88,25],
+    [93,30],[103,28],[112,33],[122,26],[118,19],[124,11],[116,3],
+    [119,-6],[113,-12],[115,-19],[108,-23]],{fill:"#507a60"});
+
+  const jungleEdge=[
+    [-180,65],[-159,64],[-139,71],[-120,72],[-95,77],[-72,76],[-50,72],
+    [-25,75],[1,71],[24,77],[48,74],[70,78],[95,73],[111,65],[123,63],
+    [137,68],[151,59],[165,63],[178,65],[180,65]
+  ];
+  ctx.save();
+  tracePolarLand(northernContinent,90);
+  ctx.clip();
+  fillPolarLand(jungleEdge,90,"#376f64");
+  fillPolarLand([
+    [-180,75],[-158,79],[-131,77],[-99,80],[-77,83],[-52,78],[-20,81],
+    [5,76],[27,80],[59,82],[86,81],[112,79],[134,71],[152,75],
+    [170,72],[180,75]
+  ],90,"#4d8270");
+  ctx.restore();
+
+  // The dry arc bends toward the summit. Its lower slopes end just beyond the crater.
+  const forgeSlope=offsets=>offsets.map(([lon,lat])=>[
+    wrap(teratourgeionSummit.lon,360)+lon,teratourgeionSummit.lat+lat
+  ]);
+  ctx.save();
+  tracePolarLand(northernContinent,90);
+  ctx.clip();
+  draw([[125,-19],[131,-9],[135,14],[147,33],[165,47],[188,51],[207,49],
+    [220,52],[229,46],[234,35],[232,24],[238,17],[235,6],[230,1],
+    [230,-9],[233,-17],[230,-27],[225,-35],[216,-42],
+    ...forgeSlope([[8,-28],[-4,-27],[-15,-24],[-22,-22]]),
+    [173,-38],[162,-44],[149,-40],[143,-31],[132,-25]],{fill:"#a89a85"});
+  draw([[127,-18],[132,-8],[136,7],[145,24],[158,35],[172,40],
+    [182,36],[181,31],[168,25],[155,16],[147,1],[144,-14],[141,-22]],
+    {fill:"#918586"});
+  draw([[171,39],[184,44],[201,45],[216,39],[223,29],[225,20],
+    ...forgeSlope([[31,20],[27,10],[28,0],[27,-13],[21,-23],[10,-26],[-3,-24],
+      [-13,-18],[-18,-8],[-16,2],[-10,12],[-6,24]]),
+    [185,25],[176,33]],{fill:"#b2937d"});
+  draw([[179,37],[195,38],[207,32],[215,21],
+    ...forgeSlope([[21,19],[20,9],[19,0],[14,-11],[6,-16],[-4,-16],
+      [-12,-12],[-14,-5],[-11,6],[-6,16],[-3,26]]),
+    [188,28]],{fill:"#a38574"});
+  draw([[189,33],[202,30],[210,21],
+    ...forgeSlope([[17,20],[16,9],[16,0],[11,-8],[3,-12],[-5,-12],
+      [-11,-7],[-11,0],[-7,11],[-3,18],[0,26]]),[195,25]],{fill:"#947468"});
+  draw(forgeSlope([[0,19],[7,16],[12,10],[15,1],[12,-8],[5,-13],
+    [-6,-12],[-13,-7],[-13,1],[-8,9],[-3,14]]),{fill:"#a77e69"});
+  draw(forgeSlope([[-4,11],[1,12],[8,8],[10,1],[6,-4],[0,-6],
+    [-7,-3],[-8,3]]),{fill:"#946855"});
+
+  // Paint a shaded face between the plateau rim and the waterline.
+  const cliffRim=easternCliffCoast.map(([lon,lat],i)=>[
+    lon-Math.sin(Math.PI*i/(easternCliffCoast.length-1))*(4.0+.75*sin(i*1.8)),lat+.3
+  ]);
+  const cliffToe=easternCliffCoast.map(([lon,lat])=>[lon+.65,lat]);
+  draw([...cliffRim,...cliffToe.reverse()],{fill:"#645c60"});
+  ctx.restore();
+
+  // The valley tapers into headwaters below the last snowfields.
+  draw([[138,-26],...inset([.17,.14,.22,.2,.27]),
+    ...inset([.48,.45,.47,.44,.29]).reverse(),[149,-24],[143,-31]],{fill:"#5c8067"});
+  draw([[142,-26],...inset([.27,.22,.29,.28,.28]),
+    ...inset([.39,.35,.37,.33,.30]).reverse(),[149,-23]],{fill:"#799678"});
+
+  draw(forgeSlope([[-9,-3],[-5,0],[-2,4],[1,5],[4,1],[9,-2],
+    [5,-4],[0,-3],[-3,-5]]),{fill:"#765954"});
+  draw(forgeSlope([[-2.5,1],[-1,2.6],[2,2.4],[3,.5],[0,-.8]]),
+    {fill:"#51414a"});
+
+  // The three coastal outlets build different shapes on the shallow Alsos shelf.
+  for(const {shelf,lowland,bars} of alsosDeltas){
+    draw(shelf,{fill:"#527e7e"});
+    draw(lowland,{fill:"#91a07a"});
+    for(const bar of bars) draw(bar,{fill:"#a3aa86"});
+  }
+  draw([[153,18],[146,14],[138,12],[130,9],[120,10],[113,8],[110,5],[105,1]],
+    {stroke:"#8cae9e",width:.53,closed:false});
+  for(const {river,outlets} of alsosDeltas){
+    draw(river,{stroke:"#486e77",width:.94,closed:false});
+    draw(river,{stroke:"#8cae9e",width:.53,closed:false});
+    for(const outlet of outlets){
+      draw(outlet,{stroke:"#486e77",width:.66,closed:false});
+      draw(outlet,{stroke:"#9abaae",width:.32,closed:false});
+    }
+  }
+
+  // On the inner slope, tributaries feed the highland river and Theoria Hypsiste's falls.
+  const river=innerRiver;
+  for(const [branch,index] of [
+    [[[157,19],[158,16],[159,13]],1],
+    [[[145,4],[147,1],[149,-2]],2],
+    [[[138,-10],[141,-13],[144,-14]],4]
+  ]){
+    const [x,y]=river[index], [nextX,nextY]=river[index+1];
+    draw([...branch,[(x+nextX)/2,(y+nextY)/2]],{stroke:"#8ba8a0",width:.53,closed:false});
+  }
+  draw(river,{stroke:"#426978",width:1.28,closed:false});
+  draw(river,{stroke:"#9abaae",width:.68,closed:false});
+  draw([[139.5,-26],[138.9,-27.1],[138.4,-28.2],[137.8,-29.1]],
+    {stroke:"#476d78",width:1.72,closed:false});
+  draw([[139.5,-26],[138.9,-27.1],[138.4,-28.2],[137.8,-29.1]],
+    {stroke:"#e0ebdb",width:1.0,closed:false});
+  draw([[1,6],[-1.5,3],[.65,.5],[0,-1],[-2,-2],[-3,-4],[-4,-6],[-3.8,-7.6]],
+    {stroke:"#486b76",width:.64,closed:false});
+
+  return ctx.getImageData(0,0,mapWidth,mapHeight).data;
+}
+
+// Elevation is in metres, with zero at the shoreline and negative values underwater.
+const terrainDegreesPerPixel=360/mapWidth;
+
+function buildElevation(landPixels) {
+  const length=mapWidth*mapHeight;
+  const land=new Uint8Array(length);
+  const shore=new Float32Array(length);
+  const latitudeScale=Array.from({length:mapHeight},(_,row)=>Math.max(.018,cos((90-(row+.5)*terrainDegreesPerPixel)*rad)));
+  for(let row=0;row<mapHeight;row++){
+    for(let col=0;col<mapWidth;col++){
+      const i=row*mapWidth+col;
+      land[i]=Number(landPixels[4*i]>=128);
+    }
+  }
+  for(let row=0;row<mapHeight;row++){
+    for(let col=0;col<mapWidth;col++){
+      const i=row*mapWidth+col;
+      const east=row*mapWidth+(col+1)%mapWidth;
+      const west=row*mapWidth+(col+mapWidth-1)%mapWidth;
+      shore[i]=land[east]!==land[i] || land[west]!==land[i] ? latitudeScale[row]*terrainDegreesPerPixel/2
+        : (row>0 && land[i-mapWidth]!==land[i]) ||
+          (row<mapHeight-1 && land[i+mapWidth]!==land[i]) ? terrainDegreesPerPixel/2 : 180;
+    }
+  }
+  // Propagate the distance to the nearest coast, wrapping the longitude seam.
+  for(const step of [1,-1,1,-1]){
+    for(let r=0;r<mapHeight;r++){
+      const row=step===1?r:mapHeight-1-r;
+      const dx=terrainDegreesPerPixel*latitudeScale[row];
+      const diagonal=Math.hypot(dx,terrainDegreesPerPixel);
+      for(let c=0;c<mapWidth;c++){
+        const col=step===1?c:mapWidth-1-c;
+        const i=row*mapWidth+col;
+        const prev=(col-step+mapWidth)%mapWidth;
+        const next=(col+step+mapWidth)%mapWidth;
+        let d=Math.min(shore[i],shore[row*mapWidth+prev]+dx);
+        const otherRow=row-step;
+        if(otherRow>=0 && otherRow<mapHeight){
+          const base=otherRow*mapWidth;
+          d=Math.min(d,shore[base+col]+terrainDegreesPerPixel,shore[base+prev]+diagonal,shore[base+next]+diagonal);
+        }
+        shore[i]=d;
+      }
+    }
+  }
+
+  // Each crest is a chain of elevations and widths. Valleys cut across its flanks.
+  const ridges=[
+    [[theoriaSummit.lon,theoriaSummit.lat,8020,6.0],[128.5,-21.0,7600,6],
+      [132,-19,7080,7],[135,-16,6570,7],[139,-11,7350,7],
+      [137,-7,6370,7],[141,-3,6540,8],[145,2,6810,8],[146,7,6070,8],
+      [151,11,5660,7],[153,17,6100,8],[156,20,5340,8],[162,23,5180,8],
+      [167,26,4860,8],[175,30,3900,8],[188,33,3000,11],
+      [201,28,2460,13],[206,18,2200,15],[207,7,2300,17]],
+    [[126,-21,7560,5],[123,-20,6430,4],[120.2,-20.4,3060,3],
+      [117,-18,1250,3],[111,-19,700,3]],
+    [[127,-22,7550,5],[124.6,-23.4,5680,4],[121.7,-23,2730,3]],
+    [[131,-19,6800,5],[127,-17.6,5000,4],[123,-16.4,2570,3]],
+    [[139,-11,7100,6],[133,-11,5100,4],[128,-8,3580,4],
+      [123,-7,2460,4],[118,-9,1340,3],[109,-6,770,3]],
+    [[141,-3,6570,6],[135,-1,4780,5],[132,-4,2960,4],
+      [126,-3,2100,4],[120,-5,1010,3],[112,-4,580,3]],
+    [[145,3,6310,7],[138,6,4420,5],[135,10,3570,4],
+      [130,12,2630,4],[125,11,1430,4],[120,14,955,3],[114,12,650,3]],
+    [[150,13,5730,6],[144,14,4470,5],[141,18,3210,4],
+      [135,17,2530,4],[129,19,1480,4],[124,17,800,3]],
+    [[155,18,5700,6],[151,24,4230,5],[145,24,2950,4],
+      [142,26,2470,4],[137,28,1600,4],[129,28,660,3]],
+    [[163,24,4950,5],[159,29,3510,5],[154,30,2520,4],[146,34,1400,4]],
+    [[131,-20,6950,6],[137,-20,6080,5],[143,-18,4720,4],[148,-18,2850,3]],
+    [[139,-9,6820,6],[145,-7,4590,4],[152,-5,2620,3]],
+    [[145,3,6290,6],[150,4,4290,4],[158,1,2250,3]],
+    [[152,13,5660,6],[157,14,3980,4],[163,10,2100,3]],
+    [[162,24,4910,6],[165,19,3550,4],[174,17,1910,3]],
+    [[132,-21,6620,6],[135.5,-23,5980,4],[137,-30,4360,5],
+      [137,-34,2390,5],[146,-41,1120,5]],
+    [[155,-41,1250,5],[167,-36,1760,5],[181,-33,1700,6]],
+    [[207,10,2200,17],[205,0,2950,17],[wrap(teratourgeionSummit.lon,360),teratourgeionSummit.lat,4900,15],[205,-23,2370,13]]
+  ];
+  const channels=[
+    ...alsosDeltas.flatMap(delta=>[delta.river,...delta.outlets]),
+    innerRiver,
+    [[153,18],[146,14],[138,12],[130,9],[120,10],[113,8],[110,5],[105,1]],
+    [[128,-20],[126,-18],[123,-17],[120,-15],[116,-13]],
+    [[124,-22],[123,-22.8],[121.6,-23.8]],
+    [[128,-22],[127,-23],[126,-24.3]],
+    [[144,5],[138,3],[134,0],[129,0]],
+    [[149,19],[143,17],[137,15],[130,9]],
+    [[154,26],[148,27],[142,27],[136,22]],
+    [[141,-14],[145,-15],[148,-18],[146,-21]],
+    [[145,-2],[149,-3],[152,-7],[150,-10]],
+    [[153,15],[156,13],[160,11],[160,8]],
+    [[163,25],[164,22],[164,19],[171,22]]
+  ];
+
+  function segments(lines) {
+    return lines.flatMap(line=>line.slice(1).map((point,i)=>{
+      const [lon,lat,height,width]=line[i];
+      const [nextLon,nextLat,nextHeight,nextWidth]=point;
+      const scale=Math.max(.15,cos((lat+nextLat)*rad*.5));
+      const dx=(nextLon-lon)*scale, dy=nextLat-lat;
+      return {lon,lat,scale,dx,dy,inv:1/(dx*dx+dy*dy),
+        height,width,heightChange:nextHeight-height,widthChange:nextWidth-width};
+    }));
+  }
+  const peaks=segments(ridges);
+  const rivers=segments(channels);
+  const elevation=new Float32Array(length);
+  for(let row=0;row<mapHeight;row++){
+    const lat=90-(row+.5)*terrainDegreesPerPixel;
+    const latitude=lat*rad, slice=cos(latitude), z=sin(latitude);
+    for(let col=0;col<mapWidth;col++){
+      const lon=(col+.5)*terrainDegreesPerPixel-180;
+      const i=row*mapWidth+col;
+      const d=shore[i];
+      const x=cos(lon*rad)*slice, y=sin(lon*rad)*slice;
+      const broad=noise(8*x+3*z,8*y-2*z);
+      const middle=noise(23*x+13*y,24*z-5*y);
+      const fine=noise(79*y-21*x,86*z+19*x);
+      if(!land[i]){
+        let underwater=-mix(d*44,2400+1900*broad+500*middle,smooth(3,28,d));
+        if(Math.abs(lon)<65 && Math.abs(lat)<44){
+          for(const [shoalLon,shoalLat,width,depth] of tidalShoals){
+            if(Math.abs(lon-shoalLon)>width*1.7 || Math.abs(lat-shoalLat)>depth*1.7) continue;
+            const distance=((lon-shoalLon)/width)**2+((lat-shoalLat)/depth)**2;
+            underwater=mix(underwater,-18-26*distance,1-smooth(.06,2.7,distance));
+          }
+        }
+        elevation[i]=underwater;
+        continue;
+      }
+
+      const west=wrap(lon,360);
+      const watershed=smooth(98,120,west)*(1-smooth(166,184,west))
+        *smooth(-38,-29,lat)*(1-smooth(27,38,lat));
+      const terrainGrain=noise(129*x-45*y,122*z+33*y);
+      const warpedLat=lat+(middle-.5)*(2.4+watershed*3.0)+(fine-.5)*watershed*.95;
+      const warpedLon=wrap(lon+(broad-.5)*2.4+(terrainGrain-.5)*watershed*1.65,360);
+      let summit=0;
+      for(const p of peaks){
+        const dy=warpedLat-p.lat;
+        if(Math.abs(dy)>44) continue;
+        let dx=warpedLon-wrap(p.lon,360);
+        if(dx>180) dx-=360;
+        if(dx< -180) dx+=360;
+        dx*=p.scale;
+        if(Math.abs(dx)>48) continue;
+        const t=clamp((dx*p.dx+dy*p.dy)*p.inv,0,1);
+        const dist=(dx-t*p.dx)**2+(dy-t*p.dy)**2;
+        const width=p.width+t*p.widthChange;
+        const slope=dist/(width*width);
+        const steepness=1.85+.85*slope+watershed*.8;
+        summit=Math.max(summit,(p.height+t*p.heightChange)/(1+slope*steepness));
+      }
+      const eastCliff=smooth(210,222,west)*(1-smooth(235,243,west))
+        *smooth(-42,-32,lat)*(1-smooth(45,55,lat));
+      const interior=smooth(0,9,d);
+      const alpine=smooth(900,4900,summit);
+      const rugged=(broad-.5)*850+(middle-.5)*730+(fine-.5)*300;
+      const gullies=1-2*Math.abs(noise(54*x+40*z,48*y-23*z)-.5);
+      const brokenRock=(gullies-.75)*620+(terrainGrain-.5)*520+(fine-.5)*420;
+      const lowlandBelt=smooth(91,106,west)*(1-smooth(123,138,west))
+        *smooth(-25,-15,lat)*(1-smooth(24,34,lat));
+      const rollingHills=smooth(.30,.76,broad*.52+middle*.48)*630*lowlandBelt;
+      let volcano=0;
+      if(Math.abs(lon)<75 && Math.abs(lat)<44){
+        for(const [ventLon,ventLat,width,depth,peak,,phase] of tidalVents){
+          if(Math.abs(lon-ventLon)>width*1.6 || Math.abs(lat-ventLat)>depth*1.6) continue;
+          const dx=(lon-ventLon)/width;
+          const dy=(lat-ventLat)/depth;
+          const craterShift=.06*cos(phase);
+          const craterRadius=(dx+craterShift)**2+(dy-craterShift)**2;
+          const radius=dx*dx+dy*dy;
+          const flank=1-smooth(.04,1.15,radius);
+          const bowl=1-smooth(.01,.12,craterRadius);
+          volcano=Math.max(volcano,peak*flank*(1-.36*bowl)*(1+.20*(fine-.5)));
+        }
+      }
+      const height=120+340*interior+summit+volcano+rugged*(.28+.72*alpine)
+        +rollingHills+watershed*brokenRock*(.25+.75*alpine);
+      const abruptCoast=Math.max(eastCliff,smooth(100,480,volcano));
+      const coastalRise=mix(smooth(0,4,d),smooth(0,1.35,d),abruptCoast);
+      let channel=0;
+      if(west>78 && west<176 && lat> -35 && lat<31){
+        for(const p of rivers){
+          if(Math.abs(lat-p.lat)>16 || Math.abs(west-p.lon)>18) continue;
+          const dx=(west-p.lon)*p.scale, dy=lat-p.lat;
+          const t=clamp((dx*p.dx+dy*p.dy)*p.inv,0,1);
+          const dist=(dx-t*p.dx)**2+(dy-t*p.dy)**2;
+          const valleyFloor=1-smooth(.025,.72,dist);
+          const headwalls=1-smooth(.16,8.0,dist);
+          channel=Math.max(channel,mix(valleyFloor,.60*valleyFloor+.40*headwalls,watershed));
+        }
+      }
+      const craterDx=(west-wrap(teratourgeionSummit.lon,360))*slice;
+      const craterDy=lat-teratourgeionSummit.lat;
+      const crater=1-smooth(.2,4.2,craterDx**2+craterDy**2);
+      const altitude=(height-channel*(130+summit*(.26+.38*watershed)+rollingHills*.65)-crater*920)
+        *coastalRise;
+      // A narrow crown keeps the new summit at the end of its western spur.
+      const summitDistance=Math.hypot((west-theoriaSummit.lon)*slice,lat-theoriaSummit.lat);
+      const crown=8360-1050*summitDistance-310*summitDistance**2;
+      elevation[i]=Math.max(.5,mix(altitude,crown,1-smooth(.45,1.35,summitDistance)));
+    }
+  }
+  return elevation;
+}
+
+// The atlas still supplies the regional colours. Filter just its broad fills,
+// leaving water, cliffs, river strokes and volcanic deposits in their own layer.
+function buildBiomeFields(atlas){
+  const biomeColors=new Map([
+    [0x819273,0],
+    [0x507a60,1],[0x376f64,1],[0x4d8270,1],
+    [0x5c8067,2],[0x799678,2],
+    [0xa89a85,3],[0x918586,3],[0xb2937d,3],[0xa38574,3],
+    [0x947468,3],[0xa77e69,3],[0x946855,3]
+  ]);
+  const length=mapWidth*mapHeight;
+  const fields=Array.from({length:7},()=>new Float32Array(length));
+  const paintable=new Uint8Array(length);
+  for(let i=0;i<length;i++){
+    const start=i*4;
+    const key=atlas[start]*65536+atlas[start+1]*256+atlas[start+2];
+    const biome=biomeColors.get(key);
+    if(biome===undefined) continue;
+    paintable[i]=1;
+    fields[0][i]=1;
+    for(let channel=0;channel<3;channel++) fields[1+channel][i]=atlas[start+channel];
+    if(biome>0) fields[3+biome][i]=1;
+  }
+  const temp=new Float32Array(length);
+  // A pair of box filters gives a tapered footprint and wraps the longitude seam.
+  function blur(field,radius){
+    const span=2*radius+1;
+    for(let row=0;row<mapHeight;row++){
+      const base=row*mapWidth;
+      let sum=0;
+      for(let k=-radius;k<=radius;k++) sum+=field[base+wrap(k,mapWidth)];
+      for(let col=0;col<mapWidth;col++){
+        temp[base+col]=sum/span;
+        sum+=field[base+(col+radius+1)%mapWidth]-field[base+wrap(col-radius,mapWidth)];
+      }
+    }
+    for(let col=0;col<mapWidth;col++){
+      let sum=0;
+      for(let k=-radius;k<=radius;k++) sum+=temp[clamp(k,0,mapHeight-1)*mapWidth+col];
+      for(let row=0;row<mapHeight;row++){
+        field[row*mapWidth+col]=sum/span;
+        sum+=temp[Math.min(row+radius+1,mapHeight-1)*mapWidth+col]
+           -temp[Math.max(row-radius,0)*mapWidth+col];
+      }
+    }
+  }
+  for(const field of fields){
+    blur(field,5);
+    blur(field,8);
+  }
+  return {fields,paintable};
+}
+
+function shadeTerrain(elevation,atlas){
+  const shade=new Float32Array(elevation.length);
+  const colors=new Uint8ClampedArray(atlas);
+  const {fields,paintable}=buildBiomeFields(atlas);
+  const stride=2;
+  for(let row=0;row<mapHeight;row++){
+    const lat=90-(row+.5)*terrainDegreesPerPixel;
+    const eastScale=Math.max(.18,cos(lat*rad));
+    const north=Math.max(0,row-stride)*mapWidth;
+    const south=Math.min(mapHeight-1,row+stride)*mapWidth;
+    for(let col=0;col<mapWidth;col++){
+      const i=row*mapWidth+col;
+      const height=elevation[i];
+      if(height<0){shade[i]=1;continue;}
+      const lon=(col+.5)*terrainDegreesPerPixel-180;
+      const east=row*mapWidth+(col+stride)%mapWidth;
+      const west=row*mapWidth+(col+mapWidth-stride)%mapWidth;
+      const dx=(Math.max(0,elevation[east])-Math.max(0,elevation[west]))/(1550*eastScale);
+      const dy=(Math.max(0,elevation[north+col])-Math.max(0,elevation[south+col]))/1550;
+      const slope=Math.hypot(dx,dy);
+      const divide=smooth(113,123,lon)*(1-smooth(171,178,lon))
+        *smooth(-35,-28,lat)*(1-smooth(31,38,lat));
+      const texture=noise(lon*.72,lat*.72);
+      const contrast=(.60*dx-.59*dy)/Math.hypot(1,dx,dy);
+      shade[i]=clamp(1+contrast*(.55+.50*divide),.42,1.52);
+      const snowLine=3850+dy*410+smooth(-12,12,lat)*180+(texture-.5)*1050;
+      const snow=divide*smooth(snowLine-250,snowLine+1250,height)
+        *(1-.92*smooth(1.05,2.55,slope));
+      const rock=divide*smooth(1600,3700,height)*(.60+.26*smooth(.25,1.5,slope));
+      const exposed=[138+19*texture,134+16*texture,135+13*texture];
+      const ice=[235,235,226];
+      const offset=i*4;
+      if(paintable[i]){
+        const phi=lat*rad;
+        const meridian=lon*rad;
+        const x=cos(phi)*cos(meridian), y=cos(phi)*sin(meridian), z=sin(phi);
+        const broad=noise(32*x+11*z,31*y-12*z);
+        const fine=noise(93*x-33*y,82*z+22*y);
+        const grain=noise(174*y+41*z,177*x-31*z);
+        const swale=clamp((elevation[east]+elevation[west]+elevation[north+col]
+          +elevation[south+col]-4*height)/680,-1,1);
+        // Warp the transition with wet hollows and exposed slopes, so its edge branches.
+        const sampleCol=wrap(col+(broad-.5)*21+(fine-.5)*10-swale*3.5,mapWidth);
+        const sampleRow=clamp(row+(fine-.5)*20+(broad-.5)*9+swale*3.5,0,mapHeight-1);
+        const c=Math.floor(sampleCol), r=Math.floor(sampleRow);
+        const upper=r*mapWidth, lower=Math.min(r+1,mapHeight-1)*mapWidth;
+        const next=(c+1)%mapWidth;
+        const u=sampleCol-c, v=sampleRow-r;
+        const values=fields.map(field=>mix(mix(field[upper+c],field[upper+next],u),
+          mix(field[lower+c],field[lower+next],u),v));
+        if(values[0]>.025){
+          const weight=values[0];
+          const forest=clamp(values[4]/weight,0,1);
+          const valley=clamp(values[5]/weight,0,1);
+          const dry=clamp(values[6]/weight,0,1);
+          const wetness=clamp(.48+(broad-.5)*.55+(fine-.5)*.43+swale*.21-slope*.08,0,1);
+          const mottling=(fine-.5)*12+(grain-.5)*6;
+          const canopy=[mix(103,56,wetness),mix(137,105,wetness),mix(91,79,wetness)];
+          if(lat>55){
+            // The Telesterion canopy keeps its cooler, more humid palette.
+            canopy[0]-=8;
+            canopy[1]-=3;
+            canopy[2]+=13;
+          }
+          const meadow=[mix(142,92,wetness),mix(149,130,wetness),mix(106,87,wetness)];
+          const warmSlope=clamp(.44+(broad-.5)*.65+(fine-.5)*.54-swale*.16,0,1);
+          const stone=[mix(130,181,warmSlope),mix(115,145,warmSlope),mix(111,123,warmSlope)];
+          for(let channel=0;channel<3;channel++){
+            let color=values[1+channel]/weight;
+            color=mix(color,canopy[channel],forest*.71);
+            color=mix(color,meadow[channel],valley*.63);
+            color=mix(color,stone[channel],dry*.58);
+            colors[offset+channel]=color+mottling*(.17+.70*Math.max(forest,valley,dry));
+          }
+        }
+      }
+      for(let channel=0;channel<3;channel++){
+        const index=offset+channel;
+        colors[index]=mix(mix(colors[index],exposed[channel],rock),ice[channel],snow);
+      }
+    }
+  }
+  return {shade,colors};
+}
+
+const mapPixels=paintAtlas();
+const terrainElevation=buildElevation(paintAtlas(true));
+function theoriaHeight(){
+  const col=Math.floor(wrap(theoriaSummit.lon/360+.5,1)*mapWidth);
+  const row=Math.floor((.5-theoriaSummit.lat/180)*mapHeight);
+  return terrainElevation[row*mapWidth+col];
+}
+const terrain=shadeTerrain(terrainElevation,mapPixels);
+
+const globeStates = ["night","daylight","partial eclipse","total eclipse"];
+
+function surfaceLight(nx,ny,nz,sun,giant,radius, sineRadius) {
+  if (nx*sun[0]+ny*sun[1]+nz*sun[2] <= -sineRadius) return 0;
+  const gx=giant[0]-moonRadius*nx;
+  const gy=giant[1]-moonRadius*ny;
+  const gz=giant[2]-moonRadius*nz;
+  const range2=gx*gx+gy*gy+gz*gz;
+  const towardSun=gx*sun[0]+gy*sun[1]+gz*sun[2];
+  if(towardSun<=0) return 1;
+  const range=Math.sqrt(range2);
+  // Only evaluate angular radii in the narrow penumbra.
+  const edge2=range2-towardSun*towardSun;
+  const margin=range*sineRadius;
+  if(edge2<(giantRadius-margin)**2) return 3;
+  if(edge2>(giantRadius+margin)**2) return 1;
+  const separation=Math.acos(clamp(towardSun/range,-1,1));
+  const cover=covered(separation,Math.asin(giantRadius/range),radius);
+  return cover>=.999 ? 3 : cover>.001 ? 2 : 1;
+}
+
+// Exaggerate the radial relief for readability at globe scale. Sea stays level.
+const globeHeightScale=.000030;
+const globePeakMetres=terrainElevation.reduce((highest,metres)=>Math.max(highest,metres),0);
+const globeOuterRadius=1.005+globePeakMetres*globeHeightScale;
+const globeSampleCount=globeTexture.width*globeTexture.height;
+let globeDragging=false;
+const globeProjection={
+  yaw:NaN,pitch:NaN,stride:0,
+  depth:new Float32Array(globeSampleCount),
+  latitude:new Float32Array(globeSampleCount),
+  longitude:new Float32Array(globeSampleCount),
+  mapIndex:new Int32Array(globeSampleCount)
+};
+
+function globeRadiusAt(latitude,longitude){
+  const x=wrap(longitude/tau+.5,1)*mapWidth-.5;
+  const y=clamp((.5-latitude/Math.PI)*mapHeight-.5,0,mapHeight-1);
+  const left=wrap(Math.floor(x),mapWidth);
+  const right=(left+1)%mapWidth;
+  const north=Math.floor(y)*mapWidth;
+  const south=Math.min(Math.floor(y)+1,mapHeight-1)*mapWidth;
+  const fraction=x-Math.floor(x);
+  const metres=mix(
+    mix(terrainElevation[north+left],terrainElevation[north+right],fraction),
+    mix(terrainElevation[south+left],terrainElevation[south+right],fraction),
+    y-Math.floor(y)
+  );
+  return 1+Math.max(0,metres)*globeHeightScale;
+}
+
+function projectGlobe(camera,{view,right,up}){
+  const model=globeProjection;
+  const stride=globeDragging?2:1;
+  if(model.yaw===camera.yaw && model.pitch===camera.pitch && model.stride===stride) return model;
+  model.yaw=camera.yaw;
+  model.pitch=camera.pitch;
+  model.stride=stride;
+  model.mapIndex.fill(-1);
+  const size=globeTexture.width;
+  const outerSquared=globeOuterRadius**2;
+
+  for(let row=0;row<size;row+=stride){
+    const v=(1-2*(row+stride/2)/size)*globeOuterRadius;
+    for(let col=0;col<size;col+=stride){
+      const u=(2*(col+stride/2)/size-1)*globeOuterRadius;
+      const squared=u*u+v*v;
+      if(squared>=outerSquared) continue;
+
+      const x=u*right[0]+v*up[0];
+      const y=u*right[1]+v*up[1];
+      const z=u*right[2]+v*up[2];
+      let latitude,longitude;
+      function isUnderTerrain(depth){
+        const radius=Math.sqrt(squared+depth*depth);
+        latitude=Math.asin(clamp((z+depth*view[2])/radius,-1,1));
+        longitude=Math.atan2(y+depth*view[1],x+depth*view[0]);
+        return radius<=globeRadiusAt(latitude,longitude)+1e-7;
+      }
+
+      // Find the frontmost hit. At the limb the ray can pass completely
+      // through the relief shell, without intersecting the sea-level sphere.
+      const near=Math.sqrt(outerSquared-squared);
+      const far=squared<1?Math.sqrt(1-squared):-near;
+      const stepSize=(squared<.88?.036:.018)*(stride===2?1.5:1);
+      const steps=Math.max(4,Math.ceil((near-far)/stepSize));
+      let above=near;
+      let below=NaN;
+      for(let step=1;step<=steps;step++){
+        const depth=mix(near,far,step/steps);
+        if(isUnderTerrain(depth)){
+          below=depth;
+          break;
+        }
+        above=depth;
+      }
+      if(Number.isNaN(below)) continue;
+      for(let step=0;step<5;step++){
+        const mid=(above+below)/2;
+        if(isUnderTerrain(mid)) below=mid;
+        else above=mid;
+      }
+      isUnderTerrain(below);
+      const mapCol=Math.floor(wrap(longitude/tau+.5,1)*mapWidth);
+      const mapRow=clamp(Math.floor((.5-latitude/Math.PI)*mapHeight),0,mapHeight-1);
+      const mapIndex=mapRow*mapWidth+mapCol;
+      for(let py=row;py<row+stride;py++){
+        for(let px=col;px<col+stride;px++){
+          const pixel=py*size+px;
+          model.depth[pixel]=below;
+          model.latitude[pixel]=latitude;
+          model.longitude[pixel]=longitude;
+          model.mapIndex[pixel]=mapIndex;
+        }
+      }
+    }
+  }
+  return model;
+}
+
+function drawMoonGlobe() {
+  const {ctx,width,height}=canvasFrame(globeCanvas);
+  if(!width || !height) return;
+  const camera=views.moonGlobe;
+  const basis=cameraBasis(camera.yaw,camera.pitch);
+  const {view,right,up}=basis;
+  const projection=projectGlobe(camera,basis);
+  const frame=moonFrame(elapsed);
+  const solar = solarOrbitAt(elapsed);
+  const sun=starAt(elapsed,frame,solar);
+  const sineRadius = Math.sin(solar.radius);
+  const giant=frame.toBody(frame.moon).map(value=>-distance*value);
+  const radius=Math.min(width*.43,height*.44,.49*Math.min(width,height)/globeOuterRadius);
+  const center=[width/2,height/2];
+  const data=globePixels.data;
+  const size=globeTexture.width;
+  for(let i=0;i<globeSampleCount;i++){
+    const cell=projection.mapIndex[i];
+    const index=i*4;
+    if(cell<0){
+      data[index+3]=0;
+      continue;
+    }
+    const latitude=projection.latitude[i], longitude=projection.longitude[i];
+    const cosLat=cos(latitude);
+    const nx=cosLat*cos(longitude), ny=cosLat*sin(longitude), nz=sin(latitude);
+    const light=surfaceLight(nx,ny,nz,sun,giant,solar.radius,sineRadius);
+    const viewDepth=nx*view[0]+ny*view[1]+nz*view[2];
+    const shading=(.82+.18*Math.max(0,viewDepth))*terrain.shade[cell];
+    for(let channel=0;channel<3;channel++){
+      data[index+channel]=terrain.colors[4*cell+channel]*globeLight[light][channel]*shading;
+    }
+    data[index+3]=255;
+  }
+  globeContext.putImageData(globePixels,0,0);
+  const extent=radius*globeOuterRadius;
+  ctx.drawImage(globeTexture,center[0]-extent,center[1]-extent,extent*2,extent*2);
+  for(const {button,direction} of globeSpots){
+    const height=globeRadiusAt(alt(direction),Math.atan2(direction[1],direction[0]));
+    const horizontal=height*dot(direction,right);
+    const vertical=height*dot(direction,up);
+    const depth=height*dot(direction,view);
+    const col=clamp(Math.floor((horizontal/globeOuterRadius+1)*size/2),0,size-1);
+    const row=clamp(Math.floor((1-vertical/globeOuterRadius)*size/2),0,size-1);
+    const pixel=row*size+col;
+    const visible=depth>=0 && (projection.mapIndex[pixel]<0 || projection.depth[pixel]<=depth+.035);
+    if(!visible && document.activeElement===button) globeCanvas.focus();
+    button.hidden=!visible;
+    if(visible){
+      button.style.left=center[0]+radius*horizontal+"px";
+      button.style.top=center[1]-radius*vertical+"px";
+    }
+  }
+  const centerState=globeStates[surfaceLight(...view,sun,giant,solar.radius,sineRadius)];
+  const sitePosition=globeSpots.find(({button})=>button.dataset.site===selectedSite)?.button.hidden
+    ?"hidden by the globe":"visible on the globe";
+  globeCanvas.setAttribute("aria-label","Moon globe. Use arrow keys to rotate and reveal observation sites. The centre is in "
+    +centerState+". The selected site, "+site.name+", is "+sitePosition+".");
+}
+
+function turnView(element,yaw,pitch) {
+  if(element===canvas) {
+    bearing=wrap(bearing+yaw,tau);
+    altitude=clamp(altitude+pitch,-89.9*rad,89.9*rad);
+    drawSurfaceSky();
+    return;
+  }
+  if(element.id==="moonOrbit" && followingMoon) setMoonTracking(false);
+  const camera=views[element.id];
+  camera.yaw=wrap(camera.yaw+yaw,tau);
+  camera.pitch=clamp(camera.pitch+pitch,-tau/4,tau/4);
+  updateDiagram(element.id);
+}
+
+function updateDiagram(id) {
+  if(id==="moonGlobe") {
+    drawMoonGlobe();
+    return;
+  }
+  const reading=skyAt(elapsed,locationCache);
+  const geometry=orbitGeometry(elapsed,reading.solar);
+  if(id==="systemOrbit") drawSolarOrbit(orbitCanvases[0],geometry);
+  else drawMoonOrbit(orbitCanvases[1],geometry,reading.coverage);
+}
+
+for(const element of [canvas,...orbitCanvases,globeCanvas]) {
+  let drag=null;
+  element.addEventListener("pointerdown",event=>{
+    if(event.button!==0 || drag) return;
+    element.setPointerCapture(event.pointerId);
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+    if(element===globeCanvas) globeDragging=true;
+  });
+  element.addEventListener("pointermove",event=>{
+    if(drag?.id!==event.pointerId) return;
+    const sensitivity = fieldOfView / Math.max(element.clientHeight,1);
+    turnView(element,(drag.x-event.clientX)*sensitivity,(event.clientY-drag.y)*sensitivity);
+    drag.x=event.clientX;
+    drag.y=event.clientY;
+  });
+  element.addEventListener("lostpointercapture",()=>{
+    drag=null;
+    if(element===globeCanvas){
+      globeDragging=false;
+      drawMoonGlobe();
+    }
+  });
+  element.addEventListener("keydown",event=>{
+    const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+    const step=steps[event.key];
+    if(!step) return;
+    event.preventDefault();
+    turnView(element,step[0]*8*rad,step[1]*8*rad);
+  });
+}
+
+followMoonButton.addEventListener("click",()=>{
+  setMoonTracking(!followingMoon);
+  updateDiagram("moonOrbit");
+});
+
+document.querySelectorAll("[data-reset]").forEach(button=>button.addEventListener("click",()=>{
+  const id=button.dataset.reset;
+  if(id==="moonOrbit") setMoonTracking(false);
+  views[id]={...viewDefaults[id]};
+  updateDiagram(id);
+}));
+
+
+const orbitResize = new ResizeObserver(() => {
+  if (locationCache) {
+    drawOrbits(skyAt(elapsed, locationCache));
+  }
+});
+for(const diagram of [...orbitCanvases,globeCanvas]) orbitResize.observe(diagram);
+new ResizeObserver(renderTimeline).observe(track);
+elapsed = newYearTotality;
+chooseSite(selectedSite);
+let prior = 0;
+let lastDraw = 0;
+let weatherEpoch;
+function animate(now) {
+  if (now-lastDraw>=65 || lastDraw===0) {
+    const delta = Math.min(.12,(now-prior)/1000);
+    weatherEpoch ??= now;
+    updateWeather((now-weatherEpoch)/1000);
+    if (playbackRate > 0) {
+      setTime(elapsed+delta*playbackRate);
+      if (elapsed>=cycle) pausePlayback();
+    } else {
+      const reading=skyAt(elapsed,locationCache);
+      const geometry=orbitGeometry(elapsed,reading.solar);
+      drawSolarOrbit(orbitCanvases[0],geometry);
+      drawMoonOrbit(orbitCanvases[1],geometry,reading.coverage);
+    }
+    drawSurfaceSky();
+    prior=now;
+    lastDraw=now;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</html>

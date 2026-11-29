@@ -1,0 +1,145 @@
+{
+  "units": {
+    "time": "simulation days",
+    "angles": "degrees",
+    "distance": "kilometres"
+  },
+  "axis": "Azimuth clockwise from local north, longitude positive east, altitude from local level",
+  "tolerance": {
+    "anglesDeg": 0.0001,
+    "discCoveredFraction": 0.0001
+  },
+  "calendar": {
+    "referenceSite": {
+      "lat": 0,
+      "lon": 0
+    },
+    "daysPerSolarYear": 365,
+    "daysPerEclipseYear": 260,
+    "daysPerRound": 18980,
+    "newYearTotalitySimulationDay": 0.47970675271565
+  },
+  "sites": {
+    "near": {
+      "name": "Synydron",
+      "lat": -6.25,
+      "lon": 5.9,
+      "azimuth": 174,
+      "elevation": 24
+    },
+    "pole": {
+      "name": "Telesterion",
+      "lat": 90,
+      "lon": 0,
+      "azimuth": 173,
+      "elevation": 11
+    },
+    "alsos": {
+      "name": "Alsos Machedatos",
+      "lat": -15,
+      "lon": 103,
+      "azimuth": 72,
+      "elevation": 5
+    },
+    "rim": {
+      "name": "Theoria Hypsiste",
+      "lat": -22.125,
+      "lon": 125.125,
+      "azimuth": 250,
+      "elevation": -7
+    },
+    "far": {
+      "name": "Teratourgeion",
+      "lat": -12.1,
+      "lon": -160.8,
+      "azimuth": 344,
+      "elevation": 4
+    }
+  },
+  "samples": [
+    {
+      "label": "Eclipse New Year at the calendar reference",
+      "siteKey": "reference",
+      "simulationDay": 0.47970675271565,
+      "civilDay": 0,
+      "date": "Warp-and-Weft 1 Pachnon, Sunwise 1:1",
+      "clock": "00:00",
+      "observerHeightKm": 0,
+      "sun": {
+        "azimuthDeg": 167.61192107,
+        "altitudeDeg": 56.05538973
+      },
+      "drakon": {
+        "azimuthDeg": 59.61663291,
+        "centerAltitudeDeg": 87.28527813,
+        "upperLimbAltitudeDeg": 122.37361718,
+        "angularRadiusDeg": 35.08833905,
+        "illuminatedFraction": 0.08976189
+      },
+      "solarDiscCoveredFraction": 1
+    },
+    {
+      "label": "Synydron at the calendar epoch",
+      "siteKey": "near",
+      "simulationDay": 0.47970675271565,
+      "civilDay": 0,
+      "date": "Warp-and-Weft 1 Pachnon, Sunwise 1:1",
+      "clock": "00:00",
+      "observerHeightKm": 0,
+      "sun": {
+        "azimuthDeg": 175.70315124,
+        "altitudeDeg": 63.11225481
+      },
+      "drakon": {
+        "azimuthDeg": 334.27049769,
+        "centerAltitudeDeg": 81.30313288,
+        "upperLimbAltitudeDeg": 116.37722922,
+        "angularRadiusDeg": 35.07409634,
+        "illuminatedFraction": 0.09100707
+      },
+      "solarDiscCoveredFraction": 0.37838182
+    },
+    {
+      "label": "Drakon's limb at Theoria Hypsiste",
+      "siteKey": "rim",
+      "simulationDay": 340.06912515964234,
+      "civilDay": 339.5894184069267,
+      "date": "Key-and-Gate 20 Omichlokrypta, Sunwise 1:2",
+      "clock": "14:08",
+      "observerHeightKm": 8.36,
+      "sun": {
+        "azimuthDeg": 10.62252502,
+        "altitudeDeg": 29.17545662
+      },
+      "drakon": {
+        "azimuthDeg": 256.13480935,
+        "centerAltitudeDeg": -32.45016357,
+        "upperLimbAltitudeDeg": 1.04557155,
+        "angularRadiusDeg": 33.49573512,
+        "illuminatedFraction": 0.78348498
+      },
+      "solarDiscCoveredFraction": 0
+    },
+    {
+      "label": "Telesterion in the Long Night",
+      "siteKey": "pole",
+      "simulationDay": 231.75,
+      "civilDay": 231.27029324728434,
+      "date": "Soldier-and-Brother 12 Kaumateion, Sunwise 1:1",
+      "clock": "06:29",
+      "observerHeightKm": 0,
+      "sun": {
+        "azimuthDeg": 278.78492604,
+        "altitudeDeg": -45.03489206
+      },
+      "drakon": {
+        "azimuthDeg": 178.55561938,
+        "centerAltitudeDeg": 0.05861346,
+        "upperLimbAltitudeDeg": 33.1453546,
+        "angularRadiusDeg": 33.08674114,
+        "illuminatedFraction": 0.56311051
+      },
+      "solarDiscCoveredFraction": 0
+    }
+  ]
+}

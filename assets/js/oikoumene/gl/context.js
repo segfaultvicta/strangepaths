@@ -1,0 +1,96 @@
+// WebGL2 helpers shared by the surface and star programs. Nothing here touches the DOM at
+// import time; imagePixels uses the DOM only when called.
+
+function compile(gl, type, source) {
+  const shader = gl.createShader(type)
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader)
+    gl.deleteShader(shader)
+    throw new Error(`Shader compile failed: ${log}`)
+  }
+  return shader
+}
+
+// Shaders are deleted once the program has been linked or has failed, so a compile or link
+// failure leaves no GL object behind.
+export function program(gl, vertexSource, fragmentSource) {
+  const shaders = []
+  let prog = null
+  try {
+    shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource))
+    shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource))
+    prog = gl.createProgram()
+    for (const shader of shaders) gl.attachShader(prog, shader)
+    gl.linkProgram(prog)
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`)
+    }
+    return prog
+  } catch (error) {
+    if (prog) gl.deleteProgram(prog)
+    throw error
+  } finally {
+    for (const shader of shaders) gl.deleteShader(shader)
+  }
+}
+
+// Byte-aligned uploads, no mipmaps. Filters default to LINEAR; the caller passes NEAREST
+// where texel-exact lookups matter (vista, flow, lightning).
+export function texture(gl, {
+  width, height, internalFormat, format, type, data,
+  filter = gl.LINEAR, wrapS = gl.CLAMP_TO_EDGE, wrapT = gl.CLAMP_TO_EDGE,
+}) {
+  const tex = gl.createTexture()
+  try {
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, data)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT)
+    return tex
+  } catch (error) {
+    // The upload failed and no caller holds this texture yet, so it is deleted here.
+    gl.deleteTexture(tex)
+    throw error
+  }
+}
+
+export function updateTexture(gl, tex, { width, height, format, type, data }) {
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, format, type, data)
+}
+
+// One oversized triangle covering clip space. Shaders that use it must declare
+// `layout(location = 0) in vec2` for the position.
+export function fullscreenTriangle(gl) {
+  const vao = gl.createVertexArray()
+  gl.bindVertexArray(vao)
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  gl.bindVertexArray(null)
+  return vao
+}
+
+// Decodes an image blob to raw RGBA8 pixels without colour conversion, so the bytes match
+// the files the bake wrote.
+export async function imagePixels(blob) {
+  const bitmap = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" })
+  const canvas = document.createElement("canvas")
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const context = canvas.getContext("2d", { willReadFrequently: true })
+  context.drawImage(bitmap, 0, 0)
+  const { width, height } = bitmap
+  const { data } = context.getImageData(0, 0, width, height)
+  // A closed ImageBitmap reports 0×0, so the size is read before closing it.
+  if (typeof bitmap.close === "function") bitmap.close()
+  return { width, height, data }
+}

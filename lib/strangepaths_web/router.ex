@@ -34,6 +34,7 @@ defmodule StrangepathsWeb.Router do
 
     live_session :app, on_mount: {StrangepathsWeb.NotificationHooks, :subscribe} do
       live("/observatory", ObservatoryLive)
+      live("/observatory/oikoumene", OikoumeneLive)
 
       live("/ost", OstLive)
       live("/ost/:id", SongLive)

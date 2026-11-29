@@ -1,0 +1,164 @@
+<div
+  id="oikoumene"
+  class="oikoumene-root"
+  phx-hook="Oikoumene"
+  phx-update="ignore"
+  data-sky={Routes.static_path(@socket, "/images/oikoumene/oikoumene-sky.json")}
+  data-background={Routes.static_path(@socket, "/images/oikoumene/background-stars.bin")}
+  data-star-atlas={Routes.static_path(@socket, "/images/oikoumene/star-atlas.png")}
+  data-colors={Routes.static_path(@socket, "/images/oikoumene/surface-colors.png")}
+  data-heightmap={Routes.static_path(@socket, "/images/oikoumene/heightmap-rg.png")}
+  data-worker={Routes.static_path(@socket, "/assets/oikoumene/worker.js")}
+>
+  <canvas
+    data-surface
+    class="oikoumene-surface"
+    tabindex="0"
+    aria-label="Sky view. Drag or use arrow keys to look around. Choose an observation site from the site list or the moon globe."
+  ></canvas>
+  <canvas data-overlay class="oikoumene-overlay" aria-hidden="true"></canvas>
+  <p data-fallback class="oikoumene-fallback" hidden>
+    The sky renderer is unavailable. The calendars and orbital view remain available.
+  </p>
+  <p
+    data-message
+    class="oikoumene-message"
+    role="status"
+    hidden
+    data-label-loading="Preparing the sky…"
+    data-label-failed="Part of the sky could not be loaded."
+  ></p>
+
+  <div class="oikoumene-panel-stack">
+    <section class="oikoumene-panel" data-panel="eschara" aria-label="Solar orbit">
+      <div class="oikoumene-panel-tools" role="group" aria-label="Solar view rotation">
+        <button type="button" data-reset="systemOrbit" aria-label="Reset solar view">Reset</button>
+      </div>
+      <canvas
+        class="oikoumene-diagram"
+        data-diagram="systemOrbit"
+        tabindex="0"
+        role="img"
+        aria-label="View centred on the sun. The giant’s elliptical path is exaggerated for readability. The purple line shows where the orbital planes meet. Drag or use arrow keys to orbit the sun."
+      ></canvas>
+    </section>
+
+    <section class="oikoumene-panel" data-panel="drakon" aria-label="Moon orbit">
+      <div class="oikoumene-panel-tools" role="group" aria-label="Moon orbit view rotation">
+        <button
+          type="button"
+          data-follow-moon
+          aria-pressed="false"
+          aria-label="Near side of the giant, follow the moon"
+        >Near side</button>
+        <button type="button" data-reset="moonOrbit" aria-label="Reset giant view">Reset</button>
+      </div>
+      <canvas
+        class="oikoumene-diagram"
+        data-diagram="moonOrbit"
+        tabindex="0"
+        role="img"
+        aria-label="Moon orbit relative to the solar plane, with the sun and lunar spin axis"
+        data-label-template="View centred on the giant. The moon follows the solid violet orbit. A pale dashed line marks its spin axis and a gold line marks the observer’s site. Drag or use arrow keys to orbit the giant. {shadow}."
+        data-label-shadows="Direct Sun|Sun below horizon|Partial eclipse|Total eclipse"
+      ></canvas>
+    </section>
+  </div>
+
+  <section class="oikoumene-panel oikoumene-globe-panel" data-panel="oikoumene" aria-label="Moon globe">
+    <div class="oikoumene-panel-tools" role="group" aria-label="Globe rotation">
+      <button type="button" data-reset="moonGlobe" aria-label="Reset moon globe">Reset</button>
+    </div>
+    <div class="oikoumene-globe-stage">
+      <canvas
+        data-globe
+        class="oikoumene-globe"
+        tabindex="0"
+        role="img"
+        aria-label="Moon globe with day, night and eclipse shadow"
+        data-label-template="Moon globe. Use arrow keys to rotate and reveal observation sites. The centre is in {state}. The selected site, {site}, is {visibility}."
+        data-label-states="night|daylight|partial eclipse|total eclipse"
+        data-label-visibility="visible on the globe|hidden by the globe"
+      ></canvas>
+      <div class="oikoumene-globe-sites" role="group" aria-label="Observation sites">
+        <%= for {key, name} <- @sites do %>
+          <button
+            type="button"
+            class="oikoumene-globe-spot"
+            data-site={key}
+            aria-label={name}
+            aria-pressed={to_string(key == "near")}
+            hidden
+          ></button>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <section class="oikoumene-timebar" data-timebar aria-label="Calendars and playback">
+    <div class="oikoumene-calendar">
+      <b data-calendar-date></b>
+      <span class="oikoumene-clock" data-calendar-clock></span>
+    </div>
+    <div class="oikoumene-timeline">
+      <div class="oikoumene-track" data-track aria-hidden="true"></div>
+      <input
+        class="oikoumene-scrub"
+        data-scrub
+        type="range"
+        min="0"
+        max="1"
+        step="any"
+        value="0"
+        aria-label="Time"
+        aria-describedby="oikoumene-scrub-help"
+        data-label-new-year=", Eclipse New Year"
+      />
+      <span class="oikoumene-visually-hidden" id="oikoumene-scrub-help">
+        Arrow keys scrub. Page Up and Page Down jump to the previous and next Eclipse New Year.
+      </span>
+    </div>
+    <div class="oikoumene-controls">
+      <div class="oikoumene-slider">
+        <label for="oikoumene-rate">Speed <output data-rate-value aria-hidden="true"></output></label>
+        <input id="oikoumene-rate" data-rate type="range" min="0" max="1" step=".001" value="0" />
+      </div>
+      <div class="oikoumene-slider">
+        <label for="oikoumene-zoom">Zoom <output data-zoom-value aria-hidden="true"></output></label>
+        <input id="oikoumene-zoom" data-zoom type="range" min="0" max="1" step=".001" value="0" />
+      </div>
+      <label class="oikoumene-site">
+        <span>Site</span>
+        <select data-site-select>
+          <%= for {key, name} <- @sites do %>
+            <option value={key} selected={key == "near"}><%= name %></option>
+          <% end %>
+        </select>
+      </label>
+      <div class="oikoumene-toggles" role="group" aria-label="Panels">
+        <button type="button" class="oikoumene-toggle" data-toggle="eschara" aria-pressed="true" aria-label="Sun and orbit">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4" fill="currentColor" />
+            <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+            </g>
+          </svg>
+        </button>
+        <button type="button" class="oikoumene-toggle" data-toggle="drakon" aria-pressed="true" aria-label="The giant and the moon">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="13.5" r="7" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3.6 11.5h12.8M3.4 15.5h13.2" stroke="currentColor" stroke-width="1.3" />
+            <circle cx="20" cy="4.5" r="2" fill="currentColor" />
+          </svg>
+        </button>
+        <button type="button" class="oikoumene-toggle" data-toggle="oikoumene" aria-pressed="true" aria-label="Globe">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <ellipse cx="12" cy="12" rx="3.6" ry="8.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <path d="M3.5 12h17" stroke="currentColor" stroke-width="1.3" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

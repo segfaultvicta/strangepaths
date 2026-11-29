@@ -33,6 +33,10 @@ mix ecto.rollback             # Rollback last migration
 # Tests
 mix test                      # Run all tests (auto-creates/migrates test DB)
 mix test test/path/file.exs   # Run a single test file
+npm test --prefix assets      # Node test runner (node:test) over assets/test/**/*.test.mjs
+
+# Oikoumene Observatory offline bake (writes priv/static/images/oikoumene/; commit the output)
+npm run bake:oikoumene --prefix assets -- --seed 1
 
 # Assets
 mix assets.build              # Dev build (esbuild + sass + tailwind)
@@ -73,6 +77,8 @@ Four GenServers run under the application supervisor:
   - `Temenos` — Canvas-based avatar/card placement with wheelnav radial menus
   - `RumorMap*` — Interactive node graph with LeaderLine, pan/zoom, drag, touch support
   - `SceneFocusManager`, `ChatScrollManager`, `PostContentInput` — Scene UX (focus, auto-scroll, draft auto-save to localStorage)
+  - `Oikoumene` — WebGL2 planetarium (`assets/js/oikoumene/`, see its CLAUDE.md)
+- **esbuild has two entry points** (`config/config.exs`): `js/app.js` and `js/oikoumene/worker.js` (emitted to `priv/static/assets/oikoumene/worker.js`)
 
 ### Key Routes
 
@@ -89,6 +95,7 @@ Four GenServers run under the application supervisor:
 | `/content/admin` | Content page management |
 | `/avatars/admin` | Avatar management |
 | `/lab/cardgen` | Card generation tool |
+| `/observatory/oikoumene` | Hidden Oikoumene Observatory planetarium (unlinked, anonymous OK) |
 | `/library` | Liminal Library folio browser (search, filter, sort) |
 | `/library/admin` | Typeface assignment (dragon only) |
 | `/library/:slug` | Folio view (body essay, post collection, marginalia) |
@@ -474,3 +481,25 @@ live("/library/:slug", LibraryLive.Folio, :show)
 ### Library SCSS
 
 Library styles live in a dedicated block at the end of `assets/css/app.scss`. Class prefix is `.library-`. Key components include `.library-folio`, `.library-entry`, `.library-marginalia`, `.library-typeface-tag`, and search/filter form classes. Templates use these semantic classes (no Tailwind utilities mixed into the library templates beyond layout).
+
+## Oikoumene Observatory
+
+_Last updated: 2026-11-29_
+
+A hidden planetarium at `/observatory/oikoumene`: the night sky, a giant planet and its moon seen from five sites, with orbital/globe panels and a time bar. It is a port of the standalone handoff in `docs/reference/oikoumene/` (`world-that-was.html` is the visual and numeric reference). Design: `docs/design-plans/2026-11-28-oikoumene-observatory.md`; plan and maps (render-map, panels-map, handoff-map): `docs/implementation-plans/2026-11-28-oikoumene-observatory/`.
+
+### Server side (thin shell)
+
+- `StrangepathsWeb.OikoumeneLive` (`lib/strangepaths_web/live/oikoumene_live.ex` + `.html.heex`) — no DB, no events. Mounts `assign_defaults/2` and music subscription; assigns `@sites` (key/name pairs, `"near"` is the default selection).
+- The template root `#oikoumene` has `phx-hook="Oikoumene"` and `phx-update="ignore"`; the hook owns everything inside it. Asset URLs are passed as `data-sky`, `data-background`, `data-star-atlas`, `data-colors`, `data-heightmap`, `data-worker` (via `Routes.static_path`).
+- **Label rule:** all user-visible strings the JS needs (status messages, aria templates with `{placeholders}`, `|`-separated option lists) live in the template as `data-label-*` attributes. JS reads them from the DOM; do not hard-code copy in JS. Exempt, per the approved plan (Phase 1 Conventions, Phase 5 Decisions): date/clock text, speed and zoom readouts (e.g. "0 · Paused", "Full round · 52 years", " in view"), site names and constellation names.
+- **Name rule:** "Oikoumene", "Drakon" and "Eschara" must never appear in visible text, tooltips, `aria-*`, `title`, `alt`, `placeholder`, `data-label-*` values or the page title (page title is "Observatory"). URLs, ids, file names, CSS classes and code may use them. Enforced by `test/strangepaths_web/live/oikoumene_live_test.exs`.
+
+### Client side
+
+`assets/js/oikoumene/` — see `assets/js/oikoumene/CLAUDE.md` for module layout and invariants. Styles: `.oikoumene-` prefixed block at the end of `assets/css/app.scss`. View state persists to `localStorage` key `oikoumene-observatory`.
+
+### Assets that must be committed
+
+- `priv/static/images/oikoumene/` — baked output (`oikoumene-sky.json`, `background-stars.bin`, `heightmap-rg.png`, `surface-colors.png`, `star-atlas.png`). Regenerate with the bake command; inputs are `priv/static/images/observatory/` (sky catalogue, star atlas) and `docs/reference/oikoumene/assets/` (heightmap, colour map), so the reference directory must be committed too.
+- `priv/static/assets/oikoumene/worker.js` — built worker bundle, committed like `priv/static/assets/app.js`.

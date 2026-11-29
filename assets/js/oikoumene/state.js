@@ -1,0 +1,87 @@
+import { newYearTotality, cycle, epochLongitude } from "./sim/core.js";
+import { sites, siteOrder, defaultSite } from "./sim/sites.js";
+import { clamp, wrap, rad } from "./sim/maths.js";
+import { zoomFromSpan } from "./timeline.js";
+
+export const STORAGE_KEY = "oikoumene-observatory"
+
+const isFiniteNumber = value => typeof value === "number" && Number.isFinite(value)
+const isUnit = value => isFiniteNumber(value) && value >= 0 && value <= 1
+const isPlainObject = value => value !== null && typeof value === "object" && !Array.isArray(value)
+
+// Panel cameras in degrees. The defaults are the handoff's viewDefaults (lines 1417–1421).
+const defaultCameras = () => ({
+  systemOrbit: { yaw: -90, pitch: 90 },
+  moonOrbit: { yaw: epochLongitude / rad + 56, pitch: 32 },
+  moonGlobe: { yaw: 0, pitch: 14 },
+})
+
+// Each camera is validated on its own: a bad one falls back, its siblings are kept.
+const restoreCamera = (value, fallback) => {
+  if (!isPlainObject(value) || !isFiniteNumber(value.yaw) || !isFiniteNumber(value.pitch)
+    || value.pitch < -90 || value.pitch > 90) return { ...fallback }
+  const yaw = value.yaw >= 0 && value.yaw < 360 ? value.yaw : wrap(value.yaw, 360)
+  return { yaw, pitch: value.pitch }
+}
+
+export function defaultState({ narrow = false } = {}) {
+  const site = sites[defaultSite]
+  return {
+    panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
+    site: defaultSite,
+    simDay: newYearTotality,                       // simulation time in days (handoff `elapsed`)
+    rate: 0,                                       // Speed slider position, 0..1
+    zoom: zoomFromSpan(365),                       // timeline Zoom slider position, 0..1
+    view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: 90 },  // degrees
+    cameras: defaultCameras(),
+    followMoon: false,
+  }
+}
+
+// raw is the string read from localStorage (or null/undefined). Never throws.
+export function restoreState(raw, { narrow = false } = {}) {
+  const fallback = defaultState({ narrow })
+  if (typeof raw !== "string") return fallback
+  let saved
+  try {
+    saved = JSON.parse(raw)
+  } catch {
+    return fallback
+  }
+  if (!isPlainObject(saved)) return fallback
+
+  const site = siteOrder.includes(saved.site) ? saved.site : defaultSite
+  const siteDefaults = sites[site]
+  const view = isPlainObject(saved.view) ? saved.view : {}
+  const panels = isPlainObject(saved.panels) ? saved.panels : {}
+  const panelState = key => (typeof panels[key] === "boolean" ? panels[key] : !narrow)
+  const cameras = isPlainObject(saved.cameras) ? saved.cameras : {}
+  const defaultCams = defaultCameras()
+
+  return {
+    panels: {
+      eschara: panelState("eschara"),
+      drakon: panelState("drakon"),
+      oikoumene: panelState("oikoumene"),
+    },
+    site,
+    simDay: isFiniteNumber(saved.simDay) ? clamp(saved.simDay, newYearTotality, cycle) : fallback.simDay,
+    rate: isUnit(saved.rate) ? saved.rate : fallback.rate,
+    zoom: isUnit(saved.zoom) ? saved.zoom : fallback.zoom,
+    view: {
+      bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : siteDefaults.azimuth,
+      altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9
+        ? view.altitude : siteDefaults.elevation,
+      fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20 && view.fieldOfView <= 120
+        ? view.fieldOfView : 90,
+    },
+    cameras: {
+      systemOrbit: restoreCamera(cameras.systemOrbit, defaultCams.systemOrbit),
+      moonOrbit: restoreCamera(cameras.moonOrbit, defaultCams.moonOrbit),
+      moonGlobe: restoreCamera(cameras.moonGlobe, defaultCams.moonGlobe),
+    },
+    followMoon: typeof saved.followMoon === "boolean" ? saved.followMoon : fallback.followMoon,
+  }
+}
+
+export const serializeState = state => JSON.stringify(state)

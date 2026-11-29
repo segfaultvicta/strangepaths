@@ -25,10 +25,12 @@ import { Socket } from "phoenix"
 import { LiveSocket } from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import { Observatory } from "./observatory"
+import { Oikoumene } from "./oikoumene/index.js"
 
 let Hooks = {}
 
 Hooks.Observatory = Observatory
+Hooks.Oikoumene = Oikoumene
 
 Hooks.SceneFocusManager = {
     mounted() {
