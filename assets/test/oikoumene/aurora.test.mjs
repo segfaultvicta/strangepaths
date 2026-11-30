@@ -148,3 +148,27 @@ test("tubeColour() runs teal at the moon, violet midway, rose at the giant; tube
   }
   assert.ok(surging > 1.5 * quiet, "more pulses in a surge");
 });
+
+test("footFlash is 0 between landings and flares as a pulse reaches the giant's end of the tube", async () => {
+  const { footFlash, tubePulses } = await import("../../js/oikoumene/gl/aurora.js");
+  const values = Array.from({ length: 4000 }, (_, i) => footFlash(tubePulses(i * .05, 0)));
+  for (const value of values) assert.ok(value >= 0 && value <= 1.5 && Number.isFinite(value));
+  assert.ok(Math.max(...values) > .9, "a pulse lands within 200 s");
+  assert.ok(values.filter(value => value < .01).length > values.length / 2, "most of the time nothing is landing");
+});
+
+test("the splash and the ribbon read one set of pulses: footFlash peaks exactly when a pulse's position is 1", async () => {
+  const { footFlash, tubePulses, PULSES } = await import("../../js/oikoumene/gl/aurora.js");
+  let best = { flash: 0, position: 0 };
+  for (let i = 0; i < 20000; i++) {
+    const pulses = tubePulses(i * .01, 0);
+    const flash = footFlash(pulses);
+    if (flash > best.flash) {
+      let position = 0;
+      for (let j = 0; j < PULSES; j++) if (pulses[3 * j] > 0) position = Math.max(position, pulses[3 * j + 1]);
+      best = { flash, position };
+    }
+  }
+  assert.ok(best.flash > .95);
+  assert.ok(best.position > .98, `the strongest splash is when a pulse is at the giant (position ${best.position})`);
+});

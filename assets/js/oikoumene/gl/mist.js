@@ -6,6 +6,7 @@
 // and adds its own light). Per pixel, the view ray's ground hit comes from the vista depth; the length of the ray inside
 // the layer is the layer's depth over the sine of the ray's depression (short looking down from the tower, long at a
 // grazing angle, so the mist reads as a faint veil below and thickens toward the horizon). Rays to the sky see none.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture, updateTexture, fullscreenTriangle } from "./context.js"
 import { VISTA_TEXEL_GLSL } from "./surface.js"
 import { LIGHT_MAP_SIZE, LIGHT_MAP_REACH_KM } from "../sim/mist.js"
@@ -62,9 +63,11 @@ float mistNoise(vec2 p) {
   return mix(mix(mistHash(i), mistHash(i + vec2(1, 0)), f.x), mix(mistHash(i + vec2(0, 1)), mistHash(i + vec2(1, 1)), f.x), f.y);
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
   if (r.z >= -1e-4) discard;
   float range = texelFetch(uVistaDepth, vistaTexel(r), 0).r;
   if (range <= 0.) discard;
@@ -101,7 +104,7 @@ void main() {
 
 const UNIFORM_NAMES = [
   "uResolution", "uPixel", "uSeconds", "uNight", "uDay", "uVistaRowScale", "uForward", "uRight", "uUp", "uVistaSize",
-  "uVistaDepth", "uLightMap",
+  "uVistaDepth", "uLightMap", "uPanini",
 ]
 
 // The light map (sim/mist.js buildLightMap, RGB floats) packed for upload.
@@ -152,6 +155,7 @@ export function createMist(gl, { vistaDepth }) {
         gl.uniform3fv(U.uForward, frame.forward)
         gl.uniform3fv(U.uRight, frame.right)
         gl.uniform3fv(U.uUp, frame.up)
+        gl.uniform1f(U.uPanini, frame.panini ?? 0)
         gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1])
         gl.uniform1f(U.uVistaRowScale, vista.rowScale)
         gl.activeTexture(gl.TEXTURE0)

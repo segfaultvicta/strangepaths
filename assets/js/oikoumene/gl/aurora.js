@@ -11,6 +11,7 @@
 //
 // Pure helpers (observerLocal, auroraState, ribbonVertices) come first so they can be tested without
 // a GL context. createAurora builds the program and buffers all-or-nothing, like the other GL layers.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program } from "./context.js"
 import { VISTA_TEXEL_GLSL } from "./surface.js"
 import { cross, unit } from "../sim/maths.js"
@@ -50,6 +51,38 @@ export { surgeLevel }
 // Everything the frame needs from the tube: intensity, the giant's centre and both arcs in local km,
 // the unit local direction from the giant's centre to each footpoint (north, then south), the surge level,
 // and the wall-clock seconds that drive the strands and pulses.
+// The pulses: bright knots running moon to giant and back on wall-clock time, more and faster in a surge. Worked out
+// here, once per frame, and handed to the shader as uPulses (on, position along the tube, width) so the ribbon and the
+// footprint splash (footFlash) use one set: a CPU copy of a shader hash cannot match it, since the GPU's sin differs.
+export const PULSES = 8
+const pulseHash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
+export function tubePulses(seconds, surge) {
+  const count = 2.5 + (8 - 2.5) * surge, speed = .06 + (.2 - .06) * surge
+  const out = new Float32Array(PULSES * 3)
+  for (let j = 0; j < PULSES; j++) {
+    const on = Math.min(1, Math.max(0, count - j))
+    const x = seconds * speed * (.8 + .4 * pulseHash(j + 3)) + pulseHash(j)
+    const phase = x - Math.floor(x)
+    // Out and back: a triangle wave along the tube.
+    out[3 * j] = on
+    out[3 * j + 1] = 1 - Math.abs(2 * phase - 1)
+    out[3 * j + 2] = .025 + .02 * pulseHash(j + 9)
+  }
+  return out
+}
+
+// How strongly a pulse is arriving at the giant's end of the tube (0 when none is near, about 1 as one lands): the
+// pulses read at along = 1, a little longer than the knot. The scene flares the footprint glow with it.
+export const FOOT_FLASH_SPREAD = 1.6
+export function footFlash(pulses) {
+  let total = 0
+  for (let j = 0; j < PULSES; j++) {
+    const [on, position, width] = [pulses[3 * j], pulses[3 * j + 1], pulses[3 * j + 2]]
+    if (on > 0) total += on * Math.exp(-(((1 - position) / (width * FOOT_FLASH_SPREAD)) ** 2))
+  }
+  return Math.min(total, 1.5)
+}
+
 export function auroraState({ time, wallSeconds, frame, location, day }) {
   const tube = fluxTube(frame, time)
   const local = point => observerLocal(point, { moon: tube.moon, frame, location })
@@ -58,6 +91,7 @@ export function auroraState({ time, wallSeconds, frame, location, day }) {
     const foot = local(point)
     return unit(foot.map((value, i) => value - giant[i]))
   })
+  const pulses = tubePulses(wallSeconds, surgeLevel(time))
   return {
     intensity: auroraIntensity(time, wallSeconds) * auroraDaylight(day),
     giant,
@@ -65,6 +99,8 @@ export function auroraState({ time, wallSeconds, frame, location, day }) {
     footDirections,
     surge: surgeLevel(time),
     seconds: wallSeconds,
+    pulses,
+    footFlash: footFlash(pulses),
   }
 }
 
@@ -126,9 +162,10 @@ out float vS, vAlong;
 // Pinhole projection in homogeneous form, so the GPU clips at the near plane (0.5 km): the observer
 // is inside the tube's root.
 const float NEAR_KM = .5;
+${PROJECTION_GLSL}
 void main() {
   vP = aPos; vS = aS; vAlong = aAlong;
-  float w = dot(aPos, uForward);
+  float w = paniniDepth(aPos);
   gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * NEAR_KM, w);
 }`
 
@@ -144,8 +181,13 @@ in vec3 vP;
 in float vS, vAlong;
 out vec4 fragColor;
 const float AURORA_GAIN = .9;
+// The ribbon dissolves into the giant's cloud deck over this height (km) instead of being cut off where it meets the
+// sphere: the cut showed as a hard, straight line, brightest when a pulse ran into it.
+const float DECK_FEATHER_KM = 8000.;
 const int STRANDS = 14;
-const int PULSES = 8;
+const int PULSES = ${PULSES};
+// The pulses (tubePulses): on, position along the tube, width.
+uniform vec3 uPulses[PULSES];
 // Colour along the tube, moon to giant: teal-green, violet, rose.
 const vec3 TEAL = vec3(${TUBE_TEAL.map(value => value.toFixed(3)).join(", ")});
 const vec3 VIOLET = vec3(${TUBE_VIOLET.map(value => value.toFixed(3)).join(", ")});
@@ -193,18 +235,11 @@ void main() {
   float pixel = max(fwidth(u), 1e-5);
 
   // Pulses: bright knots running moon to giant and back, more and faster in a surge.
-  float pulseCount = mix(2.5, 8., uSurge);
-  float speed = mix(.06, .2, uSurge);
   float pulse = 0.;
   for (int j = 0; j < PULSES; j++) {
-    float fj = float(j);
-    float on = clamp(pulseCount - fj, 0., 1.);
-    if (on <= 0.) break;
-    float phase = fract(t * speed * (.8 + .4 * hash1(fj + 3.)) + hash1(fj));
-    // Out and back: a triangle wave along the tube.
-    float position = 1. - abs(2. * phase - 1.);
-    float width = .025 + .02 * hash1(fj + 9.);
-    pulse += on * exp(-pow((a - position) / width, 2.));
+    vec3 knot = uPulses[j];
+    if (knot.x <= 0.) break;
+    pulse += knot.x * exp(-pow((a - knot.y) / knot.z, 2.));
   }
 
   // Strands: thin, field-aligned, wandering on wall-clock time. Neighbouring pairs join into one strand and part
@@ -243,12 +278,13 @@ void main() {
   // Colour along the tube; a surge pushes it toward rose, and the pulses run whiter.
   vec3 colour = tubeColour(clamp(a + .25 * uSurge * (1. - a), 0., 1.));
   vec3 lit = colour * (strands * (1. + 1.6 * pulse) + diffuse * (1. + pulse)) + mix(colour, vec3(1.), .45) * pulse * .35;
-  fragColor = vec4(lit * edge * uIntensity * smoothstep(0., .04, a) * AURORA_GAIN, 1.);
+  float deck = smoothstep(0., DECK_FEATHER_KM, length(vP - uGiant) - uGiantRadius);
+  fragColor = vec4(lit * edge * deck * uIntensity * smoothstep(0., .04, a) * AURORA_GAIN, 1.);
 }`
 
 const UNIFORM_NAMES = [
   "uForward", "uRight", "uUp", "uPlane", "uAspect", "uIntensity", "uSeaHorizon", "uGiantRadius", "uGiant",
-  "uVistaSize", "uVistaRowScale", "uVistaDepth", "uSeconds", "uSurge",
+  "uVistaSize", "uVistaRowScale", "uVistaDepth", "uSeconds", "uSurge", "uPulses", "uPanini",
 ]
 
 // vistaDepth() returns the scene's vista state { texture, size, rowScale } at draw time.
@@ -291,10 +327,12 @@ export function createAurora(gl, { vistaDepth }) {
         gl.uniform3fv(U.uUp, u.up)
         gl.uniform1f(U.uPlane, u.plane)
         gl.uniform1f(U.uAspect, u.aspect)
+        gl.uniform1f(U.uPanini, u.panini ?? 0)
         gl.uniform1f(U.uSeaHorizon, u.seaHorizon)
         gl.uniform1f(U.uIntensity, u.intensity)
         gl.uniform1f(U.uSeconds, u.seconds ?? 0)
         gl.uniform1f(U.uSurge, u.surge ?? 0)
+        gl.uniform3fv(U.uPulses, u.pulses ?? tubePulses(u.seconds ?? 0, u.surge ?? 0))
         gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM)
         gl.uniform3fv(U.uGiant, u.giant)
         gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1])

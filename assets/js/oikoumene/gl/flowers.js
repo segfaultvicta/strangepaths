@@ -30,6 +30,7 @@
 // most, so dense patches keep their colour and only the small centre approaches white.
 //
 // flowerInstances() is pure and testable without a GL context. createFlowers builds all-or-nothing.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program } from "./context.js"
 import { VISTA_TEXEL_GLSL } from "./surface.js"
 import { POOL_RADIUS_KM, FLOWER_MIN_ASPECT, KIND, KIND_COUNT } from "../sim/flowers.js"
@@ -218,8 +219,9 @@ const int LANTERN = ${KIND.LANTERN};
 ${VISTA_TEXEL_GLSL}
 ${WAVES_GLSL}
 
+${PROJECTION_GLSL}
 vec2 project(vec3 p, out float depth) {
-  depth = max(dot(p, uForward), NEAR_KM);
+  depth = max(paniniDepth(p), NEAR_KM);
   return vec2(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane) / depth;
 }
 
@@ -252,6 +254,8 @@ void main() {
   vDotLocal = aQuadCorner;
   vDot = 0.;
   if (uPass == ${PASS_PETALS}) {
+    // A head behind the view is dropped (its clamped depth would put it anywhere).
+    if (paniniDepth(aCenter) <= NEAR_KM) { gl_Position = vec4(2., 2., 2., 1.); return; }
     // The screen-space ellipse. Its minor axis is the screen projection of local up; a lantern's squash is the sine of
     // the depression of the view ray to the flower, clamped to FLOWER_MIN_ASPECT. A veilbell hangs upright.
     float sinDepression = vKind == VEILBELL || vKind == ECLIPSE || vKind == SINGULAR ? 1. : clamp(-aCenter.z / max(length(aCenter), NEAR_KM), FLOWER_MIN_ASPECT, 1.);
@@ -274,6 +278,9 @@ void main() {
     if (vKind != VEILBELL) { gl_Position = vec4(2., 2., 2., 1.); return; }
     float s = (aQuadCorner.y + 1.) * .5;
     vec3 foot = vec3(aCenter.xy, aBase);
+    // A stem with either end behind the view is dropped: clamping that end's depth would fling the line across the
+    // whole screen.
+    if (min(paniniDepth(foot), paniniDepth(aCenter)) <= NEAR_KM) { gl_Position = vec4(2., 2., 2., 1.); return; }
     float footDepth;
     vec2 footNdc = project(foot, footDepth);
     vec2 alongPx = (headNdc - footNdc) / ndcPerPixel;
@@ -295,7 +302,7 @@ void main() {
     vec3 axisA = vec3(-horizontal.y, horizontal.x, 0.);
     float poolRadius = vKind == SINGULAR ? SINGULAR_POOL : POOL_RADIUS;
     vec3 p = centre + poolRadius * (aQuadCorner.x * axisA + aQuadCorner.y * horizontal);
-    float w = dot(p, uForward);
+    float w = paniniDepth(p);
     vec4 worldClip = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * NEAR_KM, w);
     float poolPx = poolRadius / (depth * uPixel);
     vDot = 1. - smoothstep(DOT_PX_LOW, DOT_PX_HIGH, poolPx);
@@ -583,7 +590,7 @@ void main() {
 
 const UNIFORM_NAMES = [
   "uForward", "uRight", "uUp", "uPlane", "uAspect", "uPixel", "uNight", "uSeconds", "uPass", "uMode", "uDay",
-  "uOpen", "uVistaSize", "uVistaRowScale", "uVistaDepth", "uOnlyKind", "uSkipKind", "uWaves",
+  "uOpen", "uVistaSize", "uVistaRowScale", "uVistaDepth", "uOnlyKind", "uSkipKind", "uWaves", "uPanini",
 ]
 
 // vistaDepth() returns the scene's vista state { texture (depth), size, rowScale } at draw time. The returned object:
@@ -649,6 +656,7 @@ export function createFlowers(gl, { vistaDepth }) {
         gl.uniform3fv(U.uUp, u.up)
         gl.uniform1f(U.uPlane, u.plane)
         gl.uniform1f(U.uAspect, u.aspect)
+        gl.uniform1f(U.uPanini, u.panini ?? 0)
         gl.uniform1f(U.uPixel, u.pixel)
         gl.uniform1f(U.uNight, u.floralNight)
         gl.uniform1f(U.uSeconds, u.seconds)

@@ -265,7 +265,7 @@ test("the scene's vista state is depth, size and row scale only, and the scene h
   assert.ok(state.texture && state.size && state.rowScale !== undefined, "depth, size and row scale");
   assert.equal(state.color, undefined, "no colour texture is exposed");
   assert.equal(scene.setFlowerLight, undefined, "the scene has no vista-space flower light");
-  const sceneFragment = shaders().find(source => source.includes("drakonSurface(n, limb)"));
+  const sceneFragment = shaders().find(source => source.includes("drakonSurface(n, limb, "));
   assert.ok(!sceneFragment.includes("uFlowerLight") && !sceneFragment.includes("uFlowerLit"));
   assert.ok(!sceneFragment.includes("FLOWER_"));
 });

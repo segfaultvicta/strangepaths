@@ -143,6 +143,7 @@ function stubRoot({ overlay2D = true } = {}) {
     dataset: {
       sky: "/sky.json", background: "/bg.bin", starAtlas: "/atlas.png",
       colors: "/colors.png", heightmap: "/heightmap.png", worker: "/worker.js",
+      clouds: "/clouds.png", lightning: "/lightning.png",
     },
     clientWidth: 800, clientHeight: 600, style: {},
     ownerDocument: { createElement: () => drawing(), getElementById: () => null },
@@ -278,7 +279,7 @@ test("the canvases are sized to the root at device resolution, capped at 2x", ()
 
 // A WebGL2 stand-in for the surface path. It records every call so tests can read what a frame sent.
 // Enumeration names get distinct values, so draw modes can be told apart. With failSurfaceLink, the
-// scene program fails to link (its fragment source is the only one that declares uSheet); the star
+// scene program fails to link (its fragment source is the only one that declares uBolt); the star
 // program is untouched.
 // With failAuroraLink, the aurora program fails to link (only its shaders declare vAlong).
 function fakeWebGL2({ failSurfaceLink = false, failAuroraLink = false, failFlowerLink = false } = {}) {
@@ -295,7 +296,7 @@ function fakeWebGL2({ failSurfaceLink = false, failAuroraLink = false, failFlowe
     getShaderInfoLog: () => "",
     getProgramParameter: program => {
       const source = shadersOf.get(program).map(shader => sources.get(shader)).join("\n");
-      return !(failSurfaceLink && source.includes("uSheet")) && !(failAuroraLink && source.includes("vAlong"))
+      return !(failSurfaceLink && source.includes("uBolt")) && !(failAuroraLink && source.includes("vAlong"))
         && !(failFlowerLink && source.includes("aQuadCorner"));
     },
     getProgramInfoLog: () => "link failed",
@@ -321,7 +322,7 @@ function fakeWebGL2({ failSurfaceLink = false, failAuroraLink = false, failFlowe
 // waiting for the loads, so a test can drive frames before the maps arrive. The rAF stub is the one
 // from beforeEach; runFrame drives one frame of it.
 async function mountWithFakeGL(t, {
-  failSurfaceLink = false, failAuroraLink = false, failFlowerLink = false, failLoad = false, failWorker = false, withGL = true, settle = true, storage = fakeStorage(), overlay2D = true,
+  failSurfaceLink = false, failAuroraLink = false, failFlowerLink = false, failLoad = false, failWorker = false, withGL = true, settle = true, storage = fakeStorage(), overlay2D = true, holdClouds = false,
   sky = { stars: [], background: { palette: [[0, 0, 0]], count: 0 } },
 } = {}) {
   const { root, surface, fallback, message, controls, overlayContext, dom } = stubRoot({ overlay2D });
@@ -332,14 +333,20 @@ async function mountWithFakeGL(t, {
     createImageBitmap: globalThis.createImageBitmap,
     document: globalThis.document,
   };
+  // holdClouds: the baked cloud images stay in flight until releaseClouds() (the surface waits for them).
+  let releaseClouds = async () => {};
+  const cloudsHeld = holdClouds ? new Promise(resolve => { releaseClouds = async () => { resolve(); await flush(); }; }) : null;
   globalThis.fetch = failLoad
     ? async () => { throw new TypeError("network down"); }
-    : async () => ({
-      ok: true,
-      json: async () => sky,
-      arrayBuffer: async () => new ArrayBuffer(0),
-      blob: async () => ({}),
-    });
+    : async url => {
+      if (cloudsHeld && (url === "/clouds.png" || url === "/lightning.png")) await cloudsHeld;
+      return {
+        ok: true,
+        json: async () => sky,
+        arrayBuffer: async () => new ArrayBuffer(0),
+        blob: async () => ({}),
+      };
+    };
   globalThis.createImageBitmap = async () => ({ width: 1440, height: 720, close() {} });
   globalThis.document = {
     createElement: () => ({
@@ -369,7 +376,7 @@ async function mountWithFakeGL(t, {
     frames.delete(id);
     callback(time);
   };
-  return { oikoumene, fallback, message, surface, gl, calls, workers, runFrame, controls, storage, overlayContext, dom };
+  return { oikoumene, fallback, message, surface, gl, calls, workers, runFrame, controls, storage, overlayContext, dom, releaseClouds };
 }
 
 test("a scene program that fails to link leaves no star layer drawing behind the fallback", async t => {
@@ -412,12 +419,6 @@ test("at the pole site the scene keeps drawing, and the flower pass draws nothin
   const pixels = 1440 * 720;
   worker.onmessage({
     data: {
-      type: "cloud",
-      cloud: { width: 1440, height: 720, color: new Uint8Array(pixels * 3), lightningMaps: [0, 1, 2].map(() => new Uint8Array(pixels * 3)) },
-    },
-  });
-  worker.onmessage({
-    data: {
       type: "vista",
       key: "pole",
       vista: {
@@ -440,17 +441,12 @@ test("at the pole site the scene keeps drawing, and the flower pass draws nothin
 });
 
 test("the aurora ribbons wait for the cloud map, as the scene does: no strip is drawn before the surface is ready", async t => {
-  const { oikoumene, gl, calls, workers, runFrame } = await mountWithFakeGL(t);
+  const { oikoumene, gl, calls, runFrame, releaseClouds } = await mountWithFakeGL(t, { holdClouds: true });
   const strips = () => calls.filter(([name, mode]) => name === "drawArrays" && mode === gl.TRIANGLE_STRIP).length;
   calls.length = 0;
   runFrame(0);
   assert.equal(strips(), 0, "no ribbons over the bare star field while the surface is loading");
-  workers[0].onmessage({
-    data: {
-      type: "cloud",
-      cloud: { width: 1440, height: 720, color: new Uint8Array(1440 * 720 * 3), lightningMaps: [0, 1, 2].map(() => new Uint8Array(1440 * 720 * 3)) },
-    },
-  });
+  await releaseClouds();
   calls.length = 0;
   runFrame(16);
   assert.ok(strips() > 0, "the ribbons are drawn once the cloud map is applied");
@@ -459,12 +455,6 @@ test("the aurora ribbons wait for the cloud map, as the scene does: no strip is 
 
 test("a frame draws the scene, then the aurora ribbons as additive strips, with the footprint uniform set", async t => {
   const { oikoumene, gl, calls, workers, runFrame } = await mountWithFakeGL(t);
-  workers[0].onmessage({
-    data: {
-      type: "cloud",
-      cloud: { width: 1440, height: 720, color: new Uint8Array(1440 * 720 * 3), lightningMaps: [0, 1, 2].map(() => new Uint8Array(1440 * 720 * 3)) },
-    },
-  });
   calls.length = 0;
   runFrame(0);
   const sceneAt = calls.findIndex(([name, mode]) => name === "drawArrays" && mode === gl.TRIANGLES);
@@ -477,16 +467,10 @@ test("a frame draws the scene, then the aurora ribbons as additive strips, with 
   oikoumene.destroy();
 });
 
-test("the surface draws once the cloud map is applied; uHasVista is 1 only while the current site's vista is on the GPU", async t => {
+test("the surface draws once the baked cloud images are in; uHasVista is 1 only while the current site's vista is on the GPU", async t => {
   const { oikoumene, gl, calls, workers, runFrame } = await mountWithFakeGL(t);
   const worker = workers[0];
   const pixels = 1440 * 720;
-  worker.onmessage({
-    data: {
-      type: "cloud",
-      cloud: { width: 1440, height: 720, color: new Uint8Array(pixels * 3), lightningMaps: [0, 1, 2].map(() => new Uint8Array(pixels * 3)) },
-    },
-  });
   const triangleDraws = () => calls.filter(([name, mode]) => name === "drawArrays" && mode === gl.TRIANGLES).length;
   const uHasVistaValues = () => calls.filter(([name, location]) => name === "uniform1i" && location?.name === "uHasVista").map(call => call[2]);
 
@@ -548,6 +532,8 @@ test("a site change keeps the simulated time and requests one vista, not a secon
   controls.siteSelect.value = "rim";
   fire(controls.siteSelect, "change");
   fire(controls.siteSelect, "change");
+  // The worker is asked after the browser cache misses (one async step).
+  await flush();
   assert.equal(vistaRequests("rim"), 1, "a key already pending is not requested again");
   runFrame(0);
   oikoumene.destroy();
@@ -882,17 +868,6 @@ test("destroy removes the panel, globe and toggle listeners, so their events do 
 
 // ---- Failure paths: a lost WebGL context, a failing events worker, a Worker constructor that throws ----
 
-// A cloud message for the vista worker. The surface and aurora draw once it is applied.
-const cloudMessage = () => {
-  const pixels = 1440 * 720;
-  return {
-    data: {
-      type: "cloud",
-      cloud: { width: 1440, height: 720, color: new Uint8Array(pixels * 3), lightningMaps: [0, 1, 2].map(() => new Uint8Array(pixels * 3)) },
-    },
-  };
-};
-
 test("a lost WebGL context shows the fallback and stops the GL draws, while the overlay and diagrams keep running", async t => {
   const storage = fakeStorage({
     panels: { eschara: true, drakon: true, oikoumene: false },
@@ -901,7 +876,6 @@ test("a lost WebGL context shows the fallback and stops the GL draws, while the 
   });
   const { oikoumene, fallback, surface, calls, workers, overlayContext, dom, runFrame } = await mountWithFakeGL(t, { sky: latticeSky(), storage });
   assert.equal(fallback.hidden, true, "the fallback is hidden while the context works");
-  workers[0].onmessage(cloudMessage());
   runFrame(0);
   const drawsBefore = calls.filter(([name]) => name === "drawArrays").length;
   assert.ok(drawsBefore > 0, "the sky draws before the loss");

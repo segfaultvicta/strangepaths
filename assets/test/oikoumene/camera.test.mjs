@@ -53,7 +53,7 @@ test("constants match the observatory port", () => {
   assert.equal(ZOOM_PER_PIXEL, 0.02);
   assert.equal(PAN_WEIGHT_MS, 300);
   close(FOV_MIN, 20 * rad);
-  close(FOV_MAX, 120 * rad);
+  close(FOV_MAX, 78 * rad);
   close(ALTITUDE_LIMIT, 89.9 * rad);
 });
 
@@ -113,9 +113,9 @@ test("wheelPixels normalises line and page deltas and clamps to ±150", () => {
 
 test("pinchFov scales inversely with finger distance and clamps", () => {
   close(pinchFov(1, 100, 200), 0.5, 1e-12);
-  close(pinchFov(1, 100, 50), 2, 1e-12);
+  close(pinchFov(.5, 100, 50), 1, 1e-12);
   close(pinchFov(1, 100, 10), FOV_MAX, 1e-12);
-  close(pinchFov(90 * rad, 100, 100), 90 * rad, 1e-12);
+  close(pinchFov(60 * rad, 100, 100), 60 * rad, 1e-12);
 });
 
 test("createSurfaceCamera wraps and clamps its initial view", () => {
@@ -137,7 +137,7 @@ test("reset moves bearing and altitude to the site and leaves the field of view 
 });
 
 test("setView sets state and goal immediately, so a step does not move the view", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   camera.setView({ bearing: 1, altitude: 0.5, fieldOfView: 45 * rad });
   close(camera.state.bearing, 1, 1e-12);
   close(camera.state.altitude, 0.5, 1e-12);
@@ -148,7 +148,7 @@ test("setView sets state and goal immediately, so a step does not move the view"
 });
 
 test("step pans the state towards the goal along the short way round the bearing circle", () => {
-  const camera = createSurfaceCamera({ bearing: 0.1, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0.1, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("keydown", { key: "ArrowLeft" });   // goal moves to bearing -8°
@@ -158,7 +158,7 @@ test("step pans the state towards the goal along the short way round the bearing
 });
 
 test("step settles exactly on the goal and carries no momentum afterwards", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("keydown", { key: "ArrowUp" });
@@ -170,20 +170,20 @@ test("step settles exactly on the goal and carries no momentum afterwards", () =
 });
 
 test("step eases the field of view towards the wheel goal", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas({ clientHeight: 600 });
   camera.attach(canvas);
   canvas.dispatch("wheel", { deltaY: 100, deltaMode: 0 });
-  close(camera.state.fieldOfView, 90 * rad, 1e-12, "wheel changes the goal, not the state");
+  close(camera.state.fieldOfView, 60 * rad, 1e-12, "wheel changes the goal, not the state");
   camera.step(220);
-  const partway = 90 * rad + (100 * ZOOM_PER_PIXEL * rad) * (1 - Math.exp(-1));
+  const partway = 60 * rad + (100 * ZOOM_PER_PIXEL * rad) * (1 - Math.exp(-1));
   close(camera.state.fieldOfView, partway, 1e-12, "one time constant moves 1 - 1/e of the way");
   for (let i = 0; i < 2000; i++) camera.step(16);
-  close(camera.state.fieldOfView, 90 * rad + 100 * ZOOM_PER_PIXEL * rad, 1e-12);
+  close(camera.state.fieldOfView, 60 * rad + 100 * ZOOM_PER_PIXEL * rad, 1e-12);
 });
 
 test("wheel prevents the default page scroll and clamps the goal", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   const event = canvas.dispatch("wheel", { deltaY: 150, deltaMode: 0 });
@@ -195,7 +195,7 @@ test("wheel prevents the default page scroll and clamps the goal", () => {
 });
 
 test("wheel listener is registered as non-passive so preventDefault works", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   const [entry] = canvas.listeners("wheel");
@@ -203,31 +203,31 @@ test("wheel listener is registered as non-passive so preventDefault works", () =
 });
 
 test("primary-button drag grabs the sky: dragging right turns the bearing down, down raises the altitude", () => {
-  const camera = createSurfaceCamera({ bearing: 1, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 1, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas({ clientHeight: 600 });
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(7, 100, 100));
   assert.deepEqual(canvas.captured, [7]);
   canvas.dispatch("pointermove", { pointerId: 7, clientX: 160, clientY: 100 });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.bearing, 1 - 60 * (90 * rad / 600), 1e-6);
+  close(camera.state.bearing, 1 - 60 * (60 * rad / 600), 1e-6);
   canvas.dispatch("pointermove", { pointerId: 7, clientX: 160, clientY: 130 });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.altitude, 30 * (90 * rad / 600), 1e-6);
+  close(camera.state.altitude, 30 * (60 * rad / 600), 1e-6);
 });
 
-test("drag sensitivity is field of view over clientHeight, so a full-height drag turns 90 degrees", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+test("drag sensitivity is field of view over clientHeight, so a full-height drag turns by the field of view", () => {
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas({ clientHeight: 500 });
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(1, 0, 0));
   canvas.dispatch("pointermove", { pointerId: 1, clientX: 0, clientY: 500 });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.altitude, ALTITUDE_LIMIT, 1e-6, "clamped at the altitude limit below 90");
+  close(camera.state.altitude, Math.min(60 * rad, ALTITUDE_LIMIT), 1e-6, "turned by the field of view");
 });
 
 test("secondary buttons do not start a drag", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(2, 0, 0, { button: 2 }));
@@ -238,7 +238,7 @@ test("secondary buttons do not start a drag", () => {
 });
 
 test("lostpointercapture ends the drag, so further moves do nothing", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(3, 0, 0));
@@ -249,7 +249,7 @@ test("lostpointercapture ends the drag, so further moves do nothing", () => {
 });
 
 test("arrow keys step the goal by 8 degrees and prevent default; other keys are ignored", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   assert.equal(canvas.dispatch("keydown", { key: "ArrowRight" }).prevented, true);
@@ -261,34 +261,34 @@ test("arrow keys step the goal by 8 degrees and prevent default; other keys are 
 });
 
 test("+ and = narrow the field of view goal by 3 degrees, - widens it, both clamped", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("keydown", { key: "+" });
   canvas.dispatch("keydown", { key: "=" });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.fieldOfView, 84 * rad, 1e-6);
+  close(camera.state.fieldOfView, 54 * rad, 1e-6);
   canvas.dispatch("keydown", { key: "-" });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.fieldOfView, 87 * rad, 1e-6);
+  close(camera.state.fieldOfView, 57 * rad, 1e-6);
 });
 
 test("two pointers pinch: spreading narrows the field of view, closing widens it", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(1, 100, 100));
   canvas.dispatch("pointerdown", down(2, 200, 100));       // distance 100
   canvas.dispatch("pointermove", { pointerId: 2, clientX: 300, clientY: 100 });   // distance 200
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.fieldOfView, 45 * rad, 1e-6);
+  close(camera.state.fieldOfView, 30 * rad, 1e-6);
   canvas.dispatch("pointermove", { pointerId: 2, clientX: 150, clientY: 100 });   // distance 50
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.fieldOfView, clampFov(90 * rad * 100 / 50), 1e-6);
+  close(camera.state.fieldOfView, clampFov(60 * rad * 100 / 50), 1e-6);
 });
 
 test("a third pointer is ignored and lifting a pinch finger ends the pinch", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   camera.attach(canvas);
   canvas.dispatch("pointerdown", down(1, 0, 0));
@@ -298,11 +298,11 @@ test("a third pointer is ignored and lifting a pinch finger ends the pinch", () 
   canvas.dispatch("lostpointercapture", { pointerId: 2 });
   canvas.dispatch("pointermove", { pointerId: 1, clientX: 300, clientY: 0 });
   for (let i = 0; i < 4000; i++) camera.step(16);
-  close(camera.state.fieldOfView, 90 * rad, 1e-6, "pinch ended, so the FoV stays put");
+  close(camera.state.fieldOfView, 60 * rad, 1e-6, "pinch ended, so the FoV stays put");
 });
 
 test("detach removes every listener and cancels a gesture in progress", () => {
-  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 90 * rad });
+  const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   const canvas = fakeCanvas();
   const detach = camera.attach(canvas);
   canvas.dispatch("pointerdown", down(1, 0, 0));
@@ -313,4 +313,10 @@ test("detach removes every listener and cancels a gesture in progress", () => {
   canvas.dispatch("keydown", { key: "ArrowRight" });
   for (let i = 0; i < 4000; i++) camera.step(16);
   close(camera.state.bearing, 0, 1e-12);
+});
+
+test("the Alsos defaults to looking west at Drakon, overriding the handoff's 72°", async () => {
+  const { siteDefaults } = await import("../../js/oikoumene/camera.js");
+  const view = siteDefaults("alsos");
+  assert.ok(Math.abs(view.bearing - 265 * Math.PI / 180) < 1e-12);
 });

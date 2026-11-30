@@ -72,7 +72,7 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
           String.starts_with?(value, "/images/"),
           do: value
 
-    assert length(paths) == 5
+    assert length(paths) == 7
 
     for path <- paths do
       assert conn |> get(path) |> response(200)

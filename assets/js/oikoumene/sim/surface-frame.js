@@ -18,6 +18,16 @@ export function surfaceSunAppearance({solar,separation,radius}) {
   };
 }
 
+// The Panini projection's strength for a (vertical) field of view in radians: 0 (the plain pinhole projection) up to
+// 50°, rising to 1 (classic Panini) by 100°, so narrow views are unchanged and wide ones lose their edge stretch.
+// gl/projection.js uses it.
+export const PANINI_FROM = 50 * Math.PI / 180
+export const PANINI_FULL = 100 * Math.PI / 180
+export function paniniStrength(fieldOfView) {
+  const t = Math.min(1, Math.max(0, (fieldOfView - PANINI_FROM) / (PANINI_FULL - PANINI_FROM)))
+  return t * t * (3 - 2 * t)
+}
+
 // camera = { bearing, altitude, fieldOfView } in radians. siteKey replaces the handoff's selectedSite.
 export function surfaceFrame({ time, siteKey, location, camera, heightPx }) {
   const { bearing, altitude, fieldOfView } = camera;
@@ -44,7 +54,9 @@ export function surfaceFrame({ time, siteKey, location, camera, heightPx }) {
     mix(.017, .31, day) + planetGlow * .033,
     mix(.053, .31, day) + planetGlow * .12,
   ];
-  const polar = siteKey === "pole", rim = siteKey === "rim", far = siteKey === "far";                        // 1164
+  const polar = siteKey === "pole", rim = siteKey === "rim", far = siteKey === "far";
+  // The Alsos's ground is old-growth forest, drawn as crowns in the scene shader.
+  const forest = siteKey === "alsos";                        // 1164
   const seaHorizon = location.height > 0                                                                      // 1165–1166
     ? -Math.sqrt(1 - (moonRadius / (moonRadius + location.height)) ** 2) : 0;
   const floralNight = polar ? 1 - smooth(-.26, -.065, sz) : 0;                                               // 1167
@@ -68,9 +80,10 @@ export function surfaceFrame({ time, siteKey, location, camera, heightPx }) {
     prime: axes.prime, east: axes.east, north: axes.north,
     plane, pixel, size, giantLimit, exactLimb,
     discRadius, sunLimit, sinLimit, glareFalloff, glareBrightness,
-    day, blush, skyColor, lowColor, polar, rim, far, seaHorizon, floralNight,
+    day, blush, skyColor, lowColor, polar, rim, far, forest, seaHorizon, floralNight,
     coverage: reading.coverage, starVisibility,
     hazeTarget, rimSea, hazeAmp, lightBase, lightDiffuse, skyNear, farSkylight,
     shineAmp, reflectAmp, glareAmp,
+    panini: paniniStrength(fieldOfView),
   };
 }

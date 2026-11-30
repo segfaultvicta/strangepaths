@@ -4,6 +4,9 @@ import { clamp, wrap, rad } from "./sim/maths.js";
 import { zoomFromSpan } from "./timeline.js";
 
 export const STORAGE_KEY = "oikoumene-observatory"
+// The surface view's field of view in degrees: the default, and the widest allowed (camera.js FOV_MAX).
+export const DEFAULT_FOV = 62
+export const MAX_FOV = 78
 
 const isFiniteNumber = value => typeof value === "number" && Number.isFinite(value)
 const isUnit = value => isFiniteNumber(value) && value >= 0 && value <= 1
@@ -32,7 +35,7 @@ export function defaultState({ narrow = false } = {}) {
     simDay: newYearTotality,                       // simulation time in days (handoff `elapsed`)
     rate: 0,                                       // Speed slider position, 0..1
     zoom: zoomFromSpan(365),                       // timeline Zoom slider position, 0..1
-    view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: 90 },  // degrees
+    view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: DEFAULT_FOV },  // degrees
     cameras: defaultCameras(),
     followMoon: false,
   }
@@ -72,8 +75,9 @@ export function restoreState(raw, { narrow = false } = {}) {
       bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : siteDefaults.azimuth,
       altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9
         ? view.altitude : siteDefaults.elevation,
-      fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20 && view.fieldOfView <= 120
-        ? view.fieldOfView : 90,
+      // A saved view wider than the current maximum (it was 120°) is brought in to the maximum, not discarded.
+      fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20
+        ? Math.min(view.fieldOfView, MAX_FOV) : DEFAULT_FOV,
     },
     cameras: {
       systemOrbit: restoreCamera(cameras.systemOrbit, defaultCams.systemOrbit),

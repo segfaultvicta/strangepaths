@@ -18,6 +18,7 @@ function compile(gl, type, source) {
 export function program(gl, vertexSource, fragmentSource) {
   const shaders = []
   let prog = null
+  const started = typeof performance !== "undefined" ? performance.now() : 0
   try {
     shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource))
     shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource))
@@ -27,12 +28,53 @@ export function program(gl, vertexSource, fragmentSource) {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
       throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`)
     }
+    // Compile timings in the console (2026-11-30), labelled by the fragment shader's first comment line.
+    if (typeof performance !== "undefined" && typeof console !== "undefined") {
+      const label = (fragmentSource.match(/\/\/ *([^\n]{0,60})/) ?? [, `${fragmentSource.length} characters`])[1]
+      console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`)
+    }
     return prog
   } catch (error) {
     if (prog) gl.deleteProgram(prog)
     throw error
   } finally {
     for (const shader of shaders) gl.deleteShader(shader)
+  }
+}
+
+// A program compiled without waiting (2026-11-30): with KHR_parallel_shader_compile the browser compiles in the
+// background, so a heavy shader does not freeze the page. startProgram begins it; ready(pending) says whether it can
+// be checked without blocking (always true without the extension); finishProgram checks it and returns the program, or
+// throws (releasing it) if it failed.
+export function startProgram(gl, vertexSource, fragmentSource) {
+  const extension = gl.getExtension("KHR_parallel_shader_compile")
+  const shaders = []
+  const prog = gl.createProgram()
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(prog, shader)
+    shaders.push(shader)
+  }
+  gl.linkProgram(prog)
+  return { prog, shaders, extension }
+}
+
+export function programReady(gl, pending) {
+  return !pending.extension || Boolean(gl.getProgramParameter(pending.prog, pending.extension.COMPLETION_STATUS_KHR))
+}
+
+export function finishProgram(gl, pending) {
+  try {
+    if (!gl.getProgramParameter(pending.prog, gl.LINK_STATUS)) {
+      const logs = pending.shaders.map(shader => gl.getShaderInfoLog(shader)).filter(Boolean).join("\n")
+      gl.deleteProgram(pending.prog)
+      throw new Error(`Program link failed: ${gl.getProgramInfoLog(pending.prog)} ${logs}`)
+    }
+    return pending.prog
+  } finally {
+    for (const shader of pending.shaders) gl.deleteShader(shader)
   }
 }
 

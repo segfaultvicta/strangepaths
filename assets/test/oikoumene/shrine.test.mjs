@@ -31,7 +31,8 @@ test("straight down lands on the floor at the eye's height; level and upward ray
 
 // The parapet is switched off by default (TOWER.parapet); these tests build the tower with it, so it still works when
 // it is switched back on.
-const withParapet = towerParts({ ...TOWER, parapet: true });
+// The parapet's tests use the earlier placement (eye near the south parapet), which eyeAtCentre: false restores.
+const withParapet = towerParts({ ...TOWER, parapet: true, eyeAtCentre: false });
 
 test("by default the gallery has no parapet: nothing stands above the floor", () => {
   assert.equal(TOWER.parapet, false);
@@ -56,4 +57,30 @@ test("with the parapet: the eye stands near the south parapet: looking out that 
   assert.notEqual(shrineHit(ray(0, -30), withParapet), null);
   // Over the parapet top the ray clears the tower: its body is hidden below the gallery.
   for (const bearing of [0, 22.5, 45, 173]) assert.equal(shrineHit(ray(bearing, -8), withParapet), null);
+});
+
+test("the eye stands at the centre of the compass rose", () => {
+  assert.deepEqual(towerCentre(TOWER), [0, 0]);
+});
+
+test("the gallery floor's top outer edges are bevelled, visibly from the centre of the rose", () => {
+  // A point halfway across the sloping rim, seen from the eye: the hit is the bevel, with its outward-and-up normal.
+  const flat = TOWER.galleryApothemKm - TOWER.floorBevelKm;
+  const reach = flat + .5 * TOWER.floorBevelKm;
+  const altitude = -Math.atan2(EYE_KM + .5 * TOWER.floorBevelDropKm, reach) * 180 / Math.PI;
+  const hit = shrineHit(ray(90, altitude));
+  assert.equal(hit?.part, "floor");
+  const length = Math.hypot(TOWER.floorBevelKm, TOWER.floorBevelDropKm);
+  assert.ok(Math.abs(hit.normal[0] - TOWER.floorBevelDropKm / length) < 1e-9, `normal ${hit.normal}`);
+  assert.ok(Math.abs(hit.normal[2] - TOWER.floorBevelKm / length) < 1e-9, `normal ${hit.normal}`);
+  // Nearer in, the flat top.
+  const inner = shrineHit(ray(90, -Math.atan2(EYE_KM, .5 * flat) * 180 / Math.PI));
+  assert.deepEqual(inner.normal, [0, 0, 1]);
+});
+
+test("the Alsos has its own pillar, its gallery well above the canopy; other sites stand on the ground", async () => {
+  const { ALSOS_TOWER, hasShrine } = await import("../../js/oikoumene/sim/shrine.js");
+  assert.ok(hasShrine("alsos") && hasShrine("pole") && !hasShrine("near") && !hasShrine("rim") && !hasShrine("far"));
+  assert.ok(Math.abs(eyeAboveGroundKm("alsos") - (ALSOS_TOWER.floorKm + EYE_KM)) < 1e-12);
+  assert.ok(ALSOS_TOWER.floorKm > .05, "above old-growth crowns");
 });

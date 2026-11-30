@@ -23,19 +23,21 @@ import { createDiagrams } from "./diagrams.js"
 import { createGlobe } from "./gl/globe.js"
 import { createTimeBar, createPersistence, createPanelToggles } from "./ui.js"
 import { restoreState, serializeState } from "./state.js"
+import { giantGround } from "./sim/forest.js"
 import { rateFromSlider } from "./timeline.js"
 import { rad, clamp } from "./sim/maths.js"
 import { newYearTotality, cycle, locationFor, moonFrame, skyAt } from "./sim/core.js"
 import { orbitGeometry } from "./sim/orbit-geometry.js"
 import { sites } from "./sim/sites.js"
 import { decodeHeightmapRG, siteLocation, observerHeightKm, mapWidth, mapHeight } from "./sim/terrain.js"
-import { createWeather } from "./sim/weather.js"
+import { createWeather, cloudFromImages } from "./sim/weather.js"
 import { surfaceFrame } from "./sim/surface-frame.js"
 import { createOverlay } from "./overlay.js"
 
 const CONTEXT_OPTIONS = { alpha: false, antialias: false, premultipliedAlpha: false }
 const MAX_STEP_MS = 120
-const INITIAL_FIELD_OF_VIEW = 90 * rad
+// About 97° across on a 16:9 screen (user decision, 2026-11-29).
+const INITIAL_FIELD_OF_VIEW = 62 * rad
 const NARROW_QUERY = "(max-width: 640px)"
 // The diagrams redraw at most this often while nothing else changes: Drakon's weather is wall-clock.
 const DIAGRAM_INTERVAL_MS = 65
@@ -169,6 +171,8 @@ export function createOikoumene(root) {
   let cloud = null
   const vistas = new Map()
   const pendingVistas = new Set()   // site keys with a vista request in flight
+  const vistaRequested = new Map()
+  let logReadyHook = null
   // The GPU holds at most one vista, and only the one for `vistaOnGPU`. It is re-derived from the
   // current `site` on every pass, so a vista for a previous site is cleared (uHasVista false) on a
   // site change and never drawn for the new one while its own vista is still in flight.
@@ -311,12 +315,27 @@ export function createOikoumene(root) {
   const surfaceReady = () => Boolean(sceneGL && cloudApplied)
   const glReady = () => Boolean(gl && !contextLost && stars)
 
-  // Posts a vista request unless the vista is cached or already in flight. Before the vista worker
-  // exists this does nothing: startWorker requests the current site once the maps are ready.
+  // Requests a site's vista unless it is in memory or already on its way: from the browser cache (vista-cache.js) if a
+  // vista built by this same worker is there, otherwise from the worker. Before the vista worker exists this does
+  // nothing: startWorker requests the current site once the maps are ready.
   function requestVista(key) {
     if (!vistaWorker || vistas.has(key) || pendingVistas.has(key)) return
     pendingVistas.add(key)
+    vistaRequested.set(key, performance.now())
+    // The worker answers from the browser cache (vista-cache.js) or builds it.
     vistaWorker.postMessage({ type: "vista", key })
+  }
+
+  // A vista has arrived (from the worker or the cache). Only the current site's is kept in memory: a vista is about
+  // 40 MB, and a site visited again reads back quickly from the cache.
+  function receiveVista(key, vista, source = "worker") {
+    pendingVistas.delete(key)
+    console.info(`[observatory] vista ${key} from the ${source}: ${Math.round(performance.now() - (vistaRequested.get(key) ?? 0))} ms after its request`)
+    if (key !== site) return
+    vistas.set(key, vista)
+    applySurface()
+    if (cloud) hideMessage()
+    logReadyHook?.()
   }
 
   function startWorker(url, elevation, colours) {
@@ -334,13 +353,9 @@ export function createOikoumene(root) {
     cleanups.push(() => worker.terminate())
     worker.onmessage = ({ data }) => {
       if (destroyed) return
-      if (data.type === "cloud") {
-        cloud = data.cloud
-        diagramsDirty = true
-      }
-      else if (data.type === "vista") {
-        vistas.set(data.key, data.vista)
-        pendingVistas.delete(data.key)
+      if (data.type === "vista") {
+        receiveVista(data.key, data.vista, data.source)
+        return
       }
       else if (data.type === "treeline") {
         treelineMask = data.mask
@@ -382,6 +397,8 @@ export function createOikoumene(root) {
       built.push(() => treeline.destroy())
       stars = starLayer
       sceneGL = scene
+      // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
+      if (maps) scene.setGiantGround(giantGround(maps))
       auroraGL = ribbons
       flowersGL = flowers
       shrineGL = shrine
@@ -419,6 +436,8 @@ export function createOikoumene(root) {
   function chooseSite(key) {
     if (!sites[key]) return
     site = key
+    // Only the current site's vista stays in memory (see receiveVista).
+    for (const other of [...vistas.keys()]) if (other !== key) vistas.delete(other)
     location = maps ? siteLocation(key, maps) : locationFor(sites[key].lat, sites[key].lon, 0)
     camera.reset(key)
     timeBar.syncSite(key)
@@ -507,6 +526,7 @@ export function createOikoumene(root) {
       dpr: scale,
       viewport: [width, height],
       fieldOfViewDeg: camera.state.fieldOfView / rad,
+      panini: f.panini,
     })
     // One aurora state per frame: the scene's footprint glow and the ribbons read the same footpoints.
     const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f.frame, location, day: f.day })
@@ -522,6 +542,7 @@ export function createOikoumene(root) {
         plane: f.plane,
         aspect: width / height,
         seaHorizon: f.seaHorizon,
+        panini: f.panini,
       })
     }
     // Flowers: the nearest lit elements. They draw only at the pole site (glowing at night, as closed buds by day), and only
@@ -533,7 +554,7 @@ export function createOikoumene(root) {
     // Glowmoss on the ground, under the flowers.
     if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
       mossGL.draw({
-        waves: wavesPacked,
+        waves: wavesPacked, panini: f.panini,
         site, night: mossNight(f.floralNight), day: f.day,
         stepFrac: mossFrac,
         forward: f.forward, right: f.right, up: f.up, plane: f.plane, aspect: width / height,
@@ -542,7 +563,7 @@ export function createOikoumene(root) {
     const open = kindOpenness({ floralNight: f.floralNight, nightProgress: longNightProgress(time), surgeOpen: surgeBloom(time),
       eclipseOpen: eclipseShown, singularOpen: singularShown })
     const flowerFrame = {
-      site, floralNight: f.floralNight, open, seconds: weather.seconds, day: f.day, waves: wavesPacked,
+      site, floralNight: f.floralNight, open, seconds: weather.seconds, day: f.day, waves: wavesPacked, panini: f.panini,
       forward: f.forward, right: f.right, up: f.up, plane: f.plane, pixel: f.pixel, aspect: width / height,
     }
     const flowersOn = surfaceReady() && flowersGL && vistaOnGPU === site
@@ -690,6 +711,27 @@ export function createOikoumene(root) {
   }
 
   showMessage("labelLoading")
+  // Load timings, in the browser console (2026-11-30): what the "Preparing the sky…" wait is spent on.
+  const loadStart = performance.now()
+  const timing = label => console.info(`[observatory] ${label}: ${Math.round(performance.now() - loadStart)} ms`)
+  let readyLogged = false
+  const logReady = () => { if (!readyLogged && cloud && vistas.has(site)) { readyLogged = true; timing("sky ready (message hidden)") } }
+  logReadyHook = logReady
+  // The giant's cloud maps are baked offline (scripts/lib/clouds-bake.mjs) and load on their own, alongside the rest:
+  // the surface draws once they and the GL are in (applySurface).
+  Promise.all([fetchPixels(root.dataset.clouds), fetchPixels(root.dataset.lightning)]).then(([colour, lightning]) => {
+    if (destroyed) return
+    cloud = cloudFromImages(colour, lightning)
+    timing("cloud images loaded and decoded")
+    logReady()
+    diagramsDirty = true
+    applySurface()
+    if (vistas.has(site)) hideMessage()
+  }).catch(error => {
+    if (destroyed) return
+    console.error(error)
+    showMessage("labelFailed")
+  })
   Promise.all([
     loadSky({ skyUrl: root.dataset.sky, backgroundUrl: root.dataset.background }),
     fetchPixels(root.dataset.starAtlas),
@@ -697,13 +739,16 @@ export function createOikoumene(root) {
     fetchPixels(root.dataset.heightmap),
   ]).then(([{ sky, background }, starAtlasImage, colours, heightmap]) => {
     if (destroyed) return
+    timing("sky, star atlas and maps loaded")
     const elevation = decodeHeightmapRG(heightmap.data)
     maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data }
     location = siteLocation(site, maps)
     overlayRenderer = createOverlay()
     cleanups.push(() => overlayRenderer.destroy())
     startWorker(root.dataset.worker, elevation, colours.data)
+    const glStart = performance.now()
     startGL(sky, background, starAtlasImage)
+    timing(`shaders built (${Math.round(performance.now() - glStart)} ms of it)`)
     globe = createGlobe({
       canvas: globeCanvas,
       spots: [...root.querySelectorAll("[data-site]")],

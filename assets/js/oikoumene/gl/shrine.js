@@ -3,57 +3,71 @@
 // behind it (sky, terrain, Drakon, aurora, ground flowers) is simply covered. Flowers growing on the gallery would
 // need their own handling; there are none yet.
 //
-// First pass: plain white marble with soft veining, the scene's terrain light model (so it sits in the same day and
+// Marble (revised 2026-11-30 at the user's request: lighter stone, deeper and darker veins, more of them): a near-white
+// stone with soft cloudy mottling, three vein systems (bold charcoal primaries with a grey bleed, a finer crossing
+// set, a faint hairline network), and a gentle polish where the sun glances off it. The scene's terrain light model (so it sits in the same day and
 // night as the ground), soft darkening where the parapet meets the floor, and a compass rose inlaid at the centre of
 // the floor: an eight-pointed star of dark stone in a ring. In the ancient world the rose marks the eight mundane
 // directions a person could walk, to reveal by contrast the ninth, up out of the map: so no point is singled out.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program, fullscreenTriangle } from "./context.js"
-import { towerParts, hasShrine, TOWER } from "../sim/shrine.js"
+import { towerParts, towerFor, TOWER } from "../sim/shrine.js"
 
-export const MARBLE_COLOR = [.86, .85, .81]
+export const MARBLE_COLOR = [.95, .94, .91]
+// The veins' colour (a deep blue-charcoal), and how dark each system is at its core (0 none, 1 fully VEIN_COLOR).
+export const VEIN_COLOR = [.16, .17, .2]
+export const VEIN_STRENGTH = [.85, .55, .25]
+// The polish: how bright the sun's sheen is, and how tight.
+export const SHEEN = .22
+export const SHEEN_POWER = 60
 export const INLAY_COLOR = [.22, .24, .27]
 
 const f = value => value.toFixed(7)
 const vec3 = values => `vec3(${values.map(value => value.toFixed(3)).join(", ")})`
 
-function prismConst(name, { apothem, bottom, top }) {
-  return `const vec3 ${name} = vec3(${f(apothem)}, ${f(bottom)}, ${f(top)});`
+function prismConst(name, { apothem, bottom, top, bevel = 0 }) {
+  return `const vec4 ${name} = vec4(${f(apothem)}, ${f(bottom)}, ${f(top)}, ${f(bevel)});`
 }
-
-function fragmentSource() {
-  const parts = towerParts()
+function fragmentSource(tower) {
+  const parts = towerParts(tower)
   return `#version 300 es
 precision highp float;
 precision highp int;
 
-${prismConst("PLINTH", parts.solids.plinth)}
-${prismConst("SHAFT", parts.solids.shaft)}
-${prismConst("CORBEL", parts.solids.corbel)}
-${prismConst("FLOOR", parts.solids.floor)}
+// The tower's measurements are uniforms (towerUniforms), so one program serves every site's tower; each tower had its
+// own program, and each took Direct3D seconds to compile (2026-11-30). x apothem, y bottom, z top, w bevel (km).
+uniform vec4 PLINTH, SHAFT, CORBEL, FLOOR;
+uniform float BEVEL_DROP, FLOOR_TOP, ROSE_M;
+uniform vec2 CENTRE;
+// Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
+uniform int uOne;
 ${parts.parapet ? prismConst("PARAPET_OUT", parts.parapet.outer) : ""}
 ${parts.parapet ? prismConst("PARAPET_IN", parts.parapet.inner) : ""}
 const bool HAS_PARAPET = ${parts.parapet ? "true" : "false"};
-const float FLOOR_TOP = ${f(parts.floorTop)};
-const float ROSE_M = ${(TOWER.roseRadiusKm * 1000).toFixed(3)};
 const vec3 MARBLE = ${vec3(MARBLE_COLOR)};
 const vec3 INLAY = ${vec3(INLAY_COLOR)};
-const vec2 CENTRE = vec2(${f(parts.centre[0])}, ${f(parts.centre[1])});
+const vec3 VEIN = ${vec3(VEIN_COLOR)};
+const vec3 VEIN_STRENGTH = ${vec3(VEIN_STRENGTH)};
+const float SHEEN = ${SHEEN.toFixed(3)};
+const float SHEEN_POWER = ${SHEEN_POWER.toFixed(1)};
 const float PI = 3.141592653589793;
 
 uniform vec2 uResolution;
 uniform float uPixel, uPlane;
 uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uDay, uFarSkylight;
+// The light by night (sim/shrine.js nightLight: dimmer at the Alsos, so the marble doesn't glare over the dark forest).
+uniform float uNightLight;
 
 out vec4 fragColor;
 
 const vec2 AXES[4] = vec2[4](vec2(1., 0.), vec2(.70710678, .70710678), vec2(0., 1.), vec2(-.70710678, .70710678));
 
-// A ray from the eye through an eight-sided prism (x apothem, y bottom, z top), centred at CENTRE. Returns false on a miss; otherwise
-// the entry and exit distances and outward normals.
-bool prism(vec3 r, vec3 p, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
+// A ray from the eye through an eight-sided prism (x apothem, y bottom, z top, w bevel: the width of a sloping rim along
+// the top outer edges that drops BEVEL_DROP, 0 for none), centred at CENTRE. Returns false on a miss; otherwise the entry and exit distances and outward normals.
+bool prism(vec3 r, vec4 p, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
   tIn = -1e9; tOut = 1e9; nIn = vec3(0.); nOut = vec3(0.);
-  for (int k = 0; k < 5; k++) {
+  for (int k = 0; k < (5) * uOne; k++) {
     vec3 normal = k < 4 ? vec3(AXES[k], 0.) : vec3(0., 0., 1.);
     float offset = k < 4 ? dot(CENTRE, AXES[k]) : 0.;
     float lo = k < 4 ? offset - p.x : p.y;
@@ -69,10 +83,25 @@ bool prism(vec3 r, vec3 p, out float tIn, out float tOut, out vec3 nIn, out vec3
     if (t0 > tIn) { tIn = t0; nIn = n0; }
     if (t1 < tOut) { tOut = t1; nOut = n1; }
   }
+  if (p.w > 0. && BEVEL_DROP > 0.) {
+    for (int k = 0; k < (8) * uOne; k++) {
+      vec2 axis = AXES[k % 4] * (k < 4 ? 1. : -1.);
+      vec3 normal = normalize(vec3(axis * BEVEL_DROP, p.w));
+      float along = BEVEL_DROP * dot(r.xy, axis) + p.w * r.z;
+      float limit = BEVEL_DROP * (p.x - p.w + dot(CENTRE, axis)) + p.w * p.z;
+      if (abs(along) < 1e-9) {
+        if (limit < 0.) return false;
+        continue;
+      }
+      float t = limit / along;
+      if (along > 0.) { if (t < tOut) { tOut = t; nOut = normal; } }
+      else if (t > tIn) { tIn = t; nIn = normal; }
+    }
+  }
   return tIn <= tOut && tOut > 0.;
 }
 
-void solid(vec3 r, vec3 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
+void solid(vec3 r, vec4 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
   float tIn, tOut; vec3 nIn, nOut;
   if (prism(r, p, tIn, tOut, nIn, nOut) && tIn > 0. && tIn < best) { best = tIn; normal = nIn; hitPart = part; }
 }
@@ -85,7 +114,7 @@ int rose(vec2 q) {
   // The ring.
   if (r > ROSE_M - .09 && r < ROSE_M - .03) return 1;
   // Eight points: the cardinal ones reach the ring, the intercardinal ones are shorter.
-  for (int k = 0; k < 8; k++) {
+  for (int k = 0; k < (8) * uOne; k++) {
     float angle = float(k) * PI / 4.;
     vec2 dir = vec2(sin(angle), cos(angle));   // toward the eight faces
     float along = dot(q, dir);
@@ -112,13 +141,15 @@ float noise(vec3 p) {
 }
 float fbm(vec3 p) {
   float sum = 0., amp = .5;
-  for (int i = 0; i < 4; i++) { sum += amp * noise(p); p *= 2.03; amp *= .5; }
+  for (int i = 0; i < (4) * uOne; i++) { sum += amp * noise(p); p *= 2.03; amp *= .5; }
   return sum;
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
 
   float best = 1e9;
   vec3 normal = vec3(0.);
@@ -143,21 +174,37 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
   vec3 p = best * r;
   vec3 m = p * 1000.;   // metres, for texture scale
 
-  // Marble: a pale base with faint mottling and thin, wandering grey veins.
+  // Marble: a near-white stone with soft cloudy mottling and three systems of veins, each a line where a warped
+  // wave crosses zero, its width held to at least a pixel (a thinner vein fades instead of sparkling).
   float mottle = fbm(m * .35);
-  float vein = abs(sin((m.x * .45 + m.y * .3 + m.z * .8) + 5.5 * fbm(m * .22 + 7.)));
-  float veins = 1. - .16 * (1. - smoothstep(.0, .09, vein));
-  vec3 albedo = MARBLE * (.93 + .10 * mottle) * veins;
+  float cloud = fbm(m * .9 + 3.);
+  vec3 albedo = MARBLE * (.95 + .06 * mottle) - vec3(.05, .045, .03) * smoothstep(.45, .8, cloud);
+  // Bold primaries: winding diagonals, strongly warped.
+  float primary = sin(dot(m, vec3(1.1, .7, 1.4)) + 6.5 * fbm(m * .3 + 7.) + 2.5 * fbm(m * 1.1 + 2.));
+  // A finer set crossing them.
+  float second = sin(dot(m, vec3(-1.6, 2.4, .9)) + 4. * fbm(m * .55 + 19.) + 1.5 * fbm(m * 2.3 + 5.));
+  // A faint hairline set at a third angle, finer and more broken up (contours of plain noise closed into rings, which
+  // marble veins don't).
+  float hair = sin(dot(m, vec3(2.7, -1.1, 1.9)) + 3. * fbm(m * .8 + 31.) + 1.2 * fbm(m * 3. + 11.));
+  vec3 waves = vec3(primary, second, hair);
+  vec3 widths = vec3(.07, .045, .03);
+  vec3 pixel = max(fwidth(waves), vec3(1e-4));
+  vec3 core = 1. - smoothstep(vec3(0.), max(widths, pixel), abs(waves));
+  core *= min(vec3(1.), widths / pixel + .3);
+  // The primaries bleed a soft grey halo into the stone around them.
+  float bleed = 1. - smoothstep(0., .25, abs(primary));
+  albedo = mix(albedo, albedo * .85, bleed * .35);
+  for (int k = 0; k < (3) * uOne; k++) albedo = mix(albedo, VEIN, core[k] * VEIN_STRENGTH[k]);
 
   float occlusion = 1.;
-  if (part == 3 && normal.z > .5) {
+  if (part == 3 && normal.z > .99) {
     // The compass rose, inlaid flush at the centre of the floor.
     vec2 q = m.xy - CENTRE * 1000.;
     if (rose(q) == 1) albedo = INLAY * (.9 + .2 * mottle);
     // Darker where the floor meets the parapet, when there is one.
     if (HAS_PARAPET) {
       vec2 a = abs(q);
-      float toWall = ${f(TOWER.parapetApothemKm * 1000)} - max(max(a.x, a.y), (a.x + a.y) * .70710678);
+      float toWall = ${f(tower.parapetApothemKm * 1000)} - max(max(a.x, a.y), (a.x + a.y) * .70710678);
       occlusion *= mix(.68, 1., smoothstep(0., .5, toWall));
     }
   } else if (part == 4 && normal.z < .5) {
@@ -169,8 +216,11 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
 
   // The scene's terrain light model (gl/surface.js A), near-field terms only.
   float diffuse = max(0., dot(normal, uSun));
-  float light = .14 + .38 * uDay * sky + .46 * uDay * diffuse + uFarSkylight;
+  float light = uNightLight + .38 * uDay * sky + .46 * uDay * diffuse + uFarSkylight;
   vec3 col = albedo * light * occlusion;
+  // The polish: a soft sheen where the sun glances off toward the eye.
+  float glance = max(0., dot(reflect(r, normal), uSun));
+  col += SHEEN * uDay * pow(glance, SHEEN_POWER) * vec3(1., .98, .94) * occlusion;
 
   float vx = uv.x / uPlane * .51, vy = uv.y / uPlane * .66;
   float vig = 1. - .10 * min(1., vx * vx + vy * vy);
@@ -182,22 +232,37 @@ const vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`
 
-const UNIFORM_NAMES = ["uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uDay", "uFarSkylight"]
+const UNIFORM_NAMES = ["uNightLight", "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uDay", "uFarSkylight", "uPanini",
+  "PLINTH", "SHAFT", "CORBEL", "FLOOR", "BEVEL_DROP", "FLOOR_TOP", "ROSE_M", "CENTRE", "uOne"]
 
-// Returns { draw(frame, { site, width, height }), destroy() }. Draws only at a site with the tower.
+// Returns { draw(frame, { site, width, height }), destroy() }. Draws only at a site with a tower: one program for every
+// tower, its measurements set per draw. (The parapet switch is compiled in from TOWER and shared by every tower.)
 export function createShrine(gl) {
   const built = []
   try {
-    const prog = program(gl, vertexSource, fragmentSource())
+    const prog = program(gl, vertexSource, fragmentSource(TOWER))
     built.push(() => gl.deleteProgram(prog))
+    const U = Object.fromEntries(UNIFORM_NAMES.map(name => [name, gl.getUniformLocation(prog, name)]))
     const vao = fullscreenTriangle(gl)
     built.push(() => gl.deleteVertexArray(vao))
-    const U = Object.fromEntries(UNIFORM_NAMES.map(name => [name, gl.getUniformLocation(prog, name)]))
+    const prism = ({ apothem, bottom, top, bevel = 0 }) => [apothem, bottom, top, bevel]
 
     return {
       draw(frame, { site, width, height }) {
-        if (!hasShrine(site)) return
+        const tower = towerFor(site)
+        if (!tower) return
+        const parts = towerParts(tower)
         gl.useProgram(prog)
+        gl.uniform4fv(U.PLINTH, prism(parts.solids.plinth))
+        gl.uniform4fv(U.SHAFT, prism(parts.solids.shaft))
+        gl.uniform4fv(U.CORBEL, prism(parts.solids.corbel))
+        gl.uniform4fv(U.FLOOR, prism(parts.solids.floor))
+        gl.uniform1f(U.BEVEL_DROP, parts.solids.floor.bevelDrop ?? 0)
+        gl.uniform1f(U.FLOOR_TOP, parts.floorTop)
+        gl.uniform1f(U.ROSE_M, tower.roseRadiusKm * 1000)
+        gl.uniform2fv(U.CENTRE, parts.centre)
+        gl.uniform1i(U.uOne, 1)
+        gl.uniform1f(U.uNightLight, tower.nightLight ?? .14)
         gl.bindVertexArray(vao)
         gl.disable(gl.BLEND)
         gl.uniform2f(U.uResolution, width, height)
@@ -206,6 +271,7 @@ export function createShrine(gl) {
         gl.uniform3fv(U.uForward, frame.forward)
         gl.uniform3fv(U.uRight, frame.right)
         gl.uniform3fv(U.uUp, frame.up)
+        gl.uniform1f(U.uPanini, frame.panini ?? 0)
         gl.uniform3fv(U.uSun, frame.sun)
         gl.uniform1f(U.uDay, frame.day)
         gl.uniform1f(U.uFarSkylight, frame.farSkylight)

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { newYearTotality, cycle, epochLongitude } from "../../js/oikoumene/sim/core.js";
 import { rad } from "../../js/oikoumene/sim/maths.js";
-import { defaultState, restoreState, serializeState } from "../../js/oikoumene/state.js";
+import { defaultState, restoreState, serializeState, DEFAULT_FOV, MAX_FOV } from "../../js/oikoumene/state.js";
 
 test("restoreState returns defaults for unusable raw values without throwing", () => {
   const expected = defaultState();
@@ -29,7 +29,8 @@ test("wrong-type and out-of-range fields take their own defaults, keeping valid 
   assert.equal(restored.zoom, 0.25);
   assert.equal(restored.view.bearing, 10);
   assert.equal(restored.view.altitude, 30);
-  assert.equal(restored.view.fieldOfView, 90);
+  // Too wide: brought in to the maximum.
+  assert.equal(restored.view.fieldOfView, MAX_FOV);
 });
 
 test("rate outside [0, 1] falls back to 0", () => {
@@ -52,7 +53,7 @@ test("missing view uses the restored site's default bearing and elevation", () =
   const restored = restoreState(JSON.stringify({ site: "rim" }));
   assert.equal(restored.view.bearing, 250);
   assert.equal(restored.view.altitude, -7);
-  assert.equal(restored.view.fieldOfView, 90);
+  assert.equal(restored.view.fieldOfView, DEFAULT_FOV);
 });
 
 test("narrow viewports default every panel to collapsed when nothing is saved", () => {

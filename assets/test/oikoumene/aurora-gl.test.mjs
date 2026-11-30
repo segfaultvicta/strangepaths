@@ -203,12 +203,14 @@ test("createAurora() throws on a link failure and leaves no program behind", () 
 test("the scene shader declares the footprint uniforms and the footprint glow in its giant branch", () => {
   const { gl, shaders } = fakeGL();
   createSurface(gl);
-  const fragment = shaders().find(source => source.includes("#version 300 es") && source.includes("drakonSurface(n, limb)"));
+  const fragment = shaders().find(source => source.includes("#version 300 es") && source.includes("drakonSurface(n, limb, "));
   assert.ok(fragment, "the scene fragment shader was compiled");
   assert.ok(fragment.includes("uniform vec3 uFoot[2];"));
   assert.ok(fragment.includes("uniform float uAuroraI;"));
   assert.ok(fragment.includes("footprint(n, uFoot[0]) + footprint(n, uFoot[1])"));
-  assert.ok(fragment.includes("exp(-pow(acos(clamp(dot(n, foot), -1., 1.)) / .05, 2.))"));
+  assert.ok(fragment.includes("uniform float uFootFlash;"));
+  assert.ok(fragment.includes("float angle = acos(clamp(dot(n, foot), -1., 1.));"));
+  assert.ok(fragment.includes("exp(-pow(angle / .05, 2.))"));
 });
 
 test("the scene and the aurora share one vista lookup, so both pick the same texel", () => {
@@ -216,7 +218,7 @@ test("the scene and the aurora share one vista lookup, so both pick the same tex
   createSurface(gl);
   const { gl: auroraGL, shaders: auroraShaders } = fakeGL();
   createAurora(auroraGL, { vistaDepth: () => sceneVista });
-  const scene = shaders().find(source => source.includes("drakonSurface(n, limb)"));
+  const scene = shaders().find(source => source.includes("drakonSurface(n, limb, "));
   const aurora = auroraShaders().find(source => source.includes("uIntensity"));
   assert.ok(scene.includes(VISTA_TEXEL_GLSL.trim()));
   assert.ok(aurora.includes(VISTA_TEXEL_GLSL.trim()));
@@ -232,7 +234,7 @@ test("the aurora and scene fragment shaders declare highp sampler2D, so the R32F
 
   const { gl, shaders } = fakeGL();
   createSurface(gl);
-  const scene = shaders().find(source => source.includes("drakonSurface(n, limb)"));
+  const scene = shaders().find(source => source.includes("drakonSurface(n, limb, "));
   assert.ok(scene.includes("precision highp sampler2D;"), "scene fragment shader");
 });
 

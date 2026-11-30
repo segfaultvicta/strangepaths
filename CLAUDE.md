@@ -501,5 +501,5 @@ A hidden planetarium at `/observatory/oikoumene`: the night sky, a giant planet 
 
 ### Assets that must be committed
 
-- `priv/static/images/oikoumene/` — baked output (`oikoumene-sky.json`, `background-stars.bin`, `heightmap-rg.png`, `surface-colors.png`, `star-atlas.png`). Regenerate with the bake command; inputs are `priv/static/images/observatory/` (sky catalogue, star atlas) and `docs/reference/oikoumene/assets/` (heightmap, colour map), so the reference directory must be committed too.
+- `priv/static/images/oikoumene/` — baked output (`oikoumene-sky.json`, `background-stars.bin`, `heightmap-rg.png`, `surface-colors.png`, `star-atlas.png`, `giant-clouds.png`, `giant-lightning.png`). Changing the cloud recipe in `assets/js/oikoumene/sim/weather.js` means re-running the bake (about a minute). Regenerate with the bake command; inputs are `priv/static/images/observatory/` (sky catalogue, star atlas) and `docs/reference/oikoumene/assets/` (heightmap, colour map), so the reference directory must be committed too.
 - `priv/static/assets/oikoumene/worker.js` — built worker bundle, committed like `priv/static/assets/app.js`.

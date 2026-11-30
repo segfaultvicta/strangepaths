@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { readPNG, writePNG } from "./lib/png.mjs"
 import { heightmapToRG } from "./lib/maps-bake.mjs"
 import { bakeSky, poleDistance } from "./lib/sky-bake.mjs"
+import { bakeClouds } from "./lib/clouds-bake.mjs"
 
 const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>"
 
@@ -30,6 +31,13 @@ const heightmap = readPNG(readFileSync(repoPath("docs/reference/oikoumene/assets
 writeFileSync(outDir + "heightmap-rg.png", writePNG(heightmapToRG(heightmap)))
 copyFileSync(repoPath("docs/reference/oikoumene/assets/oikoumene-surface-colors.png"), outDir + "surface-colors.png")
 copyFileSync(repoPath("priv/static/images/observatory/star-atlas.png"), outDir + "star-atlas.png")
+
+// The giant's cloud colour (supersampled, at twice the runtime size) and its lightning maps (stacked vertically).
+const started = Date.now()
+const clouds = bakeClouds()
+writeFileSync(outDir + "giant-clouds.png", writePNG(clouds.color))
+writeFileSync(outDir + "giant-lightning.png", writePNG(clouds.lightning))
+console.log(`clouds ${clouds.color.width}x${clouds.color.height}, lightning ${clouds.lightning.width}x${clouds.lightning.height} (${((Date.now() - started) / 1000).toFixed(1)} s)`)
 
 const byKind = {}
 for (const star of sky.stars) byKind[star.kind] = (byKind[star.kind] ?? 0) + 1

@@ -8,6 +8,7 @@
 // faint teal afterglow. Where cells shrink below a pixel the moss blends into
 // its average glow rather than flickering. Pigment (premultiplied alpha, by day): live cells as dark, unlit moss.
 // Occlusion is per fragment against the vista depth, with the same tolerance and feather as the flowers.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture, updateTexture } from "./context.js"
 import { VISTA_TEXEL_GLSL } from "./surface.js"
 import { BRIGHT_BORN, BRIGHT_LIVE } from "../sim/moss.js"
@@ -31,10 +32,11 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aCell;
 out vec3 vP;
 out vec2 vCell;
+${PROJECTION_GLSL}
 void main() {
   vP = aPos;
   vCell = aCell;
-  float w = dot(aPos, uForward);
+  float w = paniniDepth(aPos);
   gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * ${NEAR_KM}, w);
 }`
 
@@ -135,7 +137,7 @@ void main() {
 
 const UNIFORM_NAMES = [
   "uForward", "uRight", "uUp", "uPlane", "uAspect", "uVistaDepth", "uMoss", "uVistaSize", "uVistaRowScale",
-  "uNight", "uDay", "uStepFrac", "uMode", "uWaves",
+  "uNight", "uDay", "uStepFrac", "uMode", "uWaves", "uPanini",
 ]
 
 // The atlas layout: each patch's [x, y] offset (its one-cell border included), packed left to right into rows of at
@@ -256,6 +258,7 @@ export function createMoss(gl, { vistaDepth }) {
         gl.uniform3fv(U.uUp, u.up)
         gl.uniform1f(U.uPlane, u.plane)
         gl.uniform1f(U.uAspect, u.aspect)
+        gl.uniform1f(U.uPanini, u.panini ?? 0)
         gl.uniform1f(U.uNight, u.night)
         gl.uniform1f(U.uDay, u.day)
         gl.uniform1f(U.uStepFrac, u.stepFrac)

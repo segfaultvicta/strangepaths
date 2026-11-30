@@ -47,12 +47,12 @@ test("theoriaHeight reads the summit cell; only the rim observes from altitude",
 test("buildSurfaceVista returns the documented shapes and a hit on flat ground", async () => {
   const { buildSurfaceVista, surfaceVistaSample } = await import("../../js/oikoumene/sim/index.js");
   const vista = buildSurfaceVista("near", flatMaps);
-  assert.equal(vista.columns, 1536);
-  assert.equal(vista.rows, 596);
-  assert.equal(vista.depths.length, 1536 * 596);
-  assert.equal(vista.colors.length, 1536 * 596 * 3);
-  assert.equal(vista.normals.length, 1536 * 596 * 3);
-  assert.equal(vista.material.length, 1536 * 596);
+  assert.equal(vista.columns, 3072);
+  assert.equal(vista.rows, 1200);
+  assert.equal(vista.depths.length, 3072 * 1200);
+  assert.equal(vista.colors.length, 3072 * 1200 * 3);
+  assert.equal(vista.normals.length, 3072 * 1200 * 3);
+  assert.equal(vista.material.length, 3072 * 1200);
   const row0 = vista.depths.subarray(0, vista.columns);
   assert.ok(row0.some(depth => depth > 0), "expected at least one depth > 0 in row 0");
   assert.equal(surfaceVistaSample(0, 1, 1.5, vista), -1);

@@ -2,15 +2,92 @@
 // full-screen pass. Output is premultiplied so it composites over the star layer drawn first
 // (render-map.md §2.3). The fragment shader is a port of §1.4, §3 and §6 with the constants
 // kept verbatim. Handoff line numbers are cited in the shader comments.
-import { program, texture, updateTexture, fullscreenTriangle } from "./context.js"
-import { cloudRotation } from "../sim/weather.js"
+import { PROJECTION_GLSL } from "./projection.js"
+import { program, texture, updateTexture, fullscreenTriangle, startProgram, programReady, finishProgram } from "./context.js"
+import { cloudRotation, storms } from "../sim/weather.js"
 import { tau, wrap } from "../sim/maths.js"
 import { TUBE_ROSE } from "../sim/aurora.js"
+import { VISTA_ROW_BEND } from "../sim/terrain.js"
+import { NEAR_GIANTS } from "../sim/forest.js"
+import { ALSOS_TOWER, EYE_KM } from "../sim/shrine.js"
+import { surfaceTerrainStyles } from "../sim/sites.js"
 
-export const VISTA_COLUMNS = 1536
-export const VISTA_ROWS = 596
-export const CLOUD_WIDTH = 1440
-export const CLOUD_HEIGHT = 720
+// Churning storms (tier 2, wall-clock): each storm turns about its eye, fastest at the core and still at its edge, in
+// the sense its spiral winds. STORM_SPIN is the eye's angular speed (rad/s) for a storm STORM_SPIN_WIDTH wide; wider
+// storms turn more slowly. Turning forever would wind the spirals up without end, so the map is read through two copies
+// of the turn, each reset every CHURN_PERIOD seconds and cross-faded so the reset is never seen (the flow-map trick);
+// each storm resets at its own time.
+export const STORM_SPIN = .03
+export const STORM_SPIN_WIDTH = .15
+export const CHURN_PERIOD = 30
+// The central storm (storms[0], the largest) turns this much faster than its width alone would give (user, 2026-11-30).
+export const CENTRAL_SPIN_BOOST = 1.6
+// Band eddies (tier 2): a slowly changing swirl field nudges where the map is read, so band edges curl into small eddies
+// that form and fade (EDDY_CELLS across the map's width, cells twice as wide as tall; EDDY_TEXELS is the largest nudge in
+// colour-map texels at the baked size; EDDY_PERIOD the seconds for one field to dissolve into the next). Faded out inside
+// storms, which have their own turning.
+export const EDDY_CELLS = 30
+export const EDDY_TEXELS = 5
+export const EDDY_PERIOD = 24
+// Wisps (tier 1): fine streaks along the clouds' own direction, finer than the map, faded in only once each octave is
+// coarser than a screen pixel (so they appear as you zoom in and never alias). WISP_FREQUENCIES in cycles per colour-map
+// texel; WISP_GAIN the brightness swing; WISP_PERIOD the seconds for one pattern to dissolve into the next.
+export const WISP_FREQUENCIES = [.75, 1.5, 3]
+export const WISP_GAIN = .22
+export const WISP_PERIOD = 14
+// Height and light (tier 3). Bright cloud stands high and dark lanes lie low; storm eyes sink into pits inside a raised
+// wall (STORM_WALL per storm, the central one tallest). Shading only: the disc's limb stays the exact sphere the eclipse
+// maths uses. RELIEF tilts the surface by the cloud's slope (the day-side embossing); TERMINATOR_REACH is how far past
+// the flat sphere's terminator, as a sine of the sun's depression, the tallest tops still catch light (and the deepest
+// lanes go dark that much before it); GRAZING_WARMTH tints the low light on those tops toward sunset.
+export const RELIEF = 2.5
+export const TERMINATOR_REACH = .2
+export const GRAZING_WARMTH = [1.22, .86, .66]
+// Shadows (tier 3, step 4), near the terminator only: from each point, SHADOW_STEPS steps across the map toward the sun,
+// out to SHADOW_LENGTH giant radii of arc, checking whether the cloud there stands above the sunlight's ray (which rises
+// with the sun and as the sphere curves away). Cloud heights use the scale TERMINATOR_REACH implies (tops that reach
+// that far past the terminator are TERMINATOR_REACH² / 2 radii tall), so the shadows match the ragged terminator.
+// SHADOW_DARKNESS is how much light a full shadow takes away.
+export const SHADOW_LENGTH = .12
+export const SHADOW_STEPS = 10
+export const SHADOW_DARKNESS = .85
+// Lightning glow (tier 4, step 1). Light inside the deck at three depths (sim/weather.js lightningLayers: deep, middle,
+// top). Deeper light reaches the tops more diffused: the deep layer is a wide, muffled glow tinted by the cloud, the
+// middle tighter and paler, and the top layer sharp and white, bright through thin cloud and on the rims of tall tops.
+// Each is read from the lightning map with parallax for its depth (FLASH_DEPTHS, in cloud heights) along the line of
+// sight, so the deeper glows sit visibly beneath the tops. FLASH_RADII: each layer's blur (lightning-map texels).
+export const FLASH_DEPTHS = [12, 6, .1]
+export const FLASH_RADII = [24, 16, 0]
+export const FLASH_COLOUR = [.62, .72, 1.15]
+export const FLASH_GAIN = 4
+// Bolts (tier 4, step 2): crisp, branching lightning drawn per pixel in each storm's frame, on the strike arcs the bake
+// uses for the forks, with jagged detail at BOLT_OCTAVES scales so it stays sharp at any zoom. BOLT_WIDTH is the
+// channel's half-width in storm units (it never goes below about a pixel; thinner than that it dims instead), BOLT_GLOW
+// the sheath's reach in widths, BOLT_BRANCHES how many branches split off, BOLT_GAIN its brightness.
+// The flash parallax's largest slant (the tangent of the angle between the line of sight and the local vertical), and a
+// soft cap on how far (giant radii of arc) any layer is displaced: a deep layer seen at a slant slid more than a storm's
+// width from the bolt it belongs to. Small shifts pass almost unchanged; large ones level off at FLASH_MAX_SHIFT, deeper
+// layers still shifting further than shallow ones.
+export const FLASH_MAX_SLANT = 1.4
+export const FLASH_MAX_SHIFT = .06
+export const BOLT_WIDTH = .0035
+export const BOLT_GLOW = 6
+export const BOLT_BRANCHES = 4
+export const BOLT_GAIN = 1.6
+// The baked canopy (step 1 of the speed work, 2026-11-30): crowns rendered once into two RGBA8 textures (R height over
+// CANOPY_BAKE_TOP m; G species, layer and a 5-bit crown id; B, A the offset from the crown's centre), near and far.
+export const CANOPY_BAKE_SIZE = 2048
+export const CANOPY_NEAR_M = 1, CANOPY_NEAR_HALF = 1024
+export const CANOPY_FAR_M = 6, CANOPY_FAR_HALF = 6144
+export const CANOPY_BAKE_TOP = 64
+// The Alsos's air (step 6, 2026-11-30): aerial perspective (ALSOS_HAZE per km of view distance: each ridge paler and
+// bluer than the one before, which is what makes rolling hills read) and mist pooling in the valleys below the
+// pillar's foot (from VALLEY_MIST_TOP down to VALLEY_MIST_FULL km below it), stronger at a distance, wispy, drifting
+// on wall-clock time, thicker and warm-lit when the sun is low.
+export const ALSOS_HAZE = .05
+export const VALLEY_MIST_TOP = .025
+export const VALLEY_MIST_FULL = -.035
+export const STORM_WALL = [1, .55, .45, .55, .45, .55, .45, .5, .45, .45]
 export const FLOW_WIDTH = 144
 export const FLOW_HEIGHT = 73
 
@@ -32,21 +109,21 @@ export function packVista({ columns, rows, depths, colors, normals, material }) 
 
 // Cloud colour as RGBA8 with opaque alpha; each lightning map's (owner, sheet, fork) triples
 // become RGBA8 texels with alpha 0.
-export function packCloud({ width, height, color, lightningMaps }) {
-  const count = width * height
+export function packCloud({ width, height, color, lightningMaps, lightningWidth = width, lightningHeight = height }) {
+  const count = width * height, lightningCount = lightningWidth * lightningHeight
   const colour = new Uint8Array(count * 4)
   for (let i = 0; i < count; i++) {
     for (let channel = 0; channel < 3; channel++) colour[4 * i + channel] = color[3 * i + channel]
     colour[4 * i + 3] = 255
   }
   const lightning = lightningMaps.map(map => {
-    const packed = new Uint8Array(count * 4)
-    for (let i = 0; i < count; i++) {
+    const packed = new Uint8Array(lightningCount * 4)
+    for (let i = 0; i < lightningCount; i++) {
       for (let channel = 0; channel < 3; channel++) packed[4 * i + channel] = map[3 * i + channel]
     }
     return packed
   })
-  return { width, height, color: colour, lightning }
+  return { width, height, color: colour, lightningWidth, lightningHeight, lightning }
 }
 
 // lightningSheet[variant][owner] and lightningFork[variant][owner] flattened to variant * 10 + owner.
@@ -63,7 +140,9 @@ export const VISTA_TEXEL_GLSL = `
 ivec2 vistaTexel(vec3 r) {
   float s = fract(atan(r.x, r.y) / 6.283185307179586);
   int column = clamp(int(floor(s * float(uVistaSize.x))), 0, uVistaSize.x - 1);
-  int row = clamp(int(floor((r.z + 1.) * uVistaRowScale + .5)), 0, uVistaSize.y - 1);
+  // Rows bunched near the horizon (sim/terrain.js vistaRowCoord).
+  float g = asinh(r.z / ${VISTA_ROW_BEND.toFixed(4)}) / ${Math.asinh(1 / VISTA_ROW_BEND).toFixed(6)};
+  int row = clamp(int(floor((g + 1.) * uVistaRowScale + .5)), 0, uVistaSize.y - 1);
   return ivec2(column, row);
 }`
 
@@ -83,33 +162,39 @@ precision highp sampler2D;
 const float TAU = 6.283185307179586;
 const float PI = 3.141592653589793;
 const float AMBIENT = .065;
-const int CLOUD_W = ${CLOUD_WIDTH};
-const int CLOUD_H = ${CLOUD_HEIGHT};
 const int FLOW_W = ${FLOW_WIDTH};
 const int FLOW_H = ${FLOW_HEIGHT};
 
+// Always 1: loop counts are multiplied by it so the shader compiler cannot unroll them. Unrolled, the forest's nested
+// loops took Direct3D's compiler (ANGLE, on Windows) so long that Firefox and Edge hung on load (2026-11-30).
+uniform int uOne;
 uniform vec2 uResolution;
 uniform float uPixel, uPlane;
 uniform vec3 uForward, uRight, uUp;
 uniform vec3 uSun, uGiant;
 uniform vec3 uPrime, uEast, uNorth;
-uniform float uCloudRotation, uWeatherPhase;
+uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
 uniform float uSize, uGiantLimit, uExactLimb;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon;
 uniform vec3 uSkyColor, uLowColor;
-uniform bool uRim, uPolar, uHasVista;
+uniform bool uRim, uPolar, uForest, uHasVista;
 uniform ivec2 uVistaSize;
 uniform float uVistaRowScale;
 uniform sampler2D uVistaDepth, uVistaColor, uVistaNormal;
 uniform sampler2D uCloudColor;
+// The colour map's size, and the lightning maps' (the baked colour is larger than the lightning).
+uniform ivec2 uCloudSize, uLightningSize;
 uniform sampler2D uLightning0, uLightning1, uLightning2;
 uniform sampler2D uFlow;
-uniform float uSheet[30];
+// Each slot's light by depth layer (deep core, middle, wide): sim/weather.js lightningLayers.
+uniform vec3 uLayers[30];
 uniform float uFork[30];
 // Aurora footprints on the disc: unit local normals of the two footpoints, and the intensity.
 uniform vec3 uFoot[2];
 uniform float uAuroraI;
+// A pulse landing at the foot (gl/aurora.js footFlash): the footprint flares brighter and wider.
+uniform float uFootFlash;
 const vec3 AURORA_COLOR = vec3(${AURORA_GLSL});
 
 out vec4 fragColor;
@@ -131,12 +216,12 @@ float noise(vec2 p) {
 
 ${VISTA_TEXEL_GLSL}
 
-struct VistaHit { bool hit; float depth; vec3 normal; vec3 color; int material; };
+struct VistaHit { bool hit; float depth; vec3 normal; vec3 color; int material; float valley; };
 
 // Handoff 969-975: hit iff depth > 0.
 VistaHit sampleVista(vec3 r) {
   VistaHit h;
-  h.hit = false; h.depth = 0.; h.normal = vec3(0., 0., 1.); h.color = vec3(0.); h.material = 0;
+  h.hit = false; h.depth = 0.; h.normal = vec3(0., 0., 1.); h.color = vec3(0.); h.material = 0; h.valley = 0.;
   if (!uHasVista || r.z > 1.) return h;
   ivec2 texel = vistaTexel(r);
   h.depth = texelFetch(uVistaDepth, texel, 0).r;
@@ -144,21 +229,306 @@ VistaHit sampleVista(vec3 r) {
   h.hit = true;
   vec4 colour = texelFetch(uVistaColor, texel, 0);
   h.color = colour.rgb;
-  h.material = int(floor(colour.a * 255. + .5));
+  // The low three bits are the material (water 1, canopy 2); above them, how far down a valley the hit is (0–15).
+  int packedMaterial = int(floor(colour.a * 255. + .5));
+  h.material = packedMaterial % 8;
+  h.valley = float(packedMaterial / 8) / 15.;
   vec3 bytes = floor(texelFetch(uVistaNormal, texel, 0).rgb * 255. + .5);
   h.normal = (bytes - 128.) / 127.;
   return h;
 }
 
-void addStrike(vec4 texel, int variant, inout float sheet, inout float fork) {
-  int owner = clamp(int(floor(texel.r * 255. + .5)), 0, 9);
-  int slot = variant * 10 + owner;
-  sheet += uSheet[slot] * texel.g;
-  fork += uFork[slot] * texel.b;
+// The flash at a point of the lightning maps (texel coordinates, centre offset removed): the light of each depth layer
+// (deep, middle, wide) and the fork, summed over the three strike variants, from the nearest texel, wrapping in
+// longitude and clamped in latitude.
+vec4 flashAt(vec2 at) {
+  ivec2 t = ivec2(floor(at + .5));
+  t.x = t.x < 0 ? t.x + uLightningSize.x : (t.x >= uLightningSize.x ? t.x - uLightningSize.x : t.x);
+  t.y = clamp(t.y, 0, uLightningSize.y - 1);
+  vec4 light = vec4(0.);
+  for (int variant = 0; variant < (3) * uOne; variant++) {
+    vec4 texel = variant == 0 ? texelFetch(uLightning0, t, 0) : (variant == 1 ? texelFetch(uLightning1, t, 0) : texelFetch(uLightning2, t, 0));
+    int slot = variant * 10 + clamp(int(floor(texel.r * 255. + .5)), 0, 9);
+    light += vec4(uLayers[slot] * texel.g, uFork[slot] * texel.b);
+  }
+  return light;
+}
+
+// The flash, smoothly between texels: the light values of the four nearest texels, interpolated (each texel's owner
+// is looked up first, since a storm index cannot be interpolated). The nearest texel alone showed as squares up close.
+vec4 flashSmooth(vec2 at) {
+  vec2 base = floor(at), f = at - base;
+  return mix(mix(flashAt(base), flashAt(base + vec2(1., 0.)), f.x),
+             mix(flashAt(base + vec2(0., 1.)), flashAt(base + vec2(1., 1.)), f.x), f.y);
+}
+
+// A soft flash: the mean light of six taps on a ring (radius in texels), turned by spin, for one depth layer.
+float flashRing(vec2 at, float radius, float spin, int layer) {
+  float sum = 0.;
+  for (int k = 0; k < (6) * uOne; k++) {
+    float angle = spin + float(k) * 1.0471976;
+    sum += flashAt(at + radius * vec2(cos(angle), sin(angle)))[layer];
+  }
+  return sum / 6.;
+}
+
+// The cloud map at texel coordinates (texel centres at integer + .5 offsets already removed: x = u·W − .5), with a cubic
+// B-spline, as four bilinear taps (the texture wraps in longitude and clamps in latitude).
+vec3 cloudCubic(vec2 at) {
+  vec2 base = floor(at);
+  vec2 t = at - base;
+  vec2 t2 = t * t, t3 = t2 * t;
+  vec2 w0 = (1. - 3. * t + 3. * t2 - t3) / 6.;
+  vec2 w1 = (4. - 6. * t2 + 3. * t3) / 6.;
+  vec2 w2 = (1. + 3. * t + 3. * t2 - 3. * t3) / 6.;
+  vec2 w3 = t3 / 6.;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 size = vec2(uCloudSize);
+  vec2 p0 = (base + w1 / g0 - .5) / size, p1 = (base + w3 / g1 + 1.5) / size;
+  return g0.y * (g0.x * textureLod(uCloudColor, vec2(p0.x, p0.y), 0.).rgb + g1.x * textureLod(uCloudColor, vec2(p1.x, p0.y), 0.).rgb)
+       + g1.y * (g0.x * textureLod(uCloudColor, vec2(p0.x, p1.y), 0.).rgb + g1.x * textureLod(uCloudColor, vec2(p1.x, p1.y), 0.).rgb);
+}
+
+// The storms (sim/weather.js): eye longitude, latitude, width, height (radians), and turn (+1 / -1).
+const vec4 STORM_SHAPE[${storms.length}] = vec4[${storms.length}](${storms.map(e => `vec4(${[e.x, e.y, e.w, e.h].map(v => v.toFixed(4)).join(", ")})`).join(", ")});
+const float STORM_TURN[${storms.length}] = float[${storms.length}](${storms.map(e => e.turn.toFixed(1)).join(", ")});
+// Each storm's spin relative to STORM_SPIN: wider storms turn more slowly; the central one is boosted.
+const float STORM_SPIN_SCALE[${storms.length}] = float[${storms.length}](${storms.map((e, i) => (Math.min(2, STORM_SPIN_WIDTH / e.w) * (i === 0 ? CENTRAL_SPIN_BOOST : 1)).toFixed(4)).join(", ")});
+const float STORM_SPIN = ${STORM_SPIN.toFixed(4)};
+const float STORM_SPIN_WIDTH = ${STORM_SPIN_WIDTH.toFixed(4)};
+const float CHURN_PERIOD = ${CHURN_PERIOD.toFixed(2)};
+
+// A storm's own frame at a point of the map: q as the cloud recipe lays it out (weather.js buildCloudMap), and the
+// turning profile (1 at the eye, 0 by its edge). Returns false when the point is outside the storm.
+bool stormFrame(int i, float lon, float lat, float latitudeScale, out vec2 q, out float around, out float across, out float profile) {
+  vec4 eye = STORM_SHAPE[i];
+  around = lon - eye.x;
+  around = around > PI ? around - TAU : (around < -PI ? around + TAU : around);
+  across = lat - eye.y;
+  if (abs(across) > eye.w * 2.3 || abs(around) * latitudeScale > eye.z * 2.) return false;
+  q = vec2(around * latitudeScale / eye.z, 0.);
+  q.y = across / eye.w + .10 * q.x;
+  float r = length(q);
+  profile = exp(-r * r * .95) * (1. - smoothstep(.84, 1.88, r));
+  return profile > 0.;
+}
+
+// Value noise that repeats every period cells in x (so it wraps with the map's longitude). Cell indices are kept
+// non-negative before the modulo, which GLSL ES 3.00 leaves undefined for negative operands.
+float pnoise(vec2 p, int period) {
+  p.x += float(period * 4);
+  vec2 cell = floor(p);
+  ivec2 i = ivec2(cell);
+  vec2 f = p - cell;
+  vec2 w = f * f * (3. - 2. * f);
+  int x0 = i.x % period, x1 = (i.x + 1) % period;
+  return mix(mix(hash(x0, i.y), hash(x1, i.y), w.x), mix(hash(x0, i.y + 1), hash(x1, i.y + 1), w.x), w.y);
+}
+
+const float EDDY_CELLS = ${EDDY_CELLS.toFixed(1)};
+const float EDDY_TEXELS = ${EDDY_TEXELS.toFixed(2)};
+const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
+const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map(f => f.toFixed(3)).join(", ")});
+const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
+const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
+const float RELIEF = ${RELIEF.toFixed(3)};
+const float TERMINATOR_REACH = ${TERMINATOR_REACH.toFixed(4)};
+const float SHADOW_LENGTH = ${SHADOW_LENGTH.toFixed(4)};
+const int SHADOW_STEPS = ${SHADOW_STEPS};
+const float SHADOW_DARKNESS = ${SHADOW_DARKNESS.toFixed(3)};
+const vec3 FLASH_DEPTHS = vec3(${FLASH_DEPTHS.map(v => v.toFixed(3)).join(", ")});
+const vec3 FLASH_RADII = vec3(${FLASH_RADII.map(v => v.toFixed(3)).join(", ")});
+const vec3 FLASH_COLOUR = vec3(${FLASH_COLOUR.map(v => v.toFixed(3)).join(", ")});
+const float FLASH_GAIN = ${FLASH_GAIN.toFixed(3)};
+const float FLASH_MAX_SLANT = ${FLASH_MAX_SLANT.toFixed(3)};
+const float FLASH_MAX_SHIFT = ${FLASH_MAX_SHIFT.toFixed(4)};
+const float BOLT_WIDTH = ${BOLT_WIDTH.toFixed(5)};
+const float BOLT_GLOW = ${BOLT_GLOW.toFixed(2)};
+const int BOLT_BRANCHES = ${BOLT_BRANCHES};
+const float BOLT_GAIN = ${BOLT_GAIN.toFixed(3)};
+// Each slot's bolt brightness and shape seed (variant * 10 + storm), and whether any bolt is lit.
+uniform vec2 uBolt[30];
+uniform float uBolting;
+uniform float uFlashing;
+const vec3 GRAZING_WARMTH = vec3(${GRAZING_WARMTH.map(v => v.toFixed(3)).join(", ")});
+const float STORM_WALL[${storms.length}] = float[${storms.length}](${STORM_WALL.map(v => v.toFixed(3)).join(", ")});
+
+// A swirl field's stream function at map point m (0–1 across, 0–1 up), for time slice k: two octaves.
+float eddyStream(vec2 m, float k) {
+  vec2 p = vec2(m.x * EDDY_CELLS, m.y * EDDY_CELLS * 2.) + vec2(0., 977. * k);
+  int period = int(EDDY_CELLS);
+  return pnoise(p, period) + .5 * pnoise(p * 2. + vec2(0., 31.), period * 2);
+}
+
+// The band eddies' nudge (colour-map texels) at a point of the map: the curl of the stream function, so the flow swirls
+// without bunching, cross-dissolved between time slices so it changes without ever winding up.
+vec2 bandEddies(vec2 at) {
+  vec2 size = vec2(uCloudSize);
+  vec2 m = (at + .5) / size;
+  float slice = uChurnSeconds / EDDY_PERIOD;
+  float k = floor(slice), blend = smoothstep(0., 1., slice - k);
+  // A small step, .04 of a cell each way (cells are twice as wide as tall).
+  vec2 e = vec2(.04 / EDDY_CELLS, .04 / (EDDY_CELLS * 2.));
+  vec2 curl = vec2(0.);
+  for (int j = 0; j < (2) * uOne; j++) {
+    float kj = k + float(j);
+    float dx = eddyStream(m + vec2(e.x, 0.), kj) - eddyStream(m - vec2(e.x, 0.), kj);
+    float dy = eddyStream(m + vec2(0., e.y), kj) - eddyStream(m - vec2(0., e.y), kj);
+    // The curl in texel space: a cell spans twice as many texels across as up, so the across slope counts half.
+    curl += (j == 0 ? 1. - blend : blend) * vec2(dy, -.5 * dx) / (2. * .04);
+  }
+  // Scaled from the baked size, so the nudge is the same on the map whatever its resolution.
+  return curl * EDDY_TEXELS * size.x / 2880.;
+}
+
+// The wisps' brightness swing (about -1..1, 0 where none show) at a point of the map, streaked along direction
+// (unit, colour-map texels) by averaging noise along it; each octave weighted by how far above the pixel scale it is.
+float wisps(vec2 at, vec2 direction, float texelsPerPixel) {
+  float total = 0.;
+  float slice = uChurnSeconds / WISP_PERIOD;
+  float k = floor(slice), blend = smoothstep(0., 1., slice - k);
+  for (int o = 0; o < (3) * uOne; o++) {
+    float f = WISP_FREQUENCIES[o];
+    float shown = 1. - smoothstep(.2, .5, f * texelsPerPixel);
+    if (shown <= 0.) continue;
+    int period = int(float(uCloudSize.x) * f + .5);
+    float sum = 0.;
+    for (int j = 0; j < (2) * uOne; j++) {
+      float acc = 0.;
+      for (int t = -2; t <= (2) * uOne; t++) {
+        vec2 p = (at + direction * (float(t) * .9 / f)) * f + vec2(0., 613. * (k + float(j)) + 97. * float(o));
+        acc += pnoise(p, period);
+      }
+      sum += (j == 0 ? 1. - blend : blend) * (acc / 5. - .5);
+    }
+    // Averaging five taps narrows the noise's spread, so it is scaled back up; finer octaves are fainter.
+    total += shown * sum * 2.6 / (1. + float(o) * .6);
+  }
+  return total;
+}
+
+// The storms' turning at a point of the map (texel coordinates): the displacement (texels) of the two copies of the
+// turn (xy, zw), and in weight the share of the first copy. Every storm at a point uses one reset phase there (a blend
+// of the nearby storms' own offsets, weighted by their profiles), so the cross-fade weight is smooth across the map
+// and each copy jumps only where its weight is 0: no seams where storms overlap, no visible resets.
+vec4 churn(vec2 at, out float weight, out float stormy, out float eyeHeight) {
+  float lon = (at.x + .5) / float(uCloudSize.x) * TAU - PI;
+  float lat = (at.y + .5) / float(uCloudSize.y) * PI - .5 * PI;
+  float latitudeScale = max(.24, cos(lat));
+  vec2 q;
+  float around, across, profile;
+  float total = 0., offset = 0.;
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) continue;
+    total += profile;
+    offset += profile * fract(.37 * float(i));
+  }
+  weight = 1.;
+  stormy = total;
+  eyeHeight = 0.;
+  if (total <= 0.) return vec4(0.);
+  float phase = fract(uChurnSeconds / CHURN_PERIOD + offset / total);
+  weight = 1. - abs(2. * phase - 1.);
+  vec2 times = CHURN_PERIOD * (vec2(phase, fract(phase + .5)) - .5);
+  vec4 shift = vec4(0.);
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) continue;
+    vec4 eye = STORM_SHAPE[i];
+    // The eye's pit and the wall around it (height, about -1..1, before STORM_WALL).
+    float r = length(q);
+    eyeHeight += STORM_WALL[i] * (exp(-pow((r - .42) / .16, 2.)) - .9 * exp(-pow(r / .2, 2.)));
+    float spin = STORM_TURN[i] * STORM_SPIN * STORM_SPIN_SCALE[i] * profile;
+    for (int k = 0; k < (2) * uOne; k++) {
+      float angle = spin * times[k];
+      float c = cos(angle), s = sin(angle);
+      vec2 turned = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+      vec2 moved = vec2(turned.x * eye.z / latitudeScale - around, (turned.y - .10 * turned.x) * eye.w - across);
+      vec2 texels = moved * vec2(float(uCloudSize.x) / TAU, float(uCloudSize.y) / PI);
+      if (k == 0) shift.xy += texels; else shift.zw += texels;
+    }
+  }
+  return shift;
 }
 
 // Handoff 747-794. n is the outward surface normal (local ENU), limb is 0 at disc centre, 1 at the limb.
-vec3 drakonSurface(vec3 n, float limb) {
+// A jagged offset along a bolt: piecewise-linear random steps at four scales (lightning is zig-zag, not smooth).
+float boltHash(float n) { return fract(sin(n * 127.1) * 43758.5453) - .5; }
+float zigzag(float x, float seed) {
+  float total = 0., frequency = 14., amplitude = .045;
+  for (int o = 0; o < (4) * uOne; o++) {
+    float cell = floor(x * frequency), f = x * frequency - cell;
+    total += amplitude * mix(boltHash(cell + seed * 13.1 + float(o) * 71.), boltHash(cell + 1. + seed * 13.1 + float(o) * 71.), f);
+    frequency *= 2.6;
+    amplitude *= .42;
+  }
+  return total;
+}
+
+// The light of one bolt at a point of its storm's frame (along, across: the strike arc's own axes), given the size of a
+// pixel in storm units: a white-hot channel at least about a pixel wide (dimmer if it would be thinner) in a glowing
+// sheath, with branches splitting off and tapering.
+float boltLight(vec2 p, float seed, float pixel, int storm, int variant) {
+  float width = max(BOLT_WIDTH, .7 * pixel);
+  float dim = min(1., BOLT_WIDTH / (.7 * pixel) + .25);
+  float light = 0.;
+  // The main channel: along .34–1.12 of the storm's radius, on the bake's fork path plus the zig-zag.
+  if (p.x > .3 && p.x < 1.16) {
+    float path = .075 * sin(25. * p.x + float(storm) + float(variant)) + .024 * sin(68. * p.x) + zigzag(p.x, seed);
+    float d = abs(p.y - path);
+    float ends = smoothstep(.3, .38, p.x) * (1. - smoothstep(1.06, 1.16, p.x));
+    light += ends * (smoothstep(width, 0., d) + .35 * exp(-d / (BOLT_GLOW * width)));
+  }
+  // Branches: from a random point on the channel, off to one side at a slant, tapering.
+  for (int b = 0; b < (BOLT_BRANCHES) * uOne; b++) {
+    float fb = float(b);
+    float start = .42 + .55 * (boltHash(seed + fb * 3.7) + .5);
+    float startPath = .075 * sin(25. * start + float(storm) + float(variant)) + .024 * sin(68. * start) + zigzag(start, seed);
+    float side = boltHash(seed * 1.3 + fb * 5.1) < 0. ? -1. : 1.;
+    float slant = side * (.5 + .5 * (boltHash(seed + fb * 9.3) + .5));
+    float reach = .12 + .2 * (boltHash(seed * 2.1 + fb) + .5);
+    vec2 dir = normalize(vec2(1., slant));
+    vec2 rel = p - vec2(start, startPath);
+    float t = dot(rel, dir);
+    if (t < 0. || t > reach) continue;
+    float off = dot(rel, vec2(-dir.y, dir.x)) - zigzag(t * 2.3 + start, seed + fb * 17.);
+    float taper = 1. - t / reach;
+    float w = width * (.4 + .6 * taper);
+    light += taper * (smoothstep(w, 0., abs(off)) + .3 * exp(-abs(off) / (BOLT_GLOW * w)));
+  }
+  return light * dim;
+}
+
+// Every lit bolt at a point of the lightning maps (texel coordinates), given a pixel's size in lightning texels.
+float bolts(vec2 at, float pixelTexels) {
+  float lon = (at.x + .5) / float(uLightningSize.x) * TAU - PI;
+  float lat = (at.y + .5) / float(uLightningSize.y) * PI - .5 * PI;
+  float latitudeScale = max(.24, cos(lat));
+  float total = 0.;
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    vec2 q;
+    float around, across, profile;
+    bool inside = false;
+    for (int variant = 0; variant < (3) * uOne; variant++) {
+      vec2 slot = uBolt[variant * 10 + i];
+      float lit = slot.x;
+      if (lit <= 0.) continue;
+      if (!inside) {
+        if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) break;
+        inside = true;
+      }
+      float angle = .75 + float(i) * 2.293 + float(variant) * 2.1;
+      vec2 axes = vec2(cos(angle), sin(angle));
+      vec2 p = vec2(dot(q, axes), q.y * axes.x - q.x * axes.y);
+      // A pixel in storm units: lightning texels are π / H of latitude; the storm's unit is its width (radians).
+      float pixel = pixelTexels * PI / float(uLightningSize.y) / STORM_SHAPE[i].z;
+      total += lit * boltLight(p, slot.y, pixel, i, variant);
+    }
+  }
+  return total;
+}
+
+// texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
+vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
   float u = fract((longitude + uCloudRotation) / TAU + .5);
@@ -178,58 +548,562 @@ vec3 drakonSurface(vec3 n, float limb) {
   vec2 flow = mix(mix(fa, fb, du), mix(fc, fd, du), dv);
   float drift = flow.x, lift = flow.y;
 
-  // Cloud colour: LINEAR with REPEAT in s, clamped in t (handoff 764–770, texel-centre convention).
-  float x = fract(u + drift / TAU) * float(CLOUD_W) - .5;
-  float y = clamp((v + lift / PI) * float(CLOUD_H) - .5, 0., float(CLOUD_H - 1));
-  // textureLod: this sample sits in non-uniform control flow, so implicit derivatives are not usable.
-  vec3 cloud = textureLod(uCloudColor, vec2(fract(u + drift / TAU), clamp(v + lift / PI, .5 / float(CLOUD_H), 1. - .5 / float(CLOUD_H))), 0.).rgb;
-
-  // Nearest texel of (x, y) for lightning; handoff 771.
-  float ixf = floor(x), iyf = floor(y);
-  int ix = int(ixf), iy = int(iyf);
-  float fx = x - ixf, fy = y - iyf;
-  // GLSL ES 3.00 leaves % undefined for negative operands, so wrap with comparisons (handoff 767).
-  // ix is -1 only on the seam, where x0 must be the last column.
-  int x0 = ix < 0 ? CLOUD_W - 1 : ix;
-  int x1 = (x0 + 1) % CLOUD_W;
-  int row0 = iy;
-  int row1 = min(iy + 1, CLOUD_H - 1);
-  ivec2 flash = ivec2(fx < .5 ? x0 : x1, fy < .5 ? row0 : row1);
-  float sheet = 0., fork = 0.;
-  addStrike(texelFetch(uLightning0, flash, 0), 0, sheet, fork);
-  addStrike(texelFetch(uLightning1, flash, 0), 1, sheet, fork);
-  addStrike(texelFetch(uLightning2, flash, 0), 2, sheet, fork);
-  sheet = min(1., sheet);
-  fork = min(1., fork);
-
-  float sunlit = max(0., dot(n, uSun));
-  float lighting = AMBIENT + (1.025 - AMBIENT) * pow(sunlit, .69);
-  float edge = .29 * limb * limb * limb * limb * sunlit;
-
-  // Downstream tap: three texels along the drift, unfiltered, on row0 (handoff 784).
-  int sgn = drift > 0. ? 1 : (drift < 0. ? -1 : 0);
-  // x0 + 3 * sgn lies in [-3, CLOUD_W + 2], so one correction each way wraps it (handoff 784).
-  int downColumn = x0 + 3 * sgn;
-  if (downColumn < 0) downColumn += CLOUD_W;
-  else if (downColumn >= CLOUD_W) downColumn -= CLOUD_W;
-  vec3 downstream = texelFetch(uCloudColor, ivec2(downColumn, row0), 0).rgb;
+  // Cloud colour coordinates in texels, wrapping in s, clamped in t (handoff 764–770, texel-centre convention).
+  float x = fract(u + drift / TAU) * float(uCloudSize.x) - .5;
+  float y = clamp((v + lift / PI) * float(uCloudSize.y) - .5, 0., float(uCloudSize.y - 1));
+  // Smooth cubic (B-spline) reconstruction of the cloud map: Drakon is often magnified two or three times on screen,
+  // where bilinear filtering turned the map's fine grain into a dotty lattice.
+  float churnWeight, stormy, eyeHeight;
+  vec4 shift = churn(vec2(x, y), churnWeight, stormy, eyeHeight);
+  // The band eddies, away from the storms' own turning.
+  shift += bandEddies(vec2(x, y)).xyxy * (1. - smoothstep(.05, .5, stormy));
+  vec3 cloud = mix(cloudCubic(vec2(x, y) + shift.zw), cloudCubic(vec2(x, y) + shift.xy), churnWeight);
+  // Downstream tap: three lightning-map (runtime-size) texels along the drift, sampled smoothly (handoff 784 took the
+  // nearest colour texel; the baked colour map is larger, so the step is scaled to keep the same distance).
+  float sgn = drift > 0. ? 1. : (drift < 0. ? -1. : 0.);
+  float stride = 3. * float(uCloudSize.x) / float(uLightningSize.x);
+  vec2 down = vec2(x + stride * sgn, y) + .5;
+  vec3 downstream = mix(textureLod(uCloudColor, (down + shift.zw) / vec2(uCloudSize), 0.).rgb,
+                        textureLod(uCloudColor, (down + shift.xy) / vec2(uCloudSize), 0.).rgb, churnWeight);
   float mixing = min(.14, 2. * abs(drift) + 2. * abs(lift));
-  vec3 rgb = mix(cloud, downstream, mixing) * lighting;
+  vec3 rgb = mix(cloud, downstream, mixing);
 
-  rgb.r = mix(rgb.r, .63, edge) + .23 * sheet + .50 * fork;
-  rgb.g = mix(rgb.g, .32, edge) + .29 * sheet + .58 * fork;
-  rgb.b = mix(rgb.b, .81, edge) + .48 * sheet + .75 * fork;
+  // The brightness over a 3 × 3 patch around where the cloud was read: its slope (for the relief) and its structure
+  // tensor (for the wisps' direction). The patch is spaced at least two texels and at least the pixel's own footprint,
+  // so the relief never embosses detail finer than a pixel (that read as wiggly fringes along every band edge).
+  // Read through both copies of the storms' turning and blended like the colour: taking only the stronger copy jumped
+  // where the two are half and half, a seam that swept across the disc as the cross-fade ran.
+  vec2 atA = vec2(x, y) + shift.xy, atB = vec2(x, y) + shift.zw;
+  float spacing = clamp(1.5 * texelsPerPixel, 2., 16.);
+  vec2 size = vec2(uCloudSize);
+  vec3 luma = vec3(.3, .59, .11);
+  float L[9];
+  for (int j = 0; j < (3) * uOne; j++)
+    for (int i = 0; i < (3) * uOne; i++)
+    {
+      vec2 offset = .5 + spacing * vec2(float(i - 1), float(j - 1));
+      L[j * 3 + i] = dot(mix(textureLod(uCloudColor, (atB + offset) / size, 0.).rgb, textureLod(uCloudColor, (atA + offset) / size, 0.).rgb, churnWeight), luma);
+    }
+  vec3 tensor = vec3(0.);
+  vec2 slope = vec2(0.);
+  for (int j = 0; j < (2) * uOne; j++)
+    for (int i = 0; i < (2) * uOne; i++) {
+      int c = j * 3 + i;
+      float gx = .5 * (L[c + 1] - L[c] + L[c + 4] - L[c + 3]);
+      float gy = .5 * (L[c + 3] - L[c] + L[c + 4] - L[c + 1]);
+      tensor += vec3(gx * gx, gy * gy, gx * gy);
+      slope += .25 * vec2(gx, gy);
+    }
+
+  // Wisps, streaked along the clouds' direction here. The direction comes from the structure tensor: it keeps the
+  // orientation without the sign, so it stays smooth across bright and dark ridges (a plain gradient flips there and
+  // left a seam along every ridge). Where the patch is flat it leans east–west, along the bands.
+  float swing = 0.;
+  if (texelsPerPixel * WISP_FREQUENCIES.x < .5) {
+    vec2 doubled = vec2(tensor.x - tensor.y, 2. * tensor.z) + vec2(-.0004, 0.);
+    float gradientAngle = .5 * atan(doubled.y, doubled.x);
+    vec2 streak = vec2(-sin(gradientAngle), cos(gradientAngle));
+    // Each copy's wisps, blended; a copy with almost no weight is skipped (the wisps are the costly part).
+    if (churnWeight > .02) swing += churnWeight * wisps(atA, streak, texelsPerPixel);
+    if (churnWeight < .98) swing += (1. - churnWeight) * wisps(atB, streak, texelsPerPixel);
+    rgb *= 1. + WISP_GAIN * swing;
+  }
+
+  // Height and light. The local east and north on the disc (the map's +x and +y).
+  vec3 eastward = normalize(cross(uNorth, n) + 1e-6 * uEast);
+  vec3 northward = cross(n, eastward);
+  // The slope per unit of arc (giant radii): a texel step (2 texels apart, so halved above) is 2π/W of longitude, shrunk
+  // by cos(latitude), and π/H of latitude.
+  float arcEast = TAU / size.x * max(cos(latitude), .08);
+  float arcNorth = PI / size.y;
+  vec2 tilt = RELIEF * vec2(slope.x / arcEast, slope.y / arcNorth) * (.008 / spacing);
+  // Kept to a modest lean, so steep band edges emboss rather than turn to glossy ridges.
+  tilt *= min(1., .3 / max(length(tilt), 1e-5));
+  vec3 bumped = normalize(n - tilt.x * eastward - tilt.y * northward);
+  // How high the cloud stands here, about 0 (deep lane) to 1 (tall top): brightness, the storms' eyes and walls, and
+  // a little of the wisps when they show.
+  float centre = L[4];
+  float height = clamp(smoothstep(.22, .78, centre) + .35 * eyeHeight + .25 * swing, 0., 1.);
+  float sunUp = dot(n, uSun);
+  // The flat sphere's sunlight, tilted by the relief and shifted by the height: tall tops reach past the terminator,
+  // deep lanes fall short of it.
+  float lit = max(0., dot(bumped, uSun) + TERMINATOR_REACH * (2. * height - 1.));
+
+  // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
+  if (lit > 0. && sunUp < .3) {
+    vec2 sunFlat = vec2(dot(uSun, eastward), dot(uSun, northward));
+    float across = max(length(sunFlat), 1e-3);
+    vec2 toward = sunFlat / across;
+    float rise = sunUp / across;
+    float tall = .5 * TERMINATOR_REACH * TERMINATOR_REACH;
+    float start = tall * height;
+    float shade = 0.;
+    for (int k = 0; k < (SHADOW_STEPS) * uOne; k++) {
+      // Steps bunched toward the point, where nearby tops cast the sharpest shadows.
+      float arc = SHADOW_LENGTH * pow((float(k) + 1.) / float(SHADOW_STEPS), 1.5);
+      vec2 reach = arc * vec2(toward.x / arcEast, toward.y / arcNorth);
+      float there = smoothstep(.22, .78, dot(mix(textureLod(uCloudColor, (atB + reach + .5) / size, 0.).rgb,
+                                                 textureLod(uCloudColor, (atA + reach + .5) / size, 0.).rgb, churnWeight), luma));
+      float ray = start + arc * rise + .5 * arc * arc;
+      shade = max(shade, smoothstep(0., .25 * tall, tall * there - ray));
+    }
+    // Fade the shadows in toward the terminator, so the day side is untouched.
+    lit *= 1. - SHADOW_DARKNESS * shade * (1. - smoothstep(.15, .3, sunUp));
+  }
+  float sunlit = max(0., sunUp);
+  // Low light on the tops near the terminator turns warm.
+  float grazing = (1. - smoothstep(0., .22, sunUp + TERMINATOR_REACH)) * smoothstep(0., .02, lit);
+  vec3 lighting = AMBIENT + (1.025 - AMBIENT) * pow(lit, .69) * mix(vec3(1.), GRAZING_WARMTH, grazing);
+  float edge = .29 * limb * limb * limb * limb * sunlit;
+  rgb *= lighting;
+
+  rgb.r = mix(rgb.r, .63, edge);
+  rgb.g = mix(rgb.g, .32, edge);
+  rgb.b = mix(rgb.b, .81, edge);
+
+  // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
+  // blended, so it never jumps), the eddies and the drift.
+  if (uFlashing > 0.) {
+    vec2 lightningScale = vec2(uLightningSize) / vec2(uCloudSize);
+    vec2 base = vec2(fract(u + drift / TAU) * float(uLightningSize.x) - .5,
+                     clamp((v + lift / PI) * float(uLightningSize.y) - .5, 0., float(uLightningSize.y - 1)))
+              + mix(shift.zw, shift.xy, churnWeight) * lightningScale;
+    // Parallax: a light at depth d below the tops shows displaced along the line of sight's slant, in lightning texels.
+    vec2 slantFlat = vec2(dot(r, eastward), dot(r, northward));
+    vec2 slant = slantFlat / max(-dot(r, n), .3);
+    slant *= min(1., FLASH_MAX_SLANT / max(length(slant), 1e-5));
+    float tall = .5 * TERMINATOR_REACH * TERMINATOR_REACH;
+    vec2 arcPerTexel = vec2(TAU / float(uLightningSize.x) * max(cos(latitude), .08), PI / float(uLightningSize.y));
+    // Each layer's displacement (lightning texels), softly capped at FLASH_MAX_SHIFT of arc.
+    vec2 arcShift = tall * slant;
+    float arcLength = length(arcShift);
+    vec3 shifts = arcLength * FLASH_DEPTHS;
+    shifts = FLASH_MAX_SHIFT * shifts / (shifts + FLASH_MAX_SHIFT) / max(arcLength, 1e-6);
+    vec2 deepAt = base + arcShift * shifts.x / arcPerTexel;
+    float deep = .5 * flashRing(deepAt, .55 * FLASH_RADII.x, 0., 0) + .5 * flashRing(deepAt, FLASH_RADII.x, .52, 0);
+    vec2 middleAt = base + arcShift * shifts.y / arcPerTexel;
+    float middle = .4 * flashSmooth(middleAt).y + .6 * flashRing(middleAt, FLASH_RADII.y, .26, 1);
+    vec2 topAt = base + arcShift * shifts.z / arcPerTexel;
+    vec4 top = flashSmooth(topAt);
+    // Thin cloud lets the light through; tall tops block the sharp light but their edges catch it (backlit rims).
+    float thin = 1. - height;
+    float rim = smoothstep(.01, .06, length(slope)) * height;
+    vec3 tint = clamp(cloud * 1.8, 0., 1.4);
+    vec3 glow = tint * min(1., deep) * .8
+              + mix(FLASH_COLOUR, tint, .4) * min(1., middle) * (.35 + .65 * thin)
+              + FLASH_COLOUR * min(1., top.z) * (1.2 * pow(thin, 1.2) + rim + .25);
+    // The bolts, at the top layer's depth: white-hot, in a sheath of the flash colour, a little muffled under tall tops.
+    if (uBolting > 0.) {
+      float bolt = bolts(topAt, texelsPerPixel * float(uLightningSize.y) / float(uCloudSize.y));
+      glow += mix(FLASH_COLOUR, vec3(1.3), min(1., bolt)) * min(2., bolt) * BOLT_GAIN * (.55 + .45 * thin);
+    }
+    rgb += FLASH_GAIN * glow;
+  }
   return rgb;
+}
+
+// The Alsos's old-growth canopy (2026-11-30, docs/design-plans/2026-11-30-alsos-machedatos.md step 4), drawn per pixel
+// on the forested ground: packed crowns (a cellular pattern, CROWN_M across), each a dome lit on its sunward side, dark
+// gaps between them where loam and moss show, finer leaf clumps on each crown, drifting patches of deep green,
+// blue-green and mossy olive, and now and then a pale old crown. Each layer fades into its mean once it is smaller
+// than a pixel, so far forest is an even, slightly darkened green rather than speckle.
+const float CROWN_M = 14.;
+const vec3 FOREST_DEEP = vec3(.12, .26, .13);
+const vec3 FOREST_BLUE = vec3(.10, .24, .22);
+const vec3 FOREST_OLIVE = vec3(.26, .29, .12);
+const vec3 FOREST_OLD = vec3(.42, .44, .30);
+const vec3 FOREST_GAP = vec3(.035, .045, .028);
+const vec3 FOREST_CONIFER = vec3(.11, .23, .20);
+const vec3 FOREST_ASPEN = vec3(.30, .36, .15);
+vec3 forestTilt = vec3(0.);
+// The night sky's light on the forest, from straight above (step 7): dim, cool blue-green.
+const vec3 NIGHT_SKY = vec3(.075, .11, .13);
+// The forest floor's glowing moss and the lichen on the crowns' lower sides, by night (step 7): their light, set by
+// forestCanopy for the pixel (forestGlow) and added in main where the night is dark enough.
+const vec3 MOSS_GLOW = vec3(.43, .60, .565);
+const vec3 LICHEN_GLOW = vec3(.435, .365, .57);
+vec3 forestGlow = vec3(0.);
+
+float forestHash(vec2 p) {
+  p = fract(p * vec2(.1031, .1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x);
+}
+
+const float CANOPY_M = 34.;   // the tallest crowns above the forest floor (the near giants stand above it)
+// The near giants (NEAR_GIANTS): east, north, crown radius, top (m). The march starts at MARCH_M, above the tallest.
+const vec4 GIANTS[${NEAR_GIANTS.length}] = vec4[${NEAR_GIANTS.length}](${NEAR_GIANTS.map(g => `vec4(${g.map(v => v.toFixed(2)).join(", ")})`).join(", ")});
+const float MARCH_M = 64.;
+// The giants' lowest branch tiers (m above their ground), down inside the canopy, and their trunks below (radius m).
+const float GIANT_SKIRT = 14.;
+const float GIANT_TRUNK = 1.1;
+const vec3 GIANT_BARK = vec3(.16, .11, .08);
+// Each giant's ground height relative to the eye (m), packed four to a vector (sim/forest.js giantGround).
+uniform vec4 uGiantGround[3];
+float giantBase(int g) { return uGiantGround[g / 4][g % 4]; }
+
+// Leaf clusters about "size" across: (the cluster's dome 0–1 here, falling to 0 in the crevices between; its hash), and
+// the offset from its centre over its radius in out (for the light).
+vec2 leafCluster(vec2 m, float size, out vec2 offset) {
+  vec2 cell = floor(m / size);
+  float best = 1e9, id = 0.;
+  offset = vec2(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = cell + vec2(i, j);
+      vec2 centre = (c + vec2(forestHash(c + 3.1), forestHash(c + 8.9))) * size;
+      vec2 d = (m - centre) / (size * .75);
+      float dist = dot(d, d);
+      if (dist < best) { best = dist; id = forestHash(c + 1.7); offset = d; }
+    }
+  return vec2(clamp(1. - best, 0., 1.), id);
+}
+
+// The canopy's height (m) over point m, read from the baked canopy (FOREST_BAKE: the crowns rendered once into two
+// textures when the forest is first drawn, near ±1 km at 1 m per texel, far ±6 km at 6 m): the height interpolated
+// between texels, the crown's info from the nearest. info: x the crown's hash, y its species * 2 + (1 for a big crown),
+// zw its offset from its centre over its radius. 0 (the floor) outside the baked area.
+uniform sampler2D uCanopyNear, uCanopyFar;
+vec4 canopyTexel(bool nearBake, ivec2 t) {
+  t = clamp(t, ivec2(0), ivec2(${CANOPY_BAKE_SIZE - 1}));
+  return nearBake ? texelFetch(uCanopyNear, t, 0) : texelFetch(uCanopyFar, t, 0);
+}
+float canopyHeight(vec2 m, out vec4 info) {
+  float extent = max(abs(m.x), abs(m.y));
+  bool nearBake = extent < ${CANOPY_NEAR_HALF.toFixed(1)} - 2.;
+  if (!nearBake && extent > ${CANOPY_FAR_HALF.toFixed(1)} - 12.) { info = vec4(0.); return 0.; }
+  float perTexel = nearBake ? ${CANOPY_NEAR_M.toFixed(2)} : ${CANOPY_FAR_M.toFixed(2)};
+  float halfSpan = nearBake ? ${CANOPY_NEAR_HALF.toFixed(1)} : ${CANOPY_FAR_HALF.toFixed(1)};
+  vec2 t = (m + halfSpan) / perTexel - .5;
+  vec2 cell = floor(t), f = t - cell;
+  ivec2 base = ivec2(cell);
+  vec4 a = canopyTexel(nearBake, base), b = canopyTexel(nearBake, base + ivec2(1, 0));
+  vec4 c = canopyTexel(nearBake, base + ivec2(0, 1)), d = canopyTexel(nearBake, base + ivec2(1, 1));
+  float height = mix(mix(a.r, b.r, f.x), mix(c.r, d.r, f.x), f.y) * ${CANOPY_BAKE_TOP.toFixed(1)};
+  vec4 nearest = f.y < .5 ? (f.x < .5 ? a : b) : (f.x < .5 ? c : d);
+  float packed = floor(nearest.g * 255. + .5);
+  info = vec4((mod(packed, 32.) + .5) / 32., floor(packed / 32.), (nearest.ba - .5) / .4);
+  return height;
+}
+
+// Whether a point (offset from a giant's trunk, m; height above the ground, m) is inside that giant's tiered fir.
+bool giantInside(vec2 fromTrunk, float h, vec4 giant, float g) {
+  float hn = (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT);
+  float tier = fract(h / 3.3 + g * .37);
+  float lobe = noise(vec2(atan(fromTrunk.y, fromTrunk.x) * 2.4 + g * 5.3, h * .2));
+  float radius = giant.z * pow(max(1. - hn, 0.), .9) * (.7 + .42 * (1. - tier)) * (.92 + .16 * lobe);
+  return length(fromTrunk) <= radius;
+}
+
+// The near giants, at every angle (the march flattens the canopy where the view grazes, which would flatten them too).
+// Each giant's outer envelope (a cone from its skirts 22 m up to its top) is intersected with the line of sight exactly;
+// inside it a short march looks for the fir itself, a stack of drooping branch tiers (each wide at its base, narrowing
+// up to the next) with a slightly lobed outline, so rays slip between the tiers and the silhouette zig-zags; the hit is
+// refined by halving. In the eye's frame: each giant stands on its own ground (giantBase, from the terrain), since a ray
+// grazing past it may land on quite different ground. dir: the unit view ray; groundM: the horizontal distance (m) to
+// where it meets the ground. Returns whether a giant was met before the ground; the hit's position, height above that
+// giant's ground, crown info (as canopyHeight), tier phase and direction out from the trunk in out.
+bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out vec4 hitInfo, out float hitTier, out vec2 hitOut) {
+  vec2 along = dir.xy / max(length(dir.xy), 1e-5);
+  float k = -dir.z / max(length(dir.xy), 1e-5);   // the ray's fall per metre across
+  float nearest = groundM;
+  bool found = false;
+  hitAt = vec2(0.); hitHere = 0.; hitInfo = vec4(0.); hitTier = -1.; hitOut = vec2(0.);
+  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
+    vec4 giant = GIANTS[g];
+    float envelope = giant.z * 1.12;
+    float t0 = dot(giant.xy, along);
+    float c2 = max(dot(giant.xy, giant.xy) - t0 * t0, 0.);
+    if (c2 > envelope * envelope || t0 + envelope < 0.) continue;
+    // The trunk: a column from the ground up into the lowest tiers, met exactly.
+    float lift = -giantBase(g);
+    if (c2 < GIANT_TRUNK * GIANT_TRUNK) {
+      float sTrunk = t0 - sqrt(GIANT_TRUNK * GIANT_TRUNK - c2);
+      float hTrunk = lift - k * sTrunk;
+      if (sTrunk > 0. && sTrunk < nearest && hTrunk >= 0. && hTrunk <= GIANT_SKIRT + 3.) {
+        nearest = sTrunk;
+        found = true;
+        hitAt = along * sTrunk;
+        hitHere = hTrunk;
+        hitInfo = vec4(.5, 3., 0., 0.);
+        hitTier = -2.;
+        hitOut = (hitAt - giant.xy) / max(length(hitAt - giant.xy), 1e-4);
+      }
+    }
+    float slope = (giant.w - GIANT_SKIRT) / envelope;
+    // The ray's height above the giant's ground, u metres past its closest approach: −base − k (t0 + u); the
+    // envelope's height there: top − slope · √(c² + u²). The ray enters the envelope where they meet.
+    float L0 = giant.w - (lift - k * t0);
+    float qa = slope * slope - k * k, qb = -2. * L0 * k, qc = slope * slope * c2 - L0 * L0;
+    float u = 1e9;
+    if (abs(qa) < 1e-6) { if (abs(qb) > 1e-6) u = -qc / qb; }
+    else {
+      float disc = qb * qb - 4. * qa * qc;
+      if (disc >= 0.) {
+        float root = sqrt(disc);
+        float u1 = (-qb - root) / (2. * qa), u2 = (-qb + root) / (2. * qa);
+        u = min(u1, u2);
+        if (L0 + k * u < 0.) u = max(u1, u2);
+      }
+    }
+    if (u > 1e8 || L0 + k * u < 0.) continue;
+    float start = max(t0 + u, 0.);
+    if (start >= nearest) continue;
+    float span = 2.6 * envelope;
+    float outside = start;
+    for (int step = 0; step < (24) * uOne; step++) {
+      float sAt = start + span * float(step) / 23.;
+      if (sAt >= nearest) break;
+      float h = lift - k * sAt;
+      if (h < GIANT_SKIRT) break;
+      if (h <= giant.w && giantInside(along * sAt - giant.xy, h, giant, float(g))) {
+        // Refine between the last point outside and this one.
+        float lo = outside, hi = sAt;
+        for (int r = 0; r < (4) * uOne; r++) {
+          float mid = .5 * (lo + hi);
+          float hm = lift - k * mid;
+          if (hm <= giant.w && giantInside(along * mid - giant.xy, hm, giant, float(g))) hi = mid; else lo = mid;
+        }
+        nearest = hi;
+        found = true;
+        hitAt = along * hi;
+        hitHere = lift - k * hi;
+        vec2 fromTrunk = hitAt - giant.xy;
+        hitInfo = vec4(fract(float(g) * .6180339 + .13), 3., fromTrunk / giant.z);
+        hitTier = fract(hitHere / 3.3 + float(g) * .37);
+        hitOut = fromTrunk / max(length(fromTrunk), 1e-4);
+        break;
+      }
+      outside = sAt;
+    }
+  }
+  return found;
+}
+
+// Whether the sunlight reaching a point (horizontal position m, height relative to the eye m) passes through a near
+// giant: the sun's path, rising toward the sun, against each giant's cone near its closest approach (0–1, soft).
+float giantShade(vec2 at, float z) {
+  vec2 sunFlat = uSun.xy;
+  float across = length(sunFlat);
+  if (uSun.z <= 0. || across < 1e-3) return 0.;
+  vec2 toward = sunFlat / across;
+  float rise = uSun.z / across;
+  float shade = 0.;
+  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
+    vec4 giant = GIANTS[g];
+    vec2 to = giant.xy - at;
+    float t = dot(to, toward);
+    if (t <= 0.) continue;
+    float miss = length(to - toward * t);
+    float h = z + t * rise - giantBase(g);
+    if (h < GIANT_SKIRT || h > giant.w) continue;
+    float radius = giant.z * .85 * (1. - (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT));
+    shade = max(shade, 1. - smoothstep(radius * .7, radius, miss));
+  }
+  return shade;
+}
+
+// The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
+// hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
+vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 m = r.xy / horizontal * depth * 1000.;
+  // A pixel's footprint on the ground (m): wider at a grazing view (the geometric mean of across and along).
+  float footprint = depth * 1000. * uPixel * inversesqrt(max(-r.z / length(r), .02));
+
+  // Drifting patches of colour across the forest, and a broad light and dark mottling.
+  float patchA = noise(m / 160. + 3.1), patchB = noise(m / 95. - 7.4);
+  vec3 tone = mix(mix(FOREST_DEEP, FOREST_BLUE, smoothstep(.35, .7, patchA)), FOREST_OLIVE, smoothstep(.55, .85, patchB) * .8);
+  float mottle = .8 + .4 * noise(m / 55. + 11.);
+
+  // Crowns, in depth: the ray steps down into the canopy's height field (parallax occlusion) until it meets a crown or
+  // the floor, so crowns hide what lies behind them, gaps are holes, and the surface shifts with the view. Shown while
+  // crowns are larger than a few pixels; faded to the average below that.
+  float crownShown = 1. - smoothstep(.25, .7, footprint / CROWN_M);
+  // The near giants are tested for every forest pixel: a ray can graze past one on its way to ground too far off for
+  // crowns. Whatever meets a giant is drawn in full detail.
+  vec2 giantAt, giantDir;
+  float giantHere, giantTier;
+  vec4 giantInfo;
+  bool haveGiant = nearGiant(r / length(r), length(m), giantAt, giantHere, giantInfo, giantTier, giantDir);
+  bool marched = crownShown > 0.;
+  if (haveGiant) crownShown = 1.;
+  vec3 albedo = tone * mottle * .7;   // the far average: crowns, shaded sides, shadows and gaps together
+  forestTilt = vec3(0.);
+  forestGlow = vec3(0.);
+  if (crownShown > 0.) {
+    vec3 dir = r / length(r);
+    float sink = max(-dir.z, .01);
+    // (Where crowns are too small to march, the march still runs but its hit is replaced by the giant's, below.)
+    // Where the view grazes, the canopy is flattened (scale) so the march spans at most a few crowns: ten steps over
+    // hundreds of metres skipped whole crowns and smeared them into streaks.
+    float scale = min(1., 70. * sink / MARCH_M);
+    float depthM = MARCH_M * scale;
+    // Horizontal metres per metre of descent along the ray, and the ray's entry at the canopy's top.
+    vec2 across = dir.xy / sink;
+    vec2 entry = m - across * depthM;
+    vec4 info;
+    float t = 1.;   // fraction of the descent from the top (0) to the floor (1)
+    float previous = 0.;
+    for (int k = 1; k <= (14) * uOne; k++) {
+      float f = float(k) / 14.;
+      float height = scale * canopyHeight(entry + across * depthM * f, info);
+      if (height >= depthM * (1. - f)) { t = f; break; }
+      previous = f;
+    }
+    // Refine between the last step above and the first below.
+    float lo = previous, hi = t;
+    for (int k = 0; k < (3) * uOne; k++) {
+      float mid = .5 * (lo + hi);
+      if (scale * canopyHeight(entry + across * depthM * mid, info) >= depthM * (1. - mid)) hi = mid; else lo = mid;
+    }
+    vec2 at = entry + across * depthM * hi;
+    float here = canopyHeight(at, info);
+    // How far below its crown's top the ray landed (m): on a crown's side, which falls into the understorey's dark.
+    float below = max(0., here - depthM * (1. - hi) / scale);
+
+    // A near giant in front of the march's hit (or of the ground, where crowns are too small to march) replaces it.
+    if (haveGiant && (!marched || length(giantAt) < length(at))) {
+      at = giantAt; here = giantHere; below = 0.; info = giantInfo;
+    } else giantTier = -1.;
+    float floorHit = 1. - smoothstep(.5, 3., here);
+
+    // Shadows: a few steps toward the sun from where the ray landed; a taller crown in the way shades it.
+    float shadow = 0.;
+    vec2 sunFlat = uSun.xy;
+    float sunAcross = length(sunFlat);
+    if (uSun.z > 0. && sunAcross > 1e-3) {
+      vec2 toward = sunFlat / sunAcross;
+      float rise = uSun.z / sunAcross;
+      vec4 unused;
+      // Steps lengthening from 4 m to about 48 m, so the giants' shadows reach across the canopy.
+      for (int k = 1; k <= (6) * uOne; k++) {
+        float s = 4. * float(k) * (1. + .3 * float(k));
+        float there = canopyHeight(at + toward * s, unused);
+        shadow = max(shadow, smoothstep(0., 4., there - (here + s * rise)));
+      }
+    }
+
+    // The giants' shadows (they are not in the canopy's height field).
+    shadow = max(shadow, giantShade(at, -length(m) * (-dir.z / max(length(dir.xy), 1e-5)) + here));
+    float dome = clamp(1. - dot(info.zw, info.zw), 0., 1.);
+    float big = mod(info.y, 2.), species = floor(info.y / 2.);
+    vec3 own = tone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
+    // The species' colours: conifers darker blue-green, aspens a lighter yellow-green.
+    vec3 speciesTone = species == 1. ? FOREST_CONIFER : FOREST_ASPEN;
+    own = mix(own, speciesTone * (.85 + .3 * forestHash(vec2(info.x * 17.3, 5.))), species > 0. ? .65 : 0.);
+    own = mix(own, FOREST_OLD, big * (species == 0. ? 1. : 0.) * step(.96, info.x) * .6);
+    // Leaf texture: clusters about a metre across, each a small dome lit on its sunward side, with dark crevices between
+    // and a fine grain. On a crown's side the texture wraps around the crown and runs down it (laid flat on the ground
+    // it stretched into stripes there).
+    float wall = smoothstep(.5, 2.5, below);
+    vec2 aroundCrown = vec2(atan(info.w, info.z) * CROWN_M * .55, below);
+    vec2 leafAt = mix(at, aroundCrown + info.x * 53., wall);
+    vec2 leafOffset;
+    // Leaf size by species: broadleaf clusters about 1.1 m, conifer tufts about .55 m, aspen leaves about .7 m.
+    float leafSize = species == 1. ? .55 : (species == 2. ? .7 : 1.1);
+    vec2 leaf = leafCluster(leafAt, leafSize, leafOffset);
+    float leafShown = 1. - smoothstep(.3, .75, footprint / leafSize);
+    float grain = noise(leafAt / .3 + 5.);
+    float leaves = (.5 + .5 * leaf.x) * (.8 + .4 * leaf.y) * (.85 + .3 * grain);
+    // Conifers: branch whorls radiating from the leader. Aspens: leaves that quake, shimmering on wall-clock time.
+    // Conifers: stacked skirts of branches, tiered by height down the cone and its sides, with only a hint of the
+    // branches radiating from the leader (strong radiating stripes running down the steep cone read as a cactus's ribs).
+    if (species == 1.) leaves *= (.5 + .5 * smoothstep(.1, .55, fract((here - below) / 2.4 + info.x * 3.)))
+                               * (.92 + .08 * sin(atan(info.w, info.z) * 22. + info.x * 40.));
+    if (species == 2.) leaves *= .88 + .24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.);
+    float clumps = mix(.8, leaves, leafShown);
+    // Lower crowns sit in the gloom of their taller neighbours.
+    float gloom = .5 + .5 * smoothstep(0., CANOPY_M, here);
+    vec3 crownColour = own * clumps * (.6 + .4 * dome) * gloom * exp(-below / 7.);
+    // A giant's trunk: bark, furrowed lengthwise.
+    if (giantTier < -1.5) crownColour = GIANT_BARK * (.65 + .5 * noise(vec2(atan(giantDir.y, giantDir.x) * 9., here * .4)));
+    vec3 near = mix(crownColour, FOREST_GAP, floorHit) * (1. - .7 * shadow);
+    albedo = mix(albedo, near * mottle, crownShown);
+    // The light follows the canopy's real surface: its slope from two more samples where the ray landed (so lobes,
+    // lumps and clumps catch the sun and shade like foliage), or outward on a crown's side; leaf clusters tilt it more.
+    vec4 unusedInfo;
+    float e = max(.35, footprint);
+    float hx = canopyHeight(at + vec2(e, 0.), unusedInfo), hy = canopyHeight(at + vec2(0., e), unusedInfo);
+    vec3 surfaceNormal = normalize(vec3(-(hx - here) / e, -(hy - here) / e, 1.));
+    vec3 sideNormal = normalize(vec3(info.zw, .35));
+    vec3 canopyNormal = normalize(mix(surfaceNormal, sideNormal, wall) + vec3(leafOffset * .5, 0.) * leafShown);
+    // A giant's tier: its upper face turned up and out to the light, its underside turned down into shade.
+    if (giantTier < -1.5) canopyNormal = normalize(vec3(giantDir, .15));
+    else if (giantTier >= 0.) canopyNormal = normalize(vec3(giantDir * .8, mix(-.25, 1., smoothstep(.0, .6, 1. - giantTier))) + vec3(leafOffset * .4, 0.) * leafShown);
+    forestTilt = (canopyNormal - vec3(0., 0., 1.)) * crownShown * (1. - floorHit);
+    // The glow, seen only through the gaps (the floor) and low on the crowns' sides: mottled patches of moss a few
+    // metres across, brightening and dimming in slow ripples that wander across the floor, and sparse flecks of lichen.
+    float mossPatch = smoothstep(.42, .72, noise(at / 3.5 + 1.3)) * (.45 + .55 * noise(at / .9 - 4.));
+    float ripple = .5 + .5 * sin(noise(at / 14. + 2.) * 11. + dot(at, vec2(.045, .03)) - uChurnSeconds * .5);
+    float lichen = smoothstep(.68, .9, noise(leafAt / .45 + 7.)) * wall * smoothstep(2., 8., below);
+    // Waking through twilight, patch by patch: each patch comes on at its own depth of the sun below the horizon
+    // (sine 0 to .2, about 0° to 12°), fading up over a few degrees.
+    float dusk = -uSun.z;
+    float waking = noise(at / 9. + 6.4);
+    float awake = smoothstep(waking * .16 - .01, waking * .16 + .05, dusk);
+    float lichenAwake = smoothstep(.06, .2, dusk);
+    forestGlow = (MOSS_GLOW * mossPatch * (.35 + .65 * ripple) * floorHit * awake
+      + LICHEN_GLOW * lichen * (.7 + .3 * ripple) * lichenAwake) * crownShown;
+  }
+  return vec4(albedo, 1.);
+}
+
+// Fireflies (Alsos, step 7): blinking points drifting a few metres above the treetops near the pillar. The ray's
+// crossing of their layer (about 22–36 m above its ground, taken as level) is found; the 3×3 cells of 5 m around it
+// may each hold one firefly, wandering about its cell on wall-clock time and blinking on and off. Each is a soft
+// point at least about a pixel across, dimmer when it is smaller than that. groundKm: the ray's ground (horizontal km).
+const vec3 FIREFLY = vec3(1., .95, .45);
+const float FIREFLY_CELL = 5.;
+vec3 fireflies(vec3 r, float groundKm) {
+  vec3 dir = r / length(r);
+  float horizontal = length(dir.xy);
+  if (dir.z > -.005 || horizontal < 1e-4) return vec3(0.);
+  float fall = -dir.z / horizontal;
+  float groundZ = -fall * groundKm * 1000.;
+  float layer = groundZ + 29.;
+  float s = -layer / fall;
+  if (s <= 0. || s > 450.) return vec3(0.);
+  vec2 along = dir.xy / horizontal;
+  vec2 base = floor(along * s / FIREFLY_CELL);
+  float t = uChurnSeconds;
+  vec3 glow = vec3(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = base + vec2(i, j);
+      float h = forestHash(c + 17.3);
+      if (h > .3) continue;
+      float h2 = forestHash(c + 41.9), h3 = forestHash(c - 8.2);
+      vec2 wander = .38 * vec2(sin(t * (.21 + .2 * h2) + h * 40.), cos(t * (.17 + .2 * h3) + h2 * 23.));
+      vec3 at = vec3((c + .5 + wander) * FIREFLY_CELL, layer + 12. * (h3 - .5) + 1.5 * sin(t * .5 + h * 9.));
+      float away = length(at);
+      vec3 toward = at / away;
+      float ahead = dot(toward, dir);
+      if (ahead <= 0.) continue;
+      float angle = length(cross(toward, dir));
+      float size = .09 / away;
+      float shown = max(size, uPixel * .8);
+      // Blinking: a slow pulse on, then dark for a while.
+      float blink = pow(max(0., sin(t * (.55 + .5 * h2) + h3 * 60.)), 8.);
+      glow += FIREFLY * blink * exp(-pow(angle / shown, 2.)) * min(1., size / shown) * 1.6;
+    }
+  return glow * (1. - smoothstep(320., 450., s));
 }
 
 // Aurora footprint glow on the disc (phase 8 Task 3): a Gaussian in angle from the footpoint.
 vec3 footprint(vec3 n, vec3 foot) {
-  return AURORA_COLOR * uAuroraI * 1.6 * exp(-pow(acos(clamp(dot(n, foot), -1., 1.)) / .05, 2.));
+  float angle = acos(clamp(dot(n, foot), -1., 1.));
+  float glow = exp(-pow(angle / .05, 2.));
+  // The splash: a hot core and a wider, fainter ring of light spreading round it.
+  float splash = uFootFlash * (1.8 * exp(-pow(angle / .035, 2.)) + .9 * exp(-pow(angle / (.05 + .05 * uFootFlash), 2.)));
+  return AURORA_COLOR * uAuroraI * 1.6 * (glow + splash) + vec3(1.) * uAuroraI * .25 * uFootFlash * exp(-pow(angle / .025, 2.));
 }
+
+${PROJECTION_GLSL}
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
   float sunCos = dot(r, uSun);
   float giantCos = dot(r, uGiant);
   float vx = uv.x / uPlane * .51, vy = uv.y / uPlane * .66;
@@ -238,17 +1112,92 @@ void main() {
   // A. Terrain (render-map §1.4, handoff 1180–1204).
   VistaHit h = sampleVista(r);
   if (h.hit) {
+    // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
+    vec3 groundColour = h.color;
+    // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
+    // compiler drops it and the other sites never pay for it.
+#ifdef FOREST
+    if (uForest && h.material == 2) {
+      vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color);
+      groundColour = canopy.rgb;
+      h.normal = normalize(h.normal + forestTilt);
+    }
+#endif
     float diffuse = max(0., dot(h.normal, uSun));
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
     float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay);
-    vec3 col = mix(h.color * light, uSkyColor + uLowColor * .35, haze);
+    vec3 lit = groundColour * light;
+    if (uForest) {
+      // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
+      // tops catch a little and the gaps and crown sides fall to near black.
+      float night = 1. - smoothstep(0., .5, uDay);
+      float fromAbove = .25 + .75 * pow(max(h.normal.z, 0.), 3.);
+      vec3 nightLit = groundColour * NIGHT_SKY * fromAbove;
+      lit = mix(lit, nightLit + groundColour * (light - .14), night);
+    }
+#ifdef FOREST
+    // The moss and lichen glow by night, under the haze and mist.
+    if (uForest) lit += forestGlow;
+#endif
+    vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
+    if (uForest) {
+      // Aerial perspective: each ridge paler and bluer than the one in front.
+      float aerial = 1. - exp(-h.depth * ${ALSOS_HAZE.toFixed(4)});
+      // The sea keeps more of its own darker blue (hazed as fully as the land, the far sea, land and mist all became
+      // one pale band at the horizon).
+      float aerialGain = h.material == 1 ? .45 : 1.;
+      vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
+      if (h.material == 1) col = mix(col, seaDeep, .6);
+      col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);
+      // Valley mist, below the pillar's foot. The hit's height relative to that foot (km), with the diorama's upward
+      // curve taken back out (sim/sites.js curvature) so far valleys pool too.
+      float across = max(length(r.xy), 1e-4);
+      float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+        + ${(surfaceTerrainStyles.alsos.curvature ?? 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+      vec2 where = r.xy / across * h.depth;
+      // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
+      // the ground's contours.
+      vec2 drift = vec2(uChurnSeconds * .0025, uChurnSeconds * .0015);
+      above += (noise(where / .4 + drift) - .5) * .03 + (noise(where / .13 - drift * 1.7 + 3.) - .5) * .012;
+      // Pooled by height (far valleys and the mountains' feet), and in the hills' own valleys near at hand, unevenly.
+      float valleyPool = h.valley * clamp(.6 + .8 * (noise(where / .3 + drift + 9.) - .3), 0., 1.);
+      float pool = max(smoothstep(${VALLEY_MIST_TOP.toFixed(4)}, ${VALLEY_MIST_FULL.toFixed(4)}, above), valleyPool);
+      // Treetops poking through where the mist is thin (near its top), crown-sized; faded out with distance before
+      // they would shrink to speckle.
+      float tops = smoothstep(.55, .8, noise(where / .022 + 5.)) * (1. - smoothstep(3., 9., h.depth));
+      pool *= 1. - .75 * tops * (1. - smoothstep(.35, .8, pool));
+      float reach = smoothstep(.25, 3., h.depth) * (1. - smoothstep(30., 60., h.depth));
+      float wisp = .55 + .45 * noise(where / .7 + vec2(uChurnSeconds * .004, -uChurnSeconds * .003))
+                 * (.6 + .4 * noise(where / .25 - vec2(uChurnSeconds * .006, 0.)));
+      float lowSun = 1. - smoothstep(.06, .4, uSun.z);
+      // Not over the sea: it is the lowest ground of all, and pooled full it ran on from the misty valleys unbroken.
+      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun), 0., .85);
+      vec3 mistLight = mix(vec3(.66, .71, .78), vec3(.98, .8, .64), lowSun * smoothstep(-.04, .08, uSun.z));
+      // By night the mist holds a pale blue-grey: often the brightest thing in a moonless forest.
+      float mistNight = 1. - smoothstep(0., .5, uDay);
+      mistLight = mix(mistLight, vec3(.55, .64, .78), mistNight);
+      col = mix(col, mistLight * (.1 + .06 * mistNight + .85 * uDay) + uFarSkylight, mist);
+#ifdef FOREST
+      // Fireflies, waking a little after the moss (the sun 6–14° down).
+      float fireflyNight = smoothstep(.1, .24, -uSun.z);
+      if (fireflyNight > 0.) col += fireflies(r, h.depth) * fireflyNight;
+#endif
+    }
     if (h.material == 1) {
       float ripple = sin(r.x * h.depth * 22. + r.y * h.depth * 36. + uWeatherPhase);
       float shine = .010 * (.25 + .75 * uDay) * (1. + ripple);
       float back = max(0., 1. - abs(r.z));
       float reflected = .22 * back * back * back * uDay;
       col = mix(col, uSkyColor, reflected) + shine * vec3(.73, .94, 1.);
+      // The sun on the water (2026-11-30): a glittering path where the sea mirrors the sun, from a surface tilted by
+      // small waves that sparkle on wall-clock time, and a broad sheen around it at grazing angles.
+      vec2 at = r.xy * h.depth;
+      vec3 wave = normalize(vec3(.06 * (noise(at * 3.1 + uWeatherPhase) - .5) + .04 * sin(at.x * 9. + uWeatherPhase * 2.),
+                                 .06 * (noise(at * 2.7 - uWeatherPhase + 9.) - .5) + .04 * sin(at.y * 11. - uWeatherPhase * 3.), 1.));
+      float mirror = max(0., dot(reflect(r, wave), uSun));
+      float sunUp = smoothstep(-.02, .06, uSun.z);
+      col += sunUp * (2.2 * pow(mirror, 900.) + .25 * pow(mirror, 40.)) * vec3(1., .95, .82);
     } else if (uPolar && h.material == 2) {
       float glow = uFloralNight * smoothstep(.58, .88, noise(vec2(154. * r.x * h.depth + 3., 171. * r.y * h.depth - 6.)))
         * (.25 + .75 * noise(vec2(27. * r.x * h.depth, 35. * r.y * h.depth)))
@@ -280,7 +1229,9 @@ void main() {
       float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
       vec3 n = (intercept * r - uGiant) / uSize;
       float limb = clamp(1. + dot(n, r), 0., 1.);
-      vec3 disc = drakonSurface(n, limb);
+      // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
+      float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
+      vec3 disc = drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r);
       disc += footprint(n, uFoot[0]) + footprint(n, uFoot[1]);
       alpha = smoothstep(0., max(.000045, uPixel * uSize * .52), giantCos - uExactLimb);
       surface = mix(sky, disc, alpha);
@@ -296,23 +1247,146 @@ void main() {
 
 const UNIFORM_NAMES = [
   "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uGiant", "uPrime", "uEast", "uNorth",
-  "uCloudRotation", "uWeatherPhase", "uSize", "uGiantLimit", "uExactLimb", "uSunLimit", "uSinLimit",
+  "uCloudRotation", "uWeatherPhase", "uChurnSeconds", "uCloudSize", "uLightningSize", "uSize", "uGiantLimit", "uExactLimb", "uSunLimit", "uSinLimit",
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
-  "uSeaHorizon", "uSkyColor", "uLowColor", "uRim", "uPolar", "uHasVista", "uVistaSize", "uVistaRowScale",
+  "uSeaHorizon", "uSkyColor", "uLowColor", "uRim", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
-  "uFlow", "uSheet", "uFork", "uFoot", "uAuroraI",
+  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
 ]
-const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7 }
+const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9 }
 
 const placeholder = gl => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST })
 
-export function createSurface(gl) {
-  const prog = program(gl, vertexSource, fragmentSource)
-  const vao = fullscreenTriangle(gl)
-  const U = Object.fromEntries(UNIFORM_NAMES.map(name => [name, gl.getUniformLocation(prog, name)]))
 
-  gl.useProgram(prog)
-  for (const [name, unit] of Object.entries(SAMPLERS)) gl.uniform1i(U[name], unit)
+// The canopy bake: each texel of a bake texture is a point of the forest (m east and north of the eye); its crowns,
+// procedurally (the crown code the scene shader used to run per pixel, about 26 times over), encoded for canopyHeight.
+const canopyBakeSource = `#version 300 es
+precision highp float;
+precision highp int;
+uniform float uPerTexel, uHalfSpan;
+uniform int uOne;
+out vec4 fragColor;
+float hash(int x, int y) {
+  uint v = uint(x) * 374761393u + uint(y) * 668265263u;
+  v = (v ^ (v >> 13u)) * 1274126177u;
+  return float(v ^ (v >> 16u)) / 4294967296.;
+}
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  ivec2 i = ivec2(cell);
+  vec2 f = p - cell;
+  vec2 w = f * f * (3. - 2. * f);
+  return mix(mix(hash(i.x, i.y), hash(i.x + 1, i.y), w.x),
+             mix(hash(i.x, i.y + 1), hash(i.x + 1, i.y + 1), w.x), w.y);
+}
+float forestHash(vec2 p) {
+  p = fract(p * vec2(.1031, .1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x);
+}
+const float CROWN_M = 14.;
+const float CANOPY_M = 34.;
+// The crowns of one layer in a jittered grid of cells "size" across: the tallest crown over point m, as (its height
+// fraction 0–1 there: 0 outside every crown; its hash; its species), with the offset from its centre over its radius in
+// out. Crowns wander anywhere in their cell, vary in size, and some cells are empty, so the layout and the gaps are
+// irregular (a small jitter left a visible grid).
+//
+// Species (2026-11-30, at the user's request: speciated, but not weird): 0 broadleaf (broad, billowy cauliflower caps:
+// most of the forest), 1 conifer (narrower, pointed cones standing a little taller, in stands), 2 aspen (smaller,
+// rounder, lower crowns, in groves). Each crown takes its species from gentle fields across the forest, evaluated at
+// its own centre so a crown is one species throughout, plus its own randomness, so stands and groves fade into the
+// broadleaf with strays mixed in.
+vec3 crownLayer(vec2 m, float size, float empty, float salt, out vec2 offset) {
+  vec2 cell = floor(m / size);
+  float best = 0., id = 0., species = 0.;
+  offset = vec2(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = cell + vec2(i, j) + salt;
+      float h = forestHash(c);
+      if (h < empty) continue;
+      vec2 centre = (c - salt + vec2(forestHash(c + 17.31), forestHash(c + 41.7))) * size;
+      vec2 from = m - centre;
+      if (dot(from, from) > size * size * 1.3) continue;
+      float stray = forestHash(c + 23.9) - .5;
+      float stand = noise(centre / 300. + 71.) + .3 * stray, grove = noise(centre / 140. - 29.) - .3 * stray;
+      float kind = stand < .42 ? 1. : (grove > .6 ? 2. : 0.);
+      float radius = size * (.42 + .38 * forestHash(c + 5.7)) * (kind == 1. ? .62 : (kind == 2. ? .7 : 1.));
+      vec2 d = from / radius;
+      // A lobed outline: the edge bulges and dents around the crown (gently for the conifers and aspens).
+      float lobe = noise(vec2(atan(d.y, d.x) * 1.6 + h * 31., h * 7.));
+      d /= kind == 0. ? .82 + .36 * lobe : .9 + .2 * lobe;
+      float dome = 1. - dot(d, d);
+      if (dome <= 0.) continue;
+      float tall;
+      if (kind == 1.) {
+        // A pointed cone, a little taller, with fine tufts.
+        tall = .58 + .26 * forestHash(c + 9.3) + .4 * (1. - sqrt(1. - dome)) + .03 * noise(m / .9 + h * 13.);
+      } else if (kind == 2.) {
+        // A small round crown, lower, with fine lumps.
+        float fine = abs(2. * noise(m / 1.6 + h * 19.) - 1.);
+        tall = .42 + .2 * forestHash(c + 9.3) + (.15 + .08 * fine) * sqrt(dome);
+      } else {
+        // A broad, flattish cap (about a third of its radius deep) on a trunk of its own height, its top lumpy like a
+        // cauliflower (in the height itself, so silhouettes and shadows have the lumps too): billowy, rounded bulges
+        // with sharp creases between (|2n − 1|), at about 3 m and 1.4 m.
+        float lumps = abs(2. * noise(m / 3.2 + h * 19.) - 1.) * .7 + abs(2. * noise(m / 1.4 - h * 7.) - 1.) * .3;
+        tall = .55 + .27 * forestHash(c + 9.3) + (.12 + .14 * lumps) * sqrt(dome);
+      }
+      if (tall > best) { best = tall; id = h; species = kind; offset = d; }
+    }
+  return vec3(best, id, species);
+}
+
+// The canopy's height (m) over point m: the taller of the big and small crown layers (0 is the forest floor). info:
+// x the crown's hash, y its species * 2 + (1 for a big crown), zw its offset from its centre over its radius.
+float canopyField(vec2 m, out vec4 info) {
+  vec2 warp = 3.2 * vec2(noise(m / 9. + 4.), noise(m / 9. - 13.)) - 1.6;
+  vec2 bigOffset, smallOffset;
+  vec3 big = crownLayer(m + warp, CROWN_M * 1.5, .2, 0., bigOffset);
+  vec3 small = crownLayer(m + warp * .6, CROWN_M * .7, .35, 37., smallOffset);
+  float bigH = big.x * CANOPY_M, smallH = small.x * CANOPY_M * .7;
+  // info.y packs the species and the layer: species * 2 + (1 for a big crown).
+  if (bigH >= smallH) { info = vec4(big.y, big.z * 2. + 1., bigOffset); return bigH; }
+  info = vec4(small.y, small.z * 2., smallOffset);
+  return smallH;
+}
+
+
+void main() {
+  vec2 m = gl_FragCoord.xy * uPerTexel - uHalfSpan;
+  vec4 info;
+  float height = canopyField(m, info);
+  float packed = info.y * 32. + min(floor(info.x * 32.), 31.);
+  fragColor = vec4(clamp(height / ${CANOPY_BAKE_TOP.toFixed(1)}, 0., 1.), packed / 255., clamp(info.zw * .4 + .5, 0., 1.));
+}`
+
+export function createSurface(gl) {
+  // Two variants of the scene program: the base one (no forest), built now, and the forest one (FOREST defined),
+  // built the first time the Alsos is drawn, in the background where the browser can, falling back to the base one
+  // until it is ready or if it fails.
+  const locate = built => {
+    const locations = Object.fromEntries(UNIFORM_NAMES.map(name => [name, gl.getUniformLocation(built, name)]))
+    gl.useProgram(built)
+    for (const [name, unit] of Object.entries(SAMPLERS)) gl.uniform1i(locations[name], unit)
+    return { prog: built, U: locations }
+  }
+  const base = locate(program(gl, vertexSource, fragmentSource))
+  const forestSource = fragmentSource.replace("#version 300 es\n", "#version 300 es\n#define FOREST 1\n")
+  let forest = null   // { pending } while compiling, then { prog, U }, or { failed: true }
+  function forestVariant() {
+    if (!forest) forest = { pending: startProgram(gl, vertexSource, forestSource), started: performance.now() }
+    if (forest.pending && programReady(gl, forest.pending)) {
+      const started = forest.started
+      try {
+        forest = locate(finishProgram(gl, forest.pending))
+        console.info(`[observatory] forest shader ready: ${Math.round(performance.now() - started)} ms after it was started`)
+      } catch (error) { console.error(error); forest = { failed: true } }
+    }
+    return forest.prog ? forest : null
+  }
+  let { prog, U } = base
+  const vao = fullscreenTriangle(gl)
 
   const flow = texture(gl, {
     width: FLOW_WIDTH, height: FLOW_HEIGHT, internalFormat: gl.RG32F, format: gl.RG, type: gl.FLOAT,
@@ -322,6 +1396,40 @@ export function createSurface(gl) {
   let vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)]
   let vistaSize = [1, 1], vistaRowScale = 0
   let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] }
+  let cloudSize = [1, 1, 1, 1]
+  let giantGround = new Float32Array(12).fill(-1e4)
+  // The baked canopy: two textures, rendered the first time the forest is drawn.
+  const canopyBake = { program: null, textures: null, framebuffer: null, done: false }
+  function bakeCanopy() {
+    canopyBake.done = true
+    const started = performance.now()
+    const make = () => texture(gl, {
+      width: CANOPY_BAKE_SIZE, height: CANOPY_BAKE_SIZE, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE,
+      data: null, filter: gl.NEAREST,
+    })
+    canopyBake.program = program(gl, vertexSource, canopyBakeSource)
+    canopyBake.textures = [make(), make()]
+    canopyBake.framebuffer = gl.createFramebuffer()
+    const saved = gl.getParameter(gl.VIEWPORT)
+    gl.useProgram(canopyBake.program)
+    gl.bindVertexArray(vao)
+    gl.disable(gl.BLEND)
+    gl.uniform1i(gl.getUniformLocation(canopyBake.program, "uOne"), 1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, canopyBake.framebuffer)
+    gl.viewport(0, 0, CANOPY_BAKE_SIZE, CANOPY_BAKE_SIZE)
+      ;[[CANOPY_NEAR_M, CANOPY_NEAR_HALF], [CANOPY_FAR_M, CANOPY_FAR_HALF]].forEach(([perTexel, halfSpan], i) => {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, canopyBake.textures[i], 0)
+        gl.uniform1f(gl.getUniformLocation(canopyBake.program, "uPerTexel"), perTexel)
+        gl.uniform1f(gl.getUniformLocation(canopyBake.program, "uHalfSpan"), halfSpan)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      })
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    if (saved && saved.length === 4) gl.viewport(saved[0], saved[1], saved[2], saved[3])
+    gl.enable(gl.BLEND)
+    gl.bindVertexArray(null)
+    // (The GPU work is queued; this is the time to compile the bake program and issue it.)
+    console.info(`[observatory] canopy bake issued: ${Math.round(performance.now() - started)} ms`)
+  }
 
   function release(textures) {
     for (const tex of textures) gl.deleteTexture(tex)
@@ -354,15 +1462,22 @@ export function createSurface(gl) {
     vistaState() {
       return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale }
     },
+    // The near giants' ground heights relative to the eye (m; sim/forest.js giantGround), for the Alsos.
+    setGiantGround(heights) {
+      giantGround = Float32Array.from({ length: 12 }, (_, i) => heights[i] ?? -1e4)
+    },
     setCloudMap(cloud) {
       const packed = packCloud(cloud)
       release([cloudTextures.color, ...cloudTextures.lightning])
       const color = texture(gl, { width: packed.width, height: packed.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, wrapS: gl.REPEAT })
-      const lightning = packed.lightning.map(data => texture(gl, { width: packed.width, height: packed.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data, filter: gl.NEAREST }))
+      const lightning = packed.lightning.map(data => texture(gl, { width: packed.lightningWidth, height: packed.lightningHeight, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data, filter: gl.NEAREST }))
       cloudTextures = { color, lightning }
+      cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight]
     },
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
     draw(frame, weather, { time, width, height, aurora }) {
+      if (frame.forest && !canopyBake.done) bakeCanopy()
+        ; ({ prog, U } = (frame.forest && forestVariant()) || base)
       gl.useProgram(prog)
       gl.bindVertexArray(vao)
       gl.enable(gl.BLEND)
@@ -374,13 +1489,18 @@ export function createSurface(gl) {
       gl.uniform3fv(U.uForward, frame.forward)
       gl.uniform3fv(U.uRight, frame.right)
       gl.uniform3fv(U.uUp, frame.up)
+      gl.uniform1f(U.uPanini, frame.panini ?? 0)
       gl.uniform3fv(U.uSun, frame.sun)
       gl.uniform3fv(U.uGiant, frame.giant)
       gl.uniform3fv(U.uPrime, frame.prime)
       gl.uniform3fv(U.uEast, frame.east)
       gl.uniform3fv(U.uNorth, frame.north)
       gl.uniform1f(U.uCloudRotation, cloudRotation(time))
+      gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1])
+      gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3])
       gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau))
+      // Kept small for float precision; the churn repeats every CHURN_PERIOD, so wrapping at a multiple is seamless.
+      gl.uniform1f(U.uChurnSeconds, weather.seconds % (CHURN_PERIOD * 100))
       gl.uniform1f(U.uSize, frame.size)
       gl.uniform1f(U.uGiantLimit, frame.giantLimit)
       gl.uniform1f(U.uExactLimb, frame.exactLimb)
@@ -398,16 +1518,31 @@ export function createSurface(gl) {
       gl.uniform3fv(U.uLowColor, frame.lowColor)
       gl.uniform1i(U.uRim, frame.rim ? 1 : 0)
       gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
+      gl.uniform1i(U.uForest, frame.forest ? 1 : 0)
+      gl.uniform4fv(U.uGiantGround, giantGround)
+      gl.uniform1i(U.uOne, 1)
       gl.uniform1i(U.uHasVista, vista ? 1 : 0)
       gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1])
       gl.uniform1f(U.uVistaRowScale, vistaRowScale)
-      gl.uniform1fv(U.uSheet, flattenLightning(weather.lightningSheet))
-      gl.uniform1fv(U.uFork, flattenLightning(weather.lightningFork))
+      const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork)
+      gl.uniform1fv(U.uFork, forks)
+      // Layers per slot (variant * 10 + storm), three each.
+      const layers = new Float32Array(90)
+      weather.lightningLayers?.forEach((row, variant) => row.forEach((value, k) => { layers[(variant * 10 + Math.floor(k / 3)) * 3 + k % 3] = value }))
+      gl.uniform3fv(U.uLayers, layers)
+      const bolt = flattenLightning(weather.lightningBolt ?? [[], [], []])
+      const boltSeed = flattenLightning(weather.lightningBoltSeed ?? [[], [], []])
+      gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]))
+      gl.uniform1f(U.uBolting, Math.max(...bolt))
+      // The lightning pass in the shader runs only while some flash is lit.
+      gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...(weather.lightningBolt ?? []).flatMap(row => [...row])))
       gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()))
       gl.uniform1f(U.uAuroraI, aurora.intensity)
+      gl.uniform1f(U.uFootFlash, aurora.footFlash ?? 0)
 
       updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow })
-      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow]
+      const bakedCanopy = canopyBake.textures ?? [vistaTextures[0], vistaTextures[0]]
+      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy]
       bound.forEach((tex, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -417,8 +1552,13 @@ export function createSurface(gl) {
     },
     destroy() {
       release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow])
+      if (canopyBake.textures) release(canopyBake.textures)
+      if (canopyBake.framebuffer) gl.deleteFramebuffer(canopyBake.framebuffer)
+      if (canopyBake.program) gl.deleteProgram(canopyBake.program)
       gl.deleteVertexArray(vao)
-      gl.deleteProgram(prog)
+      gl.deleteProgram(base.prog)
+      if (forest?.prog) gl.deleteProgram(forest.prog)
+      else if (forest?.pending) gl.deleteProgram(forest.pending.prog)
     },
   }
 }

@@ -4,6 +4,7 @@
 // The mask has three ranks (near, middle, far); each further rank is hazed further toward the sky, and they are
 // composited back to front. By night near-black with a sparse scatter of faint, slowly flickering bioluminescent specks
 // on the near rank; by day a dark green-grey, the ranks fading into the distance.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture, fullscreenTriangle } from "./context.js"
 import { MASK_WIDTH, MASK_HEIGHT, ELEVATION_MIN, ELEVATION_MAX, RANKS, rankFoot } from "../sim/treeline.js"
 
@@ -45,9 +46,11 @@ float speckHash(vec2 p) {
   return fract((p.x + p.y) * p.x);
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
   float elevation = asin(clamp(r.z, -1., 1.)) * DEG;
   float v = (elevation - ELEVATION_MIN) / ELEVATION_SPAN;
   if (v < 0. || v > 1.) discard;
@@ -114,7 +117,7 @@ void main() {
 }`
 }
 
-const UNIFORM_NAMES = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask"]
+const UNIFORM_NAMES = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"]
 
 // Returns { setMask(mask), draw(frame, { site, seconds, width, height }), destroy() }. Draws only at the pole, and only
 // once the mask (sim/treeline.js buildTreeline, built in the worker) has been set.
@@ -156,6 +159,7 @@ export function createTreeline(gl) {
         gl.uniform3fv(U.uForward, frame.forward)
         gl.uniform3fv(U.uRight, frame.right)
         gl.uniform3fv(U.uUp, frame.up)
+        gl.uniform1f(U.uPanini, frame.panini ?? 0)
         gl.uniform3fv(U.uSkyColor, frame.skyColor)
         gl.uniform3fv(U.uLowColor, frame.lowColor)
         gl.uniform3fv(U.uSun, frame.sun)

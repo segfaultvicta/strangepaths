@@ -5274,11 +5274,11 @@ within:
       if (anchor) {
         const moving = cursorRay(old, x, y, state.fieldOfView);
         if (moving) {
-          const axis = cross(moving, anchor), sin8 = Math.hypot(...axis), cos8 = clamp(dot(moving, anchor), -1, 1);
-          if (sin8 > 1e-10) {
-            const n = axis.map((v) => v / sin8), rotate = (v) => {
+          const axis = cross(moving, anchor), sin7 = Math.hypot(...axis), cos7 = clamp(dot(moving, anchor), -1, 1);
+          if (sin7 > 1e-10) {
+            const n = axis.map((v) => v / sin7), rotate = (v) => {
               const nv = cross(n, v), d = dot(n, v);
-              return v.map((a, i) => a * cos8 + nv[i] * sin8 + n[i] * d * (1 - cos8));
+              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n[i] * d * (1 - cos7));
             }, F = rotate(old.F), R = rotate(old.R);
             state.alt = Math.asin(clamp(F[1], -1, 1)) * 180 / Math.PI;
             if (Math.hypot(F[0], F[2]) > 1e-8)
@@ -5913,9 +5913,9 @@ within:
     return clamp2((small ** 2 * (a - Math.sin(a) * Math.cos(a)) + large ** 2 * (b - Math.sin(b) * Math.cos(b))) / (Math.PI * small ** 2), 0, 1);
   }
   function giantAt(frame, where) {
-    var _a;
+    var _a2;
     const center = frame.toBody(frame.moon);
-    const observerRadius = moonRadius + ((_a = where.height) != null ? _a : 0);
+    const observerRadius = moonRadius + ((_a2 = where.height) != null ? _a2 : 0);
     const offset = center.map((value, i) => -distance * value - observerRadius * where.zenith[i]);
     const range2 = Math.hypot(...offset);
     const giant = where.local(offset.map((value) => value / range2));
@@ -6014,8 +6014,10 @@ within:
     return shader;
   }
   function program(gl, vertexSource9, fragmentSource9) {
+    var _a2;
     const shaders = [];
     let prog = null;
+    const started = typeof performance !== "undefined" ? performance.now() : 0;
     try {
       shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource9));
       shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource9));
@@ -6026,6 +6028,10 @@ within:
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
+      if (typeof performance !== "undefined" && typeof console !== "undefined") {
+        const label = ((_a2 = fragmentSource9.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource9.length} characters`])[1];
+        console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`);
+      }
       return prog;
     } catch (error) {
       if (prog)
@@ -6033,6 +6039,36 @@ within:
       throw error;
     } finally {
       for (const shader of shaders)
+        gl.deleteShader(shader);
+    }
+  }
+  function startProgram(gl, vertexSource9, fragmentSource9) {
+    const extension = gl.getExtension("KHR_parallel_shader_compile");
+    const shaders = [];
+    const prog = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource9], [gl.FRAGMENT_SHADER, fragmentSource9]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(prog, shader);
+      shaders.push(shader);
+    }
+    gl.linkProgram(prog);
+    return { prog, shaders, extension };
+  }
+  function programReady(gl, pending) {
+    return !pending.extension || Boolean(gl.getProgramParameter(pending.prog, pending.extension.COMPLETION_STATUS_KHR));
+  }
+  function finishProgram(gl, pending) {
+    try {
+      if (!gl.getProgramParameter(pending.prog, gl.LINK_STATUS)) {
+        const logs = pending.shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join("\n");
+        gl.deleteProgram(pending.prog);
+        throw new Error(`Program link failed: ${gl.getProgramInfoLog(pending.prog)} ${logs}`);
+      }
+      return pending.prog;
+    } finally {
+      for (const shader of pending.shaders)
         gl.deleteShader(shader);
     }
   }
@@ -6092,6 +6128,24 @@ within:
     return { width, height, data };
   }
 
+  // js/oikoumene/gl/projection.js
+  var PROJECTION_GLSL = `
+uniform float uPanini;
+// The projection's depth of a point (eye frame): what the pinhole projection's depth along uForward becomes.
+float paniniDepth(vec3 p) {
+  float x = dot(p, uRight), z = dot(p, uForward);
+  return (uPanini * length(vec2(x, z)) + z) / (uPanini + 1.);
+}
+// The view ray through a point of the image plane (X, Y in plane units: what the pinhole passes called uv).
+vec3 paniniRay(vec2 at) {
+  float d = uPanini;
+  float k = at.x * at.x / ((d + 1.) * (d + 1.));
+  float c = (-k * d + sqrt(1. + k * (1. - d * d))) / (k + 1.);
+  float s = (at.x < 0. ? -1. : 1.) * sqrt(max(0., 1. - c * c));
+  float t = at.y * (d + c) / (d + 1.);
+  return normalize(uRight * s + uUp * t + uForward * c);
+}`;
+
   // js/oikoumene/gl/stars.js
   var CORNERS = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]];
   var NAMED_FLOATS = 12;
@@ -6139,9 +6193,10 @@ out float vLight;
 out vec2 vAtlasUV;
 const float CONSTELLATION_BRIGHTNESS = ${NAMED_STAR_BRIGHTNESS.toFixed(3)};
 const float NAMED_STAR_SIZE = ${NAMED_STAR_SIZE.toFixed(3)};
+${PROJECTION_GLSL}
 void main() {
   vec3 d = uStarMatrix * aPos;
-  float z = dot(d, uForward);
+  float z = paniniDepth(d);
   float zs = max(z, 1e-6);
   vec2 clipXY = vec2(dot(d, uRight), dot(d, uUp)) / zs / (uPlane * vec2(uAspect, 1.));
   float rawSize = aRadius * uScale * 2.5 * NAMED_STAR_SIZE;
@@ -6175,9 +6230,10 @@ uniform float uPlane, uAspect, uSeaHorizon, uVisibility, uDpr;
 in vec3 aPos;
 in float aRadius100, aPacked;
 out vec3 vColour;
+${PROJECTION_GLSL}
 void main() {
   vec3 d = uStarMatrix * aPos;
-  float z = dot(d, uForward);
+  float z = paniniDepth(d);
   if (z <= 0. || d.z <= uSeaHorizon) {
     gl_Position = vec4(2., 2., 2., 1.);
     gl_PointSize = 1.;
@@ -6249,12 +6305,14 @@ void main() {
     gl.useProgram(named);
     gl.uniform1i(location2(named, "uStarAtlas"), 0);
     function setCommon(prog, u) {
+      var _a2;
       gl.uniformMatrix3fv(location2(prog, "uStarMatrix"), false, u.starMatrix);
       gl.uniform3fv(location2(prog, "uForward"), u.forward);
       gl.uniform3fv(location2(prog, "uRight"), u.right);
       gl.uniform3fv(location2(prog, "uUp"), u.up);
       gl.uniform1f(location2(prog, "uPlane"), u.plane);
       gl.uniform1f(location2(prog, "uAspect"), u.aspect);
+      gl.uniform1f(location2(prog, "uPanini"), (_a2 = u.panini) != null ? _a2 : 0);
       gl.uniform1f(location2(prog, "uSeaHorizon"), u.seaHorizon);
       gl.uniform1f(location2(prog, "uVisibility"), u.visibility);
     }
@@ -6307,6 +6365,31 @@ void main() {
     { x: 0.39, y: -0.35, w: 0.162, h: 0.094, turn: 1, warm: 0.32, strength: 0.39 }
   ];
   var strikeVariants = [0, 1, 2];
+  var strikeBearings = storms.map((_, i) => strikeVariants.map((variant) => {
+    const angle = 0.75 + i * 2.293 + variant * 2.1;
+    return { cosine: cos(angle), sine: sin(angle) };
+  }));
+  function cloudFromImages(colour, lightning) {
+    const rgb = ({ data }, from, count) => {
+      const out = new Uint8Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        out[3 * i] = data[4 * (from + i)];
+        out[3 * i + 1] = data[4 * (from + i) + 1];
+        out[3 * i + 2] = data[4 * (from + i) + 2];
+      }
+      return out;
+    };
+    const lightningHeight = lightning.height / strikeVariants.length;
+    const plane = lightning.width * lightningHeight;
+    return {
+      width: colour.width,
+      height: colour.height,
+      color: rgb(colour, 0, colour.width * colour.height),
+      lightningWidth: lightning.width,
+      lightningHeight,
+      lightningMaps: strikeVariants.map((variant) => rgb(lightning, variant * plane, plane))
+    };
+  }
   var flowWidth = 144;
   var flowHeight = 73;
   var flowBands = new Float32Array(flowWidth * flowHeight);
@@ -6339,6 +6422,9 @@ void main() {
     const stormLightning = storms.map((_, index) => ({ start: 1.5 + hash(index, 84) * 4, burst: 0 }));
     const lightningSheet = strikeVariants.map(() => new Float32Array(storms.length));
     const lightningFork = strikeVariants.map(() => new Float32Array(storms.length));
+    const lightningLayers = strikeVariants.map(() => new Float32Array(storms.length * 3));
+    const lightningBolt = strikeVariants.map(() => new Float32Array(storms.length));
+    const lightningBoltSeed = strikeVariants.map(() => new Float32Array(storms.length));
     let weatherVisualSeconds = 0;
     return {
       update(moment) {
@@ -6351,6 +6437,8 @@ void main() {
         for (const variant of strikeVariants) {
           lightningSheet[variant].fill(0);
           lightningFork[variant].fill(0);
+          lightningLayers[variant].fill(0);
+          lightningBolt[variant].fill(0);
         }
         storms.forEach((eye, i) => {
           const phase = moment * (0.064 + 4e-3 * (i % 5)) + i * 1.62;
@@ -6364,19 +6452,41 @@ void main() {
           const age = moment - flash.start;
           if (age < 0)
             return;
-          if (age > 0.52) {
+          const seed = flash.burst * 13 + i;
+          const duration = 1.1 + 1.4 * hash(seed, 107);
+          if (age > duration + 0.4) {
             flash.burst++;
-            flash.start = moment + 2.1 + 5.2 * hash(i, flash.burst + 110);
+            flash.start = moment + 3 + 7 * hash(i, flash.burst + 110);
             return;
           }
-          const seed = flash.burst * 13 + i;
-          const variant = Math.floor(hash(seed, 91) * strikeVariants.length);
-          const first = smooth(0, 0.045, age) * (1 - smooth(0.085, 0.24, age));
-          const after = hash(seed, 96) < 0.42 ? 0.56 * smooth(0.26, 0.31, age) * (1 - smooth(0.34, 0.49, age)) : 0;
-          const strength = 0.34 + 0.55 * hash(seed, 103);
-          lightningSheet[variant][i] = (first + after) * strength;
-          if (hash(seed, 99) < 0.29)
-            lightningFork[variant][i] = first * strength;
+          const strokes = 3 + Math.floor(4 * hash(seed, 113));
+          for (let k = 0; k < strokes; k++) {
+            const at = k === 0 ? 0 : duration * (k + 0.7 * (hash(seed, 200 + k) - 0.5)) / strokes;
+            const t = age - at;
+            if (t < 0 || t > 0.45)
+              continue;
+            const envelope = smooth(0, 0.04, t) * (1 - smooth(0.07, 0.2 + 0.18 * hash(seed, 300 + k), t));
+            if (envelope <= 0)
+              continue;
+            const variant = Math.floor(hash(seed, 91) * strikeVariants.length);
+            const strength = (0.4 + 0.6 * hash(seed, 500 + k)) * (k === 0 ? 1 : 0.85);
+            const progress = at / duration;
+            const light = envelope * strength;
+            const layers = [1 - 0.85 * smooth(0.1, 0.65, progress), 0.25 + 0.75 * (1 - Math.abs(2 * progress - 1)), 0.05 + 0.95 * smooth(0.45, 0.9, progress)];
+            layers.forEach((weight, layer) => {
+              const slot = i * 3 + layer;
+              lightningLayers[variant][slot] = Math.max(lightningLayers[variant][slot], light * weight);
+            });
+            lightningSheet[variant][i] = Math.max(lightningSheet[variant][i], light);
+            if (progress >= 0.45 && hash(seed, 600 + k) < 0.75 || k === strokes - 1) {
+              if (light > lightningBolt[variant][i]) {
+                lightningBolt[variant][i] = light;
+                lightningBoltSeed[variant][i] = (seed * 7.31 + k * 1.97) % 97;
+              }
+            }
+            if (k === 0 && hash(seed, 99) < 0.35)
+              lightningFork[variant][i] = light;
+          }
         });
       },
       get flow() {
@@ -6387,6 +6497,15 @@ void main() {
       },
       get lightningFork() {
         return lightningFork;
+      },
+      get lightningLayers() {
+        return lightningLayers;
+      },
+      get lightningBolt() {
+        return lightningBolt;
+      },
+      get lightningBoltSeed() {
+        return lightningBoltSeed;
       },
       get seconds() {
         return weatherVisualSeconds;
@@ -6406,8 +6525,11 @@ void main() {
   }
   var cloudRotation = (time) => tau * wrap(time * earthHoursPerDay / 14, 1);
   function drakonSurface(axes, sun, ambient, { rotation, cloud: cloud2, weather }) {
+    var _a2, _b;
     const { prime, east, north } = axes;
     const { width, height, color, lightningMaps } = cloud2;
+    const lightningWidth = (_a2 = cloud2.lightningWidth) != null ? _a2 : width, lightningHeight = (_b = cloud2.lightningHeight) != null ? _b : height;
+    const downstreamTexels = Math.round(3 * width / lightningWidth);
     return (nx, ny, nz, limb, rgb) => {
       const latitude = Math.asin(clamp2(nx * north[0] + ny * north[1] + nz * north[2], -1, 1));
       const longitude = Math.atan2(nx * east[0] + ny * east[1] + nz * east[2], nx * prime[0] + ny * prime[1] + nz * prime[2]);
@@ -6428,7 +6550,9 @@ void main() {
       const x0 = ix < 0 ? width - 1 : ix, x1 = (x0 + 1) % width;
       const row0 = iy * width, row1 = Math.min(iy + 1, height - 1) * width;
       const a = 3 * (row0 + x0), b = 3 * (row0 + x1), c = 3 * (row1 + x0), d = 3 * (row1 + x1);
-      const flash = 3 * ((fy < 0.5 ? row0 : row1) + (fx < 0.5 ? x0 : x1));
+      const lx = wrap(u + drift / tau, 1) * lightningWidth - 0.5;
+      const ly = clamp2((v + lift / Math.PI) * lightningHeight - 0.5, 0, lightningHeight - 1);
+      const flash = 3 * (Math.min(lightningHeight - 1, Math.round(ly)) * lightningWidth + wrap(Math.round(lx), lightningWidth));
       let sheet = 0, fork = 0;
       for (const variant of strikeVariants) {
         const map = lightningMaps[variant];
@@ -6441,7 +6565,7 @@ void main() {
       const sunlit = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
       const lighting = ambient + (1.025 - ambient) * sunlit ** 0.69;
       const edge = 0.29 * limb ** 4 * sunlit;
-      const downstream = 3 * (row0 + wrap(x0 + 3 * Math.sign(drift), width));
+      const downstream = 3 * (row0 + wrap(x0 + downstreamTexels * Math.sign(drift), width));
       const mixing = Math.min(0.14, 2 * Math.abs(drift) + 2 * Math.abs(lift));
       for (let i = 0; i < 3; i++) {
         const cloudColor = mix(mix(color[a + i], color[b + i], fx), mix(color[c + i], color[d + i], fx), fy);
@@ -6540,736 +6664,6 @@ void main() {
     return total;
   }
 
-  // js/oikoumene/gl/surface.js
-  var CLOUD_WIDTH = 1440;
-  var CLOUD_HEIGHT = 720;
-  var FLOW_WIDTH = 144;
-  var FLOW_HEIGHT = 73;
-  function packVista({ columns, rows, depths, colors, normals, material }) {
-    const count = columns * rows;
-    const color = new Uint8Array(count * 4);
-    const normal = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      for (let channel = 0; channel < 3; channel++) {
-        color[4 * i + channel] = colors[3 * i + channel];
-        normal[4 * i + channel] = normals[3 * i + channel] + 128;
-      }
-      color[4 * i + 3] = material[i];
-      normal[4 * i + 3] = 255;
-    }
-    return { depth: Float32Array.from(depths), color, normal };
-  }
-  function packCloud({ width, height, color, lightningMaps }) {
-    const count = width * height;
-    const colour = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      for (let channel = 0; channel < 3; channel++)
-        colour[4 * i + channel] = color[3 * i + channel];
-      colour[4 * i + 3] = 255;
-    }
-    const lightning = lightningMaps.map((map) => {
-      const packed = new Uint8Array(count * 4);
-      for (let i = 0; i < count; i++) {
-        for (let channel = 0; channel < 3; channel++)
-          packed[4 * i + channel] = map[3 * i + channel];
-      }
-      return packed;
-    });
-    return { width, height, color: colour, lightning };
-  }
-  function flattenLightning(table) {
-    const flat = new Float32Array(30);
-    table.forEach((row, variant) => row.forEach((value, owner) => {
-      flat[variant * 10 + owner] = value;
-    }));
-    return flat;
-  }
-  var VISTA_TEXEL_GLSL = `
-ivec2 vistaTexel(vec3 r) {
-  float s = fract(atan(r.x, r.y) / 6.283185307179586);
-  int column = clamp(int(floor(s * float(uVistaSize.x))), 0, uVistaSize.x - 1);
-  int row = clamp(int(floor((r.z + 1.) * uVistaRowScale + .5)), 0, uVistaSize.y - 1);
-  return ivec2(column, row);
-}`;
-  var AURORA_GLSL = TUBE_ROSE.map((value) => value.toFixed(3)).join(", ");
-  var vertexSource = `#version 300 es
-layout(location = 0) in vec2 aPos;
-void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var fragmentSource = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-
-const float TAU = 6.283185307179586;
-const float PI = 3.141592653589793;
-const float AMBIENT = .065;
-const int CLOUD_W = ${CLOUD_WIDTH};
-const int CLOUD_H = ${CLOUD_HEIGHT};
-const int FLOW_W = ${FLOW_WIDTH};
-const int FLOW_H = ${FLOW_HEIGHT};
-
-uniform vec2 uResolution;
-uniform float uPixel, uPlane;
-uniform vec3 uForward, uRight, uUp;
-uniform vec3 uSun, uGiant;
-uniform vec3 uPrime, uEast, uNorth;
-uniform float uCloudRotation, uWeatherPhase;
-uniform float uSize, uGiantLimit, uExactLimb;
-uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
-uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon;
-uniform vec3 uSkyColor, uLowColor;
-uniform bool uRim, uPolar, uHasVista;
-uniform ivec2 uVistaSize;
-uniform float uVistaRowScale;
-uniform sampler2D uVistaDepth, uVistaColor, uVistaNormal;
-uniform sampler2D uCloudColor;
-uniform sampler2D uLightning0, uLightning1, uLightning2;
-uniform sampler2D uFlow;
-uniform float uSheet[30];
-uniform float uFork[30];
-// Aurora footprints on the disc: unit local normals of the two footpoints, and the intensity.
-uniform vec3 uFoot[2];
-uniform float uAuroraI;
-const vec3 AURORA_COLOR = vec3(${AURORA_GLSL});
-
-out vec4 fragColor;
-
-// Integer hash and value noise (render-map.md \xA711). Bit-exact with the handoff's integer hash.
-float hash(int x, int y) {
-  uint v = uint(x) * 374761393u + uint(y) * 668265263u;
-  v = (v ^ (v >> 13u)) * 1274126177u;
-  return float(v ^ (v >> 16u)) / 4294967296.;
-}
-float noise(vec2 p) {
-  vec2 cell = floor(p);
-  ivec2 i = ivec2(cell);
-  vec2 f = p - cell;
-  vec2 w = f * f * (3. - 2. * f);
-  return mix(mix(hash(i.x, i.y), hash(i.x + 1, i.y), w.x),
-             mix(hash(i.x, i.y + 1), hash(i.x + 1, i.y + 1), w.x), w.y);
-}
-
-${VISTA_TEXEL_GLSL}
-
-struct VistaHit { bool hit; float depth; vec3 normal; vec3 color; int material; };
-
-// Handoff 969-975: hit iff depth > 0.
-VistaHit sampleVista(vec3 r) {
-  VistaHit h;
-  h.hit = false; h.depth = 0.; h.normal = vec3(0., 0., 1.); h.color = vec3(0.); h.material = 0;
-  if (!uHasVista || r.z > 1.) return h;
-  ivec2 texel = vistaTexel(r);
-  h.depth = texelFetch(uVistaDepth, texel, 0).r;
-  if (h.depth <= 0.) return h;
-  h.hit = true;
-  vec4 colour = texelFetch(uVistaColor, texel, 0);
-  h.color = colour.rgb;
-  h.material = int(floor(colour.a * 255. + .5));
-  vec3 bytes = floor(texelFetch(uVistaNormal, texel, 0).rgb * 255. + .5);
-  h.normal = (bytes - 128.) / 127.;
-  return h;
-}
-
-void addStrike(vec4 texel, int variant, inout float sheet, inout float fork) {
-  int owner = clamp(int(floor(texel.r * 255. + .5)), 0, 9);
-  int slot = variant * 10 + owner;
-  sheet += uSheet[slot] * texel.g;
-  fork += uFork[slot] * texel.b;
-}
-
-// Handoff 747-794. n is the outward surface normal (local ENU), limb is 0 at disc centre, 1 at the limb.
-vec3 drakonSurface(vec3 n, float limb) {
-  float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
-  float longitude = atan(dot(n, uEast), dot(n, uPrime));
-  float u = fract((longitude + uCloudRotation) / TAU + .5);
-  float v = latitude / PI + .5;
-
-  // Flow: node-aligned bilinear over the 144\xD773 grid (handoff 756\u2013763).
-  float fxGrid = u * float(FLOW_W), fyGrid = v * float(FLOW_H - 1);
-  int col = min(int(floor(fxGrid)), FLOW_W - 1);
-  int row = min(int(floor(fyGrid)), FLOW_H - 1);
-  int nextCol = (col + 1) % FLOW_W;
-  int nextRow = min(row + 1, FLOW_H - 1);
-  float du = fxGrid - float(col), dv = fyGrid - float(row);
-  vec2 fa = texelFetch(uFlow, ivec2(col, row), 0).xy;
-  vec2 fb = texelFetch(uFlow, ivec2(nextCol, row), 0).xy;
-  vec2 fc = texelFetch(uFlow, ivec2(col, nextRow), 0).xy;
-  vec2 fd = texelFetch(uFlow, ivec2(nextCol, nextRow), 0).xy;
-  vec2 flow = mix(mix(fa, fb, du), mix(fc, fd, du), dv);
-  float drift = flow.x, lift = flow.y;
-
-  // Cloud colour: LINEAR with REPEAT in s, clamped in t (handoff 764\u2013770, texel-centre convention).
-  float x = fract(u + drift / TAU) * float(CLOUD_W) - .5;
-  float y = clamp((v + lift / PI) * float(CLOUD_H) - .5, 0., float(CLOUD_H - 1));
-  // textureLod: this sample sits in non-uniform control flow, so implicit derivatives are not usable.
-  vec3 cloud = textureLod(uCloudColor, vec2(fract(u + drift / TAU), clamp(v + lift / PI, .5 / float(CLOUD_H), 1. - .5 / float(CLOUD_H))), 0.).rgb;
-
-  // Nearest texel of (x, y) for lightning; handoff 771.
-  float ixf = floor(x), iyf = floor(y);
-  int ix = int(ixf), iy = int(iyf);
-  float fx = x - ixf, fy = y - iyf;
-  // GLSL ES 3.00 leaves % undefined for negative operands, so wrap with comparisons (handoff 767).
-  // ix is -1 only on the seam, where x0 must be the last column.
-  int x0 = ix < 0 ? CLOUD_W - 1 : ix;
-  int x1 = (x0 + 1) % CLOUD_W;
-  int row0 = iy;
-  int row1 = min(iy + 1, CLOUD_H - 1);
-  ivec2 flash = ivec2(fx < .5 ? x0 : x1, fy < .5 ? row0 : row1);
-  float sheet = 0., fork = 0.;
-  addStrike(texelFetch(uLightning0, flash, 0), 0, sheet, fork);
-  addStrike(texelFetch(uLightning1, flash, 0), 1, sheet, fork);
-  addStrike(texelFetch(uLightning2, flash, 0), 2, sheet, fork);
-  sheet = min(1., sheet);
-  fork = min(1., fork);
-
-  float sunlit = max(0., dot(n, uSun));
-  float lighting = AMBIENT + (1.025 - AMBIENT) * pow(sunlit, .69);
-  float edge = .29 * limb * limb * limb * limb * sunlit;
-
-  // Downstream tap: three texels along the drift, unfiltered, on row0 (handoff 784).
-  int sgn = drift > 0. ? 1 : (drift < 0. ? -1 : 0);
-  // x0 + 3 * sgn lies in [-3, CLOUD_W + 2], so one correction each way wraps it (handoff 784).
-  int downColumn = x0 + 3 * sgn;
-  if (downColumn < 0) downColumn += CLOUD_W;
-  else if (downColumn >= CLOUD_W) downColumn -= CLOUD_W;
-  vec3 downstream = texelFetch(uCloudColor, ivec2(downColumn, row0), 0).rgb;
-  float mixing = min(.14, 2. * abs(drift) + 2. * abs(lift));
-  vec3 rgb = mix(cloud, downstream, mixing) * lighting;
-
-  rgb.r = mix(rgb.r, .63, edge) + .23 * sheet + .50 * fork;
-  rgb.g = mix(rgb.g, .32, edge) + .29 * sheet + .58 * fork;
-  rgb.b = mix(rgb.b, .81, edge) + .48 * sheet + .75 * fork;
-  return rgb;
-}
-
-// Aurora footprint glow on the disc (phase 8 Task 3): a Gaussian in angle from the footpoint.
-vec3 footprint(vec3 n, vec3 foot) {
-  return AURORA_COLOR * uAuroraI * 1.6 * exp(-pow(acos(clamp(dot(n, foot), -1., 1.)) / .05, 2.));
-}
-
-void main() {
-  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
-  float sunCos = dot(r, uSun);
-  float giantCos = dot(r, uGiant);
-  float vx = uv.x / uPlane * .51, vy = uv.y / uPlane * .66;
-  float vig = 1. - .10 * min(1., vx * vx + vy * vy);
-
-  // A. Terrain (render-map \xA71.4, handoff 1180\u20131204).
-  VistaHit h = sampleVista(r);
-  if (h.hit) {
-    float diffuse = max(0., dot(h.normal, uSun));
-    float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
-    float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
-    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay);
-    vec3 col = mix(h.color * light, uSkyColor + uLowColor * .35, haze);
-    if (h.material == 1) {
-      float ripple = sin(r.x * h.depth * 22. + r.y * h.depth * 36. + uWeatherPhase);
-      float shine = .010 * (.25 + .75 * uDay) * (1. + ripple);
-      float back = max(0., 1. - abs(r.z));
-      float reflected = .22 * back * back * back * uDay;
-      col = mix(col, uSkyColor, reflected) + shine * vec3(.73, .94, 1.);
-    } else if (uPolar && h.material == 2) {
-      float glow = uFloralNight * smoothstep(.58, .88, noise(vec2(154. * r.x * h.depth + 3., 171. * r.y * h.depth - 6.)))
-        * (.25 + .75 * noise(vec2(27. * r.x * h.depth, 35. * r.y * h.depth)))
-        * (1. - smoothstep(3., 18., h.depth));
-      col += glow * vec3(.055, .22, .19);
-    }
-    fragColor = vec4(vig * col, 1.);
-    return;
-  }
-
-  // B. Distant sea below the rim's dipped horizon (handoff 1205\u20131209).
-  if (uRim && r.z < uSeaHorizon) {
-    fragColor = vec4(vig * (uSkyColor + uLowColor * vec3(.28, .36, .43)), 1.);
-    return;
-  }
-
-  // C. Open sky, sun disc, Drakon disc and halo (handoff 1210\u20131233).
-  float horizon = exp(-max(0., r.z) * 7.);
-  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
-  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
-  vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
-  sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
-
-  if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
-    float miss = max(0., 1. - giantCos * giantCos);
-    float alpha = 0.;
-    vec3 surface = sky;
-    if (giantCos > uExactLimb) {
-      float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
-      vec3 n = (intercept * r - uGiant) / uSize;
-      float limb = clamp(1. + dot(n, r), 0., 1.);
-      vec3 disc = drakonSurface(n, limb);
-      disc += footprint(n, uFoot[0]) + footprint(n, uFoot[1]);
-      alpha = smoothstep(0., max(.000045, uPixel * uSize * .52), giantCos - uExactLimb);
-      surface = mix(sky, disc, alpha);
-    }
-    float distanceFromEdge = abs(sqrt(miss) / uSize - 1.);
-    float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
-    fragColor = vec4(vig * (surface + halo * vec3(.61, .24, .88)), alpha);
-    return;
-  }
-
-  fragColor = vec4(vig * sky, 0.);
-}`;
-  var UNIFORM_NAMES = [
-    "uResolution",
-    "uPixel",
-    "uPlane",
-    "uForward",
-    "uRight",
-    "uUp",
-    "uSun",
-    "uGiant",
-    "uPrime",
-    "uEast",
-    "uNorth",
-    "uCloudRotation",
-    "uWeatherPhase",
-    "uSize",
-    "uGiantLimit",
-    "uExactLimb",
-    "uSunLimit",
-    "uSinLimit",
-    "uGlareFalloff",
-    "uGlareBrightness",
-    "uDay",
-    "uBlush",
-    "uCoverage",
-    "uFarSkylight",
-    "uFloralNight",
-    "uSeaHorizon",
-    "uSkyColor",
-    "uLowColor",
-    "uRim",
-    "uPolar",
-    "uHasVista",
-    "uVistaSize",
-    "uVistaRowScale",
-    "uVistaDepth",
-    "uVistaColor",
-    "uVistaNormal",
-    "uCloudColor",
-    "uLightning0",
-    "uLightning1",
-    "uLightning2",
-    "uFlow",
-    "uSheet",
-    "uFork",
-    "uFoot",
-    "uAuroraI"
-  ];
-  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7 };
-  var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
-  function createSurface(gl) {
-    const prog = program(gl, vertexSource, fragmentSource);
-    const vao = fullscreenTriangle(gl);
-    const U = Object.fromEntries(UNIFORM_NAMES.map((name) => [name, gl.getUniformLocation(prog, name)]));
-    gl.useProgram(prog);
-    for (const [name, unit2] of Object.entries(SAMPLERS))
-      gl.uniform1i(U[name], unit2);
-    const flow = texture(gl, {
-      width: FLOW_WIDTH,
-      height: FLOW_HEIGHT,
-      internalFormat: gl.RG32F,
-      format: gl.RG,
-      type: gl.FLOAT,
-      data: new Float32Array(FLOW_WIDTH * FLOW_HEIGHT * 2),
-      filter: gl.NEAREST
-    });
-    let vista = null;
-    let vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)];
-    let vistaSize = [1, 1], vistaRowScale = 0;
-    let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] };
-    function release(textures) {
-      for (const tex of textures)
-        gl.deleteTexture(tex);
-    }
-    return {
-      setVista(next) {
-        if (!next) {
-          vista = null;
-          release(vistaTextures);
-          vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)];
-          vistaSize = [1, 1];
-          vistaRowScale = 0;
-          return;
-        }
-        const packed = packVista(next);
-        release(vistaTextures);
-        vistaTextures = [
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.R32F, format: gl.RED, type: gl.FLOAT, data: packed.depth, filter: gl.NEAREST }),
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, filter: gl.NEAREST }),
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.normal, filter: gl.NEAREST })
-        ];
-        vista = next;
-        vistaSize = [next.columns, next.rows];
-        vistaRowScale = next.rowScale;
-      },
-      vistaState() {
-        return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale };
-      },
-      setCloudMap(cloud2) {
-        const packed = packCloud(cloud2);
-        release([cloudTextures.color, ...cloudTextures.lightning]);
-        const color = texture(gl, { width: packed.width, height: packed.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, wrapS: gl.REPEAT });
-        const lightning = packed.lightning.map((data) => texture(gl, { width: packed.width, height: packed.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data, filter: gl.NEAREST }));
-        cloudTextures = { color, lightning };
-      },
-      draw(frame, weather, { time, width, height, aurora }) {
-        gl.useProgram(prog);
-        gl.bindVertexArray(vao);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform2f(U.uResolution, width, height);
-        gl.uniform1f(U.uPixel, frame.pixel);
-        gl.uniform1f(U.uPlane, frame.plane);
-        gl.uniform3fv(U.uForward, frame.forward);
-        gl.uniform3fv(U.uRight, frame.right);
-        gl.uniform3fv(U.uUp, frame.up);
-        gl.uniform3fv(U.uSun, frame.sun);
-        gl.uniform3fv(U.uGiant, frame.giant);
-        gl.uniform3fv(U.uPrime, frame.prime);
-        gl.uniform3fv(U.uEast, frame.east);
-        gl.uniform3fv(U.uNorth, frame.north);
-        gl.uniform1f(U.uCloudRotation, cloudRotation(time));
-        gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau));
-        gl.uniform1f(U.uSize, frame.size);
-        gl.uniform1f(U.uGiantLimit, frame.giantLimit);
-        gl.uniform1f(U.uExactLimb, frame.exactLimb);
-        gl.uniform1f(U.uSunLimit, frame.sunLimit);
-        gl.uniform1f(U.uSinLimit, frame.sinLimit);
-        gl.uniform1f(U.uGlareFalloff, frame.glareFalloff);
-        gl.uniform1f(U.uGlareBrightness, frame.glareBrightness);
-        gl.uniform1f(U.uDay, frame.day);
-        gl.uniform1f(U.uBlush, frame.blush);
-        gl.uniform1f(U.uCoverage, frame.coverage);
-        gl.uniform1f(U.uFarSkylight, frame.farSkylight);
-        gl.uniform1f(U.uFloralNight, frame.floralNight);
-        gl.uniform1f(U.uSeaHorizon, frame.seaHorizon);
-        gl.uniform3fv(U.uSkyColor, frame.skyColor);
-        gl.uniform3fv(U.uLowColor, frame.lowColor);
-        gl.uniform1i(U.uRim, frame.rim ? 1 : 0);
-        gl.uniform1i(U.uPolar, frame.polar ? 1 : 0);
-        gl.uniform1i(U.uHasVista, vista ? 1 : 0);
-        gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1]);
-        gl.uniform1f(U.uVistaRowScale, vistaRowScale);
-        gl.uniform1fv(U.uSheet, flattenLightning(weather.lightningSheet));
-        gl.uniform1fv(U.uFork, flattenLightning(weather.lightningFork));
-        gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()));
-        gl.uniform1f(U.uAuroraI, aurora.intensity);
-        updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
-        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow];
-        bound.forEach((tex, unit2) => {
-          gl.activeTexture(gl.TEXTURE0 + unit2);
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-        });
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindVertexArray(null);
-      },
-      destroy() {
-        release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow]);
-        gl.deleteVertexArray(vao);
-        gl.deleteProgram(prog);
-      }
-    };
-  }
-
-  // js/oikoumene/gl/aurora.js
-  var STRIDE_FLOATS = 5;
-  var STRIDE_BYTES = STRIDE_FLOATS * 4;
-  var RIBBON_SUBDIVISIONS = 4;
-  var RIBBON_POINTS = (TUBE_POINTS - 1) * RIBBON_SUBDIVISIONS + 1;
-  var RIBBON_FOOT_FLARE = 10;
-  var ribbonWidthKm = (along) => {
-    const t = Math.min(1, Math.max(0, (along - 0.35) / 0.65));
-    return RIBBON_WIDTH_KM * (1 + (RIBBON_FOOT_FLARE - 1) * t * t * (3 - 2 * t));
-  };
-  var VERTICES_PER_ARC = RIBBON_POINTS * 2;
-  var INTENSITY_FLOOR = 1e-3;
-  var GIANT_RADIUS_KM = giantRadius;
-  function observerLocal(point2, { moon, frame, location: location2 }) {
-    const offset = moonRadius + location2.height;
-    const relative = frame.toBody(point2.map((value, i) => value - moon[i]));
-    return location2.local(relative.map((value, i) => value - offset * location2.zenith[i]));
-  }
-  function auroraState({ time, wallSeconds, frame, location: location2, day }) {
-    const tube = fluxTube(frame, time);
-    const local = (point2) => observerLocal(point2, { moon: tube.moon, frame, location: location2 });
-    const giant = local([0, 0, 0]);
-    const footDirections = [tube.footpoints.north, tube.footpoints.south].map((point2) => {
-      const foot = local(point2);
-      return unit(foot.map((value, i) => value - giant[i]));
-    });
-    return {
-      intensity: auroraIntensity(time, wallSeconds) * auroraDaylight(day),
-      giant,
-      arcs: [tube.north, tube.south].map((arc) => arc.map(local)),
-      footDirections,
-      surge: surgeLevel(time),
-      seconds: wallSeconds
-    };
-  }
-  function refineArc(arc) {
-    const last = arc.length - 1;
-    const out = [];
-    for (let i = 0; i < last; i++) {
-      const p0 = arc[Math.max(i - 1, 0)], p1 = arc[i], p2 = arc[i + 1], p3 = arc[Math.min(i + 2, last)];
-      for (let k = 0; k < RIBBON_SUBDIVISIONS; k++) {
-        const t = k / RIBBON_SUBDIVISIONS, t2 = t * t, t3 = t2 * t;
-        out.push([0, 1, 2].map((c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
-      }
-    }
-    out.push(arc[last]);
-    return out;
-  }
-  function ribbonVertices(arcs) {
-    const out = new Float32Array(arcs.length * VERTICES_PER_ARC * STRIDE_FLOATS);
-    arcs.map(refineArc).forEach((arc, a) => {
-      const last = arc.length - 1;
-      arc.forEach((point2, i) => {
-        const before = arc[Math.max(i - 1, 0)], after = arc[Math.min(i + 1, last)];
-        const run = after.map((value, k) => value - before[k]);
-        const runLength = Math.hypot(...run);
-        const tangent = runLength > 0 ? run.map((value) => value / runLength) : [0, 0, 0];
-        const side = cross2(tangent, point2);
-        const sideLength = Math.hypot(...side);
-        const along = i / last;
-        const half = ribbonWidthKm(along) / 2 / (sideLength > 0 ? sideLength : Infinity);
-        const base = (a * VERTICES_PER_ARC + 2 * i) * STRIDE_FLOATS;
-        for (let k = 0; k < 3; k++) {
-          out[base + k] = point2[k] + side[k] * half;
-          out[base + STRIDE_FLOATS + k] = point2[k] - side[k] * half;
-        }
-        out[base + 3] = 1;
-        out[base + 4] = along;
-        out[base + STRIDE_FLOATS + 3] = -1;
-        out[base + STRIDE_FLOATS + 4] = along;
-      });
-    });
-    return out;
-  }
-  var vertexSource2 = `#version 300 es
-precision highp float;
-uniform vec3 uForward, uRight, uUp;
-uniform float uPlane, uAspect;
-in vec3 aPos;
-in float aS, aAlong;
-out vec3 vP;
-out float vS, vAlong;
-// Pinhole projection in homogeneous form, so the GPU clips at the near plane (0.5 km): the observer
-// is inside the tube's root.
-const float NEAR_KM = .5;
-void main() {
-  vP = aPos; vS = aS; vAlong = aAlong;
-  float w = dot(aPos, uForward);
-  gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * NEAR_KM, w);
-}`;
-  var fragmentSource2 = `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-uniform float uIntensity, uSeaHorizon, uGiantRadius, uVistaRowScale, uSeconds, uSurge;
-uniform vec3 uGiant;
-uniform ivec2 uVistaSize;
-uniform sampler2D uVistaDepth;
-in vec3 vP;
-in float vS, vAlong;
-out vec4 fragColor;
-const float AURORA_GAIN = .9;
-const int STRANDS = 14;
-const int PULSES = 8;
-// Colour along the tube, moon to giant: teal-green, violet, rose.
-const vec3 TEAL = vec3(${TUBE_TEAL.map((value) => value.toFixed(3)).join(", ")});
-const vec3 VIOLET = vec3(${TUBE_VIOLET.map((value) => value.toFixed(3)).join(", ")});
-const vec3 ROSE = vec3(${TUBE_ROSE.map((value) => value.toFixed(3)).join(", ")});
-
-${VISTA_TEXEL_GLSL}
-
-float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-float vnoise(float x) {
-  float i = floor(x), f = fract(x);
-  f = f * f * (3. - 2. * f);
-  return mix(hash1(i), hash1(i + 1.), f);
-}
-
-vec3 tubeColour(float along) {
-  vec3 colour = mix(TEAL, VIOLET, smoothstep(.12, .5, along));
-  return mix(colour, ROSE, smoothstep(.55, .92, along));
-}
-
-void main() {
-  float dist = length(vP);
-  vec3 ray = vP / dist;
-  // Horizon cut (render-map \xA77.2).
-  if (ray.z <= uSeaHorizon) discard;
-  // Terrain in front: the vista depth at this ray's cell (handoff 969\u2013975). Depth 0 is no hit.
-  float terrain = texelFetch(uVistaDepth, vistaTexel(ray), 0).r;
-  if (terrain > 0. && terrain < dist) discard;
-  // The giant in front: the near intersection of the ray with the giant's sphere.
-  float along = dot(ray, uGiant);
-  vec3 offAxis = uGiant - along * ray;
-  float h2 = dot(offAxis, offAxis), r2 = uGiantRadius * uGiantRadius;
-  if (h2 < r2) {
-    float enter = along - sqrt(r2 - h2);
-    if (enter > 0. && enter < dist - 1.) discard;
-  }
-
-  float t = uSeconds;
-  float a = vAlong;
-  // Width: pinched midway, flared at the giant, breathing slowly. u runs -1..1 across the tube's current width.
-  float profile = (.6 + .25 * smoothstep(.15, 0., a) + .4 * smoothstep(.55, 1., a)) * (.9 + .1 * sin(t * .37 + a * 5.));
-  profile = min(profile, 1.);
-  float u = vS / profile;
-  if (abs(u) > 1.) discard;
-  // One pixel across, in u.
-  float pixel = max(fwidth(u), 1e-5);
-
-  // Pulses: bright knots running moon to giant and back, more and faster in a surge.
-  float pulseCount = mix(2.5, 8., uSurge);
-  float speed = mix(.06, .2, uSurge);
-  float pulse = 0.;
-  for (int j = 0; j < PULSES; j++) {
-    float fj = float(j);
-    float on = clamp(pulseCount - fj, 0., 1.);
-    if (on <= 0.) break;
-    float phase = fract(t * speed * (.8 + .4 * hash1(fj + 3.)) + hash1(fj));
-    // Out and back: a triangle wave along the tube.
-    float position = 1. - abs(2. * phase - 1.);
-    float width = .025 + .02 * hash1(fj + 9.);
-    pulse += on * exp(-pow((a - position) / width, 2.));
-  }
-
-  // Strands: thin, field-aligned, wandering on wall-clock time. Neighbouring pairs join into one strand and part
-  // again; each strand's width and brightness vary along it, with clumps of light drifting down it. The wander is laid
-  // out over the logarithm of the distance from the observer (plus a little of along): perspective compresses depth,
-  // so each doubling of distance gets the same amount of wander, and the strands near the observer, seen almost along
-  // their length, curve as much as the far ones.
-  float b = 1.1 * log(1. + dist / 1500.) + 2. * a;
-  float strands = 0.;
-  for (int i = 0; i < STRANDS; i++) {
-    float fi = float(i);
-    float pair = floor(fi * .5);
-    float base = -.85 + 1.7 * (fi + .5) / float(STRANDS) + .06 * (hash1(fi) - .5);
-    float pairBase = -.85 + 1.7 * (2. * pair + 1.) / float(STRANDS);
-    // Each strand's own wander: broad sways and finer ripples, drifting over time.
-    float own = base
-      + .24 * (vnoise(b * (5. + 3. * hash1(fi + 1.)) + t * (.22 + .18 * hash1(fi + 2.)) + 31. * hash1(fi + 4.)) - .5)
-      + .09 * (vnoise(b * (17. + 6. * hash1(fi + 3.)) - t * (.35 + .2 * hash1(fi + 11.)) + 17. * hash1(fi + 12.)) - .5);
-    // The pair's shared path, and how joined the two are here and now.
-    float shared = pairBase + .26 * (vnoise(b * 6. + t * .27 + pair * 13.) - .5);
-    float join = smoothstep(.5, .78, vnoise(b * 3.2 + t * .12 + pair * 5.7));
-    float centre = mix(own, shared, join);
-    float width = max((.016 + .018 * hash1(fi + 5.)) * (.65 + .7 * vnoise(b * 11. + t * .45 + fi * 3.1)), 1.2 * pixel);
-    float brightness = (.35 + .65 * hash1(fi + 6.)) * (.75 + .25 * sin(t * (.6 + .5 * hash1(fi + 7.)) + fi * 2.3));
-    // Clumps of light drifting along the strand.
-    brightness *= .5 + .5 * vnoise(b * 24. - t * (.9 + .5 * hash1(fi + 13.)) + fi * 7.3);
-    // Strands thin out toward their ends, at different lengths.
-    brightness *= smoothstep(0., .04 + .1 * hash1(fi + 8.), a) * smoothstep(1., .9 - .1 * hash1(fi + 10.), a);
-    // A strand narrower than a pixel keeps its light: spread over the pixel, it dims rather than vanishing.
-    strands += brightness * exp(-pow((u - centre) / width, 2.)) * min(1., width / (1.2 * pixel) + .35);
-  }
-  float diffuse = .22 * exp(-3. * u * u);
-  // Everything fades out before the tube's edge, so the ribbon never shows a hard border.
-  float edge = 1. - smoothstep(.72, 1., abs(u));
-
-  // Colour along the tube; a surge pushes it toward rose, and the pulses run whiter.
-  vec3 colour = tubeColour(clamp(a + .25 * uSurge * (1. - a), 0., 1.));
-  vec3 lit = colour * (strands * (1. + 1.6 * pulse) + diffuse * (1. + pulse)) + mix(colour, vec3(1.), .45) * pulse * .35;
-  fragColor = vec4(lit * edge * uIntensity * smoothstep(0., .04, a) * AURORA_GAIN, 1.);
-}`;
-  var UNIFORM_NAMES2 = [
-    "uForward",
-    "uRight",
-    "uUp",
-    "uPlane",
-    "uAspect",
-    "uIntensity",
-    "uSeaHorizon",
-    "uGiantRadius",
-    "uGiant",
-    "uVistaSize",
-    "uVistaRowScale",
-    "uVistaDepth",
-    "uSeconds",
-    "uSurge"
-  ];
-  function createAurora(gl, { vistaDepth }) {
-    const built = [];
-    try {
-      const prog = program(gl, vertexSource2, fragmentSource2);
-      built.push(() => gl.deleteProgram(prog));
-      const U = Object.fromEntries(UNIFORM_NAMES2.map((name) => [name, gl.getUniformLocation(prog, name)]));
-      const vao = gl.createVertexArray();
-      built.push(() => gl.deleteVertexArray(vao));
-      const buffer = gl.createBuffer();
-      built.push(() => gl.deleteBuffer(buffer));
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, arcBytes(), gl.DYNAMIC_DRAW);
-      for (const [name, size, offset] of [["aPos", 3, 0], ["aS", 1, 12], ["aAlong", 1, 16]]) {
-        const index = gl.getAttribLocation(prog, name);
-        gl.enableVertexAttribArray(index);
-        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES, offset);
-      }
-      gl.bindVertexArray(null);
-      gl.useProgram(prog);
-      gl.uniform1i(U.uVistaDepth, 0);
-      return {
-        draw(u) {
-          var _a, _b;
-          if (!(u.intensity >= INTENSITY_FLOOR))
-            return;
-          const vista = vistaDepth();
-          gl.useProgram(prog);
-          gl.bindVertexArray(vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-          gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribbonVertices(u.arcs));
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE);
-          gl.uniform3fv(U.uForward, u.forward);
-          gl.uniform3fv(U.uRight, u.right);
-          gl.uniform3fv(U.uUp, u.up);
-          gl.uniform1f(U.uPlane, u.plane);
-          gl.uniform1f(U.uAspect, u.aspect);
-          gl.uniform1f(U.uSeaHorizon, u.seaHorizon);
-          gl.uniform1f(U.uIntensity, u.intensity);
-          gl.uniform1f(U.uSeconds, (_a = u.seconds) != null ? _a : 0);
-          gl.uniform1f(U.uSurge, (_b = u.surge) != null ? _b : 0);
-          gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
-          gl.uniform3fv(U.uGiant, u.giant);
-          gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
-          gl.uniform1f(U.uVistaRowScale, vista.rowScale);
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, vista.texture);
-          for (let arc = 0; arc < u.arcs.length; arc++) {
-            gl.drawArrays(gl.TRIANGLE_STRIP, arc * VERTICES_PER_ARC, VERTICES_PER_ARC);
-          }
-          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          gl.bindVertexArray(null);
-        },
-        destroy() {
-          gl.deleteVertexArray(vao);
-          gl.deleteBuffer(buffer);
-          gl.deleteProgram(prog);
-        }
-      };
-    } catch (error) {
-      for (const release of built.reverse()) {
-        try {
-          release();
-        } catch (releaseError) {
-          console.error(releaseError);
-        }
-      }
-      throw error;
-    }
-  }
-  function arcBytes() {
-    return 2 * VERTICES_PER_ARC * STRIDE_BYTES;
-  }
-
   // js/oikoumene/sim/sites.js
   var theoriaSummit = { lat: -22.125, lon: 125.125 };
   var groundReliefScale = 1.62;
@@ -7294,7 +6688,23 @@ void main() {
       canopyRelief: false,
       hummocks: false
     },
-    alsos: { compression: 4.1, start: 8, end: 58, base: 0.6, exaggeration: 2.1, roughness: 0.8, stone: null },
+    alsos: {
+      compression: 14,
+      start: 5,
+      end: 35,
+      base: 0.6,
+      exaggeration: 2.1,
+      roughness: 0.15,
+      stone: null,
+      reliefScale: 1,
+      canopyRelief: false,
+      hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
+      maxDistance: 100,
+      curvature: -4,
+      mountains: { from: 0.8, lift: 6, near: 15, far: 35 },
+      snow: { line: 2.2, full: 3.2 },
+      forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
+    },
     rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
     far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
   };
@@ -7305,7 +6715,9 @@ void main() {
   var EYE_KM = 172e-5;
   var TOWER = {
     floorKm: 0.018,
-    floorThicknessKm: 4e-4,
+    floorThicknessKm: 9e-4,
+    floorBevelKm: 8e-4,
+    floorBevelDropKm: 35e-5,
     galleryApothemKm: 26e-4,
     parapetApothemKm: 235e-5,
     parapetHeightKm: 11e-4,
@@ -7317,12 +6729,28 @@ void main() {
     plinthHeightKm: 12e-4,
     sinkKm: 1e-3,
     roseRadiusKm: 16e-4,
+    eyeAtCentre: true,
     eyeToParapetKm: 6e-4
   };
-  var towerCentre = (tower = TOWER) => [0, tower.parapetApothemKm - tower.eyeToParapetKm];
+  var ALSOS_TOWER = __spreadProps(__spreadValues({}, TOWER), {
+    floorKm: 0.07,
+    nightLight: 0.07,
+    corbelApothemKm: 22e-4,
+    shaftApothemKm: 18e-4,
+    plinthApothemKm: 3e-3,
+    plinthHeightKm: 18e-4
+  });
+  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER };
+  var towerFor = (key) => {
+    var _a2;
+    return (_a2 = TOWERS[key]) != null ? _a2 : null;
+  };
+  var towerCentre = (tower = TOWER) => tower.eyeAtCentre ? [0, 0] : [0, tower.parapetApothemKm - tower.eyeToParapetKm];
   var AXES = [0, 1, 2, 3].map((k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
-  var hasShrine = (key) => key === "pole";
-  var eyeAboveGroundKm = (key) => (hasShrine(key) ? TOWER.floorKm : 0) + EYE_KM;
+  var eyeAboveGroundKm = (key) => {
+    var _a2, _b;
+    return ((_b = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b : 0) + EYE_KM;
+  };
   function underShrine(east, north, tower = TOWER) {
     const [ce, cn] = towerCentre(tower);
     return AXES.every(([ax, ay]) => Math.abs((east - ce) * ax + (north - cn) * ay) < tower.plinthApothemKm);
@@ -7339,7 +6767,7 @@ void main() {
         plinth: { apothem: tower.plinthApothemKm, bottom: ground - tower.sinkKm, top: ground + tower.plinthHeightKm },
         shaft: { apothem: tower.shaftApothemKm, bottom: ground - tower.sinkKm, top: floorBottom - tower.corbelHeightKm },
         corbel: { apothem: tower.corbelApothemKm, bottom: floorBottom - tower.corbelHeightKm, top: floorBottom },
-        floor: { apothem: tower.galleryApothemKm, bottom: floorBottom, top: floorTop }
+        floor: { apothem: tower.galleryApothemKm, bottom: floorBottom, top: floorTop, bevel: tower.floorBevelKm, bevelDrop: tower.floorBevelDropKm }
       },
       parapet: tower.parapet ? {
         outer: { apothem: tower.galleryApothemKm, bottom: floorTop, top: floorTop + tower.parapetHeightKm },
@@ -7394,7 +6822,7 @@ void main() {
     const eastward = [-sin2(longitude), cos2(longitude), 0];
     const northward = [-sin2(latitude) * cos2(longitude), -sin2(latitude) * sin2(longitude), cos2(latitude)];
     return (east, north) => {
-      var _a;
+      var _a2;
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
@@ -7416,7 +6844,11 @@ void main() {
         regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f2) / 1e3, polarWeight);
         polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f2));
       }
-      const uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      if (style.mountains && regionalHeight > style.mountains.from) {
+        const { from, lift, near, far } = style.mountains;
+        uplift += lift * (regionalHeight - from) * smooth(near, far, range2);
+      }
       const detailWeight = (1 - smooth(1.1, 9, range2)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
       if (detailWeight > 0) {
@@ -7442,8 +6874,43 @@ void main() {
         relief += ash * ((ridges - 0.5) * 0.075 + (seams - 0.5) * 0.018);
         tint += ash * ((ridges - 0.5) * 22 + (seams - 0.5) * 11);
       }
+      let valley = 0;
+      if (style.hills && regionalHeight > 0) {
+        const { height: hillHeight, width: hillWidth, reach, knoll: rise = 0 } = style.hills;
+        const fade = (1 - smooth(reach * 0.6, reach, range2)) * smooth(0.02, 0.12, regionalHeight);
+        if (fade > 0) {
+          const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
+          const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
+          const shape = clamp2((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
+          const rounded = shape * shape * (3 - 2 * shape);
+          relief += fade * hillHeight * (rounded - 0.5);
+          if (style.hills.gullies) {
+            const e = 0.05;
+            const fall = [noise((east + e) / hillWidth + 41, north / hillWidth - 17) - swell, noise(east / hillWidth + 41, (north + e) / hillWidth - 17) - swell];
+            const length = Math.hypot(fall[0], fall[1]) || 1;
+            const dx = fall[0] / length, dy = fall[1] / length;
+            const across = (east * -dy + north * dx) / 0.5, down = (east * dx + north * dy) / 2.2;
+            const crease = 1 - Math.abs(2 * noise(across + 5, down - 3) - 1);
+            const slope = 4 * rounded * (1 - rounded) * smooth(0.4, 1.2, range2);
+            relief -= fade * hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
+            relief += fade * hillHeight * 0.03 * slope * Math.sin(rounded * Math.PI * 7);
+          }
+          valley = fade * (1 - smooth(0.18, 0.5, rounded));
+        }
+        if (rise)
+          relief += hillHeight * rise * Math.exp(-((range2 / 0.9) ** 2));
+      }
       let canopy = 0;
-      if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range2 < 8) {
+      if (style.forest) {
+        if (regionalHeight > 0)
+          canopy = 1 - smooth(style.forest.treeline, style.forest.treeline + style.forest.fade, regionalHeight + uplift + relief);
+        if (style.forest.tops && canopy > 0) {
+          const { height: topHeight, from, full } = style.forest.tops;
+          const stands = noise(east / 0.3 + 5, north / 0.3 - 2);
+          const lumps = noise(east / 0.016 + 3, north / 0.016 - 9);
+          relief += canopy * smooth(from, full, range2) * topHeight * (0.7 + 0.4 * stands + 0.5 * (lumps - 0.5));
+        }
+      } else if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range2 < 8) {
         const gladeBearing = observer.azimuth * rad2;
         const along = east * sin2(gladeBearing) + north * cos2(gladeBearing);
         const across = east * cos2(gladeBearing) - north * sin2(gladeBearing);
@@ -7465,7 +6932,7 @@ void main() {
         relief = relief * smooth(0.012, 0.11, range2) - shoulder;
       }
       return {
-        height: ((_a = style.reliefScale) != null ? _a : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
         row,
         lower,
         col,
@@ -7476,18 +6943,13 @@ void main() {
         tint,
         canopy,
         polarWeight,
-        polarColour
+        polarColour,
+        valley
       };
     };
   }
-  function surfaceVistaSample(east, north, z, vista) {
-    if (!vista || z > vista.highest)
-      return -1;
-    const column = Math.floor(wrap(Math.atan2(east, north) / tau, 1) * vista.columns);
-    const row = clamp2(Math.round((z - vista.bottom) * vista.rowScale), 0, vista.rows - 1);
-    const index = row * vista.columns + column;
-    return vista.depths[index] > 0 ? index : -1;
-  }
+  var VISTA_ROW_BEND = 0.15;
+  var vistaBendNorm = Math.asinh(1 / VISTA_ROW_BEND);
   function terrainShade(maps) {
     const mapWidth2 = maps.width, mapHeight2 = maps.height, elevation = maps.elevation;
     const terrainDegreesPerPixel = 360 / mapWidth2;
@@ -7516,6 +6978,1908 @@ void main() {
       }
     }
     return shade;
+  }
+
+  // js/oikoumene/sim/forest.js
+  var NEAR_GIANTS = Array.from({ length: 10 }, (_, i) => {
+    const rand = (k) => {
+      const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    const bearing = (i * 137.508 + 40 * rand(1)) * Math.PI / 180;
+    const range2 = 60 + 360 * Math.sqrt((i + 0.5 + 0.6 * (rand(2) - 0.5)) / 10);
+    return [range2 * Math.sin(bearing), range2 * Math.cos(bearing), 9 + 4 * rand(3), 52 + 10 * rand(4)];
+  });
+  function giantGround(maps) {
+    const sample = makeTerrainSampler("alsos", maps);
+    const eye = sample(0, 0).height + eyeAboveGroundKm("alsos");
+    return NEAR_GIANTS.map(([east, north]) => (sample(east / 1e3, north / 1e3).height - eye) * 1e3);
+  }
+
+  // js/oikoumene/gl/surface.js
+  var STORM_SPIN = 0.03;
+  var STORM_SPIN_WIDTH = 0.15;
+  var CHURN_PERIOD = 30;
+  var CENTRAL_SPIN_BOOST = 1.6;
+  var EDDY_CELLS = 30;
+  var EDDY_TEXELS = 5;
+  var EDDY_PERIOD = 24;
+  var WISP_FREQUENCIES = [0.75, 1.5, 3];
+  var WISP_GAIN = 0.22;
+  var WISP_PERIOD = 14;
+  var RELIEF = 2.5;
+  var TERMINATOR_REACH = 0.2;
+  var GRAZING_WARMTH = [1.22, 0.86, 0.66];
+  var SHADOW_LENGTH = 0.12;
+  var SHADOW_STEPS = 10;
+  var SHADOW_DARKNESS = 0.85;
+  var FLASH_DEPTHS = [12, 6, 0.1];
+  var FLASH_RADII = [24, 16, 0];
+  var FLASH_COLOUR = [0.62, 0.72, 1.15];
+  var FLASH_GAIN = 4;
+  var FLASH_MAX_SLANT = 1.4;
+  var FLASH_MAX_SHIFT = 0.06;
+  var BOLT_WIDTH = 35e-4;
+  var BOLT_GLOW = 6;
+  var BOLT_BRANCHES = 4;
+  var BOLT_GAIN = 1.6;
+  var CANOPY_BAKE_SIZE = 2048;
+  var CANOPY_NEAR_M = 1;
+  var CANOPY_NEAR_HALF = 1024;
+  var CANOPY_FAR_M = 6;
+  var CANOPY_FAR_HALF = 6144;
+  var CANOPY_BAKE_TOP = 64;
+  var ALSOS_HAZE = 0.05;
+  var VALLEY_MIST_TOP = 0.025;
+  var VALLEY_MIST_FULL = -0.035;
+  var STORM_WALL = [1, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.5, 0.45, 0.45];
+  var FLOW_WIDTH = 144;
+  var FLOW_HEIGHT = 73;
+  function packVista({ columns, rows, depths, colors, normals, material }) {
+    const count = columns * rows;
+    const color = new Uint8Array(count * 4);
+    const normal = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      for (let channel = 0; channel < 3; channel++) {
+        color[4 * i + channel] = colors[3 * i + channel];
+        normal[4 * i + channel] = normals[3 * i + channel] + 128;
+      }
+      color[4 * i + 3] = material[i];
+      normal[4 * i + 3] = 255;
+    }
+    return { depth: Float32Array.from(depths), color, normal };
+  }
+  function packCloud({ width, height, color, lightningMaps, lightningWidth = width, lightningHeight = height }) {
+    const count = width * height, lightningCount = lightningWidth * lightningHeight;
+    const colour = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      for (let channel = 0; channel < 3; channel++)
+        colour[4 * i + channel] = color[3 * i + channel];
+      colour[4 * i + 3] = 255;
+    }
+    const lightning = lightningMaps.map((map) => {
+      const packed = new Uint8Array(lightningCount * 4);
+      for (let i = 0; i < lightningCount; i++) {
+        for (let channel = 0; channel < 3; channel++)
+          packed[4 * i + channel] = map[3 * i + channel];
+      }
+      return packed;
+    });
+    return { width, height, color: colour, lightningWidth, lightningHeight, lightning };
+  }
+  function flattenLightning(table) {
+    const flat = new Float32Array(30);
+    table.forEach((row, variant) => row.forEach((value, owner) => {
+      flat[variant * 10 + owner] = value;
+    }));
+    return flat;
+  }
+  var VISTA_TEXEL_GLSL = `
+ivec2 vistaTexel(vec3 r) {
+  float s = fract(atan(r.x, r.y) / 6.283185307179586);
+  int column = clamp(int(floor(s * float(uVistaSize.x))), 0, uVistaSize.x - 1);
+  // Rows bunched near the horizon (sim/terrain.js vistaRowCoord).
+  float g = asinh(r.z / ${VISTA_ROW_BEND.toFixed(4)}) / ${Math.asinh(1 / VISTA_ROW_BEND).toFixed(6)};
+  int row = clamp(int(floor((g + 1.) * uVistaRowScale + .5)), 0, uVistaSize.y - 1);
+  return ivec2(column, row);
+}`;
+  var AURORA_GLSL = TUBE_ROSE.map((value) => value.toFixed(3)).join(", ");
+  var vertexSource = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var _a;
+  var fragmentSource = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+
+const float TAU = 6.283185307179586;
+const float PI = 3.141592653589793;
+const float AMBIENT = .065;
+const int FLOW_W = ${FLOW_WIDTH};
+const int FLOW_H = ${FLOW_HEIGHT};
+
+// Always 1: loop counts are multiplied by it so the shader compiler cannot unroll them. Unrolled, the forest's nested
+// loops took Direct3D's compiler (ANGLE, on Windows) so long that Firefox and Edge hung on load (2026-11-30).
+uniform int uOne;
+uniform vec2 uResolution;
+uniform float uPixel, uPlane;
+uniform vec3 uForward, uRight, uUp;
+uniform vec3 uSun, uGiant;
+uniform vec3 uPrime, uEast, uNorth;
+uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
+uniform float uSize, uGiantLimit, uExactLimb;
+uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
+uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon;
+uniform vec3 uSkyColor, uLowColor;
+uniform bool uRim, uPolar, uForest, uHasVista;
+uniform ivec2 uVistaSize;
+uniform float uVistaRowScale;
+uniform sampler2D uVistaDepth, uVistaColor, uVistaNormal;
+uniform sampler2D uCloudColor;
+// The colour map's size, and the lightning maps' (the baked colour is larger than the lightning).
+uniform ivec2 uCloudSize, uLightningSize;
+uniform sampler2D uLightning0, uLightning1, uLightning2;
+uniform sampler2D uFlow;
+// Each slot's light by depth layer (deep core, middle, wide): sim/weather.js lightningLayers.
+uniform vec3 uLayers[30];
+uniform float uFork[30];
+// Aurora footprints on the disc: unit local normals of the two footpoints, and the intensity.
+uniform vec3 uFoot[2];
+uniform float uAuroraI;
+// A pulse landing at the foot (gl/aurora.js footFlash): the footprint flares brighter and wider.
+uniform float uFootFlash;
+const vec3 AURORA_COLOR = vec3(${AURORA_GLSL});
+
+out vec4 fragColor;
+
+// Integer hash and value noise (render-map.md \xA711). Bit-exact with the handoff's integer hash.
+float hash(int x, int y) {
+  uint v = uint(x) * 374761393u + uint(y) * 668265263u;
+  v = (v ^ (v >> 13u)) * 1274126177u;
+  return float(v ^ (v >> 16u)) / 4294967296.;
+}
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  ivec2 i = ivec2(cell);
+  vec2 f = p - cell;
+  vec2 w = f * f * (3. - 2. * f);
+  return mix(mix(hash(i.x, i.y), hash(i.x + 1, i.y), w.x),
+             mix(hash(i.x, i.y + 1), hash(i.x + 1, i.y + 1), w.x), w.y);
+}
+
+${VISTA_TEXEL_GLSL}
+
+struct VistaHit { bool hit; float depth; vec3 normal; vec3 color; int material; float valley; };
+
+// Handoff 969-975: hit iff depth > 0.
+VistaHit sampleVista(vec3 r) {
+  VistaHit h;
+  h.hit = false; h.depth = 0.; h.normal = vec3(0., 0., 1.); h.color = vec3(0.); h.material = 0; h.valley = 0.;
+  if (!uHasVista || r.z > 1.) return h;
+  ivec2 texel = vistaTexel(r);
+  h.depth = texelFetch(uVistaDepth, texel, 0).r;
+  if (h.depth <= 0.) return h;
+  h.hit = true;
+  vec4 colour = texelFetch(uVistaColor, texel, 0);
+  h.color = colour.rgb;
+  // The low three bits are the material (water 1, canopy 2); above them, how far down a valley the hit is (0\u201315).
+  int packedMaterial = int(floor(colour.a * 255. + .5));
+  h.material = packedMaterial % 8;
+  h.valley = float(packedMaterial / 8) / 15.;
+  vec3 bytes = floor(texelFetch(uVistaNormal, texel, 0).rgb * 255. + .5);
+  h.normal = (bytes - 128.) / 127.;
+  return h;
+}
+
+// The flash at a point of the lightning maps (texel coordinates, centre offset removed): the light of each depth layer
+// (deep, middle, wide) and the fork, summed over the three strike variants, from the nearest texel, wrapping in
+// longitude and clamped in latitude.
+vec4 flashAt(vec2 at) {
+  ivec2 t = ivec2(floor(at + .5));
+  t.x = t.x < 0 ? t.x + uLightningSize.x : (t.x >= uLightningSize.x ? t.x - uLightningSize.x : t.x);
+  t.y = clamp(t.y, 0, uLightningSize.y - 1);
+  vec4 light = vec4(0.);
+  for (int variant = 0; variant < (3) * uOne; variant++) {
+    vec4 texel = variant == 0 ? texelFetch(uLightning0, t, 0) : (variant == 1 ? texelFetch(uLightning1, t, 0) : texelFetch(uLightning2, t, 0));
+    int slot = variant * 10 + clamp(int(floor(texel.r * 255. + .5)), 0, 9);
+    light += vec4(uLayers[slot] * texel.g, uFork[slot] * texel.b);
+  }
+  return light;
+}
+
+// The flash, smoothly between texels: the light values of the four nearest texels, interpolated (each texel's owner
+// is looked up first, since a storm index cannot be interpolated). The nearest texel alone showed as squares up close.
+vec4 flashSmooth(vec2 at) {
+  vec2 base = floor(at), f = at - base;
+  return mix(mix(flashAt(base), flashAt(base + vec2(1., 0.)), f.x),
+             mix(flashAt(base + vec2(0., 1.)), flashAt(base + vec2(1., 1.)), f.x), f.y);
+}
+
+// A soft flash: the mean light of six taps on a ring (radius in texels), turned by spin, for one depth layer.
+float flashRing(vec2 at, float radius, float spin, int layer) {
+  float sum = 0.;
+  for (int k = 0; k < (6) * uOne; k++) {
+    float angle = spin + float(k) * 1.0471976;
+    sum += flashAt(at + radius * vec2(cos(angle), sin(angle)))[layer];
+  }
+  return sum / 6.;
+}
+
+// The cloud map at texel coordinates (texel centres at integer + .5 offsets already removed: x = u\xB7W \u2212 .5), with a cubic
+// B-spline, as four bilinear taps (the texture wraps in longitude and clamps in latitude).
+vec3 cloudCubic(vec2 at) {
+  vec2 base = floor(at);
+  vec2 t = at - base;
+  vec2 t2 = t * t, t3 = t2 * t;
+  vec2 w0 = (1. - 3. * t + 3. * t2 - t3) / 6.;
+  vec2 w1 = (4. - 6. * t2 + 3. * t3) / 6.;
+  vec2 w2 = (1. + 3. * t + 3. * t2 - 3. * t3) / 6.;
+  vec2 w3 = t3 / 6.;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 size = vec2(uCloudSize);
+  vec2 p0 = (base + w1 / g0 - .5) / size, p1 = (base + w3 / g1 + 1.5) / size;
+  return g0.y * (g0.x * textureLod(uCloudColor, vec2(p0.x, p0.y), 0.).rgb + g1.x * textureLod(uCloudColor, vec2(p1.x, p0.y), 0.).rgb)
+       + g1.y * (g0.x * textureLod(uCloudColor, vec2(p0.x, p1.y), 0.).rgb + g1.x * textureLod(uCloudColor, vec2(p1.x, p1.y), 0.).rgb);
+}
+
+// The storms (sim/weather.js): eye longitude, latitude, width, height (radians), and turn (+1 / -1).
+const vec4 STORM_SHAPE[${storms.length}] = vec4[${storms.length}](${storms.map((e) => `vec4(${[e.x, e.y, e.w, e.h].map((v) => v.toFixed(4)).join(", ")})`).join(", ")});
+const float STORM_TURN[${storms.length}] = float[${storms.length}](${storms.map((e) => e.turn.toFixed(1)).join(", ")});
+// Each storm's spin relative to STORM_SPIN: wider storms turn more slowly; the central one is boosted.
+const float STORM_SPIN_SCALE[${storms.length}] = float[${storms.length}](${storms.map((e, i) => (Math.min(2, STORM_SPIN_WIDTH / e.w) * (i === 0 ? CENTRAL_SPIN_BOOST : 1)).toFixed(4)).join(", ")});
+const float STORM_SPIN = ${STORM_SPIN.toFixed(4)};
+const float STORM_SPIN_WIDTH = ${STORM_SPIN_WIDTH.toFixed(4)};
+const float CHURN_PERIOD = ${CHURN_PERIOD.toFixed(2)};
+
+// A storm's own frame at a point of the map: q as the cloud recipe lays it out (weather.js buildCloudMap), and the
+// turning profile (1 at the eye, 0 by its edge). Returns false when the point is outside the storm.
+bool stormFrame(int i, float lon, float lat, float latitudeScale, out vec2 q, out float around, out float across, out float profile) {
+  vec4 eye = STORM_SHAPE[i];
+  around = lon - eye.x;
+  around = around > PI ? around - TAU : (around < -PI ? around + TAU : around);
+  across = lat - eye.y;
+  if (abs(across) > eye.w * 2.3 || abs(around) * latitudeScale > eye.z * 2.) return false;
+  q = vec2(around * latitudeScale / eye.z, 0.);
+  q.y = across / eye.w + .10 * q.x;
+  float r = length(q);
+  profile = exp(-r * r * .95) * (1. - smoothstep(.84, 1.88, r));
+  return profile > 0.;
+}
+
+// Value noise that repeats every period cells in x (so it wraps with the map's longitude). Cell indices are kept
+// non-negative before the modulo, which GLSL ES 3.00 leaves undefined for negative operands.
+float pnoise(vec2 p, int period) {
+  p.x += float(period * 4);
+  vec2 cell = floor(p);
+  ivec2 i = ivec2(cell);
+  vec2 f = p - cell;
+  vec2 w = f * f * (3. - 2. * f);
+  int x0 = i.x % period, x1 = (i.x + 1) % period;
+  return mix(mix(hash(x0, i.y), hash(x1, i.y), w.x), mix(hash(x0, i.y + 1), hash(x1, i.y + 1), w.x), w.y);
+}
+
+const float EDDY_CELLS = ${EDDY_CELLS.toFixed(1)};
+const float EDDY_TEXELS = ${EDDY_TEXELS.toFixed(2)};
+const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
+const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f2) => f2.toFixed(3)).join(", ")});
+const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
+const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
+const float RELIEF = ${RELIEF.toFixed(3)};
+const float TERMINATOR_REACH = ${TERMINATOR_REACH.toFixed(4)};
+const float SHADOW_LENGTH = ${SHADOW_LENGTH.toFixed(4)};
+const int SHADOW_STEPS = ${SHADOW_STEPS};
+const float SHADOW_DARKNESS = ${SHADOW_DARKNESS.toFixed(3)};
+const vec3 FLASH_DEPTHS = vec3(${FLASH_DEPTHS.map((v) => v.toFixed(3)).join(", ")});
+const vec3 FLASH_RADII = vec3(${FLASH_RADII.map((v) => v.toFixed(3)).join(", ")});
+const vec3 FLASH_COLOUR = vec3(${FLASH_COLOUR.map((v) => v.toFixed(3)).join(", ")});
+const float FLASH_GAIN = ${FLASH_GAIN.toFixed(3)};
+const float FLASH_MAX_SLANT = ${FLASH_MAX_SLANT.toFixed(3)};
+const float FLASH_MAX_SHIFT = ${FLASH_MAX_SHIFT.toFixed(4)};
+const float BOLT_WIDTH = ${BOLT_WIDTH.toFixed(5)};
+const float BOLT_GLOW = ${BOLT_GLOW.toFixed(2)};
+const int BOLT_BRANCHES = ${BOLT_BRANCHES};
+const float BOLT_GAIN = ${BOLT_GAIN.toFixed(3)};
+// Each slot's bolt brightness and shape seed (variant * 10 + storm), and whether any bolt is lit.
+uniform vec2 uBolt[30];
+uniform float uBolting;
+uniform float uFlashing;
+const vec3 GRAZING_WARMTH = vec3(${GRAZING_WARMTH.map((v) => v.toFixed(3)).join(", ")});
+const float STORM_WALL[${storms.length}] = float[${storms.length}](${STORM_WALL.map((v) => v.toFixed(3)).join(", ")});
+
+// A swirl field's stream function at map point m (0\u20131 across, 0\u20131 up), for time slice k: two octaves.
+float eddyStream(vec2 m, float k) {
+  vec2 p = vec2(m.x * EDDY_CELLS, m.y * EDDY_CELLS * 2.) + vec2(0., 977. * k);
+  int period = int(EDDY_CELLS);
+  return pnoise(p, period) + .5 * pnoise(p * 2. + vec2(0., 31.), period * 2);
+}
+
+// The band eddies' nudge (colour-map texels) at a point of the map: the curl of the stream function, so the flow swirls
+// without bunching, cross-dissolved between time slices so it changes without ever winding up.
+vec2 bandEddies(vec2 at) {
+  vec2 size = vec2(uCloudSize);
+  vec2 m = (at + .5) / size;
+  float slice = uChurnSeconds / EDDY_PERIOD;
+  float k = floor(slice), blend = smoothstep(0., 1., slice - k);
+  // A small step, .04 of a cell each way (cells are twice as wide as tall).
+  vec2 e = vec2(.04 / EDDY_CELLS, .04 / (EDDY_CELLS * 2.));
+  vec2 curl = vec2(0.);
+  for (int j = 0; j < (2) * uOne; j++) {
+    float kj = k + float(j);
+    float dx = eddyStream(m + vec2(e.x, 0.), kj) - eddyStream(m - vec2(e.x, 0.), kj);
+    float dy = eddyStream(m + vec2(0., e.y), kj) - eddyStream(m - vec2(0., e.y), kj);
+    // The curl in texel space: a cell spans twice as many texels across as up, so the across slope counts half.
+    curl += (j == 0 ? 1. - blend : blend) * vec2(dy, -.5 * dx) / (2. * .04);
+  }
+  // Scaled from the baked size, so the nudge is the same on the map whatever its resolution.
+  return curl * EDDY_TEXELS * size.x / 2880.;
+}
+
+// The wisps' brightness swing (about -1..1, 0 where none show) at a point of the map, streaked along direction
+// (unit, colour-map texels) by averaging noise along it; each octave weighted by how far above the pixel scale it is.
+float wisps(vec2 at, vec2 direction, float texelsPerPixel) {
+  float total = 0.;
+  float slice = uChurnSeconds / WISP_PERIOD;
+  float k = floor(slice), blend = smoothstep(0., 1., slice - k);
+  for (int o = 0; o < (3) * uOne; o++) {
+    float f = WISP_FREQUENCIES[o];
+    float shown = 1. - smoothstep(.2, .5, f * texelsPerPixel);
+    if (shown <= 0.) continue;
+    int period = int(float(uCloudSize.x) * f + .5);
+    float sum = 0.;
+    for (int j = 0; j < (2) * uOne; j++) {
+      float acc = 0.;
+      for (int t = -2; t <= (2) * uOne; t++) {
+        vec2 p = (at + direction * (float(t) * .9 / f)) * f + vec2(0., 613. * (k + float(j)) + 97. * float(o));
+        acc += pnoise(p, period);
+      }
+      sum += (j == 0 ? 1. - blend : blend) * (acc / 5. - .5);
+    }
+    // Averaging five taps narrows the noise's spread, so it is scaled back up; finer octaves are fainter.
+    total += shown * sum * 2.6 / (1. + float(o) * .6);
+  }
+  return total;
+}
+
+// The storms' turning at a point of the map (texel coordinates): the displacement (texels) of the two copies of the
+// turn (xy, zw), and in weight the share of the first copy. Every storm at a point uses one reset phase there (a blend
+// of the nearby storms' own offsets, weighted by their profiles), so the cross-fade weight is smooth across the map
+// and each copy jumps only where its weight is 0: no seams where storms overlap, no visible resets.
+vec4 churn(vec2 at, out float weight, out float stormy, out float eyeHeight) {
+  float lon = (at.x + .5) / float(uCloudSize.x) * TAU - PI;
+  float lat = (at.y + .5) / float(uCloudSize.y) * PI - .5 * PI;
+  float latitudeScale = max(.24, cos(lat));
+  vec2 q;
+  float around, across, profile;
+  float total = 0., offset = 0.;
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) continue;
+    total += profile;
+    offset += profile * fract(.37 * float(i));
+  }
+  weight = 1.;
+  stormy = total;
+  eyeHeight = 0.;
+  if (total <= 0.) return vec4(0.);
+  float phase = fract(uChurnSeconds / CHURN_PERIOD + offset / total);
+  weight = 1. - abs(2. * phase - 1.);
+  vec2 times = CHURN_PERIOD * (vec2(phase, fract(phase + .5)) - .5);
+  vec4 shift = vec4(0.);
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) continue;
+    vec4 eye = STORM_SHAPE[i];
+    // The eye's pit and the wall around it (height, about -1..1, before STORM_WALL).
+    float r = length(q);
+    eyeHeight += STORM_WALL[i] * (exp(-pow((r - .42) / .16, 2.)) - .9 * exp(-pow(r / .2, 2.)));
+    float spin = STORM_TURN[i] * STORM_SPIN * STORM_SPIN_SCALE[i] * profile;
+    for (int k = 0; k < (2) * uOne; k++) {
+      float angle = spin * times[k];
+      float c = cos(angle), s = sin(angle);
+      vec2 turned = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+      vec2 moved = vec2(turned.x * eye.z / latitudeScale - around, (turned.y - .10 * turned.x) * eye.w - across);
+      vec2 texels = moved * vec2(float(uCloudSize.x) / TAU, float(uCloudSize.y) / PI);
+      if (k == 0) shift.xy += texels; else shift.zw += texels;
+    }
+  }
+  return shift;
+}
+
+// Handoff 747-794. n is the outward surface normal (local ENU), limb is 0 at disc centre, 1 at the limb.
+// A jagged offset along a bolt: piecewise-linear random steps at four scales (lightning is zig-zag, not smooth).
+float boltHash(float n) { return fract(sin(n * 127.1) * 43758.5453) - .5; }
+float zigzag(float x, float seed) {
+  float total = 0., frequency = 14., amplitude = .045;
+  for (int o = 0; o < (4) * uOne; o++) {
+    float cell = floor(x * frequency), f = x * frequency - cell;
+    total += amplitude * mix(boltHash(cell + seed * 13.1 + float(o) * 71.), boltHash(cell + 1. + seed * 13.1 + float(o) * 71.), f);
+    frequency *= 2.6;
+    amplitude *= .42;
+  }
+  return total;
+}
+
+// The light of one bolt at a point of its storm's frame (along, across: the strike arc's own axes), given the size of a
+// pixel in storm units: a white-hot channel at least about a pixel wide (dimmer if it would be thinner) in a glowing
+// sheath, with branches splitting off and tapering.
+float boltLight(vec2 p, float seed, float pixel, int storm, int variant) {
+  float width = max(BOLT_WIDTH, .7 * pixel);
+  float dim = min(1., BOLT_WIDTH / (.7 * pixel) + .25);
+  float light = 0.;
+  // The main channel: along .34\u20131.12 of the storm's radius, on the bake's fork path plus the zig-zag.
+  if (p.x > .3 && p.x < 1.16) {
+    float path = .075 * sin(25. * p.x + float(storm) + float(variant)) + .024 * sin(68. * p.x) + zigzag(p.x, seed);
+    float d = abs(p.y - path);
+    float ends = smoothstep(.3, .38, p.x) * (1. - smoothstep(1.06, 1.16, p.x));
+    light += ends * (smoothstep(width, 0., d) + .35 * exp(-d / (BOLT_GLOW * width)));
+  }
+  // Branches: from a random point on the channel, off to one side at a slant, tapering.
+  for (int b = 0; b < (BOLT_BRANCHES) * uOne; b++) {
+    float fb = float(b);
+    float start = .42 + .55 * (boltHash(seed + fb * 3.7) + .5);
+    float startPath = .075 * sin(25. * start + float(storm) + float(variant)) + .024 * sin(68. * start) + zigzag(start, seed);
+    float side = boltHash(seed * 1.3 + fb * 5.1) < 0. ? -1. : 1.;
+    float slant = side * (.5 + .5 * (boltHash(seed + fb * 9.3) + .5));
+    float reach = .12 + .2 * (boltHash(seed * 2.1 + fb) + .5);
+    vec2 dir = normalize(vec2(1., slant));
+    vec2 rel = p - vec2(start, startPath);
+    float t = dot(rel, dir);
+    if (t < 0. || t > reach) continue;
+    float off = dot(rel, vec2(-dir.y, dir.x)) - zigzag(t * 2.3 + start, seed + fb * 17.);
+    float taper = 1. - t / reach;
+    float w = width * (.4 + .6 * taper);
+    light += taper * (smoothstep(w, 0., abs(off)) + .3 * exp(-abs(off) / (BOLT_GLOW * w)));
+  }
+  return light * dim;
+}
+
+// Every lit bolt at a point of the lightning maps (texel coordinates), given a pixel's size in lightning texels.
+float bolts(vec2 at, float pixelTexels) {
+  float lon = (at.x + .5) / float(uLightningSize.x) * TAU - PI;
+  float lat = (at.y + .5) / float(uLightningSize.y) * PI - .5 * PI;
+  float latitudeScale = max(.24, cos(lat));
+  float total = 0.;
+  for (int i = 0; i < (${storms.length}) * uOne; i++) {
+    vec2 q;
+    float around, across, profile;
+    bool inside = false;
+    for (int variant = 0; variant < (3) * uOne; variant++) {
+      vec2 slot = uBolt[variant * 10 + i];
+      float lit = slot.x;
+      if (lit <= 0.) continue;
+      if (!inside) {
+        if (!stormFrame(i, lon, lat, latitudeScale, q, around, across, profile)) break;
+        inside = true;
+      }
+      float angle = .75 + float(i) * 2.293 + float(variant) * 2.1;
+      vec2 axes = vec2(cos(angle), sin(angle));
+      vec2 p = vec2(dot(q, axes), q.y * axes.x - q.x * axes.y);
+      // A pixel in storm units: lightning texels are \u03C0 / H of latitude; the storm's unit is its width (radians).
+      float pixel = pixelTexels * PI / float(uLightningSize.y) / STORM_SHAPE[i].z;
+      total += lit * boltLight(p, slot.y, pixel, i, variant);
+    }
+  }
+  return total;
+}
+
+// texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
+vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
+  float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
+  float longitude = atan(dot(n, uEast), dot(n, uPrime));
+  float u = fract((longitude + uCloudRotation) / TAU + .5);
+  float v = latitude / PI + .5;
+
+  // Flow: node-aligned bilinear over the 144\xD773 grid (handoff 756\u2013763).
+  float fxGrid = u * float(FLOW_W), fyGrid = v * float(FLOW_H - 1);
+  int col = min(int(floor(fxGrid)), FLOW_W - 1);
+  int row = min(int(floor(fyGrid)), FLOW_H - 1);
+  int nextCol = (col + 1) % FLOW_W;
+  int nextRow = min(row + 1, FLOW_H - 1);
+  float du = fxGrid - float(col), dv = fyGrid - float(row);
+  vec2 fa = texelFetch(uFlow, ivec2(col, row), 0).xy;
+  vec2 fb = texelFetch(uFlow, ivec2(nextCol, row), 0).xy;
+  vec2 fc = texelFetch(uFlow, ivec2(col, nextRow), 0).xy;
+  vec2 fd = texelFetch(uFlow, ivec2(nextCol, nextRow), 0).xy;
+  vec2 flow = mix(mix(fa, fb, du), mix(fc, fd, du), dv);
+  float drift = flow.x, lift = flow.y;
+
+  // Cloud colour coordinates in texels, wrapping in s, clamped in t (handoff 764\u2013770, texel-centre convention).
+  float x = fract(u + drift / TAU) * float(uCloudSize.x) - .5;
+  float y = clamp((v + lift / PI) * float(uCloudSize.y) - .5, 0., float(uCloudSize.y - 1));
+  // Smooth cubic (B-spline) reconstruction of the cloud map: Drakon is often magnified two or three times on screen,
+  // where bilinear filtering turned the map's fine grain into a dotty lattice.
+  float churnWeight, stormy, eyeHeight;
+  vec4 shift = churn(vec2(x, y), churnWeight, stormy, eyeHeight);
+  // The band eddies, away from the storms' own turning.
+  shift += bandEddies(vec2(x, y)).xyxy * (1. - smoothstep(.05, .5, stormy));
+  vec3 cloud = mix(cloudCubic(vec2(x, y) + shift.zw), cloudCubic(vec2(x, y) + shift.xy), churnWeight);
+  // Downstream tap: three lightning-map (runtime-size) texels along the drift, sampled smoothly (handoff 784 took the
+  // nearest colour texel; the baked colour map is larger, so the step is scaled to keep the same distance).
+  float sgn = drift > 0. ? 1. : (drift < 0. ? -1. : 0.);
+  float stride = 3. * float(uCloudSize.x) / float(uLightningSize.x);
+  vec2 down = vec2(x + stride * sgn, y) + .5;
+  vec3 downstream = mix(textureLod(uCloudColor, (down + shift.zw) / vec2(uCloudSize), 0.).rgb,
+                        textureLod(uCloudColor, (down + shift.xy) / vec2(uCloudSize), 0.).rgb, churnWeight);
+  float mixing = min(.14, 2. * abs(drift) + 2. * abs(lift));
+  vec3 rgb = mix(cloud, downstream, mixing);
+
+  // The brightness over a 3 \xD7 3 patch around where the cloud was read: its slope (for the relief) and its structure
+  // tensor (for the wisps' direction). The patch is spaced at least two texels and at least the pixel's own footprint,
+  // so the relief never embosses detail finer than a pixel (that read as wiggly fringes along every band edge).
+  // Read through both copies of the storms' turning and blended like the colour: taking only the stronger copy jumped
+  // where the two are half and half, a seam that swept across the disc as the cross-fade ran.
+  vec2 atA = vec2(x, y) + shift.xy, atB = vec2(x, y) + shift.zw;
+  float spacing = clamp(1.5 * texelsPerPixel, 2., 16.);
+  vec2 size = vec2(uCloudSize);
+  vec3 luma = vec3(.3, .59, .11);
+  float L[9];
+  for (int j = 0; j < (3) * uOne; j++)
+    for (int i = 0; i < (3) * uOne; i++)
+    {
+      vec2 offset = .5 + spacing * vec2(float(i - 1), float(j - 1));
+      L[j * 3 + i] = dot(mix(textureLod(uCloudColor, (atB + offset) / size, 0.).rgb, textureLod(uCloudColor, (atA + offset) / size, 0.).rgb, churnWeight), luma);
+    }
+  vec3 tensor = vec3(0.);
+  vec2 slope = vec2(0.);
+  for (int j = 0; j < (2) * uOne; j++)
+    for (int i = 0; i < (2) * uOne; i++) {
+      int c = j * 3 + i;
+      float gx = .5 * (L[c + 1] - L[c] + L[c + 4] - L[c + 3]);
+      float gy = .5 * (L[c + 3] - L[c] + L[c + 4] - L[c + 1]);
+      tensor += vec3(gx * gx, gy * gy, gx * gy);
+      slope += .25 * vec2(gx, gy);
+    }
+
+  // Wisps, streaked along the clouds' direction here. The direction comes from the structure tensor: it keeps the
+  // orientation without the sign, so it stays smooth across bright and dark ridges (a plain gradient flips there and
+  // left a seam along every ridge). Where the patch is flat it leans east\u2013west, along the bands.
+  float swing = 0.;
+  if (texelsPerPixel * WISP_FREQUENCIES.x < .5) {
+    vec2 doubled = vec2(tensor.x - tensor.y, 2. * tensor.z) + vec2(-.0004, 0.);
+    float gradientAngle = .5 * atan(doubled.y, doubled.x);
+    vec2 streak = vec2(-sin(gradientAngle), cos(gradientAngle));
+    // Each copy's wisps, blended; a copy with almost no weight is skipped (the wisps are the costly part).
+    if (churnWeight > .02) swing += churnWeight * wisps(atA, streak, texelsPerPixel);
+    if (churnWeight < .98) swing += (1. - churnWeight) * wisps(atB, streak, texelsPerPixel);
+    rgb *= 1. + WISP_GAIN * swing;
+  }
+
+  // Height and light. The local east and north on the disc (the map's +x and +y).
+  vec3 eastward = normalize(cross(uNorth, n) + 1e-6 * uEast);
+  vec3 northward = cross(n, eastward);
+  // The slope per unit of arc (giant radii): a texel step (2 texels apart, so halved above) is 2\u03C0/W of longitude, shrunk
+  // by cos(latitude), and \u03C0/H of latitude.
+  float arcEast = TAU / size.x * max(cos(latitude), .08);
+  float arcNorth = PI / size.y;
+  vec2 tilt = RELIEF * vec2(slope.x / arcEast, slope.y / arcNorth) * (.008 / spacing);
+  // Kept to a modest lean, so steep band edges emboss rather than turn to glossy ridges.
+  tilt *= min(1., .3 / max(length(tilt), 1e-5));
+  vec3 bumped = normalize(n - tilt.x * eastward - tilt.y * northward);
+  // How high the cloud stands here, about 0 (deep lane) to 1 (tall top): brightness, the storms' eyes and walls, and
+  // a little of the wisps when they show.
+  float centre = L[4];
+  float height = clamp(smoothstep(.22, .78, centre) + .35 * eyeHeight + .25 * swing, 0., 1.);
+  float sunUp = dot(n, uSun);
+  // The flat sphere's sunlight, tilted by the relief and shifted by the height: tall tops reach past the terminator,
+  // deep lanes fall short of it.
+  float lit = max(0., dot(bumped, uSun) + TERMINATOR_REACH * (2. * height - 1.));
+
+  // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
+  if (lit > 0. && sunUp < .3) {
+    vec2 sunFlat = vec2(dot(uSun, eastward), dot(uSun, northward));
+    float across = max(length(sunFlat), 1e-3);
+    vec2 toward = sunFlat / across;
+    float rise = sunUp / across;
+    float tall = .5 * TERMINATOR_REACH * TERMINATOR_REACH;
+    float start = tall * height;
+    float shade = 0.;
+    for (int k = 0; k < (SHADOW_STEPS) * uOne; k++) {
+      // Steps bunched toward the point, where nearby tops cast the sharpest shadows.
+      float arc = SHADOW_LENGTH * pow((float(k) + 1.) / float(SHADOW_STEPS), 1.5);
+      vec2 reach = arc * vec2(toward.x / arcEast, toward.y / arcNorth);
+      float there = smoothstep(.22, .78, dot(mix(textureLod(uCloudColor, (atB + reach + .5) / size, 0.).rgb,
+                                                 textureLod(uCloudColor, (atA + reach + .5) / size, 0.).rgb, churnWeight), luma));
+      float ray = start + arc * rise + .5 * arc * arc;
+      shade = max(shade, smoothstep(0., .25 * tall, tall * there - ray));
+    }
+    // Fade the shadows in toward the terminator, so the day side is untouched.
+    lit *= 1. - SHADOW_DARKNESS * shade * (1. - smoothstep(.15, .3, sunUp));
+  }
+  float sunlit = max(0., sunUp);
+  // Low light on the tops near the terminator turns warm.
+  float grazing = (1. - smoothstep(0., .22, sunUp + TERMINATOR_REACH)) * smoothstep(0., .02, lit);
+  vec3 lighting = AMBIENT + (1.025 - AMBIENT) * pow(lit, .69) * mix(vec3(1.), GRAZING_WARMTH, grazing);
+  float edge = .29 * limb * limb * limb * limb * sunlit;
+  rgb *= lighting;
+
+  rgb.r = mix(rgb.r, .63, edge);
+  rgb.g = mix(rgb.g, .32, edge);
+  rgb.b = mix(rgb.b, .81, edge);
+
+  // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
+  // blended, so it never jumps), the eddies and the drift.
+  if (uFlashing > 0.) {
+    vec2 lightningScale = vec2(uLightningSize) / vec2(uCloudSize);
+    vec2 base = vec2(fract(u + drift / TAU) * float(uLightningSize.x) - .5,
+                     clamp((v + lift / PI) * float(uLightningSize.y) - .5, 0., float(uLightningSize.y - 1)))
+              + mix(shift.zw, shift.xy, churnWeight) * lightningScale;
+    // Parallax: a light at depth d below the tops shows displaced along the line of sight's slant, in lightning texels.
+    vec2 slantFlat = vec2(dot(r, eastward), dot(r, northward));
+    vec2 slant = slantFlat / max(-dot(r, n), .3);
+    slant *= min(1., FLASH_MAX_SLANT / max(length(slant), 1e-5));
+    float tall = .5 * TERMINATOR_REACH * TERMINATOR_REACH;
+    vec2 arcPerTexel = vec2(TAU / float(uLightningSize.x) * max(cos(latitude), .08), PI / float(uLightningSize.y));
+    // Each layer's displacement (lightning texels), softly capped at FLASH_MAX_SHIFT of arc.
+    vec2 arcShift = tall * slant;
+    float arcLength = length(arcShift);
+    vec3 shifts = arcLength * FLASH_DEPTHS;
+    shifts = FLASH_MAX_SHIFT * shifts / (shifts + FLASH_MAX_SHIFT) / max(arcLength, 1e-6);
+    vec2 deepAt = base + arcShift * shifts.x / arcPerTexel;
+    float deep = .5 * flashRing(deepAt, .55 * FLASH_RADII.x, 0., 0) + .5 * flashRing(deepAt, FLASH_RADII.x, .52, 0);
+    vec2 middleAt = base + arcShift * shifts.y / arcPerTexel;
+    float middle = .4 * flashSmooth(middleAt).y + .6 * flashRing(middleAt, FLASH_RADII.y, .26, 1);
+    vec2 topAt = base + arcShift * shifts.z / arcPerTexel;
+    vec4 top = flashSmooth(topAt);
+    // Thin cloud lets the light through; tall tops block the sharp light but their edges catch it (backlit rims).
+    float thin = 1. - height;
+    float rim = smoothstep(.01, .06, length(slope)) * height;
+    vec3 tint = clamp(cloud * 1.8, 0., 1.4);
+    vec3 glow = tint * min(1., deep) * .8
+              + mix(FLASH_COLOUR, tint, .4) * min(1., middle) * (.35 + .65 * thin)
+              + FLASH_COLOUR * min(1., top.z) * (1.2 * pow(thin, 1.2) + rim + .25);
+    // The bolts, at the top layer's depth: white-hot, in a sheath of the flash colour, a little muffled under tall tops.
+    if (uBolting > 0.) {
+      float bolt = bolts(topAt, texelsPerPixel * float(uLightningSize.y) / float(uCloudSize.y));
+      glow += mix(FLASH_COLOUR, vec3(1.3), min(1., bolt)) * min(2., bolt) * BOLT_GAIN * (.55 + .45 * thin);
+    }
+    rgb += FLASH_GAIN * glow;
+  }
+  return rgb;
+}
+
+// The Alsos's old-growth canopy (2026-11-30, docs/design-plans/2026-11-30-alsos-machedatos.md step 4), drawn per pixel
+// on the forested ground: packed crowns (a cellular pattern, CROWN_M across), each a dome lit on its sunward side, dark
+// gaps between them where loam and moss show, finer leaf clumps on each crown, drifting patches of deep green,
+// blue-green and mossy olive, and now and then a pale old crown. Each layer fades into its mean once it is smaller
+// than a pixel, so far forest is an even, slightly darkened green rather than speckle.
+const float CROWN_M = 14.;
+const vec3 FOREST_DEEP = vec3(.12, .26, .13);
+const vec3 FOREST_BLUE = vec3(.10, .24, .22);
+const vec3 FOREST_OLIVE = vec3(.26, .29, .12);
+const vec3 FOREST_OLD = vec3(.42, .44, .30);
+const vec3 FOREST_GAP = vec3(.035, .045, .028);
+const vec3 FOREST_CONIFER = vec3(.11, .23, .20);
+const vec3 FOREST_ASPEN = vec3(.30, .36, .15);
+vec3 forestTilt = vec3(0.);
+// The night sky's light on the forest, from straight above (step 7): dim, cool blue-green.
+const vec3 NIGHT_SKY = vec3(.075, .11, .13);
+// The forest floor's glowing moss and the lichen on the crowns' lower sides, by night (step 7): their light, set by
+// forestCanopy for the pixel (forestGlow) and added in main where the night is dark enough.
+const vec3 MOSS_GLOW = vec3(.43, .60, .565);
+const vec3 LICHEN_GLOW = vec3(.435, .365, .57);
+vec3 forestGlow = vec3(0.);
+
+float forestHash(vec2 p) {
+  p = fract(p * vec2(.1031, .1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x);
+}
+
+const float CANOPY_M = 34.;   // the tallest crowns above the forest floor (the near giants stand above it)
+// The near giants (NEAR_GIANTS): east, north, crown radius, top (m). The march starts at MARCH_M, above the tallest.
+const vec4 GIANTS[${NEAR_GIANTS.length}] = vec4[${NEAR_GIANTS.length}](${NEAR_GIANTS.map((g) => `vec4(${g.map((v) => v.toFixed(2)).join(", ")})`).join(", ")});
+const float MARCH_M = 64.;
+// The giants' lowest branch tiers (m above their ground), down inside the canopy, and their trunks below (radius m).
+const float GIANT_SKIRT = 14.;
+const float GIANT_TRUNK = 1.1;
+const vec3 GIANT_BARK = vec3(.16, .11, .08);
+// Each giant's ground height relative to the eye (m), packed four to a vector (sim/forest.js giantGround).
+uniform vec4 uGiantGround[3];
+float giantBase(int g) { return uGiantGround[g / 4][g % 4]; }
+
+// Leaf clusters about "size" across: (the cluster's dome 0\u20131 here, falling to 0 in the crevices between; its hash), and
+// the offset from its centre over its radius in out (for the light).
+vec2 leafCluster(vec2 m, float size, out vec2 offset) {
+  vec2 cell = floor(m / size);
+  float best = 1e9, id = 0.;
+  offset = vec2(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = cell + vec2(i, j);
+      vec2 centre = (c + vec2(forestHash(c + 3.1), forestHash(c + 8.9))) * size;
+      vec2 d = (m - centre) / (size * .75);
+      float dist = dot(d, d);
+      if (dist < best) { best = dist; id = forestHash(c + 1.7); offset = d; }
+    }
+  return vec2(clamp(1. - best, 0., 1.), id);
+}
+
+// The canopy's height (m) over point m, read from the baked canopy (FOREST_BAKE: the crowns rendered once into two
+// textures when the forest is first drawn, near \xB11 km at 1 m per texel, far \xB16 km at 6 m): the height interpolated
+// between texels, the crown's info from the nearest. info: x the crown's hash, y its species * 2 + (1 for a big crown),
+// zw its offset from its centre over its radius. 0 (the floor) outside the baked area.
+uniform sampler2D uCanopyNear, uCanopyFar;
+vec4 canopyTexel(bool nearBake, ivec2 t) {
+  t = clamp(t, ivec2(0), ivec2(${CANOPY_BAKE_SIZE - 1}));
+  return nearBake ? texelFetch(uCanopyNear, t, 0) : texelFetch(uCanopyFar, t, 0);
+}
+float canopyHeight(vec2 m, out vec4 info) {
+  float extent = max(abs(m.x), abs(m.y));
+  bool nearBake = extent < ${CANOPY_NEAR_HALF.toFixed(1)} - 2.;
+  if (!nearBake && extent > ${CANOPY_FAR_HALF.toFixed(1)} - 12.) { info = vec4(0.); return 0.; }
+  float perTexel = nearBake ? ${CANOPY_NEAR_M.toFixed(2)} : ${CANOPY_FAR_M.toFixed(2)};
+  float halfSpan = nearBake ? ${CANOPY_NEAR_HALF.toFixed(1)} : ${CANOPY_FAR_HALF.toFixed(1)};
+  vec2 t = (m + halfSpan) / perTexel - .5;
+  vec2 cell = floor(t), f = t - cell;
+  ivec2 base = ivec2(cell);
+  vec4 a = canopyTexel(nearBake, base), b = canopyTexel(nearBake, base + ivec2(1, 0));
+  vec4 c = canopyTexel(nearBake, base + ivec2(0, 1)), d = canopyTexel(nearBake, base + ivec2(1, 1));
+  float height = mix(mix(a.r, b.r, f.x), mix(c.r, d.r, f.x), f.y) * ${CANOPY_BAKE_TOP.toFixed(1)};
+  vec4 nearest = f.y < .5 ? (f.x < .5 ? a : b) : (f.x < .5 ? c : d);
+  float packed = floor(nearest.g * 255. + .5);
+  info = vec4((mod(packed, 32.) + .5) / 32., floor(packed / 32.), (nearest.ba - .5) / .4);
+  return height;
+}
+
+// Whether a point (offset from a giant's trunk, m; height above the ground, m) is inside that giant's tiered fir.
+bool giantInside(vec2 fromTrunk, float h, vec4 giant, float g) {
+  float hn = (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT);
+  float tier = fract(h / 3.3 + g * .37);
+  float lobe = noise(vec2(atan(fromTrunk.y, fromTrunk.x) * 2.4 + g * 5.3, h * .2));
+  float radius = giant.z * pow(max(1. - hn, 0.), .9) * (.7 + .42 * (1. - tier)) * (.92 + .16 * lobe);
+  return length(fromTrunk) <= radius;
+}
+
+// The near giants, at every angle (the march flattens the canopy where the view grazes, which would flatten them too).
+// Each giant's outer envelope (a cone from its skirts 22 m up to its top) is intersected with the line of sight exactly;
+// inside it a short march looks for the fir itself, a stack of drooping branch tiers (each wide at its base, narrowing
+// up to the next) with a slightly lobed outline, so rays slip between the tiers and the silhouette zig-zags; the hit is
+// refined by halving. In the eye's frame: each giant stands on its own ground (giantBase, from the terrain), since a ray
+// grazing past it may land on quite different ground. dir: the unit view ray; groundM: the horizontal distance (m) to
+// where it meets the ground. Returns whether a giant was met before the ground; the hit's position, height above that
+// giant's ground, crown info (as canopyHeight), tier phase and direction out from the trunk in out.
+bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out vec4 hitInfo, out float hitTier, out vec2 hitOut) {
+  vec2 along = dir.xy / max(length(dir.xy), 1e-5);
+  float k = -dir.z / max(length(dir.xy), 1e-5);   // the ray's fall per metre across
+  float nearest = groundM;
+  bool found = false;
+  hitAt = vec2(0.); hitHere = 0.; hitInfo = vec4(0.); hitTier = -1.; hitOut = vec2(0.);
+  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
+    vec4 giant = GIANTS[g];
+    float envelope = giant.z * 1.12;
+    float t0 = dot(giant.xy, along);
+    float c2 = max(dot(giant.xy, giant.xy) - t0 * t0, 0.);
+    if (c2 > envelope * envelope || t0 + envelope < 0.) continue;
+    // The trunk: a column from the ground up into the lowest tiers, met exactly.
+    float lift = -giantBase(g);
+    if (c2 < GIANT_TRUNK * GIANT_TRUNK) {
+      float sTrunk = t0 - sqrt(GIANT_TRUNK * GIANT_TRUNK - c2);
+      float hTrunk = lift - k * sTrunk;
+      if (sTrunk > 0. && sTrunk < nearest && hTrunk >= 0. && hTrunk <= GIANT_SKIRT + 3.) {
+        nearest = sTrunk;
+        found = true;
+        hitAt = along * sTrunk;
+        hitHere = hTrunk;
+        hitInfo = vec4(.5, 3., 0., 0.);
+        hitTier = -2.;
+        hitOut = (hitAt - giant.xy) / max(length(hitAt - giant.xy), 1e-4);
+      }
+    }
+    float slope = (giant.w - GIANT_SKIRT) / envelope;
+    // The ray's height above the giant's ground, u metres past its closest approach: \u2212base \u2212 k (t0 + u); the
+    // envelope's height there: top \u2212 slope \xB7 \u221A(c\xB2 + u\xB2). The ray enters the envelope where they meet.
+    float L0 = giant.w - (lift - k * t0);
+    float qa = slope * slope - k * k, qb = -2. * L0 * k, qc = slope * slope * c2 - L0 * L0;
+    float u = 1e9;
+    if (abs(qa) < 1e-6) { if (abs(qb) > 1e-6) u = -qc / qb; }
+    else {
+      float disc = qb * qb - 4. * qa * qc;
+      if (disc >= 0.) {
+        float root = sqrt(disc);
+        float u1 = (-qb - root) / (2. * qa), u2 = (-qb + root) / (2. * qa);
+        u = min(u1, u2);
+        if (L0 + k * u < 0.) u = max(u1, u2);
+      }
+    }
+    if (u > 1e8 || L0 + k * u < 0.) continue;
+    float start = max(t0 + u, 0.);
+    if (start >= nearest) continue;
+    float span = 2.6 * envelope;
+    float outside = start;
+    for (int step = 0; step < (24) * uOne; step++) {
+      float sAt = start + span * float(step) / 23.;
+      if (sAt >= nearest) break;
+      float h = lift - k * sAt;
+      if (h < GIANT_SKIRT) break;
+      if (h <= giant.w && giantInside(along * sAt - giant.xy, h, giant, float(g))) {
+        // Refine between the last point outside and this one.
+        float lo = outside, hi = sAt;
+        for (int r = 0; r < (4) * uOne; r++) {
+          float mid = .5 * (lo + hi);
+          float hm = lift - k * mid;
+          if (hm <= giant.w && giantInside(along * mid - giant.xy, hm, giant, float(g))) hi = mid; else lo = mid;
+        }
+        nearest = hi;
+        found = true;
+        hitAt = along * hi;
+        hitHere = lift - k * hi;
+        vec2 fromTrunk = hitAt - giant.xy;
+        hitInfo = vec4(fract(float(g) * .6180339 + .13), 3., fromTrunk / giant.z);
+        hitTier = fract(hitHere / 3.3 + float(g) * .37);
+        hitOut = fromTrunk / max(length(fromTrunk), 1e-4);
+        break;
+      }
+      outside = sAt;
+    }
+  }
+  return found;
+}
+
+// Whether the sunlight reaching a point (horizontal position m, height relative to the eye m) passes through a near
+// giant: the sun's path, rising toward the sun, against each giant's cone near its closest approach (0\u20131, soft).
+float giantShade(vec2 at, float z) {
+  vec2 sunFlat = uSun.xy;
+  float across = length(sunFlat);
+  if (uSun.z <= 0. || across < 1e-3) return 0.;
+  vec2 toward = sunFlat / across;
+  float rise = uSun.z / across;
+  float shade = 0.;
+  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
+    vec4 giant = GIANTS[g];
+    vec2 to = giant.xy - at;
+    float t = dot(to, toward);
+    if (t <= 0.) continue;
+    float miss = length(to - toward * t);
+    float h = z + t * rise - giantBase(g);
+    if (h < GIANT_SKIRT || h > giant.w) continue;
+    float radius = giant.z * .85 * (1. - (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT));
+    shade = max(shade, 1. - smoothstep(radius * .7, radius, miss));
+  }
+  return shade;
+}
+
+// The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
+// hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
+vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 m = r.xy / horizontal * depth * 1000.;
+  // A pixel's footprint on the ground (m): wider at a grazing view (the geometric mean of across and along).
+  float footprint = depth * 1000. * uPixel * inversesqrt(max(-r.z / length(r), .02));
+
+  // Drifting patches of colour across the forest, and a broad light and dark mottling.
+  float patchA = noise(m / 160. + 3.1), patchB = noise(m / 95. - 7.4);
+  vec3 tone = mix(mix(FOREST_DEEP, FOREST_BLUE, smoothstep(.35, .7, patchA)), FOREST_OLIVE, smoothstep(.55, .85, patchB) * .8);
+  float mottle = .8 + .4 * noise(m / 55. + 11.);
+
+  // Crowns, in depth: the ray steps down into the canopy's height field (parallax occlusion) until it meets a crown or
+  // the floor, so crowns hide what lies behind them, gaps are holes, and the surface shifts with the view. Shown while
+  // crowns are larger than a few pixels; faded to the average below that.
+  float crownShown = 1. - smoothstep(.25, .7, footprint / CROWN_M);
+  // The near giants are tested for every forest pixel: a ray can graze past one on its way to ground too far off for
+  // crowns. Whatever meets a giant is drawn in full detail.
+  vec2 giantAt, giantDir;
+  float giantHere, giantTier;
+  vec4 giantInfo;
+  bool haveGiant = nearGiant(r / length(r), length(m), giantAt, giantHere, giantInfo, giantTier, giantDir);
+  bool marched = crownShown > 0.;
+  if (haveGiant) crownShown = 1.;
+  vec3 albedo = tone * mottle * .7;   // the far average: crowns, shaded sides, shadows and gaps together
+  forestTilt = vec3(0.);
+  forestGlow = vec3(0.);
+  if (crownShown > 0.) {
+    vec3 dir = r / length(r);
+    float sink = max(-dir.z, .01);
+    // (Where crowns are too small to march, the march still runs but its hit is replaced by the giant's, below.)
+    // Where the view grazes, the canopy is flattened (scale) so the march spans at most a few crowns: ten steps over
+    // hundreds of metres skipped whole crowns and smeared them into streaks.
+    float scale = min(1., 70. * sink / MARCH_M);
+    float depthM = MARCH_M * scale;
+    // Horizontal metres per metre of descent along the ray, and the ray's entry at the canopy's top.
+    vec2 across = dir.xy / sink;
+    vec2 entry = m - across * depthM;
+    vec4 info;
+    float t = 1.;   // fraction of the descent from the top (0) to the floor (1)
+    float previous = 0.;
+    for (int k = 1; k <= (14) * uOne; k++) {
+      float f = float(k) / 14.;
+      float height = scale * canopyHeight(entry + across * depthM * f, info);
+      if (height >= depthM * (1. - f)) { t = f; break; }
+      previous = f;
+    }
+    // Refine between the last step above and the first below.
+    float lo = previous, hi = t;
+    for (int k = 0; k < (3) * uOne; k++) {
+      float mid = .5 * (lo + hi);
+      if (scale * canopyHeight(entry + across * depthM * mid, info) >= depthM * (1. - mid)) hi = mid; else lo = mid;
+    }
+    vec2 at = entry + across * depthM * hi;
+    float here = canopyHeight(at, info);
+    // How far below its crown's top the ray landed (m): on a crown's side, which falls into the understorey's dark.
+    float below = max(0., here - depthM * (1. - hi) / scale);
+
+    // A near giant in front of the march's hit (or of the ground, where crowns are too small to march) replaces it.
+    if (haveGiant && (!marched || length(giantAt) < length(at))) {
+      at = giantAt; here = giantHere; below = 0.; info = giantInfo;
+    } else giantTier = -1.;
+    float floorHit = 1. - smoothstep(.5, 3., here);
+
+    // Shadows: a few steps toward the sun from where the ray landed; a taller crown in the way shades it.
+    float shadow = 0.;
+    vec2 sunFlat = uSun.xy;
+    float sunAcross = length(sunFlat);
+    if (uSun.z > 0. && sunAcross > 1e-3) {
+      vec2 toward = sunFlat / sunAcross;
+      float rise = uSun.z / sunAcross;
+      vec4 unused;
+      // Steps lengthening from 4 m to about 48 m, so the giants' shadows reach across the canopy.
+      for (int k = 1; k <= (6) * uOne; k++) {
+        float s = 4. * float(k) * (1. + .3 * float(k));
+        float there = canopyHeight(at + toward * s, unused);
+        shadow = max(shadow, smoothstep(0., 4., there - (here + s * rise)));
+      }
+    }
+
+    // The giants' shadows (they are not in the canopy's height field).
+    shadow = max(shadow, giantShade(at, -length(m) * (-dir.z / max(length(dir.xy), 1e-5)) + here));
+    float dome = clamp(1. - dot(info.zw, info.zw), 0., 1.);
+    float big = mod(info.y, 2.), species = floor(info.y / 2.);
+    vec3 own = tone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
+    // The species' colours: conifers darker blue-green, aspens a lighter yellow-green.
+    vec3 speciesTone = species == 1. ? FOREST_CONIFER : FOREST_ASPEN;
+    own = mix(own, speciesTone * (.85 + .3 * forestHash(vec2(info.x * 17.3, 5.))), species > 0. ? .65 : 0.);
+    own = mix(own, FOREST_OLD, big * (species == 0. ? 1. : 0.) * step(.96, info.x) * .6);
+    // Leaf texture: clusters about a metre across, each a small dome lit on its sunward side, with dark crevices between
+    // and a fine grain. On a crown's side the texture wraps around the crown and runs down it (laid flat on the ground
+    // it stretched into stripes there).
+    float wall = smoothstep(.5, 2.5, below);
+    vec2 aroundCrown = vec2(atan(info.w, info.z) * CROWN_M * .55, below);
+    vec2 leafAt = mix(at, aroundCrown + info.x * 53., wall);
+    vec2 leafOffset;
+    // Leaf size by species: broadleaf clusters about 1.1 m, conifer tufts about .55 m, aspen leaves about .7 m.
+    float leafSize = species == 1. ? .55 : (species == 2. ? .7 : 1.1);
+    vec2 leaf = leafCluster(leafAt, leafSize, leafOffset);
+    float leafShown = 1. - smoothstep(.3, .75, footprint / leafSize);
+    float grain = noise(leafAt / .3 + 5.);
+    float leaves = (.5 + .5 * leaf.x) * (.8 + .4 * leaf.y) * (.85 + .3 * grain);
+    // Conifers: branch whorls radiating from the leader. Aspens: leaves that quake, shimmering on wall-clock time.
+    // Conifers: stacked skirts of branches, tiered by height down the cone and its sides, with only a hint of the
+    // branches radiating from the leader (strong radiating stripes running down the steep cone read as a cactus's ribs).
+    if (species == 1.) leaves *= (.5 + .5 * smoothstep(.1, .55, fract((here - below) / 2.4 + info.x * 3.)))
+                               * (.92 + .08 * sin(atan(info.w, info.z) * 22. + info.x * 40.));
+    if (species == 2.) leaves *= .88 + .24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.);
+    float clumps = mix(.8, leaves, leafShown);
+    // Lower crowns sit in the gloom of their taller neighbours.
+    float gloom = .5 + .5 * smoothstep(0., CANOPY_M, here);
+    vec3 crownColour = own * clumps * (.6 + .4 * dome) * gloom * exp(-below / 7.);
+    // A giant's trunk: bark, furrowed lengthwise.
+    if (giantTier < -1.5) crownColour = GIANT_BARK * (.65 + .5 * noise(vec2(atan(giantDir.y, giantDir.x) * 9., here * .4)));
+    vec3 near = mix(crownColour, FOREST_GAP, floorHit) * (1. - .7 * shadow);
+    albedo = mix(albedo, near * mottle, crownShown);
+    // The light follows the canopy's real surface: its slope from two more samples where the ray landed (so lobes,
+    // lumps and clumps catch the sun and shade like foliage), or outward on a crown's side; leaf clusters tilt it more.
+    vec4 unusedInfo;
+    float e = max(.35, footprint);
+    float hx = canopyHeight(at + vec2(e, 0.), unusedInfo), hy = canopyHeight(at + vec2(0., e), unusedInfo);
+    vec3 surfaceNormal = normalize(vec3(-(hx - here) / e, -(hy - here) / e, 1.));
+    vec3 sideNormal = normalize(vec3(info.zw, .35));
+    vec3 canopyNormal = normalize(mix(surfaceNormal, sideNormal, wall) + vec3(leafOffset * .5, 0.) * leafShown);
+    // A giant's tier: its upper face turned up and out to the light, its underside turned down into shade.
+    if (giantTier < -1.5) canopyNormal = normalize(vec3(giantDir, .15));
+    else if (giantTier >= 0.) canopyNormal = normalize(vec3(giantDir * .8, mix(-.25, 1., smoothstep(.0, .6, 1. - giantTier))) + vec3(leafOffset * .4, 0.) * leafShown);
+    forestTilt = (canopyNormal - vec3(0., 0., 1.)) * crownShown * (1. - floorHit);
+    // The glow, seen only through the gaps (the floor) and low on the crowns' sides: mottled patches of moss a few
+    // metres across, brightening and dimming in slow ripples that wander across the floor, and sparse flecks of lichen.
+    float mossPatch = smoothstep(.42, .72, noise(at / 3.5 + 1.3)) * (.45 + .55 * noise(at / .9 - 4.));
+    float ripple = .5 + .5 * sin(noise(at / 14. + 2.) * 11. + dot(at, vec2(.045, .03)) - uChurnSeconds * .5);
+    float lichen = smoothstep(.68, .9, noise(leafAt / .45 + 7.)) * wall * smoothstep(2., 8., below);
+    // Waking through twilight, patch by patch: each patch comes on at its own depth of the sun below the horizon
+    // (sine 0 to .2, about 0\xB0 to 12\xB0), fading up over a few degrees.
+    float dusk = -uSun.z;
+    float waking = noise(at / 9. + 6.4);
+    float awake = smoothstep(waking * .16 - .01, waking * .16 + .05, dusk);
+    float lichenAwake = smoothstep(.06, .2, dusk);
+    forestGlow = (MOSS_GLOW * mossPatch * (.35 + .65 * ripple) * floorHit * awake
+      + LICHEN_GLOW * lichen * (.7 + .3 * ripple) * lichenAwake) * crownShown;
+  }
+  return vec4(albedo, 1.);
+}
+
+// Fireflies (Alsos, step 7): blinking points drifting a few metres above the treetops near the pillar. The ray's
+// crossing of their layer (about 22\u201336 m above its ground, taken as level) is found; the 3\xD73 cells of 5 m around it
+// may each hold one firefly, wandering about its cell on wall-clock time and blinking on and off. Each is a soft
+// point at least about a pixel across, dimmer when it is smaller than that. groundKm: the ray's ground (horizontal km).
+const vec3 FIREFLY = vec3(1., .95, .45);
+const float FIREFLY_CELL = 5.;
+vec3 fireflies(vec3 r, float groundKm) {
+  vec3 dir = r / length(r);
+  float horizontal = length(dir.xy);
+  if (dir.z > -.005 || horizontal < 1e-4) return vec3(0.);
+  float fall = -dir.z / horizontal;
+  float groundZ = -fall * groundKm * 1000.;
+  float layer = groundZ + 29.;
+  float s = -layer / fall;
+  if (s <= 0. || s > 450.) return vec3(0.);
+  vec2 along = dir.xy / horizontal;
+  vec2 base = floor(along * s / FIREFLY_CELL);
+  float t = uChurnSeconds;
+  vec3 glow = vec3(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = base + vec2(i, j);
+      float h = forestHash(c + 17.3);
+      if (h > .3) continue;
+      float h2 = forestHash(c + 41.9), h3 = forestHash(c - 8.2);
+      vec2 wander = .38 * vec2(sin(t * (.21 + .2 * h2) + h * 40.), cos(t * (.17 + .2 * h3) + h2 * 23.));
+      vec3 at = vec3((c + .5 + wander) * FIREFLY_CELL, layer + 12. * (h3 - .5) + 1.5 * sin(t * .5 + h * 9.));
+      float away = length(at);
+      vec3 toward = at / away;
+      float ahead = dot(toward, dir);
+      if (ahead <= 0.) continue;
+      float angle = length(cross(toward, dir));
+      float size = .09 / away;
+      float shown = max(size, uPixel * .8);
+      // Blinking: a slow pulse on, then dark for a while.
+      float blink = pow(max(0., sin(t * (.55 + .5 * h2) + h3 * 60.)), 8.);
+      glow += FIREFLY * blink * exp(-pow(angle / shown, 2.)) * min(1., size / shown) * 1.6;
+    }
+  return glow * (1. - smoothstep(320., 450., s));
+}
+
+// Aurora footprint glow on the disc (phase 8 Task 3): a Gaussian in angle from the footpoint.
+vec3 footprint(vec3 n, vec3 foot) {
+  float angle = acos(clamp(dot(n, foot), -1., 1.));
+  float glow = exp(-pow(angle / .05, 2.));
+  // The splash: a hot core and a wider, fainter ring of light spreading round it.
+  float splash = uFootFlash * (1.8 * exp(-pow(angle / .035, 2.)) + .9 * exp(-pow(angle / (.05 + .05 * uFootFlash), 2.)));
+  return AURORA_COLOR * uAuroraI * 1.6 * (glow + splash) + vec3(1.) * uAuroraI * .25 * uFootFlash * exp(-pow(angle / .025, 2.));
+}
+
+${PROJECTION_GLSL}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
+  vec3 r = paniniRay(uv);
+  float sunCos = dot(r, uSun);
+  float giantCos = dot(r, uGiant);
+  float vx = uv.x / uPlane * .51, vy = uv.y / uPlane * .66;
+  float vig = 1. - .10 * min(1., vx * vx + vy * vy);
+
+  // A. Terrain (render-map \xA71.4, handoff 1180\u20131204).
+  VistaHit h = sampleVista(r);
+  if (h.hit) {
+    // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
+    vec3 groundColour = h.color;
+    // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
+    // compiler drops it and the other sites never pay for it.
+#ifdef FOREST
+    if (uForest && h.material == 2) {
+      vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color);
+      groundColour = canopy.rgb;
+      h.normal = normalize(h.normal + forestTilt);
+    }
+#endif
+    float diffuse = max(0., dot(h.normal, uSun));
+    float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
+    float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
+    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay);
+    vec3 lit = groundColour * light;
+    if (uForest) {
+      // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
+      // tops catch a little and the gaps and crown sides fall to near black.
+      float night = 1. - smoothstep(0., .5, uDay);
+      float fromAbove = .25 + .75 * pow(max(h.normal.z, 0.), 3.);
+      vec3 nightLit = groundColour * NIGHT_SKY * fromAbove;
+      lit = mix(lit, nightLit + groundColour * (light - .14), night);
+    }
+#ifdef FOREST
+    // The moss and lichen glow by night, under the haze and mist.
+    if (uForest) lit += forestGlow;
+#endif
+    vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
+    if (uForest) {
+      // Aerial perspective: each ridge paler and bluer than the one in front.
+      float aerial = 1. - exp(-h.depth * ${ALSOS_HAZE.toFixed(4)});
+      // The sea keeps more of its own darker blue (hazed as fully as the land, the far sea, land and mist all became
+      // one pale band at the horizon).
+      float aerialGain = h.material == 1 ? .45 : 1.;
+      vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
+      if (h.material == 1) col = mix(col, seaDeep, .6);
+      col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);
+      // Valley mist, below the pillar's foot. The hit's height relative to that foot (km), with the diorama's upward
+      // curve taken back out (sim/sites.js curvature) so far valleys pool too.
+      float across = max(length(r.xy), 1e-4);
+      float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+        + ${((_a = surfaceTerrainStyles.alsos.curvature) != null ? _a : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+      vec2 where = r.xy / across * h.depth;
+      // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
+      // the ground's contours.
+      vec2 drift = vec2(uChurnSeconds * .0025, uChurnSeconds * .0015);
+      above += (noise(where / .4 + drift) - .5) * .03 + (noise(where / .13 - drift * 1.7 + 3.) - .5) * .012;
+      // Pooled by height (far valleys and the mountains' feet), and in the hills' own valleys near at hand, unevenly.
+      float valleyPool = h.valley * clamp(.6 + .8 * (noise(where / .3 + drift + 9.) - .3), 0., 1.);
+      float pool = max(smoothstep(${VALLEY_MIST_TOP.toFixed(4)}, ${VALLEY_MIST_FULL.toFixed(4)}, above), valleyPool);
+      // Treetops poking through where the mist is thin (near its top), crown-sized; faded out with distance before
+      // they would shrink to speckle.
+      float tops = smoothstep(.55, .8, noise(where / .022 + 5.)) * (1. - smoothstep(3., 9., h.depth));
+      pool *= 1. - .75 * tops * (1. - smoothstep(.35, .8, pool));
+      float reach = smoothstep(.25, 3., h.depth) * (1. - smoothstep(30., 60., h.depth));
+      float wisp = .55 + .45 * noise(where / .7 + vec2(uChurnSeconds * .004, -uChurnSeconds * .003))
+                 * (.6 + .4 * noise(where / .25 - vec2(uChurnSeconds * .006, 0.)));
+      float lowSun = 1. - smoothstep(.06, .4, uSun.z);
+      // Not over the sea: it is the lowest ground of all, and pooled full it ran on from the misty valleys unbroken.
+      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun), 0., .85);
+      vec3 mistLight = mix(vec3(.66, .71, .78), vec3(.98, .8, .64), lowSun * smoothstep(-.04, .08, uSun.z));
+      // By night the mist holds a pale blue-grey: often the brightest thing in a moonless forest.
+      float mistNight = 1. - smoothstep(0., .5, uDay);
+      mistLight = mix(mistLight, vec3(.55, .64, .78), mistNight);
+      col = mix(col, mistLight * (.1 + .06 * mistNight + .85 * uDay) + uFarSkylight, mist);
+#ifdef FOREST
+      // Fireflies, waking a little after the moss (the sun 6\u201314\xB0 down).
+      float fireflyNight = smoothstep(.1, .24, -uSun.z);
+      if (fireflyNight > 0.) col += fireflies(r, h.depth) * fireflyNight;
+#endif
+    }
+    if (h.material == 1) {
+      float ripple = sin(r.x * h.depth * 22. + r.y * h.depth * 36. + uWeatherPhase);
+      float shine = .010 * (.25 + .75 * uDay) * (1. + ripple);
+      float back = max(0., 1. - abs(r.z));
+      float reflected = .22 * back * back * back * uDay;
+      col = mix(col, uSkyColor, reflected) + shine * vec3(.73, .94, 1.);
+      // The sun on the water (2026-11-30): a glittering path where the sea mirrors the sun, from a surface tilted by
+      // small waves that sparkle on wall-clock time, and a broad sheen around it at grazing angles.
+      vec2 at = r.xy * h.depth;
+      vec3 wave = normalize(vec3(.06 * (noise(at * 3.1 + uWeatherPhase) - .5) + .04 * sin(at.x * 9. + uWeatherPhase * 2.),
+                                 .06 * (noise(at * 2.7 - uWeatherPhase + 9.) - .5) + .04 * sin(at.y * 11. - uWeatherPhase * 3.), 1.));
+      float mirror = max(0., dot(reflect(r, wave), uSun));
+      float sunUp = smoothstep(-.02, .06, uSun.z);
+      col += sunUp * (2.2 * pow(mirror, 900.) + .25 * pow(mirror, 40.)) * vec3(1., .95, .82);
+    } else if (uPolar && h.material == 2) {
+      float glow = uFloralNight * smoothstep(.58, .88, noise(vec2(154. * r.x * h.depth + 3., 171. * r.y * h.depth - 6.)))
+        * (.25 + .75 * noise(vec2(27. * r.x * h.depth, 35. * r.y * h.depth)))
+        * (1. - smoothstep(3., 18., h.depth));
+      col += glow * vec3(.055, .22, .19);
+    }
+    fragColor = vec4(vig * col, 1.);
+    return;
+  }
+
+  // B. Distant sea below the rim's dipped horizon (handoff 1205\u20131209).
+  if (uRim && r.z < uSeaHorizon) {
+    fragColor = vec4(vig * (uSkyColor + uLowColor * vec3(.28, .36, .43)), 1.);
+    return;
+  }
+
+  // C. Open sky, sun disc, Drakon disc and halo (handoff 1210\u20131233).
+  float horizon = exp(-max(0., r.z) * 7.);
+  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
+  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
+  vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
+  sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
+
+  if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
+    float miss = max(0., 1. - giantCos * giantCos);
+    float alpha = 0.;
+    vec3 surface = sky;
+    if (giantCos > uExactLimb) {
+      float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
+      vec3 n = (intercept * r - uGiant) / uSize;
+      float limb = clamp(1. + dot(n, r), 0., 1.);
+      // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
+      float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
+      vec3 disc = drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r);
+      disc += footprint(n, uFoot[0]) + footprint(n, uFoot[1]);
+      alpha = smoothstep(0., max(.000045, uPixel * uSize * .52), giantCos - uExactLimb);
+      surface = mix(sky, disc, alpha);
+    }
+    float distanceFromEdge = abs(sqrt(miss) / uSize - 1.);
+    float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
+    fragColor = vec4(vig * (surface + halo * vec3(.61, .24, .88)), alpha);
+    return;
+  }
+
+  fragColor = vec4(vig * sky, 0.);
+}`;
+  var UNIFORM_NAMES = [
+    "uResolution",
+    "uPixel",
+    "uPlane",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uSun",
+    "uGiant",
+    "uPrime",
+    "uEast",
+    "uNorth",
+    "uCloudRotation",
+    "uWeatherPhase",
+    "uChurnSeconds",
+    "uCloudSize",
+    "uLightningSize",
+    "uSize",
+    "uGiantLimit",
+    "uExactLimb",
+    "uSunLimit",
+    "uSinLimit",
+    "uGlareFalloff",
+    "uGlareBrightness",
+    "uDay",
+    "uBlush",
+    "uCoverage",
+    "uFarSkylight",
+    "uFloralNight",
+    "uSeaHorizon",
+    "uSkyColor",
+    "uLowColor",
+    "uRim",
+    "uPolar",
+    "uForest",
+    "uHasVista",
+    "uVistaSize",
+    "uVistaRowScale",
+    "uVistaDepth",
+    "uVistaColor",
+    "uVistaNormal",
+    "uCloudColor",
+    "uLightning0",
+    "uLightning1",
+    "uLightning2",
+    "uFlow",
+    "uFork",
+    "uLayers",
+    "uFlashing",
+    "uGiantGround",
+    "uOne",
+    "uCanopyNear",
+    "uCanopyFar",
+    "uBolt",
+    "uBolting",
+    "uFoot",
+    "uAuroraI",
+    "uFootFlash",
+    "uPanini"
+  ];
+  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9 };
+  var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
+  var canopyBakeSource = `#version 300 es
+precision highp float;
+precision highp int;
+uniform float uPerTexel, uHalfSpan;
+uniform int uOne;
+out vec4 fragColor;
+float hash(int x, int y) {
+  uint v = uint(x) * 374761393u + uint(y) * 668265263u;
+  v = (v ^ (v >> 13u)) * 1274126177u;
+  return float(v ^ (v >> 16u)) / 4294967296.;
+}
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  ivec2 i = ivec2(cell);
+  vec2 f = p - cell;
+  vec2 w = f * f * (3. - 2. * f);
+  return mix(mix(hash(i.x, i.y), hash(i.x + 1, i.y), w.x),
+             mix(hash(i.x, i.y + 1), hash(i.x + 1, i.y + 1), w.x), w.y);
+}
+float forestHash(vec2 p) {
+  p = fract(p * vec2(.1031, .1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x);
+}
+const float CROWN_M = 14.;
+const float CANOPY_M = 34.;
+// The crowns of one layer in a jittered grid of cells "size" across: the tallest crown over point m, as (its height
+// fraction 0\u20131 there: 0 outside every crown; its hash; its species), with the offset from its centre over its radius in
+// out. Crowns wander anywhere in their cell, vary in size, and some cells are empty, so the layout and the gaps are
+// irregular (a small jitter left a visible grid).
+//
+// Species (2026-11-30, at the user's request: speciated, but not weird): 0 broadleaf (broad, billowy cauliflower caps:
+// most of the forest), 1 conifer (narrower, pointed cones standing a little taller, in stands), 2 aspen (smaller,
+// rounder, lower crowns, in groves). Each crown takes its species from gentle fields across the forest, evaluated at
+// its own centre so a crown is one species throughout, plus its own randomness, so stands and groves fade into the
+// broadleaf with strays mixed in.
+vec3 crownLayer(vec2 m, float size, float empty, float salt, out vec2 offset) {
+  vec2 cell = floor(m / size);
+  float best = 0., id = 0., species = 0.;
+  offset = vec2(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = cell + vec2(i, j) + salt;
+      float h = forestHash(c);
+      if (h < empty) continue;
+      vec2 centre = (c - salt + vec2(forestHash(c + 17.31), forestHash(c + 41.7))) * size;
+      vec2 from = m - centre;
+      if (dot(from, from) > size * size * 1.3) continue;
+      float stray = forestHash(c + 23.9) - .5;
+      float stand = noise(centre / 300. + 71.) + .3 * stray, grove = noise(centre / 140. - 29.) - .3 * stray;
+      float kind = stand < .42 ? 1. : (grove > .6 ? 2. : 0.);
+      float radius = size * (.42 + .38 * forestHash(c + 5.7)) * (kind == 1. ? .62 : (kind == 2. ? .7 : 1.));
+      vec2 d = from / radius;
+      // A lobed outline: the edge bulges and dents around the crown (gently for the conifers and aspens).
+      float lobe = noise(vec2(atan(d.y, d.x) * 1.6 + h * 31., h * 7.));
+      d /= kind == 0. ? .82 + .36 * lobe : .9 + .2 * lobe;
+      float dome = 1. - dot(d, d);
+      if (dome <= 0.) continue;
+      float tall;
+      if (kind == 1.) {
+        // A pointed cone, a little taller, with fine tufts.
+        tall = .58 + .26 * forestHash(c + 9.3) + .4 * (1. - sqrt(1. - dome)) + .03 * noise(m / .9 + h * 13.);
+      } else if (kind == 2.) {
+        // A small round crown, lower, with fine lumps.
+        float fine = abs(2. * noise(m / 1.6 + h * 19.) - 1.);
+        tall = .42 + .2 * forestHash(c + 9.3) + (.15 + .08 * fine) * sqrt(dome);
+      } else {
+        // A broad, flattish cap (about a third of its radius deep) on a trunk of its own height, its top lumpy like a
+        // cauliflower (in the height itself, so silhouettes and shadows have the lumps too): billowy, rounded bulges
+        // with sharp creases between (|2n \u2212 1|), at about 3 m and 1.4 m.
+        float lumps = abs(2. * noise(m / 3.2 + h * 19.) - 1.) * .7 + abs(2. * noise(m / 1.4 - h * 7.) - 1.) * .3;
+        tall = .55 + .27 * forestHash(c + 9.3) + (.12 + .14 * lumps) * sqrt(dome);
+      }
+      if (tall > best) { best = tall; id = h; species = kind; offset = d; }
+    }
+  return vec3(best, id, species);
+}
+
+// The canopy's height (m) over point m: the taller of the big and small crown layers (0 is the forest floor). info:
+// x the crown's hash, y its species * 2 + (1 for a big crown), zw its offset from its centre over its radius.
+float canopyField(vec2 m, out vec4 info) {
+  vec2 warp = 3.2 * vec2(noise(m / 9. + 4.), noise(m / 9. - 13.)) - 1.6;
+  vec2 bigOffset, smallOffset;
+  vec3 big = crownLayer(m + warp, CROWN_M * 1.5, .2, 0., bigOffset);
+  vec3 small = crownLayer(m + warp * .6, CROWN_M * .7, .35, 37., smallOffset);
+  float bigH = big.x * CANOPY_M, smallH = small.x * CANOPY_M * .7;
+  // info.y packs the species and the layer: species * 2 + (1 for a big crown).
+  if (bigH >= smallH) { info = vec4(big.y, big.z * 2. + 1., bigOffset); return bigH; }
+  info = vec4(small.y, small.z * 2., smallOffset);
+  return smallH;
+}
+
+
+void main() {
+  vec2 m = gl_FragCoord.xy * uPerTexel - uHalfSpan;
+  vec4 info;
+  float height = canopyField(m, info);
+  float packed = info.y * 32. + min(floor(info.x * 32.), 31.);
+  fragColor = vec4(clamp(height / ${CANOPY_BAKE_TOP.toFixed(1)}, 0., 1.), packed / 255., clamp(info.zw * .4 + .5, 0., 1.));
+}`;
+  function createSurface(gl) {
+    const locate = (built) => {
+      const locations = Object.fromEntries(UNIFORM_NAMES.map((name) => [name, gl.getUniformLocation(built, name)]));
+      gl.useProgram(built);
+      for (const [name, unit2] of Object.entries(SAMPLERS))
+        gl.uniform1i(locations[name], unit2);
+      return { prog: built, U: locations };
+    };
+    const base = locate(program(gl, vertexSource, fragmentSource));
+    const forestSource = fragmentSource.replace("#version 300 es\n", "#version 300 es\n#define FOREST 1\n");
+    let forest = null;
+    function forestVariant() {
+      if (!forest)
+        forest = { pending: startProgram(gl, vertexSource, forestSource), started: performance.now() };
+      if (forest.pending && programReady(gl, forest.pending)) {
+        const started = forest.started;
+        try {
+          forest = locate(finishProgram(gl, forest.pending));
+          console.info(`[observatory] forest shader ready: ${Math.round(performance.now() - started)} ms after it was started`);
+        } catch (error) {
+          console.error(error);
+          forest = { failed: true };
+        }
+      }
+      return forest.prog ? forest : null;
+    }
+    let { prog, U } = base;
+    const vao = fullscreenTriangle(gl);
+    const flow = texture(gl, {
+      width: FLOW_WIDTH,
+      height: FLOW_HEIGHT,
+      internalFormat: gl.RG32F,
+      format: gl.RG,
+      type: gl.FLOAT,
+      data: new Float32Array(FLOW_WIDTH * FLOW_HEIGHT * 2),
+      filter: gl.NEAREST
+    });
+    let vista = null;
+    let vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)];
+    let vistaSize = [1, 1], vistaRowScale = 0;
+    let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] };
+    let cloudSize = [1, 1, 1, 1];
+    let giantGround2 = new Float32Array(12).fill(-1e4);
+    const canopyBake = { program: null, textures: null, framebuffer: null, done: false };
+    function bakeCanopy() {
+      canopyBake.done = true;
+      const started = performance.now();
+      const make = () => texture(gl, {
+        width: CANOPY_BAKE_SIZE,
+        height: CANOPY_BAKE_SIZE,
+        internalFormat: gl.RGBA8,
+        format: gl.RGBA,
+        type: gl.UNSIGNED_BYTE,
+        data: null,
+        filter: gl.NEAREST
+      });
+      canopyBake.program = program(gl, vertexSource, canopyBakeSource);
+      canopyBake.textures = [make(), make()];
+      canopyBake.framebuffer = gl.createFramebuffer();
+      const saved = gl.getParameter(gl.VIEWPORT);
+      gl.useProgram(canopyBake.program);
+      gl.bindVertexArray(vao);
+      gl.disable(gl.BLEND);
+      gl.uniform1i(gl.getUniformLocation(canopyBake.program, "uOne"), 1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, canopyBake.framebuffer);
+      gl.viewport(0, 0, CANOPY_BAKE_SIZE, CANOPY_BAKE_SIZE);
+      [[CANOPY_NEAR_M, CANOPY_NEAR_HALF], [CANOPY_FAR_M, CANOPY_FAR_HALF]].forEach(([perTexel, halfSpan], i) => {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, canopyBake.textures[i], 0);
+        gl.uniform1f(gl.getUniformLocation(canopyBake.program, "uPerTexel"), perTexel);
+        gl.uniform1f(gl.getUniformLocation(canopyBake.program, "uHalfSpan"), halfSpan);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (saved && saved.length === 4)
+        gl.viewport(saved[0], saved[1], saved[2], saved[3]);
+      gl.enable(gl.BLEND);
+      gl.bindVertexArray(null);
+      console.info(`[observatory] canopy bake issued: ${Math.round(performance.now() - started)} ms`);
+    }
+    function release(textures) {
+      for (const tex of textures)
+        gl.deleteTexture(tex);
+    }
+    return {
+      setVista(next) {
+        if (!next) {
+          vista = null;
+          release(vistaTextures);
+          vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)];
+          vistaSize = [1, 1];
+          vistaRowScale = 0;
+          return;
+        }
+        const packed = packVista(next);
+        release(vistaTextures);
+        vistaTextures = [
+          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.R32F, format: gl.RED, type: gl.FLOAT, data: packed.depth, filter: gl.NEAREST }),
+          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, filter: gl.NEAREST }),
+          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.normal, filter: gl.NEAREST })
+        ];
+        vista = next;
+        vistaSize = [next.columns, next.rows];
+        vistaRowScale = next.rowScale;
+      },
+      vistaState() {
+        return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale };
+      },
+      setGiantGround(heights) {
+        giantGround2 = Float32Array.from({ length: 12 }, (_, i) => {
+          var _a2;
+          return (_a2 = heights[i]) != null ? _a2 : -1e4;
+        });
+      },
+      setCloudMap(cloud2) {
+        const packed = packCloud(cloud2);
+        release([cloudTextures.color, ...cloudTextures.lightning]);
+        const color = texture(gl, { width: packed.width, height: packed.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, wrapS: gl.REPEAT });
+        const lightning = packed.lightning.map((data) => texture(gl, { width: packed.lightningWidth, height: packed.lightningHeight, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data, filter: gl.NEAREST }));
+        cloudTextures = { color, lightning };
+        cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
+      },
+      draw(frame, weather, { time, width, height, aurora }) {
+        var _a2, _b, _c, _d, _e, _f, _g;
+        if (frame.forest && !canopyBake.done)
+          bakeCanopy();
+        ({ prog, U } = frame.forest && forestVariant() || base);
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform2f(U.uResolution, width, height);
+        gl.uniform1f(U.uPixel, frame.pixel);
+        gl.uniform1f(U.uPlane, frame.plane);
+        gl.uniform3fv(U.uForward, frame.forward);
+        gl.uniform3fv(U.uRight, frame.right);
+        gl.uniform3fv(U.uUp, frame.up);
+        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform3fv(U.uSun, frame.sun);
+        gl.uniform3fv(U.uGiant, frame.giant);
+        gl.uniform3fv(U.uPrime, frame.prime);
+        gl.uniform3fv(U.uEast, frame.east);
+        gl.uniform3fv(U.uNorth, frame.north);
+        gl.uniform1f(U.uCloudRotation, cloudRotation(time));
+        gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1]);
+        gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3]);
+        gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau));
+        gl.uniform1f(U.uChurnSeconds, weather.seconds % (CHURN_PERIOD * 100));
+        gl.uniform1f(U.uSize, frame.size);
+        gl.uniform1f(U.uGiantLimit, frame.giantLimit);
+        gl.uniform1f(U.uExactLimb, frame.exactLimb);
+        gl.uniform1f(U.uSunLimit, frame.sunLimit);
+        gl.uniform1f(U.uSinLimit, frame.sinLimit);
+        gl.uniform1f(U.uGlareFalloff, frame.glareFalloff);
+        gl.uniform1f(U.uGlareBrightness, frame.glareBrightness);
+        gl.uniform1f(U.uDay, frame.day);
+        gl.uniform1f(U.uBlush, frame.blush);
+        gl.uniform1f(U.uCoverage, frame.coverage);
+        gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        gl.uniform1f(U.uFloralNight, frame.floralNight);
+        gl.uniform1f(U.uSeaHorizon, frame.seaHorizon);
+        gl.uniform3fv(U.uSkyColor, frame.skyColor);
+        gl.uniform3fv(U.uLowColor, frame.lowColor);
+        gl.uniform1i(U.uRim, frame.rim ? 1 : 0);
+        gl.uniform1i(U.uPolar, frame.polar ? 1 : 0);
+        gl.uniform1i(U.uForest, frame.forest ? 1 : 0);
+        gl.uniform4fv(U.uGiantGround, giantGround2);
+        gl.uniform1i(U.uOne, 1);
+        gl.uniform1i(U.uHasVista, vista ? 1 : 0);
+        gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1]);
+        gl.uniform1f(U.uVistaRowScale, vistaRowScale);
+        const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork);
+        gl.uniform1fv(U.uFork, forks);
+        const layers = new Float32Array(90);
+        (_b = weather.lightningLayers) == null ? void 0 : _b.forEach((row, variant) => row.forEach((value, k) => {
+          layers[(variant * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
+        }));
+        gl.uniform3fv(U.uLayers, layers);
+        const bolt = flattenLightning((_c = weather.lightningBolt) != null ? _c : [[], [], []]);
+        const boltSeed = flattenLightning((_d = weather.lightningBoltSeed) != null ? _d : [[], [], []]);
+        gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]));
+        gl.uniform1f(U.uBolting, Math.max(...bolt));
+        gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...((_e = weather.lightningBolt) != null ? _e : []).flatMap((row) => [...row])));
+        gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()));
+        gl.uniform1f(U.uAuroraI, aurora.intensity);
+        gl.uniform1f(U.uFootFlash, (_f = aurora.footFlash) != null ? _f : 0);
+        updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
+        const bakedCanopy = (_g = canopyBake.textures) != null ? _g : [vistaTextures[0], vistaTextures[0]];
+        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy];
+        bound.forEach((tex, unit2) => {
+          gl.activeTexture(gl.TEXTURE0 + unit2);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+        });
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+      },
+      destroy() {
+        release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow]);
+        if (canopyBake.textures)
+          release(canopyBake.textures);
+        if (canopyBake.framebuffer)
+          gl.deleteFramebuffer(canopyBake.framebuffer);
+        if (canopyBake.program)
+          gl.deleteProgram(canopyBake.program);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(base.prog);
+        if (forest == null ? void 0 : forest.prog)
+          gl.deleteProgram(forest.prog);
+        else if (forest == null ? void 0 : forest.pending)
+          gl.deleteProgram(forest.pending.prog);
+      }
+    };
+  }
+
+  // js/oikoumene/gl/aurora.js
+  var STRIDE_FLOATS = 5;
+  var STRIDE_BYTES = STRIDE_FLOATS * 4;
+  var RIBBON_SUBDIVISIONS = 4;
+  var RIBBON_POINTS = (TUBE_POINTS - 1) * RIBBON_SUBDIVISIONS + 1;
+  var RIBBON_FOOT_FLARE = 10;
+  var ribbonWidthKm = (along) => {
+    const t = Math.min(1, Math.max(0, (along - 0.35) / 0.65));
+    return RIBBON_WIDTH_KM * (1 + (RIBBON_FOOT_FLARE - 1) * t * t * (3 - 2 * t));
+  };
+  var VERTICES_PER_ARC = RIBBON_POINTS * 2;
+  var INTENSITY_FLOOR = 1e-3;
+  var GIANT_RADIUS_KM = giantRadius;
+  function observerLocal(point2, { moon, frame, location: location2 }) {
+    const offset = moonRadius + location2.height;
+    const relative = frame.toBody(point2.map((value, i) => value - moon[i]));
+    return location2.local(relative.map((value, i) => value - offset * location2.zenith[i]));
+  }
+  var PULSES = 8;
+  var pulseHash = (n) => {
+    const x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  function tubePulses(seconds, surge2) {
+    const count = 2.5 + (8 - 2.5) * surge2, speed = 0.06 + (0.2 - 0.06) * surge2;
+    const out = new Float32Array(PULSES * 3);
+    for (let j = 0; j < PULSES; j++) {
+      const on = Math.min(1, Math.max(0, count - j));
+      const x = seconds * speed * (0.8 + 0.4 * pulseHash(j + 3)) + pulseHash(j);
+      const phase = x - Math.floor(x);
+      out[3 * j] = on;
+      out[3 * j + 1] = 1 - Math.abs(2 * phase - 1);
+      out[3 * j + 2] = 0.025 + 0.02 * pulseHash(j + 9);
+    }
+    return out;
+  }
+  var FOOT_FLASH_SPREAD = 1.6;
+  function footFlash(pulses) {
+    let total = 0;
+    for (let j = 0; j < PULSES; j++) {
+      const [on, position, width] = [pulses[3 * j], pulses[3 * j + 1], pulses[3 * j + 2]];
+      if (on > 0)
+        total += on * Math.exp(-(((1 - position) / (width * FOOT_FLASH_SPREAD)) ** 2));
+    }
+    return Math.min(total, 1.5);
+  }
+  function auroraState({ time, wallSeconds, frame, location: location2, day }) {
+    const tube = fluxTube(frame, time);
+    const local = (point2) => observerLocal(point2, { moon: tube.moon, frame, location: location2 });
+    const giant = local([0, 0, 0]);
+    const footDirections = [tube.footpoints.north, tube.footpoints.south].map((point2) => {
+      const foot = local(point2);
+      return unit(foot.map((value, i) => value - giant[i]));
+    });
+    const pulses = tubePulses(wallSeconds, surgeLevel(time));
+    return {
+      intensity: auroraIntensity(time, wallSeconds) * auroraDaylight(day),
+      giant,
+      arcs: [tube.north, tube.south].map((arc) => arc.map(local)),
+      footDirections,
+      surge: surgeLevel(time),
+      seconds: wallSeconds,
+      pulses,
+      footFlash: footFlash(pulses)
+    };
+  }
+  function refineArc(arc) {
+    const last = arc.length - 1;
+    const out = [];
+    for (let i = 0; i < last; i++) {
+      const p0 = arc[Math.max(i - 1, 0)], p1 = arc[i], p2 = arc[i + 1], p3 = arc[Math.min(i + 2, last)];
+      for (let k = 0; k < RIBBON_SUBDIVISIONS; k++) {
+        const t = k / RIBBON_SUBDIVISIONS, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1, 2].map((c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+      }
+    }
+    out.push(arc[last]);
+    return out;
+  }
+  function ribbonVertices(arcs) {
+    const out = new Float32Array(arcs.length * VERTICES_PER_ARC * STRIDE_FLOATS);
+    arcs.map(refineArc).forEach((arc, a) => {
+      const last = arc.length - 1;
+      arc.forEach((point2, i) => {
+        const before = arc[Math.max(i - 1, 0)], after = arc[Math.min(i + 1, last)];
+        const run = after.map((value, k) => value - before[k]);
+        const runLength = Math.hypot(...run);
+        const tangent = runLength > 0 ? run.map((value) => value / runLength) : [0, 0, 0];
+        const side = cross2(tangent, point2);
+        const sideLength = Math.hypot(...side);
+        const along = i / last;
+        const half = ribbonWidthKm(along) / 2 / (sideLength > 0 ? sideLength : Infinity);
+        const base = (a * VERTICES_PER_ARC + 2 * i) * STRIDE_FLOATS;
+        for (let k = 0; k < 3; k++) {
+          out[base + k] = point2[k] + side[k] * half;
+          out[base + STRIDE_FLOATS + k] = point2[k] - side[k] * half;
+        }
+        out[base + 3] = 1;
+        out[base + 4] = along;
+        out[base + STRIDE_FLOATS + 3] = -1;
+        out[base + STRIDE_FLOATS + 4] = along;
+      });
+    });
+    return out;
+  }
+  var vertexSource2 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect;
+in vec3 aPos;
+in float aS, aAlong;
+out vec3 vP;
+out float vS, vAlong;
+// Pinhole projection in homogeneous form, so the GPU clips at the near plane (0.5 km): the observer
+// is inside the tube's root.
+const float NEAR_KM = .5;
+${PROJECTION_GLSL}
+void main() {
+  vP = aPos; vS = aS; vAlong = aAlong;
+  float w = paniniDepth(aPos);
+  gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * NEAR_KM, w);
+}`;
+  var fragmentSource2 = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform float uIntensity, uSeaHorizon, uGiantRadius, uVistaRowScale, uSeconds, uSurge;
+uniform vec3 uGiant;
+uniform ivec2 uVistaSize;
+uniform sampler2D uVistaDepth;
+in vec3 vP;
+in float vS, vAlong;
+out vec4 fragColor;
+const float AURORA_GAIN = .9;
+// The ribbon dissolves into the giant's cloud deck over this height (km) instead of being cut off where it meets the
+// sphere: the cut showed as a hard, straight line, brightest when a pulse ran into it.
+const float DECK_FEATHER_KM = 8000.;
+const int STRANDS = 14;
+const int PULSES = ${PULSES};
+// The pulses (tubePulses): on, position along the tube, width.
+uniform vec3 uPulses[PULSES];
+// Colour along the tube, moon to giant: teal-green, violet, rose.
+const vec3 TEAL = vec3(${TUBE_TEAL.map((value) => value.toFixed(3)).join(", ")});
+const vec3 VIOLET = vec3(${TUBE_VIOLET.map((value) => value.toFixed(3)).join(", ")});
+const vec3 ROSE = vec3(${TUBE_ROSE.map((value) => value.toFixed(3)).join(", ")});
+
+${VISTA_TEXEL_GLSL}
+
+float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float vnoise(float x) {
+  float i = floor(x), f = fract(x);
+  f = f * f * (3. - 2. * f);
+  return mix(hash1(i), hash1(i + 1.), f);
+}
+
+vec3 tubeColour(float along) {
+  vec3 colour = mix(TEAL, VIOLET, smoothstep(.12, .5, along));
+  return mix(colour, ROSE, smoothstep(.55, .92, along));
+}
+
+void main() {
+  float dist = length(vP);
+  vec3 ray = vP / dist;
+  // Horizon cut (render-map \xA77.2).
+  if (ray.z <= uSeaHorizon) discard;
+  // Terrain in front: the vista depth at this ray's cell (handoff 969\u2013975). Depth 0 is no hit.
+  float terrain = texelFetch(uVistaDepth, vistaTexel(ray), 0).r;
+  if (terrain > 0. && terrain < dist) discard;
+  // The giant in front: the near intersection of the ray with the giant's sphere.
+  float along = dot(ray, uGiant);
+  vec3 offAxis = uGiant - along * ray;
+  float h2 = dot(offAxis, offAxis), r2 = uGiantRadius * uGiantRadius;
+  if (h2 < r2) {
+    float enter = along - sqrt(r2 - h2);
+    if (enter > 0. && enter < dist - 1.) discard;
+  }
+
+  float t = uSeconds;
+  float a = vAlong;
+  // Width: pinched midway, flared at the giant, breathing slowly. u runs -1..1 across the tube's current width.
+  float profile = (.6 + .25 * smoothstep(.15, 0., a) + .4 * smoothstep(.55, 1., a)) * (.9 + .1 * sin(t * .37 + a * 5.));
+  profile = min(profile, 1.);
+  float u = vS / profile;
+  if (abs(u) > 1.) discard;
+  // One pixel across, in u.
+  float pixel = max(fwidth(u), 1e-5);
+
+  // Pulses: bright knots running moon to giant and back, more and faster in a surge.
+  float pulse = 0.;
+  for (int j = 0; j < PULSES; j++) {
+    vec3 knot = uPulses[j];
+    if (knot.x <= 0.) break;
+    pulse += knot.x * exp(-pow((a - knot.y) / knot.z, 2.));
+  }
+
+  // Strands: thin, field-aligned, wandering on wall-clock time. Neighbouring pairs join into one strand and part
+  // again; each strand's width and brightness vary along it, with clumps of light drifting down it. The wander is laid
+  // out over the logarithm of the distance from the observer (plus a little of along): perspective compresses depth,
+  // so each doubling of distance gets the same amount of wander, and the strands near the observer, seen almost along
+  // their length, curve as much as the far ones.
+  float b = 1.1 * log(1. + dist / 1500.) + 2. * a;
+  float strands = 0.;
+  for (int i = 0; i < STRANDS; i++) {
+    float fi = float(i);
+    float pair = floor(fi * .5);
+    float base = -.85 + 1.7 * (fi + .5) / float(STRANDS) + .06 * (hash1(fi) - .5);
+    float pairBase = -.85 + 1.7 * (2. * pair + 1.) / float(STRANDS);
+    // Each strand's own wander: broad sways and finer ripples, drifting over time.
+    float own = base
+      + .24 * (vnoise(b * (5. + 3. * hash1(fi + 1.)) + t * (.22 + .18 * hash1(fi + 2.)) + 31. * hash1(fi + 4.)) - .5)
+      + .09 * (vnoise(b * (17. + 6. * hash1(fi + 3.)) - t * (.35 + .2 * hash1(fi + 11.)) + 17. * hash1(fi + 12.)) - .5);
+    // The pair's shared path, and how joined the two are here and now.
+    float shared = pairBase + .26 * (vnoise(b * 6. + t * .27 + pair * 13.) - .5);
+    float join = smoothstep(.5, .78, vnoise(b * 3.2 + t * .12 + pair * 5.7));
+    float centre = mix(own, shared, join);
+    float width = max((.016 + .018 * hash1(fi + 5.)) * (.65 + .7 * vnoise(b * 11. + t * .45 + fi * 3.1)), 1.2 * pixel);
+    float brightness = (.35 + .65 * hash1(fi + 6.)) * (.75 + .25 * sin(t * (.6 + .5 * hash1(fi + 7.)) + fi * 2.3));
+    // Clumps of light drifting along the strand.
+    brightness *= .5 + .5 * vnoise(b * 24. - t * (.9 + .5 * hash1(fi + 13.)) + fi * 7.3);
+    // Strands thin out toward their ends, at different lengths.
+    brightness *= smoothstep(0., .04 + .1 * hash1(fi + 8.), a) * smoothstep(1., .9 - .1 * hash1(fi + 10.), a);
+    // A strand narrower than a pixel keeps its light: spread over the pixel, it dims rather than vanishing.
+    strands += brightness * exp(-pow((u - centre) / width, 2.)) * min(1., width / (1.2 * pixel) + .35);
+  }
+  float diffuse = .22 * exp(-3. * u * u);
+  // Everything fades out before the tube's edge, so the ribbon never shows a hard border.
+  float edge = 1. - smoothstep(.72, 1., abs(u));
+
+  // Colour along the tube; a surge pushes it toward rose, and the pulses run whiter.
+  vec3 colour = tubeColour(clamp(a + .25 * uSurge * (1. - a), 0., 1.));
+  vec3 lit = colour * (strands * (1. + 1.6 * pulse) + diffuse * (1. + pulse)) + mix(colour, vec3(1.), .45) * pulse * .35;
+  float deck = smoothstep(0., DECK_FEATHER_KM, length(vP - uGiant) - uGiantRadius);
+  fragColor = vec4(lit * edge * deck * uIntensity * smoothstep(0., .04, a) * AURORA_GAIN, 1.);
+}`;
+  var UNIFORM_NAMES2 = [
+    "uForward",
+    "uRight",
+    "uUp",
+    "uPlane",
+    "uAspect",
+    "uIntensity",
+    "uSeaHorizon",
+    "uGiantRadius",
+    "uGiant",
+    "uVistaSize",
+    "uVistaRowScale",
+    "uVistaDepth",
+    "uSeconds",
+    "uSurge",
+    "uPulses",
+    "uPanini"
+  ];
+  function createAurora(gl, { vistaDepth }) {
+    const built = [];
+    try {
+      const prog = program(gl, vertexSource2, fragmentSource2);
+      built.push(() => gl.deleteProgram(prog));
+      const U = Object.fromEntries(UNIFORM_NAMES2.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      const vao = gl.createVertexArray();
+      built.push(() => gl.deleteVertexArray(vao));
+      const buffer = gl.createBuffer();
+      built.push(() => gl.deleteBuffer(buffer));
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, arcBytes(), gl.DYNAMIC_DRAW);
+      for (const [name, size, offset] of [["aPos", 3, 0], ["aS", 1, 12], ["aAlong", 1, 16]]) {
+        const index = gl.getAttribLocation(prog, name);
+        gl.enableVertexAttribArray(index);
+        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES, offset);
+      }
+      gl.bindVertexArray(null);
+      gl.useProgram(prog);
+      gl.uniform1i(U.uVistaDepth, 0);
+      return {
+        draw(u) {
+          var _a2, _b, _c, _d, _e, _f;
+          if (!(u.intensity >= INTENSITY_FLOOR))
+            return;
+          const vista = vistaDepth();
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, ribbonVertices(u.arcs));
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.uniform3fv(U.uForward, u.forward);
+          gl.uniform3fv(U.uRight, u.right);
+          gl.uniform3fv(U.uUp, u.up);
+          gl.uniform1f(U.uPlane, u.plane);
+          gl.uniform1f(U.uAspect, u.aspect);
+          gl.uniform1f(U.uPanini, (_a2 = u.panini) != null ? _a2 : 0);
+          gl.uniform1f(U.uSeaHorizon, u.seaHorizon);
+          gl.uniform1f(U.uIntensity, u.intensity);
+          gl.uniform1f(U.uSeconds, (_b = u.seconds) != null ? _b : 0);
+          gl.uniform1f(U.uSurge, (_c = u.surge) != null ? _c : 0);
+          gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d = u.seconds) != null ? _d : 0, (_e = u.surge) != null ? _e : 0));
+          gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
+          gl.uniform3fv(U.uGiant, u.giant);
+          gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
+          gl.uniform1f(U.uVistaRowScale, vista.rowScale);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, vista.texture);
+          for (let arc = 0; arc < u.arcs.length; arc++) {
+            gl.drawArrays(gl.TRIANGLE_STRIP, arc * VERTICES_PER_ARC, VERTICES_PER_ARC);
+          }
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.bindVertexArray(null);
+        },
+        destroy() {
+          gl.deleteVertexArray(vao);
+          gl.deleteBuffer(buffer);
+          gl.deleteProgram(prog);
+        }
+      };
+    } catch (error) {
+      for (const release of built.reverse()) {
+        try {
+          release();
+        } catch (releaseError) {
+          console.error(releaseError);
+        }
+      }
+      throw error;
+    }
+  }
+  function arcBytes() {
+    return 2 * VERTICES_PER_ARC * STRIDE_BYTES;
   }
 
   // js/oikoumene/sim/flowers.js
@@ -7892,7 +9256,7 @@ float waveBoost(vec2 at) {
   function flowerInstances(meadow) {
     const out = new Float32Array(meadow.flowers.length * INSTANCE_FLOATS);
     meadow.flowers.forEach((flower, i) => {
-      var _a;
+      var _a2;
       const base = i * INSTANCE_FLOATS;
       out.set(flower.position, base);
       out[base + 3] = flower.base;
@@ -7903,7 +9267,7 @@ float waveBoost(vec2 at) {
       out[base + 8] = flower.phase;
       out[base + 9] = flower.petals;
       out[base + 10] = flower.crowd;
-      out[base + 11] = (_a = flower.kind) != null ? _a : KIND.LANTERN;
+      out[base + 11] = (_a2 = flower.kind) != null ? _a2 : KIND.LANTERN;
     });
     return out;
   }
@@ -7969,8 +9333,9 @@ const int LANTERN = ${KIND.LANTERN};
 ${VISTA_TEXEL_GLSL}
 ${WAVES_GLSL}
 
+${PROJECTION_GLSL}
 vec2 project(vec3 p, out float depth) {
-  depth = max(dot(p, uForward), NEAR_KM);
+  depth = max(paniniDepth(p), NEAR_KM);
   return vec2(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane) / depth;
 }
 
@@ -8003,6 +9368,8 @@ void main() {
   vDotLocal = aQuadCorner;
   vDot = 0.;
   if (uPass == ${PASS_PETALS}) {
+    // A head behind the view is dropped (its clamped depth would put it anywhere).
+    if (paniniDepth(aCenter) <= NEAR_KM) { gl_Position = vec4(2., 2., 2., 1.); return; }
     // The screen-space ellipse. Its minor axis is the screen projection of local up; a lantern's squash is the sine of
     // the depression of the view ray to the flower, clamped to FLOWER_MIN_ASPECT. A veilbell hangs upright.
     float sinDepression = vKind == VEILBELL || vKind == ECLIPSE || vKind == SINGULAR ? 1. : clamp(-aCenter.z / max(length(aCenter), NEAR_KM), FLOWER_MIN_ASPECT, 1.);
@@ -8025,6 +9392,9 @@ void main() {
     if (vKind != VEILBELL) { gl_Position = vec4(2., 2., 2., 1.); return; }
     float s = (aQuadCorner.y + 1.) * .5;
     vec3 foot = vec3(aCenter.xy, aBase);
+    // A stem with either end behind the view is dropped: clamping that end's depth would fling the line across the
+    // whole screen.
+    if (min(paniniDepth(foot), paniniDepth(aCenter)) <= NEAR_KM) { gl_Position = vec4(2., 2., 2., 1.); return; }
     float footDepth;
     vec2 footNdc = project(foot, footDepth);
     vec2 alongPx = (headNdc - footNdc) / ndcPerPixel;
@@ -8046,7 +9416,7 @@ void main() {
     vec3 axisA = vec3(-horizontal.y, horizontal.x, 0.);
     float poolRadius = vKind == SINGULAR ? SINGULAR_POOL : POOL_RADIUS;
     vec3 p = centre + poolRadius * (aQuadCorner.x * axisA + aQuadCorner.y * horizontal);
-    float w = dot(p, uForward);
+    float w = paniniDepth(p);
     vec4 worldClip = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * NEAR_KM, w);
     float poolPx = poolRadius / (depth * uPixel);
     vDot = 1. - smoothstep(DOT_PX_LOW, DOT_PX_HIGH, poolPx);
@@ -8348,7 +9718,8 @@ void main() {
     "uVistaDepth",
     "uOnlyKind",
     "uSkipKind",
-    "uWaves"
+    "uWaves",
+    "uPanini"
   ];
   function createFlowers(gl, { vistaDepth }) {
     const built = [];
@@ -8388,8 +9759,8 @@ void main() {
           count = meadow.flowers.length;
         },
         draw(u) {
-          var _a, _b, _c, _d, _e, _f;
-          const glowing = u.floralNight > NIGHT_FLOOR || ((_b = (_a = u.open) == null ? void 0 : _a[KIND.ECLIPSE]) != null ? _b : 0) > 1e-3;
+          var _a2, _b, _c, _d, _e, _f, _g;
+          const glowing = u.floralNight > NIGHT_FLOOR || ((_b = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b : 0) > 1e-3;
           const budding = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || budding))
             return;
@@ -8402,14 +9773,15 @@ void main() {
           gl.uniform3fv(U.uUp, u.up);
           gl.uniform1f(U.uPlane, u.plane);
           gl.uniform1f(U.uAspect, u.aspect);
+          gl.uniform1f(U.uPanini, (_c = u.panini) != null ? _c : 0);
           gl.uniform1f(U.uPixel, u.pixel);
           gl.uniform1f(U.uNight, u.floralNight);
           gl.uniform1f(U.uSeconds, u.seconds);
           gl.uniform1f(U.uDay, u.day);
-          gl.uniform1fv(U.uOpen, Float32Array.from((_c = u.open) != null ? _c : new Array(KIND_COUNT).fill(1)));
-          gl.uniform1i(U.uOnlyKind, (_d = u.onlyKind) != null ? _d : -1);
-          gl.uniform1i(U.uSkipKind, (_e = u.skipKind) != null ? _e : -1);
-          gl.uniform4fv(U.uWaves, (_f = u.waves) != null ? _f : new Float32Array(MAX_WAVES * 4));
+          gl.uniform1fv(U.uOpen, Float32Array.from((_d = u.open) != null ? _d : new Array(KIND_COUNT).fill(1)));
+          gl.uniform1i(U.uOnlyKind, (_e = u.onlyKind) != null ? _e : -1);
+          gl.uniform1i(U.uSkipKind, (_f = u.skipKind) != null ? _f : -1);
+          gl.uniform4fv(U.uWaves, (_g = u.waves) != null ? _g : new Float32Array(MAX_WAVES * 4));
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
           gl.uniform1f(U.uVistaRowScale, vista.rowScale);
           gl.activeTexture(gl.TEXTURE0);
@@ -8453,47 +9825,57 @@ void main() {
   }
 
   // js/oikoumene/gl/shrine.js
-  var MARBLE_COLOR = [0.86, 0.85, 0.81];
+  var MARBLE_COLOR = [0.95, 0.94, 0.91];
+  var VEIN_COLOR = [0.16, 0.17, 0.2];
+  var VEIN_STRENGTH = [0.85, 0.55, 0.25];
+  var SHEEN = 0.22;
+  var SHEEN_POWER = 60;
   var INLAY_COLOR = [0.22, 0.24, 0.27];
   var f = (value) => value.toFixed(7);
   var vec3 = (values) => `vec3(${values.map((value) => value.toFixed(3)).join(", ")})`;
-  function prismConst(name, { apothem, bottom, top }) {
-    return `const vec3 ${name} = vec3(${f(apothem)}, ${f(bottom)}, ${f(top)});`;
+  function prismConst(name, { apothem, bottom, top, bevel = 0 }) {
+    return `const vec4 ${name} = vec4(${f(apothem)}, ${f(bottom)}, ${f(top)}, ${f(bevel)});`;
   }
-  function fragmentSource4() {
-    const parts = towerParts();
+  function fragmentSource4(tower) {
+    const parts = towerParts(tower);
     return `#version 300 es
 precision highp float;
 precision highp int;
 
-${prismConst("PLINTH", parts.solids.plinth)}
-${prismConst("SHAFT", parts.solids.shaft)}
-${prismConst("CORBEL", parts.solids.corbel)}
-${prismConst("FLOOR", parts.solids.floor)}
+// The tower's measurements are uniforms (towerUniforms), so one program serves every site's tower; each tower had its
+// own program, and each took Direct3D seconds to compile (2026-11-30). x apothem, y bottom, z top, w bevel (km).
+uniform vec4 PLINTH, SHAFT, CORBEL, FLOOR;
+uniform float BEVEL_DROP, FLOOR_TOP, ROSE_M;
+uniform vec2 CENTRE;
+// Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
+uniform int uOne;
 ${parts.parapet ? prismConst("PARAPET_OUT", parts.parapet.outer) : ""}
 ${parts.parapet ? prismConst("PARAPET_IN", parts.parapet.inner) : ""}
 const bool HAS_PARAPET = ${parts.parapet ? "true" : "false"};
-const float FLOOR_TOP = ${f(parts.floorTop)};
-const float ROSE_M = ${(TOWER.roseRadiusKm * 1e3).toFixed(3)};
 const vec3 MARBLE = ${vec3(MARBLE_COLOR)};
 const vec3 INLAY = ${vec3(INLAY_COLOR)};
-const vec2 CENTRE = vec2(${f(parts.centre[0])}, ${f(parts.centre[1])});
+const vec3 VEIN = ${vec3(VEIN_COLOR)};
+const vec3 VEIN_STRENGTH = ${vec3(VEIN_STRENGTH)};
+const float SHEEN = ${SHEEN.toFixed(3)};
+const float SHEEN_POWER = ${SHEEN_POWER.toFixed(1)};
 const float PI = 3.141592653589793;
 
 uniform vec2 uResolution;
 uniform float uPixel, uPlane;
 uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uDay, uFarSkylight;
+// The light by night (sim/shrine.js nightLight: dimmer at the Alsos, so the marble doesn't glare over the dark forest).
+uniform float uNightLight;
 
 out vec4 fragColor;
 
 const vec2 AXES[4] = vec2[4](vec2(1., 0.), vec2(.70710678, .70710678), vec2(0., 1.), vec2(-.70710678, .70710678));
 
-// A ray from the eye through an eight-sided prism (x apothem, y bottom, z top), centred at CENTRE. Returns false on a miss; otherwise
-// the entry and exit distances and outward normals.
-bool prism(vec3 r, vec3 p, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
+// A ray from the eye through an eight-sided prism (x apothem, y bottom, z top, w bevel: the width of a sloping rim along
+// the top outer edges that drops BEVEL_DROP, 0 for none), centred at CENTRE. Returns false on a miss; otherwise the entry and exit distances and outward normals.
+bool prism(vec3 r, vec4 p, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
   tIn = -1e9; tOut = 1e9; nIn = vec3(0.); nOut = vec3(0.);
-  for (int k = 0; k < 5; k++) {
+  for (int k = 0; k < (5) * uOne; k++) {
     vec3 normal = k < 4 ? vec3(AXES[k], 0.) : vec3(0., 0., 1.);
     float offset = k < 4 ? dot(CENTRE, AXES[k]) : 0.;
     float lo = k < 4 ? offset - p.x : p.y;
@@ -8509,10 +9891,25 @@ bool prism(vec3 r, vec3 p, out float tIn, out float tOut, out vec3 nIn, out vec3
     if (t0 > tIn) { tIn = t0; nIn = n0; }
     if (t1 < tOut) { tOut = t1; nOut = n1; }
   }
+  if (p.w > 0. && BEVEL_DROP > 0.) {
+    for (int k = 0; k < (8) * uOne; k++) {
+      vec2 axis = AXES[k % 4] * (k < 4 ? 1. : -1.);
+      vec3 normal = normalize(vec3(axis * BEVEL_DROP, p.w));
+      float along = BEVEL_DROP * dot(r.xy, axis) + p.w * r.z;
+      float limit = BEVEL_DROP * (p.x - p.w + dot(CENTRE, axis)) + p.w * p.z;
+      if (abs(along) < 1e-9) {
+        if (limit < 0.) return false;
+        continue;
+      }
+      float t = limit / along;
+      if (along > 0.) { if (t < tOut) { tOut = t; nOut = normal; } }
+      else if (t > tIn) { tIn = t; nIn = normal; }
+    }
+  }
   return tIn <= tOut && tOut > 0.;
 }
 
-void solid(vec3 r, vec3 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
+void solid(vec3 r, vec4 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
   float tIn, tOut; vec3 nIn, nOut;
   if (prism(r, p, tIn, tOut, nIn, nOut) && tIn > 0. && tIn < best) { best = tIn; normal = nIn; hitPart = part; }
 }
@@ -8525,7 +9922,7 @@ int rose(vec2 q) {
   // The ring.
   if (r > ROSE_M - .09 && r < ROSE_M - .03) return 1;
   // Eight points: the cardinal ones reach the ring, the intercardinal ones are shorter.
-  for (int k = 0; k < 8; k++) {
+  for (int k = 0; k < (8) * uOne; k++) {
     float angle = float(k) * PI / 4.;
     vec2 dir = vec2(sin(angle), cos(angle));   // toward the eight faces
     float along = dot(q, dir);
@@ -8552,13 +9949,15 @@ float noise(vec3 p) {
 }
 float fbm(vec3 p) {
   float sum = 0., amp = .5;
-  for (int i = 0; i < 4; i++) { sum += amp * noise(p); p *= 2.03; amp *= .5; }
+  for (int i = 0; i < (4) * uOne; i++) { sum += amp * noise(p); p *= 2.03; amp *= .5; }
   return sum;
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
 
   float best = 1e9;
   vec3 normal = vec3(0.);
@@ -8583,21 +9982,37 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
   vec3 p = best * r;
   vec3 m = p * 1000.;   // metres, for texture scale
 
-  // Marble: a pale base with faint mottling and thin, wandering grey veins.
+  // Marble: a near-white stone with soft cloudy mottling and three systems of veins, each a line where a warped
+  // wave crosses zero, its width held to at least a pixel (a thinner vein fades instead of sparkling).
   float mottle = fbm(m * .35);
-  float vein = abs(sin((m.x * .45 + m.y * .3 + m.z * .8) + 5.5 * fbm(m * .22 + 7.)));
-  float veins = 1. - .16 * (1. - smoothstep(.0, .09, vein));
-  vec3 albedo = MARBLE * (.93 + .10 * mottle) * veins;
+  float cloud = fbm(m * .9 + 3.);
+  vec3 albedo = MARBLE * (.95 + .06 * mottle) - vec3(.05, .045, .03) * smoothstep(.45, .8, cloud);
+  // Bold primaries: winding diagonals, strongly warped.
+  float primary = sin(dot(m, vec3(1.1, .7, 1.4)) + 6.5 * fbm(m * .3 + 7.) + 2.5 * fbm(m * 1.1 + 2.));
+  // A finer set crossing them.
+  float second = sin(dot(m, vec3(-1.6, 2.4, .9)) + 4. * fbm(m * .55 + 19.) + 1.5 * fbm(m * 2.3 + 5.));
+  // A faint hairline set at a third angle, finer and more broken up (contours of plain noise closed into rings, which
+  // marble veins don't).
+  float hair = sin(dot(m, vec3(2.7, -1.1, 1.9)) + 3. * fbm(m * .8 + 31.) + 1.2 * fbm(m * 3. + 11.));
+  vec3 waves = vec3(primary, second, hair);
+  vec3 widths = vec3(.07, .045, .03);
+  vec3 pixel = max(fwidth(waves), vec3(1e-4));
+  vec3 core = 1. - smoothstep(vec3(0.), max(widths, pixel), abs(waves));
+  core *= min(vec3(1.), widths / pixel + .3);
+  // The primaries bleed a soft grey halo into the stone around them.
+  float bleed = 1. - smoothstep(0., .25, abs(primary));
+  albedo = mix(albedo, albedo * .85, bleed * .35);
+  for (int k = 0; k < (3) * uOne; k++) albedo = mix(albedo, VEIN, core[k] * VEIN_STRENGTH[k]);
 
   float occlusion = 1.;
-  if (part == 3 && normal.z > .5) {
+  if (part == 3 && normal.z > .99) {
     // The compass rose, inlaid flush at the centre of the floor.
     vec2 q = m.xy - CENTRE * 1000.;
     if (rose(q) == 1) albedo = INLAY * (.9 + .2 * mottle);
     // Darker where the floor meets the parapet, when there is one.
     if (HAS_PARAPET) {
       vec2 a = abs(q);
-      float toWall = ${f(TOWER.parapetApothemKm * 1e3)} - max(max(a.x, a.y), (a.x + a.y) * .70710678);
+      float toWall = ${f(tower.parapetApothemKm * 1e3)} - max(max(a.x, a.y), (a.x + a.y) * .70710678);
       occlusion *= mix(.68, 1., smoothstep(0., .5, toWall));
     }
   } else if (part == 4 && normal.z < .5) {
@@ -8609,8 +10024,11 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
 
   // The scene's terrain light model (gl/surface.js A), near-field terms only.
   float diffuse = max(0., dot(normal, uSun));
-  float light = .14 + .38 * uDay * sky + .46 * uDay * diffuse + uFarSkylight;
+  float light = uNightLight + .38 * uDay * sky + .46 * uDay * diffuse + uFarSkylight;
   vec3 col = albedo * light * occlusion;
+  // The polish: a soft sheen where the sun glances off toward the eye.
+  float glance = max(0., dot(reflect(r, normal), uSun));
+  col += SHEEN * uDay * pow(glance, SHEEN_POWER) * vec3(1., .98, .94) * occlusion;
 
   float vx = uv.x / uPlane * .51, vy = uv.y / uPlane * .66;
   float vig = 1. - .10 * min(1., vx * vx + vy * vy);
@@ -8620,20 +10038,55 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
   var vertexSource4 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var UNIFORM_NAMES4 = ["uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uDay", "uFarSkylight"];
+  var UNIFORM_NAMES4 = [
+    "uNightLight",
+    "uResolution",
+    "uPixel",
+    "uPlane",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uSun",
+    "uDay",
+    "uFarSkylight",
+    "uPanini",
+    "PLINTH",
+    "SHAFT",
+    "CORBEL",
+    "FLOOR",
+    "BEVEL_DROP",
+    "FLOOR_TOP",
+    "ROSE_M",
+    "CENTRE",
+    "uOne"
+  ];
   function createShrine(gl) {
     const built = [];
     try {
-      const prog = program(gl, vertexSource4, fragmentSource4());
+      const prog = program(gl, vertexSource4, fragmentSource4(TOWER));
       built.push(() => gl.deleteProgram(prog));
+      const U = Object.fromEntries(UNIFORM_NAMES4.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
-      const U = Object.fromEntries(UNIFORM_NAMES4.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      const prism = ({ apothem, bottom, top, bevel = 0 }) => [apothem, bottom, top, bevel];
       return {
         draw(frame, { site, width, height }) {
-          if (!hasShrine(site))
+          var _a2, _b, _c;
+          const tower = towerFor(site);
+          if (!tower)
             return;
+          const parts = towerParts(tower);
           gl.useProgram(prog);
+          gl.uniform4fv(U.PLINTH, prism(parts.solids.plinth));
+          gl.uniform4fv(U.SHAFT, prism(parts.solids.shaft));
+          gl.uniform4fv(U.CORBEL, prism(parts.solids.corbel));
+          gl.uniform4fv(U.FLOOR, prism(parts.solids.floor));
+          gl.uniform1f(U.BEVEL_DROP, (_a2 = parts.solids.floor.bevelDrop) != null ? _a2 : 0);
+          gl.uniform1f(U.FLOOR_TOP, parts.floorTop);
+          gl.uniform1f(U.ROSE_M, tower.roseRadiusKm * 1e3);
+          gl.uniform2fv(U.CENTRE, parts.centre);
+          gl.uniform1i(U.uOne, 1);
+          gl.uniform1f(U.uNightLight, (_b = tower.nightLight) != null ? _b : 0.14);
           gl.bindVertexArray(vao);
           gl.disable(gl.BLEND);
           gl.uniform2f(U.uResolution, width, height);
@@ -8642,6 +10095,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.uniform3fv(U.uForward, frame.forward);
           gl.uniform3fv(U.uRight, frame.right);
           gl.uniform3fv(U.uUp, frame.up);
+          gl.uniform1f(U.uPanini, (_c = frame.panini) != null ? _c : 0);
           gl.uniform3fv(U.uSun, frame.sun);
           gl.uniform1f(U.uDay, frame.day);
           gl.uniform1f(U.uFarSkylight, frame.farSkylight);
@@ -8727,12 +10181,12 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         }
       }
       const MESH = 12;
-      const cos8 = Math.cos(rotation), sin8 = Math.sin(rotation);
+      const cos7 = Math.cos(rotation), sin7 = Math.sin(rotation);
       const nodes = [], heights = [];
       for (let j = 0; j <= MESH; j++) {
         for (let i = 0; i <= MESH; i++) {
           const a = (i / MESH * 2 - 1) * half, b = (j / MESH * 2 - 1) * half;
-          const east = centre[0] + a * cos8 - b * sin8, north = centre[1] + a * sin8 + b * cos8;
+          const east = centre[0] + a * cos7 - b * sin7, north = centre[1] + a * sin7 + b * cos7;
           nodes.push([east, north]);
           heights.push(ground(east, north).height - eye - (east * east + north * north) / (2 * moonRadius) + 4e-5);
         }
@@ -8833,10 +10287,11 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aCell;
 out vec3 vP;
 out vec2 vCell;
+${PROJECTION_GLSL}
 void main() {
   vP = aPos;
   vCell = aCell;
-  float w = dot(aPos, uForward);
+  float w = paniniDepth(aPos);
   gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * ${NEAR_KM2}, w);
 }`;
   var fragmentSource5 = `#version 300 es
@@ -8947,7 +10402,8 @@ void main() {
     "uDay",
     "uStepFrac",
     "uMode",
-    "uWaves"
+    "uWaves",
+    "uPanini"
   ];
   function mossAtlas(patches) {
     const offsets = [];
@@ -9050,7 +10506,7 @@ void main() {
         },
         upload,
         draw(u) {
-          var _a;
+          var _a2, _b;
           const glowing = u.night > NIGHT_FLOOR;
           const pigment = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || pigment))
@@ -9064,10 +10520,11 @@ void main() {
           gl.uniform3fv(U.uUp, u.up);
           gl.uniform1f(U.uPlane, u.plane);
           gl.uniform1f(U.uAspect, u.aspect);
+          gl.uniform1f(U.uPanini, (_a2 = u.panini) != null ? _a2 : 0);
           gl.uniform1f(U.uNight, u.night);
           gl.uniform1f(U.uDay, u.day);
           gl.uniform1f(U.uStepFrac, u.stepFrac);
-          gl.uniform4fv(U.uWaves, (_a = u.waves) != null ? _a : new Float32Array(MAX_WAVES * 4));
+          gl.uniform4fv(U.uWaves, (_b = u.waves) != null ? _b : new Float32Array(MAX_WAVES * 4));
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
           gl.uniform1f(U.uVistaRowScale, vista.rowScale);
           gl.activeTexture(gl.TEXTURE0);
@@ -9160,10 +10617,10 @@ void main() {
     return map;
   }
   function buildLightMap({ flowers, open = new Array(KIND_COUNT).fill(0), night = 0, moss = [], waves = [] }) {
-    var _a;
+    var _a2;
     const map = new Float32Array(LIGHT_MAP_SIZE * LIGHT_MAP_SIZE * 3);
     for (const flower of flowers) {
-      const kind = (_a = flower.kind) != null ? _a : KIND.LANTERN;
+      const kind = (_a2 = flower.kind) != null ? _a2 : KIND.LANTERN;
       const lit = kind === KIND.ECLIPSE || kind === KIND.SINGULAR ? 1 : night;
       let amount = KIND_LIGHT[kind] * open[kind] * lit;
       if (amount <= 0)
@@ -9234,9 +10691,11 @@ float mistNoise(vec2 p) {
   return mix(mix(mistHash(i), mistHash(i + vec2(1, 0)), f.x), mix(mistHash(i + vec2(0, 1)), mistHash(i + vec2(1, 1)), f.x), f.y);
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
   if (r.z >= -1e-4) discard;
   float range = texelFetch(uVistaDepth, vistaTexel(r), 0).r;
   if (range <= 0.) discard;
@@ -9282,7 +10741,8 @@ void main() {
     "uUp",
     "uVistaSize",
     "uVistaDepth",
-    "uLightMap"
+    "uLightMap",
+    "uPanini"
   ];
   function packLightMap(map) {
     const out = new Uint8Array(LIGHT_MAP_SIZE * LIGHT_MAP_SIZE * 4);
@@ -9318,6 +10778,7 @@ void main() {
           updateTexture(gl, lightMap, { width: LIGHT_MAP_SIZE, height: LIGHT_MAP_SIZE, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packLightMap(map) });
         },
         draw(frame, u) {
+          var _a2;
           if (u.site !== "pole")
             return;
           const vista = vistaDepth();
@@ -9333,6 +10794,7 @@ void main() {
           gl.uniform3fv(U.uForward, frame.forward);
           gl.uniform3fv(U.uRight, frame.right);
           gl.uniform3fv(U.uUp, frame.up);
+          gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
           gl.uniform1f(U.uVistaRowScale, vista.rowScale);
           gl.activeTexture(gl.TEXTURE0);
@@ -9416,9 +10878,11 @@ float speckHash(vec2 p) {
   return fract((p.x + p.y) * p.x);
 }
 
+${PROJECTION_GLSL}
+
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
-  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  vec3 r = paniniRay(uv);
   float elevation = asin(clamp(r.z, -1., 1.)) * DEG;
   float v = (elevation - ELEVATION_MIN) / ELEVATION_SPAN;
   if (v < 0. || v > 1.) discard;
@@ -9484,7 +10948,7 @@ void main() {
   fragColor = vec4(colour, coverage);
 }`;
   }
-  var UNIFORM_NAMES7 = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask"];
+  var UNIFORM_NAMES7 = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"];
   function createTreeline(gl) {
     const mask = { width: MASK_WIDTH, height: MASK_HEIGHT, elevationMin: ELEVATION_MIN, elevationMax: ELEVATION_MAX };
     let ready = false;
@@ -9515,6 +10979,7 @@ void main() {
           ready = true;
         },
         draw(frame, u) {
+          var _a2;
           if (u.site !== "pole" || !ready)
             return;
           gl.useProgram(prog);
@@ -9528,6 +10993,7 @@ void main() {
           gl.uniform3fv(U.uForward, frame.forward);
           gl.uniform3fv(U.uRight, frame.right);
           gl.uniform3fv(U.uUp, frame.up);
+          gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
           gl.uniform3fv(U.uSkyColor, frame.skyColor);
           gl.uniform3fv(U.uLowColor, frame.lowColor);
           gl.uniform3fv(U.uSun, frame.sun);
@@ -9559,7 +11025,7 @@ void main() {
   var ZOOM_TAU_MS2 = 220;
   var PAN_WEIGHT_MS2 = 300;
   var FOV_MIN = 20 * rad2;
-  var FOV_MAX = 120 * rad2;
+  var FOV_MAX = 78 * rad2;
   var ALTITUDE_LIMIT = 89.9 * rad2;
   var KEY_PAN_STEP = 8 * rad2;
   var KEY_FOV_STEP = 3 * rad2;
@@ -9593,11 +11059,14 @@ void main() {
     return clamp2(dy, -WHEEL_LIMIT, WHEEL_LIMIT);
   }
   var pinchFov = (startFov, startDistance, distance2) => clampFov(startFov * startDistance / distance2);
+  var VIEW_OVERRIDES = { alsos: { azimuth: 265, elevation: 4 } };
   function siteDefaults(siteKey) {
+    var _a2;
     const site = sites[siteKey];
     if (!site)
       throw new Error(`Unknown observation site: ${siteKey}`);
-    return { bearing: site.azimuth * rad2, altitude: site.elevation * rad2 };
+    const view = (_a2 = VIEW_OVERRIDES[siteKey]) != null ? _a2 : site;
+    return { bearing: view.azimuth * rad2, altitude: view.elevation * rad2 };
   }
   var settled = (position, velocity, goal) => Math.abs(goal - position) < SETTLE_POSITION && Math.abs(velocity) < SETTLE_VELOCITY;
   function createSurfaceCamera({ bearing, altitude, fieldOfView: fieldOfView3 }) {
@@ -10147,9 +11616,9 @@ void main() {
       drawSolarOrbit(solarCanvas, last.geometry, views.systemOrbit, artFor("eschara"));
     }
     function drawMoon() {
-      var _a, _b;
+      var _a2, _b;
       const { reading, geometry, location: location2 } = last;
-      drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon, location2.zenith, artFor("drakon"), { tube: last.tube, intensity: last.aurora, seconds: (_b = (_a = last.weather) == null ? void 0 : _a.seconds) != null ? _b : 0, surge: surgeLevel(last.time) });
+      drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon, location2.zenith, artFor("drakon"), { tube: last.tube, intensity: last.aurora, seconds: (_b = (_a2 = last.weather) == null ? void 0 : _a2.seconds) != null ? _b : 0, surge: surgeLevel(last.time) });
       const shadows = moonCanvas.dataset.labelShadows.split("|");
       const shadow = shadows[shadowIndex(reading)];
       moonCanvas.setAttribute("aria-label", moonCanvas.dataset.labelTemplate.split("{shadow}").join(shadow));
@@ -10529,14 +11998,14 @@ void main() {
     return { prog: made.prog, vao: made.vao, textures: made.textures, uniforms };
   }
   function releaseGL(gl, { prog = null, vao = null, textures = [] } = {}) {
-    var _a;
+    var _a2;
     if (prog)
       gl.deleteProgram(prog);
     for (const texture2 of textures)
       gl.deleteTexture(texture2);
     if (vao)
       gl.deleteVertexArray(vao);
-    (_a = gl.getExtension("WEBGL_lose_context")) == null ? void 0 : _a.loseContext();
+    (_a2 = gl.getExtension("WEBGL_lose_context")) == null ? void 0 : _a2.loseContext();
   }
   function createGlobe({
     canvas: canvas2,
@@ -10588,8 +12057,8 @@ void main() {
       }
     }
     function hideSpots() {
-      var _a;
-      const doc2 = (_a = canvas2.ownerDocument) != null ? _a : globalThis.document;
+      var _a2;
+      const doc2 = (_a2 = canvas2.ownerDocument) != null ? _a2 : globalThis.document;
       for (const { button } of spotData) {
         if ((doc2 == null ? void 0 : doc2.activeElement) === button)
           canvas2.focus();
@@ -10604,7 +12073,7 @@ void main() {
         canvas2.setAttribute("aria-label", staticLabel);
     });
     function render({ time, reading, frame, siteKey, tube = null, aurora = 0 }, ratio) {
-      var _a, _b, _c, _d;
+      var _a2, _b, _c, _d;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
       if (!cssWidth || !cssHeight)
         return false;
@@ -10615,7 +12084,7 @@ void main() {
       }
       const { gl: gl2, prog, vao, textures, uniforms } = gpu;
       const basis = cameraBasis(view.yaw, view.pitch);
-      const solar = (_a = reading == null ? void 0 : reading.solar) != null ? _a : solarOrbitAt(time);
+      const solar = (_a2 = reading == null ? void 0 : reading.solar) != null ? _a2 : solarOrbitAt(time);
       const bodyFrame = frame != null ? frame : moonFrame(time);
       const sun = starAt(time, bodyFrame, solar);
       const giant = bodyFrame.toBody(bodyFrame.moon).map((value) => -distance * value);
@@ -10720,14 +12189,14 @@ void main() {
       });
     }
     function draw(args) {
-      var _a, _b, _c, _d;
+      var _a2, _b, _c, _d;
       if (destroyed || !gpu || !visible)
         return;
       last = args;
       const ratio = currentRatio();
       const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
       const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
-      const now = (_d = args.now) != null ? _d : (_c = (_b = (_a = globalThis.performance) == null ? void 0 : _a.now) == null ? void 0 : _b.call(_a)) != null ? _c : 0;
+      const now = (_d = args.now) != null ? _d : (_c = (_b = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b.call(_a2)) != null ? _c : 0;
       if (glowing) {
         if (!dirty && now - renderedAt < auroraInterval)
           return;
@@ -10881,6 +12350,8 @@ void main() {
 
   // js/oikoumene/state.js
   var STORAGE_KEY = "oikoumene-observatory";
+  var DEFAULT_FOV = 62;
+  var MAX_FOV = 78;
   var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
   var isUnit = (value) => isFiniteNumber(value) && value >= 0 && value <= 1;
   var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -10903,7 +12374,7 @@ void main() {
       simDay: newYearTotality,
       rate: 0,
       zoom: zoomFromSpan(365),
-      view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: 90 },
+      view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: DEFAULT_FOV },
       cameras: defaultCameras(),
       followMoon: false
     };
@@ -10940,7 +12411,7 @@ void main() {
       view: {
         bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : siteDefaults2.azimuth,
         altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9 ? view.altitude : siteDefaults2.elevation,
-        fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20 && view.fieldOfView <= 120 ? view.fieldOfView : 90
+        fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20 ? Math.min(view.fieldOfView, MAX_FOV) : DEFAULT_FOV
       },
       cameras: {
         systemOrbit: restoreCamera(cameras.systemOrbit, defaultCams.systemOrbit),
@@ -10958,9 +12429,9 @@ void main() {
   var TRACK_EVENTS_MIN_PX_PER_DAY = 0.55;
   var TRACK_SEASONS_MIN_PX = 25;
   function storageArea() {
-    var _a;
+    var _a2;
     try {
-      return (_a = globalThis.localStorage) != null ? _a : null;
+      return (_a2 = globalThis.localStorage) != null ? _a2 : null;
     } catch (e) {
       return null;
     }
@@ -10984,7 +12455,7 @@ void main() {
     };
   }
   function createPersistence(storage = safeStorage()) {
-    var _a, _b;
+    var _a2, _b;
     let pending = null;
     let timer = null;
     const flush = () => {
@@ -10996,7 +12467,7 @@ void main() {
       timer = null;
     };
     const onPageHide = () => flush();
-    (_b = (_a = globalThis.window) == null ? void 0 : _a.addEventListener) == null ? void 0 : _b.call(_a, "pagehide", onPageHide);
+    (_b = (_a2 = globalThis.window) == null ? void 0 : _a2.addEventListener) == null ? void 0 : _b.call(_a2, "pagehide", onPageHide);
     return {
       read: () => storage.read(),
       save(state) {
@@ -11005,8 +12476,8 @@ void main() {
           timer = setTimeout(flush, SAVE_DELAY_MS);
       },
       destroy() {
-        var _a2, _b2;
-        (_b2 = (_a2 = globalThis.window) == null ? void 0 : _a2.removeEventListener) == null ? void 0 : _b2.call(_a2, "pagehide", onPageHide);
+        var _a3, _b2;
+        (_b2 = (_a3 = globalThis.window) == null ? void 0 : _a3.removeEventListener) == null ? void 0 : _b2.call(_a3, "pagehide", onPageHide);
         flush();
       }
     };
@@ -11054,7 +12525,7 @@ void main() {
       return void 0;
     }
     function renderTimeline() {
-      var _a;
+      var _a2;
       const width = track.clientWidth;
       if (!width)
         return;
@@ -11081,7 +12552,7 @@ void main() {
       }
       if (showEvents) {
         for (let year = firstYear; year < lastYear; year++) {
-          for (const event of (_a = eventsFor(site, year)) != null ? _a : []) {
+          for (const event of (_a2 = eventsFor(site, year)) != null ? _a2 : []) {
             if (event.day >= windowStart && event.day <= end) {
               marks.push(markTrack(event.visible ? "event visible" : "event", event.day));
             }
@@ -11096,7 +12567,7 @@ void main() {
     }
     let lastValueText = null;
     function update() {
-      var _a;
+      var _a2;
       const civil = civilNow();
       const { date, clock } = formatDate(civil);
       if (dateElement.textContent !== date)
@@ -11109,7 +12580,7 @@ void main() {
       const position = String(clamp2((civil - windowStart) / windowSpan, 0, 1));
       if (scrub.value !== position)
         scrub.value = position;
-      const newYearSuffix = isNewYear(civil) ? (_a = scrub.dataset.labelNewYear) != null ? _a : "" : "";
+      const newYearSuffix = isNewYear(civil) ? (_a2 = scrub.dataset.labelNewYear) != null ? _a2 : "" : "";
       const valueText = date + ", " + clock + newYearSuffix;
       if (lastValueText !== valueText) {
         scrub.setAttribute("aria-valuetext", valueText);
@@ -11216,8 +12687,8 @@ void main() {
     const cleanups = [];
     const sections = [...root.querySelectorAll("[data-panel]")];
     const sectionFor = (key) => {
-      var _a;
-      return (_a = sections.find((section) => section.dataset.panel === key)) != null ? _a : null;
+      var _a2;
+      return (_a2 = sections.find((section) => section.dataset.panel === key)) != null ? _a2 : null;
     };
     const render = (button, section, shown) => {
       button.setAttribute("aria-pressed", String(shown));
@@ -11229,9 +12700,9 @@ void main() {
       const section = sectionFor(key);
       render(button, section, panels[key]);
       const onClick = () => {
-        var _a;
+        var _a2;
         const shown = !panels[key];
-        if (!shown && (section == null ? void 0 : section.contains((_a = root.ownerDocument) == null ? void 0 : _a.activeElement)))
+        if (!shown && (section == null ? void 0 : section.contains((_a2 = root.ownerDocument) == null ? void 0 : _a2.activeElement)))
           button.focus();
         panels[key] = shown;
         render(button, section, shown);
@@ -11257,6 +12728,12 @@ void main() {
       glareFalloff: 135 / scale ** 2,
       glareBrightness: solar.flux ** 0.9
     };
+  }
+  var PANINI_FROM = 50 * Math.PI / 180;
+  var PANINI_FULL = 100 * Math.PI / 180;
+  function paniniStrength(fieldOfView3) {
+    const t = Math.min(1, Math.max(0, (fieldOfView3 - PANINI_FROM) / (PANINI_FULL - PANINI_FROM)));
+    return t * t * (3 - 2 * t);
   }
   function surfaceFrame({ time, siteKey, location: location2, camera, heightPx }) {
     const { bearing, altitude, fieldOfView: fieldOfView3 } = camera;
@@ -11284,6 +12761,7 @@ void main() {
       mix(0.053, 0.31, day) + planetGlow * 0.12
     ];
     const polar = siteKey === "pole", rim = siteKey === "rim", far = siteKey === "far";
+    const forest = siteKey === "alsos";
     const seaHorizon = location2.height > 0 ? -Math.sqrt(1 - (moonRadius / (moonRadius + location2.height)) ** 2) : 0;
     const floralNight = polar ? 1 - smooth(-0.26, -0.065, sz) : 0;
     const starVisibility = 1 - smooth(0.02, 0.43, day);
@@ -11325,6 +12803,7 @@ void main() {
       polar,
       rim,
       far,
+      forest,
       seaHorizon,
       floralNight,
       coverage: reading.coverage,
@@ -11338,94 +12817,16 @@ void main() {
       farSkylight,
       shineAmp,
       reflectAmp,
-      glareAmp
+      glareAmp,
+      panini: paniniStrength(fieldOfView3)
     };
   }
 
   // js/oikoumene/overlay.js
-  var sin7 = Math.sin;
-  var cos7 = Math.cos;
-  var alsosTrees;
-  function drawAlsosTrees(ctx, width, height, forward, right, up, focal, vista, day, maps) {
-    if (!alsosTrees) {
-      const sample = makeTerrainSampler("alsos", maps);
-      const eye = sample(0, 0).height + 172e-5;
-      const heading = sites.alsos.azimuth * rad2;
-      alsosTrees = Array.from({ length: 86 }, (_, i) => {
-        const az2 = heading + tau * (i / 86 + (hash(i, 581) - 0.5) * 0.029);
-        const range2 = 0.016 + 0.15 * hash(i, 583) ** 1.7;
-        const east = range2 * sin7(az2), north = range2 * cos7(az2);
-        const height2 = 7e-3 + 0.018 * hash(i, 587);
-        const z = sample(east, north).height - eye - range2 * range2 / (2 * moonRadius);
-        return { east, north, z, range: range2, height: height2, seed: i };
-      }).sort((a, b) => b.range - a.range);
-    }
-    const light = 0.19 + 0.81 * day;
-    ctx.save();
-    for (const tree of alsosTrees) {
-      const { east, north, z, range: range2, seed } = tree;
-      const top = [east, north, z + tree.height];
-      const d = dot2(top, forward);
-      if (d <= 6e-3)
-        continue;
-      const x = width / 2 + focal * dot2(top, right) / d;
-      const y = height / 2 - focal * dot2(top, up) / d;
-      const size = focal * tree.height / d;
-      if (x + size < 0 || x - size > width || y + size < 0 || y > height)
-        continue;
-      const hit = surfaceVistaSample(east, north, top[2] / Math.hypot(...top), vista);
-      if (hit >= 0 && vista.depths[hit] < range2 - 3e-3)
-        continue;
-      const base = [east, north, z];
-      const baseDepth = dot2(base, forward);
-      if (baseDepth <= 2e-3)
-        continue;
-      const bx = width / 2 + focal * dot2(base, right) / baseDepth;
-      const by = height / 2 - focal * dot2(base, up) / baseDepth;
-      const bend = (hash(seed, 589) - 0.5) * size * 0.22;
-      ctx.strokeStyle = "rgb(" + [57, 49, 38].map((value) => Math.round(value * light)).join(",") + ")";
-      ctx.lineWidth = Math.max(1, size * 0.062);
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + bend, by - size * 0.55, x, y + size * 0.18);
-      ctx.stroke();
-      for (let branch = 0; branch < 5; branch++) {
-        const spread = (hash(seed, 593 + branch) - 0.5) * size * 0.78;
-        const cy = y + size * (0.14 + hash(seed, 607 + branch) * 0.3);
-        const cx = x + spread;
-        ctx.lineWidth = Math.max(0.65, size * 0.032);
-        ctx.beginPath();
-        ctx.moveTo(bx + bend * 0.5, by - size * 0.37);
-        ctx.lineTo(cx, cy);
-        ctx.stroke();
-        const tint = hash(seed, 617 + branch);
-        ctx.fillStyle = "rgb(" + [37 + tint * 19, 68 + tint * 32, 38 + tint * 15].map((value) => Math.round(value * light)).join(",") + ")";
-        ctx.beginPath();
-        const crown = size * (0.12 + 0.1 * tint);
-        for (let tip = 0; tip < 11; tip++) {
-          const angle = tip * tau / 11;
-          const radius = crown * (0.65 + 0.45 * hash(seed + tip, 641 + branch));
-          const px = cx + cos7(angle) * radius * 1.42, py = cy + sin7(angle) * radius * 0.75;
-          if (tip === 0)
-            ctx.moveTo(px, py);
-          else
-            ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
   function createOverlay() {
     function draw(ctx, view) {
-      const { f: f2, vista, maps, site, width, height } = view;
-      if (maps && site === "alsos") {
-        drawAlsosTrees(ctx, width, height, f2.forward, f2.right, f2.up, 1 / f2.pixel, vista, f2.day, maps);
-      }
     }
     function destroy() {
-      alsosTrees = void 0;
     }
     return { draw, destroy };
   }
@@ -11433,7 +12834,7 @@ void main() {
   // js/oikoumene/index.js
   var CONTEXT_OPTIONS = { alpha: false, antialias: false, premultipliedAlpha: false };
   var MAX_STEP_MS = 120;
-  var INITIAL_FIELD_OF_VIEW = 90 * rad2;
+  var INITIAL_FIELD_OF_VIEW = 62 * rad2;
   var NARROW_QUERY = "(max-width: 640px)";
   var DIAGRAM_INTERVAL_MS = 65;
   var ECLIPSE_SHOW_IN_MS = 600;
@@ -11456,7 +12857,7 @@ void main() {
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a2, _b, _c, _d, _e, _f;
     const cleanups = [];
     let destroyed = false;
     const listen = (element, type, fn, options) => {
@@ -11465,14 +12866,14 @@ void main() {
     };
     const surface = root.querySelector("[data-surface]");
     const overlay = root.querySelector("[data-overlay]");
-    const octx = (_b = (_a = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a.call(overlay, "2d")) != null ? _b : null;
+    const octx = (_b = (_a2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a2.call(overlay, "2d")) != null ? _b : null;
     const fallback = root.querySelector("[data-fallback]");
     const message = root.querySelector("[data-message]");
     const showMessage = (key) => {
-      var _a2;
+      var _a3;
       if (!message)
         return;
-      message.textContent = (_a2 = message.dataset[key]) != null ? _a2 : "";
+      message.textContent = (_a3 = message.dataset[key]) != null ? _a3 : "";
       message.hidden = false;
     };
     const hideMessage = () => {
@@ -11524,8 +12925,8 @@ void main() {
         showFallback();
       });
       cleanups.push(() => {
-        var _a2;
-        return (_a2 = gl.getExtension("WEBGL_lose_context")) == null ? void 0 : _a2.loseContext();
+        var _a3;
+        return (_a3 = gl.getExtension("WEBGL_lose_context")) == null ? void 0 : _a3.loseContext();
       });
     } else {
       showFallback();
@@ -11554,6 +12955,8 @@ void main() {
     let cloud2 = null;
     const vistas = /* @__PURE__ */ new Map();
     const pendingVistas = /* @__PURE__ */ new Set();
+    const vistaRequested = /* @__PURE__ */ new Map();
+    let logReadyHook = null;
     let cloudApplied = false;
     let vistaOnGPU = null;
     let vistaWorker = null;
@@ -11675,7 +13078,20 @@ void main() {
       if (!vistaWorker || vistas.has(key) || pendingVistas.has(key))
         return;
       pendingVistas.add(key);
+      vistaRequested.set(key, performance.now());
       vistaWorker.postMessage({ type: "vista", key });
+    }
+    function receiveVista(key, vista, source = "worker") {
+      var _a3;
+      pendingVistas.delete(key);
+      console.info(`[observatory] vista ${key} from the ${source}: ${Math.round(performance.now() - ((_a3 = vistaRequested.get(key)) != null ? _a3 : 0))} ms after its request`);
+      if (key !== site)
+        return;
+      vistas.set(key, vista);
+      applySurface();
+      if (cloud2)
+        hideMessage();
+      logReadyHook == null ? void 0 : logReadyHook();
     }
     function startWorker(url, elevation, colours) {
       let worker;
@@ -11691,12 +13107,9 @@ void main() {
       worker.onmessage = ({ data }) => {
         if (destroyed)
           return;
-        if (data.type === "cloud") {
-          cloud2 = data.cloud;
-          diagramsDirty = true;
-        } else if (data.type === "vista") {
-          vistas.set(data.key, data.vista);
-          pendingVistas.delete(data.key);
+        if (data.type === "vista") {
+          receiveVista(data.key, data.vista, data.source);
+          return;
         } else if (data.type === "treeline") {
           treelineMask = data.mask;
           treelineGL == null ? void 0 : treelineGL.setMask(treelineMask);
@@ -11733,6 +13146,8 @@ void main() {
         built.push(() => treeline.destroy());
         stars2 = starLayer;
         sceneGL = scene;
+        if (maps)
+          scene.setGiantGround(giantGround(maps));
         auroraGL = ribbons;
         flowersGL = flowers;
         shrineGL = shrine;
@@ -11767,6 +13182,9 @@ void main() {
       if (!sites[key])
         return;
       site = key;
+      for (const other of [...vistas.keys()])
+        if (other !== key)
+          vistas.delete(other);
       location2 = maps ? siteLocation(key, maps) : locationFor(sites[key].lat, sites[key].lon, 0);
       camera.reset(key);
       timeBar.syncSite(key);
@@ -11804,8 +13222,8 @@ void main() {
         timeBar.receiveEvents(data.site, data.year, data.events);
       };
       eventsWorker.onerror = (event) => {
-        var _a2;
-        console.error((_a2 = event == null ? void 0 : event.error) != null ? _a2 : event);
+        var _a3;
+        console.error((_a3 = event == null ? void 0 : event.error) != null ? _a3 : event);
         timeBar.forgetPendingEvents();
       };
       for (const [siteKey, year] of queuedEvents.splice(0))
@@ -11815,7 +13233,7 @@ void main() {
     const frameAt = (heightPx) => surfaceFrame({ time, siteKey: site, location: location2, camera: camera.state, heightPx });
     const overlayReady = () => Boolean(overlayRenderer && octx && maps);
     function drawOverlay(f2) {
-      var _a2;
+      var _a3;
       if (!octx)
         return;
       octx.clearRect(0, 0, overlay.width, overlay.height);
@@ -11824,7 +13242,7 @@ void main() {
       const frame2 = overlay.height === surface.height ? f2 : frameAt(overlay.height);
       overlayRenderer.draw(octx, {
         f: frame2,
-        vista: (_a2 = vistas.get(site)) != null ? _a2 : null,
+        vista: (_a3 = vistas.get(site)) != null ? _a3 : null,
         maps,
         site,
         dpr: dpr(),
@@ -11849,7 +13267,8 @@ void main() {
         visibility: f2.starVisibility,
         dpr: scale,
         viewport: [width, height],
-        fieldOfViewDeg: camera.state.fieldOfView / rad2
+        fieldOfViewDeg: camera.state.fieldOfView / rad2,
+        panini: f2.panini
       });
       const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f2.frame, location: location2, day: f2.day });
       if (surfaceReady())
@@ -11861,7 +13280,8 @@ void main() {
           up: f2.up,
           plane: f2.plane,
           aspect: width / height,
-          seaHorizon: f2.seaHorizon
+          seaHorizon: f2.seaHorizon,
+          panini: f2.panini
         }));
       }
       const waves = site === "pole" ? activeWaves(weather.seconds) : [];
@@ -11869,6 +13289,7 @@ void main() {
       if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
         mossGL.draw({
           waves: wavesPacked,
+          panini: f2.panini,
           site,
           night: mossNight(f2.floralNight),
           day: f2.day,
@@ -11894,6 +13315,7 @@ void main() {
         seconds: weather.seconds,
         day: f2.day,
         waves: wavesPacked,
+        panini: f2.panini,
         forward: f2.forward,
         right: f2.right,
         up: f2.up,
@@ -12024,6 +13446,32 @@ void main() {
       startEventsWorker();
     };
     showMessage("labelLoading");
+    const loadStart = performance.now();
+    const timing = (label) => console.info(`[observatory] ${label}: ${Math.round(performance.now() - loadStart)} ms`);
+    let readyLogged = false;
+    const logReady = () => {
+      if (!readyLogged && cloud2 && vistas.has(site)) {
+        readyLogged = true;
+        timing("sky ready (message hidden)");
+      }
+    };
+    logReadyHook = logReady;
+    Promise.all([fetchPixels(root.dataset.clouds), fetchPixels(root.dataset.lightning)]).then(([colour, lightning]) => {
+      if (destroyed)
+        return;
+      cloud2 = cloudFromImages(colour, lightning);
+      timing("cloud images loaded and decoded");
+      logReady();
+      diagramsDirty = true;
+      applySurface();
+      if (vistas.has(site))
+        hideMessage();
+    }).catch((error) => {
+      if (destroyed)
+        return;
+      console.error(error);
+      showMessage("labelFailed");
+    });
     Promise.all([
       loadSky({ skyUrl: root.dataset.sky, backgroundUrl: root.dataset.background }),
       fetchPixels(root.dataset.starAtlas),
@@ -12032,13 +13480,16 @@ void main() {
     ]).then(([{ sky, background }, starAtlasImage, colours, heightmap]) => {
       if (destroyed)
         return;
+      timing("sky, star atlas and maps loaded");
       const elevation = decodeHeightmapRG(heightmap.data);
       maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data };
       location2 = siteLocation(site, maps);
       overlayRenderer = createOverlay();
       cleanups.push(() => overlayRenderer.destroy());
       startWorker(root.dataset.worker, elevation, colours.data);
+      const glStart = performance.now();
       startGL(sky, background, starAtlasImage);
+      timing(`shaders built (${Math.round(performance.now() - glStart)} ms of it)`);
       globe = createGlobe({
         canvas: globeCanvas,
         spots: [...root.querySelectorAll("[data-site]")],
@@ -12338,7 +13789,7 @@ void main() {
         }
       });
       this.popover.addEventListener("keydown", (e) => {
-        var _a;
+        var _a2;
         if (this.addInput.style.display !== "none")
           return;
         const items = this.getNavItems();
@@ -12354,7 +13805,7 @@ void main() {
           this.focusSelected(items);
         } else if (e.key === "Enter") {
           e.preventDefault();
-          (_a = items[this.selectedIndex]) == null ? void 0 : _a.click();
+          (_a2 = items[this.selectedIndex]) == null ? void 0 : _a2.click();
         } else if (e.key === "Escape") {
           e.preventDefault();
           this.closePopover();
@@ -12975,8 +14426,8 @@ void main() {
         });
       };
       this._onMouseout = (e) => {
-        var _a;
-        if (!((_a = e.relatedTarget) == null ? void 0 : _a.closest("[id^='browser-post-']"))) {
+        var _a2;
+        if (!((_a2 = e.relatedTarget) == null ? void 0 : _a2.closest("[id^='browser-post-']"))) {
           this._clearRangePreview();
         }
       };
@@ -14753,9 +16204,9 @@ ${excerpt}
   Hooks2.BBSCopyLink = {
     mounted() {
       this.handleClick = async (e) => {
-        var _a;
+        var _a2;
         e.preventDefault();
-        const postId = (_a = this.el.closest("[id^=post-]")) == null ? void 0 : _a.id;
+        const postId = (_a2 = this.el.closest("[id^=post-]")) == null ? void 0 : _a2.id;
         if (postId) {
           const url = window.location.href.split("#")[0] + "#" + postId;
           try {

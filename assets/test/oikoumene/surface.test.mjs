@@ -76,3 +76,15 @@ test("seaHorizon is -0.0512 at the Theoria Hypsiste rim and exactly 0 at Synydro
   });
   assert.equal(nearFrame.seaHorizon, 0);
 });
+
+test("buildCloudMap supersamples colour without lightning, and cloudFromImages unstacks the baked images", async () => {
+  const { cloudFromImages } = await import("../../js/oikoumene/sim/weather.js");
+  const fine = buildCloudMap({ width: 48, height: 24, samples: 3, lightning: false });
+  assert.equal(fine.color.length, 48 * 24 * 3);
+  assert.equal(fine.lightningMaps.length, 0);
+  const rgba = (width, height, fill) => ({ width, height, data: Uint8Array.from({ length: width * height * 4 }, (_, i) => fill(Math.floor(i / 4), i % 4)) });
+  const cloud = cloudFromImages(rgba(4, 2, (_, c) => c * 10), rgba(2, 3, (texel, c) => c === 0 ? Math.floor(texel / 2) : 0));
+  assert.deepEqual([cloud.width, cloud.height, cloud.lightningWidth, cloud.lightningHeight], [4, 2, 2, 1]);
+  assert.deepEqual([...cloud.color.slice(0, 3)], [0, 10, 20]);
+  assert.deepEqual(cloud.lightningMaps.map(map => map[0]), [0, 1, 2]);
+});

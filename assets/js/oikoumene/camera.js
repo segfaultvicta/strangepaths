@@ -15,7 +15,9 @@ export const ZOOM_TAU_MS = 220
 export const PAN_WEIGHT_MS = 300
 
 export const FOV_MIN = 20 * rad
-export const FOV_MAX = 120 * rad
+// 78° vertical is about 131° across on a 16:9 screen through the Panini projection (gl/projection.js); wider than that
+// the view starts to wrap round behind the observer (user decision, 2026-11-29).
+export const FOV_MAX = 78 * rad
 export const ALTITUDE_LIMIT = 89.9 * rad
 
 const KEY_PAN_STEP = 8 * rad
@@ -65,10 +67,15 @@ export const pinchFov = (startFov, startDistance, distance) =>
   clampFov(startFov * startDistance / distance)
 
 // Site defaults in radians, from the site table (handoff lines 497–498).
+// Default views that depart from the handoff's site table (which the reference fixture checks, so it stays as it was).
+// The Alsos looks west, straight at Drakon rising over the forest (2026-11-30; the handoff faced 72°).
+const VIEW_OVERRIDES = { alsos: { azimuth: 265, elevation: 4 } }
+
 export function siteDefaults(siteKey) {
   const site = sites[siteKey]
   if (!site) throw new Error(`Unknown observation site: ${siteKey}`)
-  return { bearing: site.azimuth * rad, altitude: site.elevation * rad }
+  const view = VIEW_OVERRIDES[siteKey] ?? site
+  return { bearing: view.azimuth * rad, altitude: view.elevation * rad }
 }
 
 const settled = (position, velocity, goal) =>

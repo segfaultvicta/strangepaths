@@ -6,9 +6,12 @@ import { eclipseEvents, locationFor } from "../../js/oikoumene/sim/core.js";
 // The worker keeps its maps and vista queue at module level, so each case imports a fresh instance
 // (the query string gives it its own module record). It posts through globalThis.self, which each
 // case installs before importing. Flat 1440×720 maps, as in terrain.test.mjs; the builds are slow
-// (cloud map and each vista take seconds), so the cases are kept to the minimum.
+// (each vista takes seconds; the cloud map is baked offline now), so the cases are kept to the minimum.
 
 const width = 1440, height = 720, cells = width * height;
+
+// Vista requests are answered asynchronously (the worker first checks the browser cache, which misses in Node).
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const flatMaps = () => {
   const colors = new Uint8ClampedArray(cells * 4);
@@ -34,19 +37,18 @@ afterEach(() => {
   delete globalThis.self;
 });
 
-test("a vista requested before the maps is queued, then served after the cloud map in request order", async () => {
+test("a vista requested before the maps is queued, then served once they arrive, in request order", async () => {
   const { posted, send } = await loadWorker();
   send({ type: "vista", key: "near" });
   send({ type: "vista", key: "rim" });
+  await settle();
   assert.equal(posted.length, 0, "nothing is built or posted before the maps arrive");
 
   send(flatMaps());
-  assert.deepEqual(posted.map(message => message.type), ["cloud", "vista", "vista"]);
-  assert.deepEqual(posted.slice(1).map(message => message.key), ["near", "rim"]);
-  assert.equal(posted[0].cloud.width, width);
-  assert.equal(posted[0].cloud.height, height);
-  assert.equal(posted[1].vista.columns, 1536);
-  assert.equal(posted[1].vista.rows, 596);
+  assert.deepEqual(posted.map(message => message.type), ["vista", "vista"]);
+  assert.deepEqual(posted.map(message => message.key), ["near", "rim"]);
+  assert.equal(posted[0].vista.columns, 3072);
+  assert.equal(posted[0].vista.rows, 1200);
 });
 
 test("an events request posts the eclipse events for the observer location, without needing the maps", async () => {
@@ -62,12 +64,13 @@ test("an events request posts the eclipse events for the observer location, with
   });
 });
 
-test("a vista requested after the maps is served immediately, without a second cloud map", async () => {
+test("a vista requested after the maps is served immediately", async () => {
   const { posted, send } = await loadWorker();
   send(flatMaps());
-  assert.deepEqual(posted.map(message => message.type), ["cloud"]);
+  assert.deepEqual(posted.map(message => message.type), [], "the maps alone post nothing");
 
   send({ type: "vista", key: "rim" });
-  assert.deepEqual(posted.map(message => message.type), ["cloud", "vista"], "the vista is posted by the time the message returns");
-  assert.equal(posted[1].key, "rim");
+  await settle();
+  assert.deepEqual(posted.map(message => message.type), ["vista"], "the vista is posted once the cache has missed");
+  assert.equal(posted[0].key, "rim");
 });

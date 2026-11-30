@@ -85,8 +85,13 @@ export function makeTerrainSampler(key, maps){
       regionalHeight=mix(regionalHeight,mix(polar[r0].height,polar[r1].height,f)/1000,polarWeight);
       polarColour=[0,1,2].map(channel=>mix(polar[r0].colour[channel],polar[r1].colour[channel],f));
     }
-    const uplift=style.exaggeration*Math.max(0,regionalHeight-style.base)
+    let uplift=style.exaggeration*Math.max(0,regionalHeight-style.base)
       *smooth(style.base,style.base+2.4,regionalHeight);
+    // Far highlands raised into mountains (the Alsos diorama, sites.js).
+    if(style.mountains && regionalHeight>style.mountains.from){
+      const {from,lift,near,far}=style.mountains;
+      uplift+=lift*(regionalHeight-from)*smooth(near,far,range);
+    }
     const detailWeight=(1-smooth(1.1,9,range))*smooth(.025,.12,regionalHeight);
     let relief=0, tint=0;
     if(detailWeight>0){
@@ -115,8 +120,55 @@ export function makeTerrainSampler(key, maps){
       relief+=ash*((ridges-.5)*.075+(seams-.5)*.018);
       tint+=ash*((ridges-.5)*22+(seams-.5)*11);
     }
+    // Gentle rolling hills (the Alsos): two octaves of smooth noise, rounded, on land, fading out with distance (where
+    // the compressed far ground would only alias them).
+    let valley=0;
+    if(style.hills && regionalHeight>0){
+      const {height:hillHeight,width:hillWidth,reach,knoll:rise=0}=style.hills;
+      const fade=(1-smooth(reach*.6,reach,range))*smooth(.02,.12,regionalHeight);
+      if(fade>0){
+        const swell=noise(east/hillWidth+41,north/hillWidth-17);
+        const bump=noise(east/(hillWidth*.38)-8,north/(hillWidth*.38)+23);
+        // Value noise mostly stays near its middle, so its contrast is stretched before the rounding.
+        const shape=clamp((swell*.75+bump*.25-.5)*2.4+.5,0,1);
+        const rounded=shape*shape*(3-2*shape);
+        relief+=fade*hillHeight*(rounded-.5);
+        // Gullies and spurs down the slopes (so a hill isn't one smooth swell): ridged noise stretched along the
+        // slope's fall line, so its creases run downhill, about 500 m apart; strongest mid-slope, none on the tops and
+        // bottoms. And faint benches across the slopes.
+        if(style.hills.gullies){
+          const e=.05;
+          const fall=[noise((east+e)/hillWidth+41,north/hillWidth-17)-swell,noise(east/hillWidth+41,(north+e)/hillWidth-17)-swell];
+          const length=Math.hypot(fall[0],fall[1])||1;
+          const dx=fall[0]/length, dy=fall[1]/length;
+          const across=(east*-dy+north*dx)/.5, down=(east*dx+north*dy)/2.2;
+          const crease=1-Math.abs(2*noise(across+5,down-3)-1);
+          // Kept gentle and away from the pillar: the crowns are drawn as if on nearly level ground, and on steep
+          // slopes (90 m creases 350 m apart, the first try) they stretched into long streaks.
+          const slope=4*rounded*(1-rounded)*smooth(.4,1.2,range);
+          relief-=fade*hillHeight*style.hills.gullies*slope*(crease**3-.15);
+          relief+=fade*hillHeight*.03*slope*Math.sin(rounded*Math.PI*7);
+        }
+        // How far down a valley this is (0 on the slopes and tops, 1 in the bottoms), for the mist.
+        valley=fade*(1-smooth(.18,.5,rounded));
+      }
+      // The pillar stands on a knoll (so the taller hills around don't hide the view).
+      if(rise) relief+=hillHeight*rise*Math.exp(-((range/.9)**2));
+    }
     let canopy=0;
-    if((key==="pole" || key==="alsos") && regionalHeight>0 && range<8){
+    if(style.forest){
+      // The Alsos: forest over all the land below the treeline (the shader draws its crowns).
+      if(regionalHeight>0) canopy=1-smooth(style.forest.treeline,style.forest.treeline+style.forest.fade,regionalHeight+uplift+relief);
+      // The treetops, as part of the ground's height away from the pillar (so crests are crowned, not bare lines):
+      // stands taller and shorter, lumpy at about a crown's width. Faded out near the pillar, where the shader draws
+      // the crowns standing on the ground itself.
+      if(style.forest.tops && canopy>0){
+        const {height:topHeight,from,full}=style.forest.tops;
+        const stands=noise(east/.3+5,north/.3-2);
+        const lumps=noise(east/.016+3,north/.016-9);
+        relief+=canopy*smooth(from,full,range)*topHeight*(.7+.4*stands+.5*(lumps-.5));
+      }
+    } else if((key==="pole" || key==="alsos") && regionalHeight>0 && range<8){
       // Rounded crowns cluster at the margins of a shallow clearing.
       const gladeBearing=observer.azimuth*rad;
       const along=east*sin(gladeBearing)+north*cos(gladeBearing);
@@ -140,15 +192,24 @@ export function makeTerrainSampler(key, maps){
       relief=relief*smooth(.012,.11,range)-shoulder;
     }
     return {height:(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief),row,lower,col,next,u,v,
-      water:regionalHeight<=0,tint,canopy,polarWeight,polarColour};
+      water:regionalHeight<=0,tint,canopy,polarWeight,polarColour,valley};
   };
 }
 
 // Handoff lines 906-967, parameterised on maps. The surfaceVistas cache (line 905) is not ported.
+// The vista's rows are spread unevenly over the sine of elevation (2026-11-30): bunched near the horizon, where far
+// hills and the Alsos mountains are only a degree or two tall, sparser looking up or down. A row's coordinate is
+// asinh(z / VISTA_ROW_BEND) normalised to −1..1; smaller bends bunch harder. gl/surface.js VISTA_TEXEL_GLSL mirrors it.
+export const VISTA_ROW_BEND = .15
+const vistaBendNorm = Math.asinh(1 / VISTA_ROW_BEND)
+export const vistaRowCoord = z => Math.asinh(z / VISTA_ROW_BEND) / vistaBendNorm
+export const vistaRowZ = g => VISTA_ROW_BEND * Math.sinh(g * vistaBendNorm)
+export const VISTA_COLUMNS = 3072, VISTA_ROWS = 1200
+
 export function buildSurfaceVista(key, maps){
   const sampleTerrain=makeTerrainSampler(key, maps);
   const {stone}=surfaceTerrainStyles[key];
-  const columns=1536, rows=596, highest=1, bottom=-1;
+  const columns=VISTA_COLUMNS, rows=VISTA_ROWS, highest=1, bottom=-1;
   const rowScale=(rows-1)/(highest-bottom);
   const depths=new Float32Array(columns*rows);
   const colors=new Uint8ClampedArray(columns*rows*3);
@@ -157,46 +218,66 @@ export function buildSurfaceVista(key, maps){
   // On the shrine's top terrace at the pole, on the ground elsewhere (sim/shrine.js).
   const eye=sampleTerrain(0,0).height+eyeAboveGroundKm(key);
   const distances=[];
-  for(let distance=.00024;distance<545;distance*=1.053) distances.push(distance);
+  // The view reaches 545 km, or less where the site's diorama stops it (maxDistance; past it only sky). curvature
+  // scales the moon's fall-away (1 normally; negative curves the far ground up, a shallow bowl).
+  const reach=surfaceTerrainStyles[key].maxDistance ?? 545;
+  const curvature=surfaceTerrainStyles[key].curvature ?? 1;
+  const snow=surfaceTerrainStyles[key].snow;
+  for(let distance=.00024;distance<reach;distance*=1.053) distances.push(distance);
+
+  // The ground's look at one step along a column: its colour, normal, water and canopy. Taken once per distance step
+  // (5% apart) and interpolated for the row bands between steps: sampling every band afresh (five terrain samples
+  // each) tripled the build time once the rows were bunched near the horizon.
+  const look=(distance,surface,eastward,northward)=>{
+    const east=distance*eastward, north=distance*northward;
+    const step=clamp(distance*.010,.00038,.58);
+    const eastSlope=(sampleTerrain(east+step,north).height-sampleTerrain(east-step,north).height)/(2*step);
+    const northSlope=(sampleTerrain(east,north+step).height-sampleTerrain(east,north-step).height)/(2*step);
+    const normal=surface.water?[0,0,1]:unit([-eastSlope,-northSlope,1]);
+    const nearStone=stone && !surface.water ? .42*(1-smooth(.06,1.2,distance)):0;
+    // Snow on the high ground, thinner on steep slopes (bluish white: blue in the shade).
+    const snowCover=snow && !surface.water ? smooth(snow.line,snow.full,surface.height)*smooth(.55,.85,normal[2]):0;
+    const {row,lower,col,next,u,v}=surface;
+    const colour=[0,1,2].map(channel=>{
+      const upper=mix(maps.colors[(row+col)*4+channel],maps.colors[(row+next)*4+channel],u);
+      const lowerRow=mix(maps.colors[(lower+col)*4+channel],maps.colors[(lower+next)*4+channel],u);
+      const mapped=mix(upper,lowerRow,v);
+      const tint=(surface.polarColour?mix(mapped,surface.polarColour[channel],surface.polarWeight):mapped)+surface.tint;
+      const leaf=surface.canopy*(channel===1?8:-13);
+      const ground=(nearStone?mix(tint,stone[channel]+surface.tint,nearStone):tint)+leaf;
+      return snowCover?mix(ground,[226,234,248][channel],snowCover):ground;
+    });
+    return {normal,colour,water:surface.water,canopy:surface.canopy,valley:surface.valley};
+  };
 
   for(let column=0;column<columns;column++){
     const azimuth=(column+.5)*tau/columns;
     const eastward=sin(azimuth), northward=cos(azimuth);
-    let lastRow=-1, lastDistance=0, lastSlope=-Infinity;
+    let lastRow=-1, lastDistance=0, lastSlope=-Infinity, lastSurface=null, lastLook=null;
     for(const distance of distances){
       const east=distance*eastward, north=distance*northward;
       const surface=sampleTerrain(east,north);
-      const slope=(surface.height-eye-distance*distance/(2*moonRadius))/distance;
+      const slope=(surface.height-eye-curvature*distance*distance/(2*moonRadius))/distance;
       const rise=slope/Math.hypot(1,slope);
-      const row=Math.min(rows-1,Math.floor((rise-bottom)*rowScale));
+      const row=Math.min(rows-1,Math.floor((vistaRowCoord(rise)-bottom)*rowScale));
+      let here=null;
       if(row>lastRow){
+        here=look(distance,surface,eastward,northward);
+        const before=lastSurface ? (lastLook ?? look(lastDistance,lastSurface,eastward,northward)) : here;
         for(let band=lastRow+1;band<=row;band++){
-          const z=bottom+band/rowScale;
+          const z=vistaRowZ(bottom+band/rowScale);
           const raySlope=z/Math.sqrt(Math.max(.00001,1-z*z));
           const f=lastDistance===0?0:clamp((raySlope-lastSlope)/(slope-lastSlope),0,1);
           const depth=mix(lastDistance,distance,f);
-          const hitEast=depth*eastward, hitNorth=depth*northward;
-          const hit=sampleTerrain(hitEast,hitNorth);
-          const step=clamp(depth*.010,.00038,.58);
-          const eastSlope=(sampleTerrain(hitEast+step,hitNorth).height
-            -sampleTerrain(hitEast-step,hitNorth).height)/(2*step);
-          const northSlope=(sampleTerrain(hitEast,hitNorth+step).height
-            -sampleTerrain(hitEast,hitNorth-step).height)/(2*step);
-          const normal=hit.water?[0,0,1]:unit([-eastSlope,-northSlope,1]);
           const index=band*columns+column, offset=index*3;
           depths[index]=depth+.001;
-          material[index]=hit.water?1:hit.canopy>.30?2:0;
-          const nearStone=stone && !hit.water ? .42*(1-smooth(.06,1.2,depth)):0;
-          const {row,lower,col,next,u,v}=hit;
+          const water=f<.5?before.water:here.water;
+          // The low three bits: water 1, canopy 2, else 0; above them, how far down a valley it is (0–15), for the mist.
+          const valleyLevel=Math.round(15*clamp(mix(before.valley,here.valley,f),0,1));
+          material[index]=(water?1:mix(before.canopy,here.canopy,f)>.30?2:0)|(valleyLevel<<3);
+          const normal=water?[0,0,1]:unit([0,1,2].map(i=>mix(before.normal[i],here.normal[i],f)));
           for(let channel=0;channel<3;channel++){
-            const upper=mix(maps.colors[(row+col)*4+channel],
-              maps.colors[(row+next)*4+channel],u);
-            const bottom=mix(maps.colors[(lower+col)*4+channel],
-              maps.colors[(lower+next)*4+channel],u);
-            const mapped=mix(upper,bottom,v);
-            const tint=(hit.polarColour?mix(mapped,hit.polarColour[channel],hit.polarWeight):mapped)+hit.tint;
-            const leaf=hit.canopy*(channel===1?8:-13);
-            colors[offset+channel]=(nearStone?mix(tint,stone[channel]+hit.tint,nearStone):tint)+leaf;
+            colors[offset+channel]=mix(before.colour[channel],here.colour[channel],f);
             normals[offset+channel]=Math.round(normal[channel]*127);
           }
         }
@@ -204,6 +285,8 @@ export function buildSurfaceVista(key, maps){
       }
       lastDistance=distance;
       lastSlope=slope;
+      lastSurface=surface;
+      lastLook=here;
       if(lastRow===rows-1) break;
     }
   }
@@ -214,7 +297,7 @@ export function buildSurfaceVista(key, maps){
 export function surfaceVistaSample(east,north,z,vista){
   if(!vista || z>vista.highest) return -1;
   const column=Math.floor(wrap(Math.atan2(east,north)/tau,1)*vista.columns);
-  const row=clamp(Math.round((z-vista.bottom)*vista.rowScale),0,vista.rows-1);
+  const row=clamp(Math.round((vistaRowCoord(z)-vista.bottom)*vista.rowScale),0,vista.rows-1);
   const index=row*vista.columns+column;
   return vista.depths[index]>0?index:-1;
 }

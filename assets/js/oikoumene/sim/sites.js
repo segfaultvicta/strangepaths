@@ -15,7 +15,20 @@ export const surfaceTerrainStyles={
   // pole hummocks in the height (the jungle will be its own layer). Canopy still tints the ground.
   pole:{compression:3.0,start:12,end:73,base:.7,exaggeration:1.2,roughness:.15,stone:[69,103,79],
     reliefScale:1,canopyRelief:false,hummocks:false},
-  alsos:{compression:4.1,start:8,end:58,base:.6,exaggeration:2.1,roughness:.8,stone:null},
+  // Alsos Machedatos (2026-11-30, docs/design-plans/2026-11-30-alsos-machedatos.md step 1): rolling, tree-covered
+  // hills. No relief exaggeration, no canopy bumps, little jagged detail; instead deliberate gentle hills (hills: the
+  // largest swell's height and width in km, and how far out they reach).
+  // Step 3, the far view as a diorama: the real coast (700–1,200 km west) and highlands (east) are hidden by the moon's
+  // curve from any plausible pillar, so the far world is pulled close (compression 14 from 5 to 35 km), the view stops
+  // at 100 km of view distance (about 1,500 km of world; past it only sky), and the ground curves gently *up* with
+  // distance (curvature −4: a shallow bowl instead of the moon's fall-away), lifting the sea and the mountains into view.
+  // mountains: land above `from` km, `near`–`far` km out, is lifted by `lift` per km above it into peaks; snow lies
+  // above `line` km, full by `full`, thinner on steep slopes.
+  alsos:{compression:14,start:5,end:35,base:.6,exaggeration:2.1,roughness:.15,stone:null,
+    reliefScale:1,canopyRelief:false,hills:{height:.26,width:3.2,reach:45,knoll:.45,gullies:.25},
+    maxDistance:100,curvature:-4,mountains:{from:.8,lift:6,near:15,far:35},snow:{line:2.2,full:3.2},
+    // Step 4: forest over all the land below the treeline (km), thinning out over `fade` km above it.
+    forest:{treeline:1.7,fade:.4,tops:{height:.024,from:.25,full:.7}}},
   rim:{compression:2.35,start:22,end:91,base:1.2,exaggeration:4.9,roughness:1.0,stone:null},
   far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85]}
 };

@@ -2,6 +2,7 @@
 // The named-star program is copied from observatory.js line 89 and rewritten as GLSL ES 3.00,
 // with three changes from render-map.md §1.2, §7 and the plan's Task 6: pinhole projection
 // instead of the fisheye, a horizon cull, and a fixed constellation brightness of 2.
+import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture } from "./context.js"
 
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]
@@ -64,9 +65,10 @@ out float vLight;
 out vec2 vAtlasUV;
 const float CONSTELLATION_BRIGHTNESS = ${NAMED_STAR_BRIGHTNESS.toFixed(3)};
 const float NAMED_STAR_SIZE = ${NAMED_STAR_SIZE.toFixed(3)};
+${PROJECTION_GLSL}
 void main() {
   vec3 d = uStarMatrix * aPos;
-  float z = dot(d, uForward);
+  float z = paniniDepth(d);
   float zs = max(z, 1e-6);
   vec2 clipXY = vec2(dot(d, uRight), dot(d, uUp)) / zs / (uPlane * vec2(uAspect, 1.));
   float rawSize = aRadius * uScale * 2.5 * NAMED_STAR_SIZE;
@@ -103,9 +105,10 @@ uniform float uPlane, uAspect, uSeaHorizon, uVisibility, uDpr;
 in vec3 aPos;
 in float aRadius100, aPacked;
 out vec3 vColour;
+${PROJECTION_GLSL}
 void main() {
   vec3 d = uStarMatrix * aPos;
-  float z = dot(d, uForward);
+  float z = paniniDepth(d);
   if (z <= 0. || d.z <= uSeaHorizon) {
     gl_Position = vec4(2., 2., 2., 1.);
     gl_PointSize = 1.;
@@ -187,6 +190,7 @@ export function createStars(gl, { sky, background, starAtlasImage }) {
     gl.uniform3fv(location(prog, "uUp"), u.up)
     gl.uniform1f(location(prog, "uPlane"), u.plane)
     gl.uniform1f(location(prog, "uAspect"), u.aspect)
+    gl.uniform1f(location(prog, "uPanini"), u.panini ?? 0)
     gl.uniform1f(location(prog, "uSeaHorizon"), u.seaHorizon)
     gl.uniform1f(location(prog, "uVisibility"), u.visibility)
   }

@@ -147,9 +147,9 @@
     return clamp((small ** 2 * (a - Math.sin(a) * Math.cos(a)) + large ** 2 * (b - Math.sin(b) * Math.cos(b))) / (Math.PI * small ** 2), 0, 1);
   }
   function giantAt(frame, where) {
-    var _a;
+    var _a2;
     const center = frame.toBody(frame.moon);
-    const observerRadius = moonRadius + ((_a = where.height) != null ? _a : 0);
+    const observerRadius = moonRadius + ((_a2 = where.height) != null ? _a2 : 0);
     const offset = center.map((value, i) => -distance * value - observerRadius * where.zenith[i]);
     const range = Math.hypot(...offset);
     const giant = where.local(offset.map((value) => value / range));
@@ -246,172 +246,6 @@
     return events;
   }
 
-  // js/oikoumene/sim/weather.js
-  var sin = Math.sin;
-  var cos = Math.cos;
-  var exp = Math.exp;
-  var hypot = Math.hypot;
-  var storms = [
-    { x: -0.12, y: -0.06, w: 0.37, h: 0.205, turn: 1, warm: 0.87, strength: 0.81 },
-    { x: -0.51, y: 0.29, w: 0.174, h: 0.116, turn: -1, warm: 0.28, strength: 0.49 },
-    { x: -0.15, y: 0.39, w: 0.125, h: 0.088, turn: 1, warm: 0.39, strength: 0.36 },
-    { x: 0.23, y: 0.3, w: 0.187, h: 0.11, turn: -1, warm: 0.63, strength: 0.54 },
-    { x: 0.56, y: 0.41, w: 0.131, h: 0.084, turn: 1, warm: 0.17, strength: 0.44 },
-    { x: 0.48, y: 0.025, w: 0.194, h: 0.127, turn: 1, warm: 0.32, strength: 0.58 },
-    { x: -0.57, y: -0.18, w: 0.141, h: 0.092, turn: -1, warm: 0.19, strength: 0.42 },
-    { x: -0.37, y: -0.43, w: 0.171, h: 0.101, turn: 1, warm: 0.56, strength: 0.43 },
-    { x: 0.035, y: -0.43, w: 0.13, h: 0.107, turn: -1, warm: 0.26, strength: 0.48 },
-    { x: 0.39, y: -0.35, w: 0.162, h: 0.094, turn: 1, warm: 0.32, strength: 0.39 }
-  ];
-  function periodicNoise(longitude, y, columns) {
-    const x = (longitude / tau + 0.5) * columns;
-    const i = Math.floor(x), j = Math.floor(y);
-    const u = x - i, v = y - j;
-    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-    const left = wrap(i, columns), right = (left + 1) % columns;
-    return mix(mix(hash(left, j), hash(right, j), a), mix(hash(left, j + 1), hash(right, j + 1), a), b);
-  }
-  var strikeVariants = [0, 1, 2];
-  function buildCloudMap() {
-    const width = 1440, height = 720;
-    const color = new Uint8ClampedArray(width * height * 3);
-    const lightningMaps = strikeVariants.map(() => new Uint8Array(width * height * 3));
-    const strikeBearings = storms.map((_, i) => strikeVariants.map((variant) => {
-      const angle = 0.75 + i * 2.293 + variant * 2.1;
-      return { cosine: cos(angle), sine: sin(angle) };
-    }));
-    const sheets = new Float32Array(strikeVariants.length);
-    const forks = new Float32Array(strikeVariants.length);
-    const owners = new Uint8Array(strikeVariants.length);
-    for (let row = 0; row < height; row++) {
-      const latitude = ((row + 0.5) / height - 0.5) * Math.PI;
-      const latitudeScale = Math.max(0.24, cos(latitude));
-      for (let col = 0; col < width; col++) {
-        const longitude = ((col + 0.5) / width - 0.5) * tau;
-        let x = longitude, y = latitude;
-        let stormWeight = 0, stormColor = 0, stormWarmth = 0;
-        sheets.fill(0);
-        forks.fill(0);
-        owners.fill(0);
-        for (let i = 0; i < storms.length; i++) {
-          const eye = storms[i];
-          const delta = longitude - eye.x;
-          const around = delta > Math.PI ? delta - tau : delta < -Math.PI ? delta + tau : delta;
-          const across = latitude - eye.y;
-          if (Math.abs(across) > eye.h * 2.2 || Math.abs(around) * latitudeScale > eye.w * 3.45)
-            continue;
-          const qx = around * latitudeScale / eye.w;
-          const qy = across / eye.h + 0.1 * qx;
-          const r = hypot(qx, qy);
-          const downwind = Math.max(0, qx * eye.turn);
-          const wake = exp(-((qy - 0.36 * sin(downwind * 2.25)) ** 2) * 3.5) * smooth(0.25, 1, downwind) * (1 - smooth(1.1, 3.25, downwind));
-          y += eye.h * 0.39 * wake * sin(downwind * 2.8 + i * 0.43);
-          if (r > 1.9)
-            continue;
-          const a = Math.atan2(qy, qx);
-          const curl = eye.turn * 2.7 * exp(-r * r * 0.95);
-          const wx = r * cos(a + curl), wy = r * sin(a + curl);
-          const influence = (1 - smooth(0.84, 1.88, r)) * 0.85;
-          x += (wx - qx) * eye.w * influence / latitudeScale;
-          y += (wy - qy) * eye.h * influence;
-          const largeEddy = cloud(5.2 * wx + i * 6.7, 5.4 * wy + 5.2);
-          const fineEddy = cloud(18 * wx + i * 4.2, 16 * wy);
-          const fray = 0.07 * sin(4 * a + i) + 0.072 * sin(7 * a - 2 * r + i);
-          const core = smooth(0.08, 0.4, r);
-          const coil = 0.5 + 0.5 * sin(17 * r + 1.85 * eye.turn * a + 4 * largeEddy + 1.4 * fineEddy);
-          const filaments = smooth(0.38, 0.94, coil) * core;
-          const bank = exp(-(((r - 0.6 + fray) / 0.34) ** 2));
-          const breaks = 0.34 + 0.66 * smooth(0.29, 0.73, largeEddy);
-          const strength = eye.strength * (1 - smooth(0.74, 1.52, r + 0.16 * (largeEddy - 0.5)));
-          if (strength > stormWeight) {
-            stormWeight = strength;
-            stormWarmth = eye.warm;
-            stormColor = clamp(0.36 + 0.22 * largeEddy + 0.19 * fineEddy + 0.28 * filaments * breaks + 0.13 * bank * breaks, 0, 1);
-          }
-          const undercloud = 0.34 + 0.66 * smooth(0.24, 0.75, largeEddy);
-          const opening = 1 - smooth(0.4, 0.68, fineEddy);
-          for (const variant of strikeVariants) {
-            const { cosine, sine } = strikeBearings[i][variant];
-            const along = qx * cosine + qy * sine;
-            const crosswise = qy * cosine - qx * sine;
-            const arc = smooth(0.34, 0.56, along) * (1 - smooth(0.86, 1.12, along));
-            if (arc === 0)
-              continue;
-            const path = 0.075 * sin(25 * along + i + variant) + 0.024 * sin(68 * along);
-            const mainFork = 1 - smooth(0.01, 0.034, Math.abs(crosswise - path));
-            const branch = (1 - smooth(9e-3, 0.03, Math.abs(crosswise - path - 0.58 * Math.max(0, along - 0.65)))) * smooth(0.63, 0.72, along) * (1 - smooth(0.83, 0.92, along));
-            const sheet = arc * exp(-(((crosswise - 0.03) / 0.27) ** 2)) * undercloud;
-            if (sheet > sheets[variant]) {
-              sheets[variant] = sheet;
-              forks[variant] = arc * Math.max(mainFork, branch * 0.72) * opening;
-              owners[variant] = i;
-            }
-          }
-        }
-        const wave = periodicNoise(x, 7 * y + 2, 11);
-        const fine = periodicNoise(x + 0.1 * wave, 36 * y, 51);
-        const wind = y + 0.1 * sin(3 * x + 5 * y) + 0.13 * (wave - 0.5) + 0.023 * (fine - 0.5);
-        const belts = 0.5 + 0.5 * sin(28 * wind + 1 * sin(8 * wind));
-        const cirrus = 0.5 + 0.5 * sin(97 * wind + 4 * periodicNoise(x, 13 * y, 23) + 2.9 * fine);
-        const grains = periodicNoise(x + 0.07 * fine, 158 * wind, 227);
-        const streaks = periodicNoise(x + 0.11 * wave, 65 * wind + 2 * fine, 31);
-        const body = clamp(0.13 + 0.31 * belts + 0.31 * streaks + 0.12 * cirrus + 0.17 * grains, 0, 1);
-        const warmBand = smooth(0.59, 0.86, body + 0.17 * (wave - 0.5)) * (0.4 + 0.6 * fine);
-        const coolBand = smooth(0.41, 0.73, periodicNoise(x, 5 * y - 7, 6)) * 0.32;
-        let red = mix(0.15, 0.73, body), green = mix(0.091, 0.56, body), blue = mix(0.25, 0.84, body);
-        red = mix(red, 0.75 + 0.22 * body, warmBand);
-        green = mix(green, 0.5 + 0.27 * body, warmBand);
-        blue = mix(blue, 0.48 + 0.13 * body, warmBand);
-        red = mix(red, 0.22 + 0.29 * body, coolBand);
-        green = mix(green, 0.26 + 0.37 * body, coolBand);
-        blue = mix(blue, 0.43 + 0.48 * body, coolBand);
-        const copper = mix(0.48, 0.91, stormColor);
-        const silver = mix(0.43, 0.83, stormColor);
-        red = mix(red, mix(silver, copper, stormWarmth), stormWeight);
-        green = mix(green, mix(0.33 + 0.47 * stormColor, 0.22 + 0.48 * stormColor, stormWarmth), stormWeight);
-        blue = mix(blue, mix(0.55 + 0.4 * stormColor, 0.27 + 0.4 * stormColor, stormWarmth), stormWeight);
-        const index = (row * width + col) * 3;
-        color[index] = 255 * red;
-        color[index + 1] = 255 * green;
-        color[index + 2] = 255 * blue;
-        for (const variant of strikeVariants) {
-          const map = lightningMaps[variant];
-          map[index] = owners[variant];
-          map[index + 1] = 255 * sheets[variant];
-          map[index + 2] = 255 * forks[variant];
-        }
-      }
-    }
-    return { width, height, color, lightningMaps };
-  }
-  var flowWidth = 144;
-  var flowHeight = 73;
-  var flowBands = new Float32Array(flowWidth * flowHeight);
-  var flowStorms = storms.map(() => []);
-  for (let row = 0; row < flowHeight; row++) {
-    const latitude = Math.PI * (row / (flowHeight - 1) - 0.5);
-    const latitudeScale = Math.max(0.3, cos(latitude));
-    for (let col = 0; col < flowWidth; col++) {
-      const longitude = tau * (col / flowWidth - 0.5);
-      const index = row * flowWidth + col;
-      flowBands[index] = cos(latitude) ** 2 * sin(8 * latitude + 0.55 * sin(3 * longitude));
-      storms.forEach((eye, storm) => {
-        const dx = wrap(longitude - eye.x + Math.PI, tau) - Math.PI;
-        const dy = latitude - eye.y;
-        const r2 = (dx * latitudeScale / eye.w) ** 2 + (dy / eye.h) ** 2;
-        if (r2 >= 2.9)
-          return;
-        const weight = (1 - r2 / 2.9) ** 2;
-        flowStorms[storm].push({
-          index: index * 2,
-          weight,
-          curlX: -dy * eye.w / (eye.h * latitudeScale) * weight,
-          curlY: dx * eye.h * latitudeScale / eye.w * weight
-        });
-      });
-    }
-  }
-
   // js/oikoumene/sim/sites.js
   var theoriaSummit = { lat: -22.125, lon: 125.125 };
   var groundReliefScale = 1.62;
@@ -436,7 +270,23 @@
       canopyRelief: false,
       hummocks: false
     },
-    alsos: { compression: 4.1, start: 8, end: 58, base: 0.6, exaggeration: 2.1, roughness: 0.8, stone: null },
+    alsos: {
+      compression: 14,
+      start: 5,
+      end: 35,
+      base: 0.6,
+      exaggeration: 2.1,
+      roughness: 0.15,
+      stone: null,
+      reliefScale: 1,
+      canopyRelief: false,
+      hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
+      maxDistance: 100,
+      curvature: -4,
+      mountains: { from: 0.8, lift: 6, near: 15, far: 35 },
+      snow: { line: 2.2, full: 3.2 },
+      forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
+    },
     rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
     far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
   };
@@ -445,7 +295,9 @@
   var EYE_KM = 172e-5;
   var TOWER = {
     floorKm: 0.018,
-    floorThicknessKm: 4e-4,
+    floorThicknessKm: 9e-4,
+    floorBevelKm: 8e-4,
+    floorBevelDropKm: 35e-5,
     galleryApothemKm: 26e-4,
     parapetApothemKm: 235e-5,
     parapetHeightKm: 11e-4,
@@ -457,16 +309,32 @@
     plinthHeightKm: 12e-4,
     sinkKm: 1e-3,
     roseRadiusKm: 16e-4,
+    eyeAtCentre: true,
     eyeToParapetKm: 6e-4
   };
+  var ALSOS_TOWER = __spreadProps(__spreadValues({}, TOWER), {
+    floorKm: 0.07,
+    nightLight: 0.07,
+    corbelApothemKm: 22e-4,
+    shaftApothemKm: 18e-4,
+    plinthApothemKm: 3e-3,
+    plinthHeightKm: 18e-4
+  });
+  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER };
+  var towerFor = (key) => {
+    var _a2;
+    return (_a2 = TOWERS[key]) != null ? _a2 : null;
+  };
   var AXES = [0, 1, 2, 3].map((k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
-  var hasShrine = (key) => key === "pole";
-  var eyeAboveGroundKm = (key) => (hasShrine(key) ? TOWER.floorKm : 0) + EYE_KM;
+  var eyeAboveGroundKm = (key) => {
+    var _a2, _b2;
+    return ((_b2 = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b2 : 0) + EYE_KM;
+  };
 
   // js/oikoumene/sim/terrain.js
-  var sin2 = Math.sin;
-  var cos2 = Math.cos;
-  var exp2 = Math.exp;
+  var sin = Math.sin;
+  var cos = Math.cos;
+  var exp = Math.exp;
   var POLAR_ROWS = 4;
   var POLAR_BLEND = [1.5, 3.5];
   function polarMeans(maps2) {
@@ -489,16 +357,16 @@
     const style = surfaceTerrainStyles[key];
     const polar = key === "pole" ? polarMeans(maps2) : null;
     const latitude = observer.lat * rad, longitude = observer.lon * rad;
-    const zenith = [cos2(latitude) * cos2(longitude), cos2(latitude) * sin2(longitude), sin2(latitude)];
-    const eastward = [-sin2(longitude), cos2(longitude), 0];
-    const northward = [-sin2(latitude) * cos2(longitude), -sin2(latitude) * sin2(longitude), cos2(latitude)];
+    const zenith = [cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude)];
+    const eastward = [-sin(longitude), cos(longitude), 0];
+    const northward = [-sin(latitude) * cos(longitude), -sin(latitude) * sin(longitude), cos(latitude)];
     return (east, north) => {
-      var _a;
+      var _a2;
       const range = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range);
       const azimuthRadius = range * distanceScale / moonRadius;
-      const arc = range === 0 ? 0 : sin2(azimuthRadius) / range;
-      const base = cos2(azimuthRadius);
+      const arc = range === 0 ? 0 : sin(azimuthRadius) / range;
+      const base = cos(azimuthRadius);
       const globeX = base * zenith[0] + arc * (east * eastward[0] + north * northward[0]);
       const globeY = base * zenith[1] + arc * (east * eastward[1] + north * northward[1]);
       const globeZ = base * zenith[2] + arc * north * northward[2];
@@ -515,7 +383,11 @@
         regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f) / 1e3, polarWeight);
         polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f));
       }
-      const uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      if (style.mountains && regionalHeight > style.mountains.from) {
+        const { from, lift, near, far } = style.mountains;
+        uplift += lift * (regionalHeight - from) * smooth(near, far, range);
+      }
       const detailWeight = (1 - smooth(1.1, 9, range)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
       if (detailWeight > 0) {
@@ -541,11 +413,46 @@
         relief += ash * ((ridges - 0.5) * 0.075 + (seams - 0.5) * 0.018);
         tint += ash * ((ridges - 0.5) * 22 + (seams - 0.5) * 11);
       }
+      let valley = 0;
+      if (style.hills && regionalHeight > 0) {
+        const { height: hillHeight, width: hillWidth, reach, knoll: rise = 0 } = style.hills;
+        const fade = (1 - smooth(reach * 0.6, reach, range)) * smooth(0.02, 0.12, regionalHeight);
+        if (fade > 0) {
+          const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
+          const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
+          const shape = clamp((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
+          const rounded = shape * shape * (3 - 2 * shape);
+          relief += fade * hillHeight * (rounded - 0.5);
+          if (style.hills.gullies) {
+            const e = 0.05;
+            const fall = [noise((east + e) / hillWidth + 41, north / hillWidth - 17) - swell, noise(east / hillWidth + 41, (north + e) / hillWidth - 17) - swell];
+            const length = Math.hypot(fall[0], fall[1]) || 1;
+            const dx = fall[0] / length, dy = fall[1] / length;
+            const across = (east * -dy + north * dx) / 0.5, down = (east * dx + north * dy) / 2.2;
+            const crease = 1 - Math.abs(2 * noise(across + 5, down - 3) - 1);
+            const slope = 4 * rounded * (1 - rounded) * smooth(0.4, 1.2, range);
+            relief -= fade * hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
+            relief += fade * hillHeight * 0.03 * slope * Math.sin(rounded * Math.PI * 7);
+          }
+          valley = fade * (1 - smooth(0.18, 0.5, rounded));
+        }
+        if (rise)
+          relief += hillHeight * rise * Math.exp(-((range / 0.9) ** 2));
+      }
       let canopy = 0;
-      if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range < 8) {
+      if (style.forest) {
+        if (regionalHeight > 0)
+          canopy = 1 - smooth(style.forest.treeline, style.forest.treeline + style.forest.fade, regionalHeight + uplift + relief);
+        if (style.forest.tops && canopy > 0) {
+          const { height: topHeight, from, full } = style.forest.tops;
+          const stands = noise(east / 0.3 + 5, north / 0.3 - 2);
+          const lumps = noise(east / 0.016 + 3, north / 0.016 - 9);
+          relief += canopy * smooth(from, full, range) * topHeight * (0.7 + 0.4 * stands + 0.5 * (lumps - 0.5));
+        }
+      } else if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range < 8) {
         const gladeBearing = observer.azimuth * rad;
-        const along = east * sin2(gladeBearing) + north * cos2(gladeBearing);
-        const across = east * cos2(gladeBearing) - north * sin2(gladeBearing);
+        const along = east * sin(gladeBearing) + north * cos(gladeBearing);
+        const across = east * cos(gladeBearing) - north * sin(gladeBearing);
         const boundary = across + 0.015 * (noise(along * 12 + 7, 3) - 0.5);
         const clearing = smooth(0.014, 0.052, Math.abs(boundary));
         const opening = along > 0 ? mix(key === "alsos" ? 0.08 : 0.22, 1, clearing) : 1;
@@ -560,11 +467,11 @@
         }
       }
       if (key === "rim" && range < 12) {
-        const shoulder = 0.078 * (1 - exp2(-range / 0.5)) * (1 - smooth(3, 12, range));
+        const shoulder = 0.078 * (1 - exp(-range / 0.5)) * (1 - smooth(3, 12, range));
         relief = relief * smooth(0.012, 0.11, range) - shoulder;
       }
       return {
-        height: ((_a = style.reliefScale) != null ? _a : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
         row,
         lower,
         col,
@@ -575,14 +482,22 @@
         tint,
         canopy,
         polarWeight,
-        polarColour
+        polarColour,
+        valley
       };
     };
   }
+  var VISTA_ROW_BEND = 0.15;
+  var vistaBendNorm = Math.asinh(1 / VISTA_ROW_BEND);
+  var vistaRowCoord = (z) => Math.asinh(z / VISTA_ROW_BEND) / vistaBendNorm;
+  var vistaRowZ = (g) => VISTA_ROW_BEND * Math.sinh(g * vistaBendNorm);
+  var VISTA_COLUMNS = 3072;
+  var VISTA_ROWS = 1200;
   function buildSurfaceVista(key, maps2) {
+    var _a2, _b2;
     const sampleTerrain = makeTerrainSampler(key, maps2);
     const { stone } = surfaceTerrainStyles[key];
-    const columns = 1536, rows = 596, highest = 1, bottom = -1;
+    const columns = VISTA_COLUMNS, rows = VISTA_ROWS, highest = 1, bottom = -1;
     const rowScale = (rows - 1) / (highest - bottom);
     const depths = new Float32Array(columns * rows);
     const colors = new Uint8ClampedArray(columns * rows * 3);
@@ -590,42 +505,58 @@
     const material = new Uint8Array(columns * rows);
     const eye = sampleTerrain(0, 0).height + eyeAboveGroundKm(key);
     const distances = [];
-    for (let distance2 = 24e-5; distance2 < 545; distance2 *= 1.053)
+    const reach = (_a2 = surfaceTerrainStyles[key].maxDistance) != null ? _a2 : 545;
+    const curvature = (_b2 = surfaceTerrainStyles[key].curvature) != null ? _b2 : 1;
+    const snow = surfaceTerrainStyles[key].snow;
+    for (let distance2 = 24e-5; distance2 < reach; distance2 *= 1.053)
       distances.push(distance2);
+    const look = (distance2, surface, eastward, northward) => {
+      const east = distance2 * eastward, north = distance2 * northward;
+      const step = clamp(distance2 * 0.01, 38e-5, 0.58);
+      const eastSlope = (sampleTerrain(east + step, north).height - sampleTerrain(east - step, north).height) / (2 * step);
+      const northSlope = (sampleTerrain(east, north + step).height - sampleTerrain(east, north - step).height) / (2 * step);
+      const normal = surface.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
+      const nearStone = stone && !surface.water ? 0.42 * (1 - smooth(0.06, 1.2, distance2)) : 0;
+      const snowCover = snow && !surface.water ? smooth(snow.line, snow.full, surface.height) * smooth(0.55, 0.85, normal[2]) : 0;
+      const { row, lower, col, next, u, v } = surface;
+      const colour = [0, 1, 2].map((channel) => {
+        const upper = mix(maps2.colors[(row + col) * 4 + channel], maps2.colors[(row + next) * 4 + channel], u);
+        const lowerRow = mix(maps2.colors[(lower + col) * 4 + channel], maps2.colors[(lower + next) * 4 + channel], u);
+        const mapped = mix(upper, lowerRow, v);
+        const tint = (surface.polarColour ? mix(mapped, surface.polarColour[channel], surface.polarWeight) : mapped) + surface.tint;
+        const leaf = surface.canopy * (channel === 1 ? 8 : -13);
+        const ground = (nearStone ? mix(tint, stone[channel] + surface.tint, nearStone) : tint) + leaf;
+        return snowCover ? mix(ground, [226, 234, 248][channel], snowCover) : ground;
+      });
+      return { normal, colour, water: surface.water, canopy: surface.canopy, valley: surface.valley };
+    };
     for (let column = 0; column < columns; column++) {
       const azimuth = (column + 0.5) * tau / columns;
-      const eastward = sin2(azimuth), northward = cos2(azimuth);
-      let lastRow = -1, lastDistance = 0, lastSlope = -Infinity;
+      const eastward = sin(azimuth), northward = cos(azimuth);
+      let lastRow = -1, lastDistance = 0, lastSlope = -Infinity, lastSurface = null, lastLook = null;
       for (const distance2 of distances) {
         const east = distance2 * eastward, north = distance2 * northward;
         const surface = sampleTerrain(east, north);
-        const slope = (surface.height - eye - distance2 * distance2 / (2 * moonRadius)) / distance2;
+        const slope = (surface.height - eye - curvature * distance2 * distance2 / (2 * moonRadius)) / distance2;
         const rise = slope / Math.hypot(1, slope);
-        const row = Math.min(rows - 1, Math.floor((rise - bottom) * rowScale));
+        const row = Math.min(rows - 1, Math.floor((vistaRowCoord(rise) - bottom) * rowScale));
+        let here = null;
         if (row > lastRow) {
+          here = look(distance2, surface, eastward, northward);
+          const before = lastSurface ? lastLook != null ? lastLook : look(lastDistance, lastSurface, eastward, northward) : here;
           for (let band = lastRow + 1; band <= row; band++) {
-            const z = bottom + band / rowScale;
+            const z = vistaRowZ(bottom + band / rowScale);
             const raySlope = z / Math.sqrt(Math.max(1e-5, 1 - z * z));
             const f = lastDistance === 0 ? 0 : clamp((raySlope - lastSlope) / (slope - lastSlope), 0, 1);
             const depth = mix(lastDistance, distance2, f);
-            const hitEast = depth * eastward, hitNorth = depth * northward;
-            const hit = sampleTerrain(hitEast, hitNorth);
-            const step = clamp(depth * 0.01, 38e-5, 0.58);
-            const eastSlope = (sampleTerrain(hitEast + step, hitNorth).height - sampleTerrain(hitEast - step, hitNorth).height) / (2 * step);
-            const northSlope = (sampleTerrain(hitEast, hitNorth + step).height - sampleTerrain(hitEast, hitNorth - step).height) / (2 * step);
-            const normal = hit.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
             const index = band * columns + column, offset = index * 3;
             depths[index] = depth + 1e-3;
-            material[index] = hit.water ? 1 : hit.canopy > 0.3 ? 2 : 0;
-            const nearStone = stone && !hit.water ? 0.42 * (1 - smooth(0.06, 1.2, depth)) : 0;
-            const { row: row2, lower, col, next, u, v } = hit;
+            const water = f < 0.5 ? before.water : here.water;
+            const valleyLevel = Math.round(15 * clamp(mix(before.valley, here.valley, f), 0, 1));
+            material[index] = (water ? 1 : mix(before.canopy, here.canopy, f) > 0.3 ? 2 : 0) | valleyLevel << 3;
+            const normal = water ? [0, 0, 1] : unit([0, 1, 2].map((i) => mix(before.normal[i], here.normal[i], f)));
             for (let channel = 0; channel < 3; channel++) {
-              const upper = mix(maps2.colors[(row2 + col) * 4 + channel], maps2.colors[(row2 + next) * 4 + channel], u);
-              const bottom2 = mix(maps2.colors[(lower + col) * 4 + channel], maps2.colors[(lower + next) * 4 + channel], u);
-              const mapped = mix(upper, bottom2, v);
-              const tint = (hit.polarColour ? mix(mapped, hit.polarColour[channel], hit.polarWeight) : mapped) + hit.tint;
-              const leaf = hit.canopy * (channel === 1 ? 8 : -13);
-              colors[offset + channel] = (nearStone ? mix(tint, stone[channel] + hit.tint, nearStone) : tint) + leaf;
+              colors[offset + channel] = mix(before.colour[channel], here.colour[channel], f);
               normals[offset + channel] = Math.round(normal[channel] * 127);
             }
           }
@@ -633,6 +564,8 @@
         }
         lastDistance = distance2;
         lastSlope = slope;
+        lastSurface = surface;
+        lastLook = here;
         if (lastRow === rows - 1)
           break;
       }
@@ -766,25 +699,91 @@
     return { width: MASK_WIDTH, height: MASK_HEIGHT, data, elevationMin: ELEVATION_MIN, elevationMax: ELEVATION_MAX };
   }
 
+  // js/oikoumene/vista-cache.js
+  var DATABASE = "oikoumene-vistas";
+  var STORE = "vistas";
+  var request = (req) => new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  async function fingerprint(url) {
+    const response = await fetch(url);
+    if (!response.ok)
+      throw new Error(`Failed to load ${url}`);
+    const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  function createVistaCache({ workerUrl }) {
+    let ready = null;
+    const open = () => {
+      ready != null ? ready : ready = (async () => {
+        if (typeof indexedDB === "undefined" || typeof crypto === "undefined" || !crypto.subtle)
+          return null;
+        const version = await fingerprint(workerUrl);
+        const opening = indexedDB.open(DATABASE, 1);
+        opening.onupgradeneeded = () => opening.result.createObjectStore(STORE);
+        const db = await request(opening);
+        return { db, version };
+      })().catch((error) => {
+        console.warn("Vista cache unavailable", error);
+        return null;
+      });
+      return ready;
+    };
+    return {
+      async get(site) {
+        try {
+          const handle = await open();
+          if (!handle)
+            return null;
+          const entry = await request(handle.db.transaction(STORE, "readonly").objectStore(STORE).get(site));
+          return entry && entry.version === handle.version ? entry.vista : null;
+        } catch (error) {
+          console.warn("Vista cache read failed", error);
+          return null;
+        }
+      },
+      async put(site, vista) {
+        try {
+          const handle = await open();
+          if (!handle)
+            return;
+          await request(handle.db.transaction(STORE, "readwrite").objectStore(STORE).put({ version: handle.version, vista }, site));
+        } catch (error) {
+          console.warn("Vista cache write failed", error);
+        }
+      }
+    };
+  }
+
   // js/oikoumene/worker.js
   var maps = null;
   var waiting = [];
-  var sendVista = (key) => {
+  var _a, _b;
+  var vistaCache = createVistaCache({ workerUrl: (_b = (_a = self.location) == null ? void 0 : _a.href) != null ? _b : "" });
+  var post = (key, vista, source) => self.postMessage({ type: "vista", key, vista, source }, [vista.depths.buffer, vista.colors.buffer, vista.normals.buffer, vista.material.buffer]);
+  var buildVista = (key) => {
     const vista = buildSurfaceVista(key, maps);
-    self.postMessage({ type: "vista", key, vista }, [vista.depths.buffer, vista.colors.buffer, vista.normals.buffer, vista.material.buffer]);
+    const copy = __spreadProps(__spreadValues({}, vista), { depths: vista.depths.slice(), colors: vista.colors.slice(), normals: vista.normals.slice(), material: vista.material.slice() });
+    vistaCache.put(key, vista);
+    post(key, copy, "worker");
+  };
+  var requestVista = async (key) => {
+    const cached = await vistaCache.get(key);
+    if (cached)
+      return post(key, cached, "browser cache");
+    if (maps)
+      buildVista(key);
+    else
+      waiting.push(key);
   };
   self.onmessage = ({ data }) => {
     if (data.type === "maps") {
       maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors };
-      const cloud2 = buildCloudMap();
-      self.postMessage({ type: "cloud", cloud: cloud2 }, [cloud2.color.buffer, ...cloud2.lightningMaps.map((m) => m.buffer)]);
       while (waiting.length)
-        sendVista(waiting.shift());
+        buildVista(waiting.shift());
     } else if (data.type === "vista") {
-      if (maps)
-        sendVista(data.key);
-      else
-        waiting.push(data.key);
+      requestVista(data.key);
     } else if (data.type === "treeline") {
       const mask = buildTreeline();
       self.postMessage({ type: "treeline", mask }, [mask.data.buffer]);
