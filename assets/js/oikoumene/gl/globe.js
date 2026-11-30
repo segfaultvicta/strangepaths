@@ -15,7 +15,7 @@ import { globeConstants, globeRadiusAt, globeRay, cameraBasis } from "../sim/glo
 import { terrainShade } from "../sim/terrain.js"
 import { sites } from "../sim/sites.js"
 import { program, texture, fullscreenTriangle } from "./context.js"
-import { AURORA_COLOR } from "../sim/aurora.js"
+import { TUBE_TEAL } from "../sim/aurora.js"
 
 // Light multipliers per surfaceLight state: night, day, partial, total (panels-map §2.1).
 const globeLight = [[.62, .64, .78], [1.05, 1.04, 1.02], [.86, .72, .93], [.62, .44, .76]];
@@ -64,7 +64,8 @@ uniform float uMoonRadius;      // km
 uniform vec3 uGlobeLight[4];
 uniform vec3 uAuroraEntry[2];   // unit body-frame entry directions (north, south)
 uniform float uAuroraI;         // intensity, 0 when there is no glow
-const vec3 AURORA_COLOR = vec3(${AURORA_COLOR.map(value => value.toFixed(3)).join(", ")});
+// The tube's colour where it enters the moon: its teal end (sim/aurora.js tubeColour).
+const vec3 AURORA_COLOR = vec3(${TUBE_TEAL.map(value => value.toFixed(3)).join(", ")});
 
 const float TAU = 6.283185307179586;
 const float PI = 3.141592653589793;

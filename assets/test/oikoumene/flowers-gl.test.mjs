@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  createFlowers, flowerInstances, petalShape, NIGHT_FLOOR, PASS_PETALS, PASS_POOL, MAX_PETAL_PX,
+  createFlowers, flowerInstances, petalShape, NIGHT_FLOOR, DAY_FLOOR, PASS_PETALS, PASS_POOL, PASS_STEM, MAX_PETAL_PX,
+  MODE_GLOW, MODE_PIGMENT,
   DOT_PX_LOW, DOT_PX_HIGH, OCCLUSION_FEATHER_KM,
 } from "../../js/oikoumene/gl/flowers.js";
 import { createSurface } from "../../js/oikoumene/gl/surface.js";
-import { FLOWER_MIN_ASPECT } from "../../js/oikoumene/sim/flowers.js";
+import { FLOWER_MIN_ASPECT, KIND } from "../../js/oikoumene/sim/flowers.js";
 
 // A WebGL2 stand-in that records every call. Uppercase names are enumerants with distinct values. Shader sources
 // are kept so a test can read what was compiled. Programs fail to link when the joined sources contain failLink,
@@ -77,30 +78,48 @@ function passesDrawn(calls) {
 const close = (actual, expected, tolerance = 1e-7) =>
   actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < tolerance, `${i}: ${v} vs ${expected[i]}`));
 
-test("flowerInstances() packs eleven floats per flower: centre, base, size, colour in 0–1, phase, petals, crowd", () => {
-  const data = flowerInstances(meadow);
+test("flowerInstances() packs twelve floats per flower: centre, base, size, colour in 0–1, phase, petals, crowd, kind", () => {
+  const data = flowerInstances({ ...meadow, flowers: [meadow.flowers[0], { ...meadow.flowers[1], kind: KIND.VEILBELL }] });
   assert.ok(data instanceof Float32Array);
-  assert.equal(data.length, 2 * 11);
-  close(Array.from(data.slice(0, 11)), [.01, .02, .0015, .0002, .0004, 1, 0, 128 / 255, 1.5, 5, 4]);
-  close(Array.from(data.slice(11, 22)), [-.03, .01, .002, 0, .0002, 0, 1, 0, 0, 7, 1]);
+  assert.equal(data.length, 2 * 12);
+  close(Array.from(data.slice(0, 12)), [.01, .02, .0015, .0002, .0004, 1, 0, 128 / 255, 1.5, 5, 4, KIND.LANTERN]);
+  close(Array.from(data.slice(12, 24)), [-.03, .01, .002, 0, .0002, 0, 1, 0, 0, 7, 1, KIND.VEILBELL]);
 });
 
-test("the instance stride covers every attribute: the crowd ends exactly at the 44-byte stride", () => {
+test("the instance stride covers every attribute: the kind ends exactly at the 48-byte stride", () => {
   const { gl, calls } = fakeGL();
   createFlowers(gl, { vistaDepth: () => sceneVista });
   const pointers = calls.filter(([name]) => name === "vertexAttribPointer").map(([, index, , , , stride, offset]) => ({ index, stride, offset }));
-  assert.equal(pointers.filter(p => p.index >= 1).length, 7);
-  for (const { stride } of pointers.filter(p => p.index >= 1)) assert.equal(stride, 44);
-  assert.equal(pointers.find(p => p.index === 7).offset, 40);
+  assert.equal(pointers.filter(p => p.index >= 1).length, 8);
+  for (const { stride } of pointers.filter(p => p.index >= 1)) assert.equal(stride, 48);
+  assert.equal(pointers.find(p => p.index === 8).offset, 44);
 });
 
-test("draw() draws the pools, then the petals, each as one instanced strip, additively", () => {
+test("by day draw() draws stems then buds in pigment, alpha-blended; at twilight the glow follows on top", () => {
+  const { gl, calls } = fakeGL();
+  const flowers = createFlowers(gl, { vistaDepth: () => sceneVista });
+  flowers.setMeadow(meadow);
+  calls.length = 0;
+  flowers.draw(drawArgs({ floralNight: 0, day: .8 }));
+  assert.deepEqual(passesDrawn(calls), [PASS_STEM, PASS_PETALS]);
+  assert.ok(calls.some(([name, location, value]) => name === "uniform1i" && location.name === "uMode" && value === MODE_PIGMENT));
+  assert.ok(!calls.some(([name, src, dst]) => name === "blendFunc" && src === gl.ONE && dst === gl.ONE), "no additive glow by day");
+  calls.length = 0;
+  flowers.draw(drawArgs({ floralNight: .3, day: .3 }));
+  assert.deepEqual(passesDrawn(calls), [PASS_STEM, PASS_PETALS, PASS_POOL, PASS_STEM, PASS_PETALS]);
+  calls.length = 0;
+  flowers.draw(drawArgs({ floralNight: 0, day: DAY_FLOOR }));
+  assert.equal(passesDrawn(calls).length, 0, "nothing at the day floor with no night");
+});
+
+test("draw() at night draws the pools, the stems, then the heads, each as one instanced strip, additively", () => {
   const { gl, calls } = fakeGL();
   const flowers = createFlowers(gl, { vistaDepth: () => sceneVista });
   flowers.setMeadow(meadow);
   calls.length = 0;
   flowers.draw(drawArgs());
-  assert.deepEqual(passesDrawn(calls), [PASS_POOL, PASS_PETALS]);
+  assert.deepEqual(passesDrawn(calls), [PASS_POOL, PASS_STEM, PASS_PETALS]);
+  assert.ok(calls.some(([name, location, value]) => name === "uniform1i" && location.name === "uMode" && value === MODE_GLOW));
   for (const draw of calls.filter(([name]) => name === "drawArraysInstanced")) {
     assert.deepEqual(draw.slice(1), [gl.TRIANGLE_STRIP, 0, 4, 2], "four corners per flower, two flowers");
   }
@@ -112,11 +131,11 @@ test("draw() draws the pools, then the petals, each as one instanced strip, addi
   assert.ok(calls.some(([name, location, value]) => name === "uniform1f" && location.name === "uSeconds" && value === 3));
 });
 
-test("the instance attributes are per-instance (divisor 1) for locations 1 to 7, and the corners are per-vertex", () => {
+test("the instance attributes are per-instance (divisor 1) for locations 1 to 8, and the corners are per-vertex", () => {
   const { gl, calls } = fakeGL();
   createFlowers(gl, { vistaDepth: () => sceneVista });
   const divisors = calls.filter(([name]) => name === "vertexAttribDivisor").map(([, index, divisor]) => [index, divisor]);
-  assert.deepEqual(divisors, [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1]]);
+  assert.deepEqual(divisors, [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]]);
 });
 
 test("draw() draws nothing unless the site is the pole, the night is strong enough, and a meadow is set", () => {
@@ -179,7 +198,8 @@ test("the petal is a screen-space ellipse: squashed by the clamped sine of the d
   assert.ok(vertex.includes("clamp(-aCenter.z / max(length(aCenter), NEAR_KM), FLOWER_MIN_ASPECT, 1.)"), "the squash is the clamped sine of the depression");
   assert.ok(vertex.includes("vec2 minorDir = vec2(uRight.z, uUp.z);"), "the minor axis is the screen projection of local up");
   assert.ok(vertex.includes("vec2 ellipsePx = majorDir * (aQuadCorner.x * majorPx) + minorDir * (aQuadCorner.y * minorPx);"), "the quad is built in pixels");
-  assert.ok(vertex.includes("float petalPx = min(aSize / (depth * uPixel), MAX_PETAL_PX);"), "the radius is in device pixels (capped), so DPR counts once");
+  assert.ok(vertex.includes("float petalPx = min(headSize / (depth * uPixel),") && vertex.includes(": MAX_PETAL_PX);"), "the radius is in device pixels (capped), so DPR counts once");
+  assert.ok(vertex.includes("vKind == VEILBELL || vKind == ECLIPSE || vKind == SINGULAR ? 1. :"), "veilbells, eclipse-blooms and the singular bloom stand upright, unsquashed");
   assert.ok(!vertex.includes("tilt") && !vertex.includes("aTilt") && !vertex.includes("screenAspect"), "no tilt or parallelogram aspect remains");
 });
 
@@ -255,8 +275,9 @@ test("petalShape(): a flower close to the eye is capped at MAX_PETAL_PX, not lef
   assert.equal(close.petalPx, MAX_PETAL_PX);
 });
 
-test("the two passes are distinct constants", () => {
-  assert.deepEqual([PASS_PETALS, PASS_POOL], [0, 1]);
+test("the passes and modes are distinct constants", () => {
+  assert.deepEqual([PASS_PETALS, PASS_POOL, PASS_STEM], [0, 1, 2]);
+  assert.notEqual(MODE_GLOW, MODE_PIGMENT);
 });
 
 // The pure petalShape() mirrors the vertex maths. A camera looking along +y, level, Z up, 1 m above the ground.
@@ -296,4 +317,15 @@ test("petalShape(): the dot blend is 1 below DOT_PX_LOW pixels, 0 above DOT_PX_H
   assert.equal(petalShape(radiusAt(DOT_PX_HIGH * 2)).dotness, 0);
   const mid = petalShape(radiusAt((DOT_PX_LOW + DOT_PX_HIGH) / 2)).dotness;
   assert.ok(mid > 0 && mid < 1);
+});
+
+test("in a daytime eclipse the glow pass runs for the eclipse-blooms, which ignore the night", () => {
+  const { gl, calls, shaders } = fakeGL();
+  const flowers = createFlowers(gl, { vistaDepth: () => sceneVista });
+  flowers.setMeadow(meadow);
+  calls.length = 0;
+  flowers.draw(drawArgs({ floralNight: 0, day: .07, open: [0, 0, 0, 1] }));
+  assert.ok(calls.some(([name, location, value]) => name === "uniform1i" && location.name === "uMode" && value === MODE_GLOW));
+  const vertex = shaders().find(source => source.includes("aQuadCorner"));
+  assert.ok(vertex.includes("vIntensity = (vKind == ECLIPSE ? 1. : uNight) * pulse;"));
 });

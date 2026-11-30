@@ -3,6 +3,7 @@
 import { buildCloudMap } from "./sim/weather.js"
 import { buildSurfaceVista } from "./sim/terrain.js"
 import { eclipseEvents, locationFor } from "./sim/core.js"
+import { buildTreeline } from "./sim/treeline.js"
 
 let maps = null
 const waiting = []
@@ -22,6 +23,10 @@ self.onmessage = ({ data }) => {
   } else if (data.type === "vista") {
     if (maps) sendVista(data.key)
     else waiting.push(data.key)
+  } else if (data.type === "treeline") {
+    // The Telesterion treeline's silhouette mask (about 0.4 s to rasterise, so off the main thread).
+    const mask = buildTreeline()
+    self.postMessage({ type: "treeline", mask }, [mask.data.buffer])
   } else if (data.type === "events") {
     // Observer location is sent as numbers because functions cannot cross postMessage.
     const where = locationFor(data.lat, data.lon, data.height)

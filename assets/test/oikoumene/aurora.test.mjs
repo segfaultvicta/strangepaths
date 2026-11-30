@@ -131,3 +131,20 @@ test("the dipole azimuth relative to the moon turns with cloudRotation: DIPOLE_P
       `azimuth changed by ${azimuthChange}, expected ${-Math.PI / 2}`);
   }
 });
+
+test("tubeColour() runs teal at the moon, violet midway, rose at the giant; tubePulse() is bounded and busier in a surge", async () => {
+  const { tubeColour, tubePulse, TUBE_TEAL, TUBE_ROSE } = await import("../../js/oikoumene/sim/aurora.js");
+  assert.deepEqual(tubeColour(0), TUBE_TEAL);
+  assert.deepEqual(tubeColour(1), TUBE_ROSE);
+  const mid = tubeColour(.5);
+  assert.ok(mid[2] > mid[0] && mid[2] > mid[1], "violet midway: blue leads");
+  let quiet = 0, surging = 0;
+  for (let s = 0; s < 200; s += .5) {
+    for (let a = 0; a <= 1; a += .05) {
+      const q = tubePulse(a, s, 0), v = tubePulse(a, s, 1);
+      assert.ok(q >= 0 && q <= 5 && v >= 0 && v <= 5);
+      quiet += q; surging += v;
+    }
+  }
+  assert.ok(surging > 1.5 * quiet, "more pulses in a surge");
+});

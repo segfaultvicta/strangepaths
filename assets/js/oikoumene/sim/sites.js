@@ -11,7 +11,10 @@ export const sites = {
 export const teratourgeionSummit = {lat:-10, lon:-164};
 export const surfaceTerrainStyles={
   near:{compression:6.8,start:.85,end:10,base:.3,exaggeration:2.3,roughness:.65,stone:[106,100,79]},
-  pole:{compression:3.0,start:12,end:73,base:.7,exaggeration:1.2,roughness:.42,stone:[69,103,79]},
+  // Telesterion (2026-11-29 glade step 1): no relief exaggeration, gentle rolling ground, and no canopy bumps or
+  // pole hummocks in the height (the jungle will be its own layer). Canopy still tints the ground.
+  pole:{compression:3.0,start:12,end:73,base:.7,exaggeration:1.2,roughness:.15,stone:[69,103,79],
+    reliefScale:1,canopyRelief:false,hummocks:false},
   alsos:{compression:4.1,start:8,end:58,base:.6,exaggeration:2.1,roughness:.8,stone:null},
   rim:{compression:2.35,start:22,end:91,base:1.2,exaggeration:4.9,roughness:1.0,stone:null},
   far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85]}

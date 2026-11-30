@@ -5,7 +5,7 @@
 import { program, texture, updateTexture, fullscreenTriangle } from "./context.js"
 import { cloudRotation } from "../sim/weather.js"
 import { tau, wrap } from "../sim/maths.js"
-import { AURORA_COLOR } from "../sim/aurora.js"
+import { TUBE_ROSE } from "../sim/aurora.js"
 
 export const VISTA_COLUMNS = 1536
 export const VISTA_ROWS = 596
@@ -68,7 +68,8 @@ ivec2 vistaTexel(vec3 r) {
 }`
 
 // Footprint glow colour, from the aurora constants (render-map / phase 8 Task 3).
-const AURORA_GLSL = AURORA_COLOR.map(value => value.toFixed(3)).join(", ")
+// The tube's colour where it meets the giant: its rose end (sim/aurora.js tubeColour).
+const AURORA_GLSL = TUBE_ROSE.map(value => value.toFixed(3)).join(", ")
 
 const vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;

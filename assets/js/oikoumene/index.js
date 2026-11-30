@@ -9,7 +9,14 @@ import { createStars, starMatrix } from "./gl/stars.js"
 import { createSurface } from "./gl/surface.js"
 import { createAurora, auroraState } from "./gl/aurora.js"
 import { createFlowers } from "./gl/flowers.js"
-import { buildMeadow } from "./sim/flowers.js"
+import { createShrine } from "./gl/shrine.js"
+import { createMoss } from "./gl/moss.js"
+import { createMist } from "./gl/mist.js"
+import { createTreeline } from "./gl/treeline.js"
+import { buildLightMap } from "./sim/mist.js"
+import { activeWaves, packWaves } from "./sim/waves.js"
+import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
+import { buildMeadow, kindOpenness, longNightProgress, surgeBloom, eclipseBloomAt, newYearBloom, KIND } from "./sim/flowers.js"
 import { fluxTube, auroraIntensity } from "./sim/aurora.js"
 import { createSurfaceCamera, siteDefaults } from "./camera.js"
 import { createDiagrams } from "./diagrams.js"
@@ -32,6 +39,17 @@ const INITIAL_FIELD_OF_VIEW = 90 * rad
 const NARROW_QUERY = "(max-width: 640px)"
 // The diagrams redraw at most this often while nothing else changes: Drakon's weather is wall-clock.
 const DIAGRAM_INTERVAL_MS = 65
+// The eclipse-blooms' fade on screen, in wall-clock ms (in, then the slower out), on top of their simulation-time fade,
+// so they never snap on or off when time is scrubbed or runs fast. While playing, each is capped to a fraction of a
+// simulated day (eclipses come about daily in their season), so the blooms are always dark again before the next one.
+const ECLIPSE_SHOW_IN_MS = 600
+const ECLIPSE_SHOW_OUT_MS = 1500
+const ECLIPSE_SHOW_IN_DAYS = .04
+const ECLIPSE_SHOW_OUT_DAYS = .15
+// Glowmoss steps one generation this often (wall-clock ms).
+const MOSS_STEP_MS = 700
+// The mist's light map is rebuilt this often (wall-clock ms).
+const LIGHT_MAP_MS = 150
 
 const dpr = () => Math.min(globalThis.devicePixelRatio || 1, 2)
 const toRadians = view => ({
@@ -136,6 +154,10 @@ export function createOikoumene(root) {
   const weather = createWeather()
   let epoch = null
   let last = null
+  // The eclipse-blooms' openness as shown, eased toward eclipseBloomAt on wall-clock time (pole site only).
+  let eclipseShown = 0
+  // The singular bloom's openness as shown, eased the same way (so a Page Up jump to New Year opens it, not snaps it).
+  let singularShown = 0
 
   // ---- Camera: restored view applied as-is (no reset, so the saved view is not overwritten) ----
   const camera = createSurfaceCamera({ ...siteDefaults(site), fieldOfView: INITIAL_FIELD_OF_VIEW })
@@ -157,6 +179,18 @@ export function createOikoumene(root) {
   let sceneGL = null
   let auroraGL = null
   let flowersGL = null
+  let shrineGL = null
+  let mossGL = null
+  let mistGL = null
+  let treelineGL = null
+  // The treeline's silhouette mask, from the worker; applied to the GL layer whenever both exist.
+  let treelineMask = null
+  let lightMapAt = -Infinity
+  let frameNow = 0
+  // The glowmoss field, built with the meadow; it reseeds when the Long Night changes and steps on wall-clock time.
+  let mossField = null
+  let mossSteppedAt = null
+  let mossFrac = 1   // how far this frame is through the current generation's cross-fade
   // The meadow is built once from the maps, when the pole site is first shown, and stays on the GPU after.
   let meadow = null
   let meadowOnGPU = false
@@ -269,6 +303,8 @@ export function createOikoumene(root) {
     if (meadowOnGPU || site !== "pole" || !sceneGL || !flowersGL || !maps) return
     meadow ??= buildMeadow(maps)
     flowersGL.setMeadow(meadow)
+    mossField ??= createMossField(buildMossPatches(maps))
+    mossGL?.setField(mossField)
     meadowOnGPU = true
   }
 
@@ -306,6 +342,10 @@ export function createOikoumene(root) {
         vistas.set(data.key, data.vista)
         pendingVistas.delete(data.key)
       }
+      else if (data.type === "treeline") {
+        treelineMask = data.mask
+        treelineGL?.setMask(treelineMask)
+      }
       applySurface()
       if (cloud && vistas.has(site)) hideMessage()
     }
@@ -313,6 +353,7 @@ export function createOikoumene(root) {
     // Copies: the main thread keeps `maps` for later phases' visibility tests.
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() })
     requestVista(site)
+    worker.postMessage({ type: "treeline" })
   }
 
   // All-or-nothing: if any program fails to build, everything built so far is released and the fallback
@@ -331,10 +372,23 @@ export function createOikoumene(root) {
       // The flowers occlude against the same vista depth, so they too need the scene first.
       const flowers = createFlowers(gl, { vistaDepth: () => scene.vistaState() })
       built.push(() => flowers.destroy())
+      const shrine = createShrine(gl)
+      built.push(() => shrine.destroy())
+      const moss = createMoss(gl, { vistaDepth: () => scene.vistaState() })
+      built.push(() => moss.destroy())
+      const mist = createMist(gl, { vistaDepth: () => scene.vistaState() })
+      built.push(() => mist.destroy())
+      const treeline = createTreeline(gl)
+      built.push(() => treeline.destroy())
       stars = starLayer
       sceneGL = scene
       auroraGL = ribbons
       flowersGL = flowers
+      shrineGL = shrine
+      mossGL = moss
+      mistGL = mist
+      treelineGL = treeline
+      if (treelineMask) treelineGL.setMask(treelineMask)
       applySurface()
       // Registered only once everything has succeeded, so a failure above is released here and never twice.
       cleanups.push(...built)
@@ -344,6 +398,10 @@ export function createOikoumene(root) {
       sceneGL = null
       auroraGL = null
       flowersGL = null
+      shrineGL = null
+      mossGL = null
+      mistGL = null
+      treelineGL = null
       for (const release of built) {
         try {
           release()
@@ -466,13 +524,48 @@ export function createOikoumene(root) {
         seaHorizon: f.seaHorizon,
       })
     }
-    // Flowers last: the nearest lit elements, additive. They draw only at the pole site, at night.
-    if (surfaceReady() && flowersGL) {
-      flowersGL.draw({
-        site, floralNight: f.floralNight, seconds: weather.seconds, day: f.day,
-        forward: f.forward, right: f.right, up: f.up, plane: f.plane, pixel: f.pixel, aspect: width / height,
+    // Flowers: the nearest lit elements. They draw only at the pole site (glowing at night, as closed buds by day), and only
+    // once the site's own vista is on the GPU: before that the depth lookup is an empty placeholder and
+    // every flower would show through the terrain.
+    // The swells of light this frame (wall-clock): lanterns, moss and the mist above them brighten as one passes.
+    const waves = site === "pole" ? activeWaves(weather.seconds) : []
+    const wavesPacked = packWaves(waves)
+    // Glowmoss on the ground, under the flowers.
+    if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
+      mossGL.draw({
+        waves: wavesPacked,
+        site, night: mossNight(f.floralNight), day: f.day,
+        stepFrac: mossFrac,
+        forward: f.forward, right: f.right, up: f.up, plane: f.plane, aspect: width / height,
       })
     }
+    const open = kindOpenness({ floralNight: f.floralNight, nightProgress: longNightProgress(time), surgeOpen: surgeBloom(time),
+      eclipseOpen: eclipseShown, singularOpen: singularShown })
+    const flowerFrame = {
+      site, floralNight: f.floralNight, open, seconds: weather.seconds, day: f.day, waves: wavesPacked,
+      forward: f.forward, right: f.right, up: f.up, plane: f.plane, pixel: f.pixel, aspect: width / height,
+    }
+    const flowersOn = surfaceReady() && flowersGL && vistaOnGPU === site
+    // Every kind but the New Year's blooms goes under the mist.
+    if (flowersOn) flowersGL.draw({ ...flowerFrame, skipKind: KIND.SINGULAR })
+    // The low mist over the glade, lit by the light map, which is rebuilt a few times a second.
+    if (surfaceReady() && mistGL && meadow && vistaOnGPU === site) {
+      if (frameNow - lightMapAt >= LIGHT_MAP_MS) {
+        const moss = mossField ? mossField.patches.map((patch, p) => ({
+          centre: patch.centre, cells: patch.cells, cellKm: patch.cellKm, alive: mossField.alive(p) / mossField.state[p].live,
+        })) : []
+        mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f.floralNight), moss, waves }))
+        lightMapAt = frameNow
+      }
+      mistGL.draw(f, { site, seconds: weather.seconds, width, height })
+    }
+    // The treeline on the horizon, after the mist (which otherwise thickens over it from the distant ground behind), over
+    // the sky, terrain and aurora; the New Year's blooms and the tower are in front of it.
+    if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height })
+    // The New Year's blooms after the mist: they cut through it.
+    if (flowersOn && open[KIND.SINGULAR] > 0) flowersGL.draw({ ...flowerFrame, onlyKind: KIND.SINGULAR })
+    // The tower last: the nearest thing to the observer and solid, so it covers everything behind it.
+    if (surfaceReady() && shrineGL) shrineGL.draw(f, { site, width, height })
   }
 
   // Panel cameras in degrees, to 0.1 like the view, so a camera that is only redrawn does not churn saves.
@@ -534,6 +627,7 @@ export function createOikoumene(root) {
 
   // ---- Loop: one rAF per display frame, no throttle. The time bar and saves run without GL. ----
   function frame(now) {
+    frameNow = now
     raf = requestAnimationFrame(frame)
     if (epoch === null) epoch = now
     const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now - last)
@@ -548,6 +642,36 @@ export function createOikoumene(root) {
     timeBar.update()
     saveIfChanged()
     weather.update((now - epoch) / 1000)
+    // Glowmoss: a new Long Night reseeds it; otherwise it steps on wall-clock time, re-sparking dead patches while
+    // the night lasts.
+    if (site === "pole" && mossField) {
+      const night = longNightIndex(time)
+      if (mossField.night !== night) {
+        mossField.reseed(night)
+        mossGL?.upload()
+        mossSteppedAt = now
+      } else if (mossSteppedAt === null || now - mossSteppedAt >= MOSS_STEP_MS) {
+        const progress = longNightProgress(time)
+        mossField.step(progress > 0 && progress < 1)
+        mossGL?.upload()
+        mossSteppedAt = now
+      }
+      mossFrac = clamp((now - mossSteppedAt) / MOSS_STEP_MS, 0, 1)
+    }
+    if (site === "pole") {
+      const target = eclipseBloomAt(time, location)
+      const rate = playbackRate()
+      const rising = target > eclipseShown
+      const cap = rate > 0 ? 1000 * (rising ? ECLIPSE_SHOW_IN_DAYS : ECLIPSE_SHOW_OUT_DAYS) / rate : Infinity
+      const tau = Math.max(1, Math.min(rising ? ECLIPSE_SHOW_IN_MS : ECLIPSE_SHOW_OUT_MS, cap))
+      eclipseShown += (target - eclipseShown) * (1 - Math.exp(-dt / tau))
+      const bloom = newYearBloom(time)
+      const bloomTau = Math.max(1, Math.min(bloom > singularShown ? 2500 : 2500, rate > 0 ? 1000 * .15 / rate : Infinity))
+      singularShown += (bloom - singularShown) * (1 - Math.exp(-dt / bloomTau))
+    } else {
+      eclipseShown = 0
+      singularShown = 0
+    }
     camera.step(dt)
     // One surface frame serves both the GL draw and the overlay. It is computed when either needs it.
     const sized = surface.width > 0 && surface.height > 0

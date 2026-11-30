@@ -3,18 +3,36 @@
 // observer's local frame, drawn as two additive ribbons after the scene, and its footpoints feed the
 // scene's footprint glow.
 //
+// The look (2026-11-29, user-approved direction): each ribbon is a bundle of thin field-aligned strands that meander
+// and drift on wall-clock time (at least about a pixel wide, so they hold up far away and fill out near the observer),
+// over a faint diffuse glow; neighbouring strands join and part, and clumps of light drift along them. Its colour runs teal-green at the moon, violet midway, rose at the giant's poles. Bright
+// pulses travel along it, from the moon toward the giant and back. The tube pinches midway, flares at the giant and
+// breathes slowly. A surge adds more and faster pulses and pushes the colours toward rose, on top of its brightness.
+//
 // Pure helpers (observerLocal, auroraState, ribbonVertices) come first so they can be tested without
 // a GL context. createAurora builds the program and buffers all-or-nothing, like the other GL layers.
 import { program } from "./context.js"
 import { VISTA_TEXEL_GLSL } from "./surface.js"
 import { cross, unit } from "../sim/maths.js"
 import { moonRadius, giantRadius } from "../sim/core.js"
-import { fluxTube, auroraIntensity, auroraDaylight, AURORA_COLOR, RIBBON_WIDTH_KM, TUBE_POINTS } from "../sim/aurora.js"
+import { fluxTube, auroraIntensity, auroraDaylight, surgeLevel, TUBE_TEAL, TUBE_VIOLET, TUBE_ROSE, RIBBON_WIDTH_KM, TUBE_POINTS } from "../sim/aurora.js"
 
 // Ribbon vertices: pos f32×3 @0, s f32 @12 (±1 across the ribbon), along f32 @16. 20-byte stride.
 const STRIDE_FLOATS = 5
 const STRIDE_BYTES = STRIDE_FLOATS * 4
-const VERTICES_PER_ARC = TUBE_POINTS * 2
+// Each arc is refined by Catmull-Rom between the sim's points, so the strands follow a smooth curve where the tube bends
+// tightly near the observer (its 48 straight segments showed as kinks).
+export const RIBBON_SUBDIVISIONS = 4
+export const RIBBON_POINTS = (TUBE_POINTS - 1) * RIBBON_SUBDIVISIONS + 1
+
+// The ribbon's width along the tube (km): RIBBON_WIDTH_KM near the moon, flaring to RIBBON_FOOT_FLARE times that where
+// it meets the giant, so the foot reads as a broad curtain landing on the pole rather than a thread 100,000 km away.
+export const RIBBON_FOOT_FLARE = 10
+export const ribbonWidthKm = along => {
+  const t = Math.min(1, Math.max(0, (along - .35) / .65))
+  return RIBBON_WIDTH_KM * (1 + (RIBBON_FOOT_FLARE - 1) * t * t * (3 - 2 * t))
+}
+const VERTICES_PER_ARC = RIBBON_POINTS * 2
 // Below this the tube is not drawn at all (render-map / phase 8 Task 3).
 const INTENSITY_FLOOR = .001
 const GIANT_RADIUS_KM = giantRadius
@@ -27,8 +45,11 @@ export function observerLocal(point, { moon, frame, location }) {
   return location.local(relative.map((value, i) => value - offset * location.zenith[i]))
 }
 
+export { surgeLevel }
+
 // Everything the frame needs from the tube: intensity, the giant's centre and both arcs in local km,
-// and the unit local direction from the giant's centre to each footpoint (north, then south).
+// the unit local direction from the giant's centre to each footpoint (north, then south), the surge level,
+// and the wall-clock seconds that drive the strands and pulses.
 export function auroraState({ time, wallSeconds, frame, location, day }) {
   const tube = fluxTube(frame, time)
   const local = point => observerLocal(point, { moon: tube.moon, frame, location })
@@ -42,14 +63,34 @@ export function auroraState({ time, wallSeconds, frame, location, day }) {
     giant,
     arcs: [tube.north, tube.south].map(arc => arc.map(local)),
     footDirections,
+    surge: surgeLevel(time),
+    seconds: wallSeconds,
   }
 }
 
-// Triangle-strip vertices for each arc. Points alternate +side and -side, so each arc is one strip.
-// The tangent is the one-sided difference at the ends; side = cross(tangent, P) scaled to half the width.
+// The arc with RIBBON_SUBDIVISIONS - 1 Catmull-Rom points between each pair of its points (ends clamped). The original
+// points are kept, at every RIBBON_SUBDIVISIONS-th index.
+export function refineArc(arc) {
+  const last = arc.length - 1
+  const out = []
+  for (let i = 0; i < last; i++) {
+    const p0 = arc[Math.max(i - 1, 0)], p1 = arc[i], p2 = arc[i + 1], p3 = arc[Math.min(i + 2, last)]
+    for (let k = 0; k < RIBBON_SUBDIVISIONS; k++) {
+      const t = k / RIBBON_SUBDIVISIONS, t2 = t * t, t3 = t2 * t
+      out.push([0, 1, 2].map(c => .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t
+        + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)))
+    }
+  }
+  out.push(arc[last])
+  return out
+}
+
+// Triangle-strip vertices for each (refined) arc. Points alternate +side and -side, so each arc is one strip.
+// The tangent is the one-sided difference at the ends; side = cross(tangent, P) scaled to half the width there
+// (ribbonWidthKm).
 export function ribbonVertices(arcs) {
   const out = new Float32Array(arcs.length * VERTICES_PER_ARC * STRIDE_FLOATS)
-  arcs.forEach((arc, a) => {
+  arcs.map(refineArc).forEach((arc, a) => {
     const last = arc.length - 1
     arc.forEach((point, i) => {
       const before = arc[Math.max(i - 1, 0)], after = arc[Math.min(i + 1, last)]
@@ -58,8 +99,8 @@ export function ribbonVertices(arcs) {
       const tangent = runLength > 0 ? run.map(value => value / runLength) : [0, 0, 0]
       const side = cross(tangent, point)
       const sideLength = Math.hypot(...side)
-      const half = RIBBON_WIDTH_KM / 2 / (sideLength > 0 ? sideLength : Infinity)
       const along = i / last
+      const half = ribbonWidthKm(along) / 2 / (sideLength > 0 ? sideLength : Infinity)
       const base = (a * VERTICES_PER_ARC + 2 * i) * STRIDE_FLOATS
       for (let k = 0; k < 3; k++) {
         out[base + k] = point[k] + side[k] * half
@@ -95,17 +136,34 @@ const fragmentSource = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-uniform float uIntensity, uSeaHorizon, uGiantRadius, uVistaRowScale;
+uniform float uIntensity, uSeaHorizon, uGiantRadius, uVistaRowScale, uSeconds, uSurge;
 uniform vec3 uGiant;
 uniform ivec2 uVistaSize;
 uniform sampler2D uVistaDepth;
 in vec3 vP;
 in float vS, vAlong;
 out vec4 fragColor;
-const vec3 AURORA_COLOR = vec3(${AURORA_COLOR.map(value => value.toFixed(3)).join(", ")});
 const float AURORA_GAIN = .9;
+const int STRANDS = 14;
+const int PULSES = 8;
+// Colour along the tube, moon to giant: teal-green, violet, rose.
+const vec3 TEAL = vec3(${TUBE_TEAL.map(value => value.toFixed(3)).join(", ")});
+const vec3 VIOLET = vec3(${TUBE_VIOLET.map(value => value.toFixed(3)).join(", ")});
+const vec3 ROSE = vec3(${TUBE_ROSE.map(value => value.toFixed(3)).join(", ")});
 
 ${VISTA_TEXEL_GLSL}
+
+float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float vnoise(float x) {
+  float i = floor(x), f = fract(x);
+  f = f * f * (3. - 2. * f);
+  return mix(hash1(i), hash1(i + 1.), f);
+}
+
+vec3 tubeColour(float along) {
+  vec3 colour = mix(TEAL, VIOLET, smoothstep(.12, .5, along));
+  return mix(colour, ROSE, smoothstep(.55, .92, along));
+}
 
 void main() {
   float dist = length(vP);
@@ -123,12 +181,74 @@ void main() {
     float enter = along - sqrt(r2 - h2);
     if (enter > 0. && enter < dist - 1.) discard;
   }
-  fragColor = vec4(AURORA_COLOR * uIntensity * exp(-3. * vS * vS) * smoothstep(0., .04, vAlong) * AURORA_GAIN, 1.);
+
+  float t = uSeconds;
+  float a = vAlong;
+  // Width: pinched midway, flared at the giant, breathing slowly. u runs -1..1 across the tube's current width.
+  float profile = (.6 + .25 * smoothstep(.15, 0., a) + .4 * smoothstep(.55, 1., a)) * (.9 + .1 * sin(t * .37 + a * 5.));
+  profile = min(profile, 1.);
+  float u = vS / profile;
+  if (abs(u) > 1.) discard;
+  // One pixel across, in u.
+  float pixel = max(fwidth(u), 1e-5);
+
+  // Pulses: bright knots running moon to giant and back, more and faster in a surge.
+  float pulseCount = mix(2.5, 8., uSurge);
+  float speed = mix(.06, .2, uSurge);
+  float pulse = 0.;
+  for (int j = 0; j < PULSES; j++) {
+    float fj = float(j);
+    float on = clamp(pulseCount - fj, 0., 1.);
+    if (on <= 0.) break;
+    float phase = fract(t * speed * (.8 + .4 * hash1(fj + 3.)) + hash1(fj));
+    // Out and back: a triangle wave along the tube.
+    float position = 1. - abs(2. * phase - 1.);
+    float width = .025 + .02 * hash1(fj + 9.);
+    pulse += on * exp(-pow((a - position) / width, 2.));
+  }
+
+  // Strands: thin, field-aligned, wandering on wall-clock time. Neighbouring pairs join into one strand and part
+  // again; each strand's width and brightness vary along it, with clumps of light drifting down it. The wander is laid
+  // out over the logarithm of the distance from the observer (plus a little of along): perspective compresses depth,
+  // so each doubling of distance gets the same amount of wander, and the strands near the observer, seen almost along
+  // their length, curve as much as the far ones.
+  float b = 1.1 * log(1. + dist / 1500.) + 2. * a;
+  float strands = 0.;
+  for (int i = 0; i < STRANDS; i++) {
+    float fi = float(i);
+    float pair = floor(fi * .5);
+    float base = -.85 + 1.7 * (fi + .5) / float(STRANDS) + .06 * (hash1(fi) - .5);
+    float pairBase = -.85 + 1.7 * (2. * pair + 1.) / float(STRANDS);
+    // Each strand's own wander: broad sways and finer ripples, drifting over time.
+    float own = base
+      + .24 * (vnoise(b * (5. + 3. * hash1(fi + 1.)) + t * (.22 + .18 * hash1(fi + 2.)) + 31. * hash1(fi + 4.)) - .5)
+      + .09 * (vnoise(b * (17. + 6. * hash1(fi + 3.)) - t * (.35 + .2 * hash1(fi + 11.)) + 17. * hash1(fi + 12.)) - .5);
+    // The pair's shared path, and how joined the two are here and now.
+    float shared = pairBase + .26 * (vnoise(b * 6. + t * .27 + pair * 13.) - .5);
+    float join = smoothstep(.5, .78, vnoise(b * 3.2 + t * .12 + pair * 5.7));
+    float centre = mix(own, shared, join);
+    float width = max((.016 + .018 * hash1(fi + 5.)) * (.65 + .7 * vnoise(b * 11. + t * .45 + fi * 3.1)), 1.2 * pixel);
+    float brightness = (.35 + .65 * hash1(fi + 6.)) * (.75 + .25 * sin(t * (.6 + .5 * hash1(fi + 7.)) + fi * 2.3));
+    // Clumps of light drifting along the strand.
+    brightness *= .5 + .5 * vnoise(b * 24. - t * (.9 + .5 * hash1(fi + 13.)) + fi * 7.3);
+    // Strands thin out toward their ends, at different lengths.
+    brightness *= smoothstep(0., .04 + .1 * hash1(fi + 8.), a) * smoothstep(1., .9 - .1 * hash1(fi + 10.), a);
+    // A strand narrower than a pixel keeps its light: spread over the pixel, it dims rather than vanishing.
+    strands += brightness * exp(-pow((u - centre) / width, 2.)) * min(1., width / (1.2 * pixel) + .35);
+  }
+  float diffuse = .22 * exp(-3. * u * u);
+  // Everything fades out before the tube's edge, so the ribbon never shows a hard border.
+  float edge = 1. - smoothstep(.72, 1., abs(u));
+
+  // Colour along the tube; a surge pushes it toward rose, and the pulses run whiter.
+  vec3 colour = tubeColour(clamp(a + .25 * uSurge * (1. - a), 0., 1.));
+  vec3 lit = colour * (strands * (1. + 1.6 * pulse) + diffuse * (1. + pulse)) + mix(colour, vec3(1.), .45) * pulse * .35;
+  fragColor = vec4(lit * edge * uIntensity * smoothstep(0., .04, a) * AURORA_GAIN, 1.);
 }`
 
 const UNIFORM_NAMES = [
   "uForward", "uRight", "uUp", "uPlane", "uAspect", "uIntensity", "uSeaHorizon", "uGiantRadius", "uGiant",
-  "uVistaSize", "uVistaRowScale", "uVistaDepth",
+  "uVistaSize", "uVistaRowScale", "uVistaDepth", "uSeconds", "uSurge",
 ]
 
 // vistaDepth() returns the scene's vista state { texture, size, rowScale } at draw time.
@@ -156,7 +276,7 @@ export function createAurora(gl, { vistaDepth }) {
     gl.uniform1i(U.uVistaDepth, 0)
 
     return {
-      // u: { intensity, giant, arcs, forward, right, up, plane, aspect, seaHorizon } in local km.
+      // u: { intensity, giant, arcs, surge, seconds, forward, right, up, plane, aspect, seaHorizon } in local km.
       draw(u) {
         if (!(u.intensity >= INTENSITY_FLOOR)) return
         const vista = vistaDepth()
@@ -173,6 +293,8 @@ export function createAurora(gl, { vistaDepth }) {
         gl.uniform1f(U.uAspect, u.aspect)
         gl.uniform1f(U.uSeaHorizon, u.seaHorizon)
         gl.uniform1f(U.uIntensity, u.intensity)
+        gl.uniform1f(U.uSeconds, u.seconds ?? 0)
+        gl.uniform1f(U.uSurge, u.surge ?? 0)
         gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM)
         gl.uniform3fv(U.uGiant, u.giant)
         gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1])

@@ -186,18 +186,18 @@
   var epochSunRadius = Math.asin(Math.sin(sunRadius) / (1 + solarEccentricity));
   function firstSouthernTotality() {
     let outside = 0;
-    let inside = noonOffset;
+    let inside2 = noonOffset;
     for (let step = 0; step < 46; step++) {
-      const time = (outside + inside) / 2;
+      const time = (outside + inside2) / 2;
       const frame = moonFrame(time);
       const { giant, radius } = giantAt(frame, referenceSite);
       const sun = referenceSite.local(frame.toBody(sunInOrbitPlane(meanSeasonLongitude(time))));
       if (dot(sun, giant) < Math.cos(radius - epochSunRadius))
         outside = time;
       else
-        inside = time;
+        inside2 = time;
     }
-    return inside;
+    return inside2;
   }
   var newYearTotality = firstSouthernTotality();
   var cycle = newYearTotality + calendarRound;
@@ -424,24 +424,76 @@
   };
   var surfaceTerrainStyles = {
     near: { compression: 6.8, start: 0.85, end: 10, base: 0.3, exaggeration: 2.3, roughness: 0.65, stone: [106, 100, 79] },
-    pole: { compression: 3, start: 12, end: 73, base: 0.7, exaggeration: 1.2, roughness: 0.42, stone: [69, 103, 79] },
+    pole: {
+      compression: 3,
+      start: 12,
+      end: 73,
+      base: 0.7,
+      exaggeration: 1.2,
+      roughness: 0.15,
+      stone: [69, 103, 79],
+      reliefScale: 1,
+      canopyRelief: false,
+      hummocks: false
+    },
     alsos: { compression: 4.1, start: 8, end: 58, base: 0.6, exaggeration: 2.1, roughness: 0.8, stone: null },
     rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
     far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
   };
 
+  // js/oikoumene/sim/shrine.js
+  var EYE_KM = 172e-5;
+  var TOWER = {
+    floorKm: 0.018,
+    floorThicknessKm: 4e-4,
+    galleryApothemKm: 26e-4,
+    parapetApothemKm: 235e-5,
+    parapetHeightKm: 11e-4,
+    parapet: false,
+    corbelApothemKm: 21e-4,
+    corbelHeightKm: 6e-4,
+    shaftApothemKm: 16e-4,
+    plinthApothemKm: 26e-4,
+    plinthHeightKm: 12e-4,
+    sinkKm: 1e-3,
+    roseRadiusKm: 16e-4,
+    eyeToParapetKm: 6e-4
+  };
+  var AXES = [0, 1, 2, 3].map((k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+  var hasShrine = (key) => key === "pole";
+  var eyeAboveGroundKm = (key) => (hasShrine(key) ? TOWER.floorKm : 0) + EYE_KM;
+
   // js/oikoumene/sim/terrain.js
   var sin2 = Math.sin;
   var cos2 = Math.cos;
   var exp2 = Math.exp;
+  var POLAR_ROWS = 4;
+  var POLAR_BLEND = [1.5, 3.5];
+  function polarMeans(maps2) {
+    const rows = [];
+    for (let row = 0; row < POLAR_ROWS; row++) {
+      let height = 0;
+      const colour = [0, 0, 0];
+      for (let col = 0; col < maps2.width; col++) {
+        const i = row * maps2.width + col;
+        height += maps2.elevation[i];
+        for (let channel = 0; channel < 3; channel++)
+          colour[channel] += maps2.colors[i * 4 + channel];
+      }
+      rows.push({ height: height / maps2.width, colour: colour.map((value) => value / maps2.width) });
+    }
+    return rows;
+  }
   function makeTerrainSampler(key, maps2) {
     const observer = sites[key];
     const style = surfaceTerrainStyles[key];
+    const polar = key === "pole" ? polarMeans(maps2) : null;
     const latitude = observer.lat * rad, longitude = observer.lon * rad;
     const zenith = [cos2(latitude) * cos2(longitude), cos2(latitude) * sin2(longitude), sin2(latitude)];
     const eastward = [-sin2(longitude), cos2(longitude), 0];
     const northward = [-sin2(latitude) * cos2(longitude), -sin2(latitude) * sin2(longitude), cos2(latitude)];
     return (east, north) => {
+      var _a;
       const range = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range);
       const azimuthRadius = range * distanceScale / moonRadius;
@@ -455,7 +507,14 @@
       const col = wrap(Math.floor(x), maps2.width), next = (col + 1) % maps2.width;
       const row = Math.floor(y) * maps2.width, lower = Math.min(maps2.height - 1, Math.floor(y) + 1) * maps2.width;
       const u = x - Math.floor(x), v = y - Math.floor(y);
-      const regionalHeight = mix(mix(maps2.elevation[row + col], maps2.elevation[row + next], u), mix(maps2.elevation[lower + col], maps2.elevation[lower + next], u), v) / 1e3;
+      let regionalHeight = mix(mix(maps2.elevation[row + col], maps2.elevation[row + next], u), mix(maps2.elevation[lower + col], maps2.elevation[lower + next], u), v) / 1e3;
+      let polarWeight = 0, polarColour = null;
+      if (polar && y < POLAR_BLEND[1]) {
+        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f = y - Math.floor(y);
+        polarWeight = 1 - smooth(POLAR_BLEND[0], POLAR_BLEND[1], y);
+        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f) / 1e3, polarWeight);
+        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f));
+      }
       const uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       const detailWeight = (1 - smooth(1.1, 9, range)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
@@ -471,7 +530,7 @@
         const grit = noise(along * 860 + 3, across * 710 - 4);
         relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
         tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
-        if (key === "pole") {
+        if (key === "pole" && style.hummocks !== false) {
           relief += detailWeight * 7e-3 * smooth(0.38, 0.74, rolling * 0.43 + hollows * 0.57);
         }
       }
@@ -496,7 +555,8 @@
           const crown = noise(east * 136 + 77 + patch, north * 147 - 51);
           const clustered = smooth(0.22, 0.77, patch * 0.35 + crown * 0.65);
           canopy = density * clustered;
-          relief += (key === "alsos" ? 8e-3 + 0.013 * patch : 0.012 + 0.015 * patch) * canopy;
+          if (style.canopyRelief !== false)
+            relief += (key === "alsos" ? 8e-3 + 0.013 * patch : 0.012 + 0.015 * patch) * canopy;
         }
       }
       if (key === "rim" && range < 12) {
@@ -504,7 +564,7 @@
         relief = relief * smooth(0.012, 0.11, range) - shoulder;
       }
       return {
-        height: groundReliefScale * Math.max(0, regionalHeight + uplift + relief),
+        height: ((_a = style.reliefScale) != null ? _a : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
         row,
         lower,
         col,
@@ -513,7 +573,9 @@
         v,
         water: regionalHeight <= 0,
         tint,
-        canopy
+        canopy,
+        polarWeight,
+        polarColour
       };
     };
   }
@@ -526,7 +588,7 @@
     const colors = new Uint8ClampedArray(columns * rows * 3);
     const normals = new Int8Array(columns * rows * 3);
     const material = new Uint8Array(columns * rows);
-    const eye = sampleTerrain(0, 0).height + 172e-5;
+    const eye = sampleTerrain(0, 0).height + eyeAboveGroundKm(key);
     const distances = [];
     for (let distance2 = 24e-5; distance2 < 545; distance2 *= 1.053)
       distances.push(distance2);
@@ -560,7 +622,8 @@
             for (let channel = 0; channel < 3; channel++) {
               const upper = mix(maps2.colors[(row2 + col) * 4 + channel], maps2.colors[(row2 + next) * 4 + channel], u);
               const bottom2 = mix(maps2.colors[(lower + col) * 4 + channel], maps2.colors[(lower + next) * 4 + channel], u);
-              const tint = mix(upper, bottom2, v) + hit.tint;
+              const mapped = mix(upper, bottom2, v);
+              const tint = (hit.polarColour ? mix(mapped, hit.polarColour[channel], hit.polarWeight) : mapped) + hit.tint;
               const leaf = hit.canopy * (channel === 1 ? 8 : -13);
               colors[offset + channel] = (nearStone ? mix(tint, stone[channel] + hit.tint, nearStone) : tint) + leaf;
               normals[offset + channel] = Math.round(normal[channel] * 127);
@@ -575,6 +638,132 @@
       }
     }
     return { columns, rows, rowScale, highest, bottom, depths, colors, normals, material };
+  }
+
+  // js/oikoumene/sim/treeline.js
+  var MASK_WIDTH = 8192;
+  var MASK_HEIGHT = 384;
+  var ELEVATION_MIN = -4;
+  var ELEVATION_MAX = 8;
+  var EYE_M = 19.7;
+  var RANKS = [
+    { distance: 480, canopy: 24, emergents: 80, scale: 0.75, seed: 0 },
+    { distance: 900, canopy: 46, emergents: 70, scale: 0.62, seed: 1 },
+    { distance: 1800, canopy: 82, emergents: 60, scale: 0.36, seed: 2 }
+  ];
+  var SHAPES = ["spire", "bulb", "cap", "hoop", "antler", "fronds"];
+  var BODY_FOOT = Math.atan2(-EYE_M, RANKS[0].distance) * 180 / Math.PI;
+  var FRINGE_DEG = 0.05;
+  var FRINGE_FREQ = 9;
+  var DEG = 180 / Math.PI;
+  var degPerColumn = 360 / MASK_WIDTH;
+  var degPerRow = (ELEVATION_MAX - ELEVATION_MIN) / MASK_HEIGHT;
+  var rowOf = (elevation) => (elevation - ELEVATION_MIN) / degPerRow;
+  var rankTop = (rank) => Math.atan2(rank.canopy - EYE_M, rank.distance) * DEG;
+  var rankFoot = (rank) => Math.atan2(-EYE_M, rank.distance) * DEG;
+  function bodyTop(azimuth, rank = RANKS[0]) {
+    const s = rank.scale, k = 96 / s, seed = rank.seed * 17.3;
+    const x = azimuth / 360 * k;
+    const crowns = Math.abs(Math.sin(x * 2.9 + 3 * noise(x * 0.7, 5.5 + seed))) ** 0.6;
+    return rankTop(rank) + s * (0.9 * (noise(x * 0.35, 3.7 + seed) - 0.5) + 0.55 * (crowns - 0.5) + 0.3 * (noise(x * 4.1, 9.1 + seed) - 0.5)) + FRINGE_DEG * (noise(azimuth * FRINGE_FREQ, 1.3 + seed) - 0.5) * 2;
+  }
+  function emergents(rank = RANKS[0]) {
+    const salt = 3100 + rank.seed * 1e3;
+    return Array.from({ length: rank.emergents }, (_, i) => {
+      const angularScale = (0.7 + 0.6 * hash(i, salt + 5)) * rank.scale;
+      return {
+        azimuth: 360 * (i + 0.9 * hash(i, salt + 1)) / rank.emergents,
+        height: (1.2 + 3.6 * hash(i, salt + 3) ** 1.4) * angularScale,
+        width: (0.35 + 0.9 * hash(i, salt + 7)) * angularScale,
+        shape: SHAPES[Math.floor(SHAPES.length * hash(i, salt + 9))],
+        lean: (hash(i, salt + 11) - 0.5) * 0.35,
+        seed: i + rank.seed * 1e3
+      };
+    });
+  }
+  function inside(e, dx, y) {
+    const h = e.height, w = e.width;
+    if (y < -0.4 || y > h * 1.4)
+      return false;
+    const lump = 0.16 * w;
+    const ox = lump * (noise(dx / w * 2.3 + e.seed, y / w * 2.3) - 0.5) + FRINGE_DEG * (noise(dx * FRINGE_FREQ * 1.7, y * FRINGE_FREQ * 1.7 + e.seed) - 0.5) * 2;
+    const oy = lump * (noise(dx / w * 2.3 - e.seed, y / w * 2.3 + 7) - 0.5) + FRINGE_DEG * (noise(dx * FRINGE_FREQ * 1.7 + 5, y * FRINGE_FREQ * 1.7) - 0.5) * 2;
+    dx += ox;
+    y += oy;
+    const t = y / h;
+    const x = dx - e.lean * y;
+    const stalk = (half) => Math.abs(x) < half;
+    switch (e.shape) {
+      case "spire":
+        return t <= 1 && stalk(w * 0.5 * Math.pow(1 - Math.max(t, 0), 1.6) + 0.02);
+      case "bulb": {
+        const r = h * 0.22;
+        return t < 0.78 && stalk(w * 0.09 + 0.02) || Math.hypot(x / 1.1, y - (h - r)) < r;
+      }
+      case "cap": {
+        const capY = h * 0.88;
+        return y < capY && stalk(w * 0.1 + 0.02) || Math.abs(y - capY) < h * 0.08 * (1 - (x / (w * 1.3)) ** 2) && Math.abs(x) < w * 1.3;
+      }
+      case "hoop": {
+        const r = h * 0.42, cy = h - r, d = Math.hypot(x, y - cy);
+        return y < cy - r * 0.85 && stalk(w * 0.1 + 0.02) || d < r && d > r * 0.78;
+      }
+      case "antler": {
+        if (t < 0.45)
+          return stalk(w * 0.12 + 0.02);
+        const u = (t - 0.45) / 0.55;
+        const spread = w * 0.9 * u * u;
+        return t <= 1 && (Math.abs(x - spread) < w * 0.07 + 0.015 || Math.abs(x + spread) < w * 0.07 + 0.015 || stalk(w * 0.06 * (1 - u) + 0.015));
+      }
+      case "fronds": {
+        if (t < 0.3)
+          return stalk(w * 0.1 + 0.02);
+        for (let k = -2; k <= 2; k++) {
+          const angle = k * 0.32;
+          const along = (y - h * 0.3) * Math.cos(angle) + x * Math.sin(angle);
+          const across = -(y - h * 0.3) * Math.sin(angle) + x * Math.cos(angle);
+          if (along > 0 && along < h * 0.75 && Math.abs(across) < 0.025 + w * 0.04 * (1 - along / (h * 0.75)))
+            return true;
+        }
+        return false;
+      }
+    }
+    return false;
+  }
+  function rasterRank(data, rank, channel) {
+    const foot = Math.max(0, Math.floor(rowOf(rankFoot(rank))));
+    for (let col = 0; col < MASK_WIDTH; col++) {
+      const top = rowOf(bodyTop((col + 0.5) * degPerColumn, rank));
+      const full = Math.floor(top);
+      for (let row = foot; row < Math.min(MASK_HEIGHT, full); row++)
+        data[(row * MASK_WIDTH + col) * 3 + channel] = 255;
+      if (full >= 0 && full < MASK_HEIGHT)
+        data[(full * MASK_WIDTH + col) * 3 + channel] = Math.round(255 * (top - full));
+    }
+    for (const e of emergents(rank)) {
+      const base = bodyTop(e.azimuth, rank) - 0.15 * rank.scale;
+      const reach = Math.max(e.width * 1.6, e.height * 0.55) + Math.abs(e.lean) * e.height * 1.4 + 0.3;
+      const c0 = Math.floor((e.azimuth - reach) / degPerColumn), c1 = Math.ceil((e.azimuth + reach) / degPerColumn);
+      const r0 = Math.max(0, Math.floor(rowOf(base - 0.4))), r1 = Math.min(MASK_HEIGHT - 1, Math.ceil(rowOf(base + e.height * 1.4)));
+      for (let c = c0; c <= c1; c++) {
+        const col = (c % MASK_WIDTH + MASK_WIDTH) % MASK_WIDTH;
+        for (let row = r0; row <= r1; row++) {
+          let hits = 0;
+          for (const [sx, sy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+            const azimuth = (c + sx) * degPerColumn, elevation = ELEVATION_MIN + (row + sy) * degPerRow;
+            if (inside(e, azimuth - e.azimuth, elevation - base))
+              hits++;
+          }
+          const i = (row * MASK_WIDTH + col) * 3 + channel;
+          data[i] = Math.max(data[i], Math.round(hits / 4 * 255));
+        }
+      }
+    }
+  }
+  function buildTreeline() {
+    const data = new Uint8Array(MASK_WIDTH * MASK_HEIGHT * 3);
+    RANKS.forEach((rank, channel) => rasterRank(data, rank, channel));
+    return { width: MASK_WIDTH, height: MASK_HEIGHT, data, elevationMin: ELEVATION_MIN, elevationMax: ELEVATION_MAX };
   }
 
   // js/oikoumene/worker.js
@@ -596,6 +785,9 @@
         sendVista(data.key);
       else
         waiting.push(data.key);
+    } else if (data.type === "treeline") {
+      const mask = buildTreeline();
+      self.postMessage({ type: "treeline", mask }, [mask.data.buffer]);
     } else if (data.type === "events") {
       const where = locationFor(data.lat, data.lon, data.height);
       self.postMessage({ type: "events", site: data.site, year: data.year, events: eclipseEvents(data.year, where) });

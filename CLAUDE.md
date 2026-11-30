@@ -486,7 +486,7 @@ Library styles live in a dedicated block at the end of `assets/css/app.scss`. Cl
 
 _Last updated: 2026-11-29_
 
-A hidden planetarium at `/observatory/oikoumene`: the night sky, a giant planet and its moon seen from five sites, with orbital/globe panels and a time bar. It is a port of the standalone handoff in `docs/reference/oikoumene/` (`world-that-was.html` is the visual and numeric reference). Design: `docs/design-plans/2026-11-28-oikoumene-observatory.md`; plan and maps (render-map, panels-map, handoff-map): `docs/implementation-plans/2026-11-28-oikoumene-observatory/`.
+A hidden planetarium at `/observatory/oikoumene`: the night sky, a giant planet and its moon seen from five sites, with orbital/globe panels and a time bar. It began as a port of the standalone handoff in `docs/reference/oikoumene/`. `world-that-was.html` remains the numeric reference for the simulation maths, but it is only a rough draft visually: the look is meant to go beyond it (user decision 2026-11-29). Design: `docs/design-plans/2026-11-28-oikoumene-observatory.md`; plan and maps (render-map, panels-map, handoff-map): `docs/implementation-plans/2026-11-28-oikoumene-observatory/`.
 
 ### Server side (thin shell)
 

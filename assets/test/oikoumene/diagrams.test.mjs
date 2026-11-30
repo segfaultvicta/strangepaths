@@ -6,7 +6,7 @@ import { locationFor, skyAt, epochLongitude, moonFrame, distance } from "../../j
 import { orbitGeometry } from "../../js/oikoumene/sim/orbit-geometry.js";
 import { flowWidth, flowHeight } from "../../js/oikoumene/sim/weather.js";
 import { cameraBasis } from "../../js/oikoumene/sim/globe.js";
-import { fluxTube, BASELINE } from "../../js/oikoumene/sim/aurora.js";
+import { fluxTube, BASELINE, tubeColour } from "../../js/oikoumene/sim/aurora.js";
 import { createDiagrams, shadowIndex, viewDefaults } from "../../js/oikoumene/diagrams.js";
 
 const close = (actual, expected, epsilon = 1e-9) =>
@@ -386,9 +386,12 @@ const basis = cameraBasis(moonCamera.yaw * rad, moonCamera.pitch * rad);
 const toDiagram = point => geometry.toSolarPlane(point.map(value => value / distance));
 const depthOf = vector => vector[0] * basis.view[0] + vector[1] * basis.view[1] + vector[2] * basis.view[2];
 const arcsOf = tubeNow => [tubeNow.north, tubeNow.south].map(arc => arc.map(toDiagram));
-const isHalo = ([name, style, width]) => name === "stroke" && width === 5 && style.startsWith("rgba(140,205,255,");
-const isCore = ([name, style, width]) => name === "stroke" && width === 1.2 && style.startsWith("rgba(190,230,255,");
-const isFootFill = ([name, style]) => name === "fill" && typeof style === "string" && style.startsWith("rgba(190,230,255,");
+// The tube's strokes take its colour along its length (sim/aurora.js tubeColour); a pulse widens the halo up to 7 px.
+const isHalo = ([name, style, width]) => name === "stroke" && width >= 5 && width <= 7 && String(style).startsWith("rgba(");
+const isCore = ([name, style, width]) => name === "stroke" && width === 1.2 && String(style).startsWith("rgba(");
+// The footprint takes the tube's colour at the giant: rose.
+const footColour = tubeColour(1).map(value => Math.round(255 * value)).join(",");
+const isFootFill = ([name, style]) => name === "fill" && typeof style === "string" && style.startsWith(`rgba(${footColour},`);
 const alphaOf = style => parseFloat(style.split(",")[3]);
 
 function expectedSegments() {
@@ -415,7 +418,7 @@ test("aurora: back segments are stroked before drawDrakon and front segments aft
   diagrams.destroy();
 });
 
-test("aurora: each segment is a wide halo then a thin core, with the handoff alphas", () => {
+test("aurora: each segment is a wide halo then a thin core, with the handoff alphas (raised where a pulse passes)", () => {
   const { diagrams, moon } = makeDiagrams();
   const intensity = 0.2;
   drawAll(diagrams, { tube, aurora: intensity });
@@ -425,8 +428,13 @@ test("aurora: each segment is a wide halo then a thin core, with the handoff alp
   strokes.forEach((call, k) => {
     assert.ok(k % 2 === 0 ? isHalo(call) : isCore(call), `stroke ${k} is ${k % 2 ? "core" : "halo"}`);
   });
-  close(alphaOf(strokes[0][1]), .18 * intensity / BASELINE * .5, 1e-9);
-  close(alphaOf(strokes[1][1]), .55 * intensity / BASELINE * .5, 1e-9);
+  // A pulse multiplies a segment's alpha by up to 1 + 1.5 × (summed pulses), so the handoff alpha is the floor.
+  const halo = .18 * intensity / BASELINE * .5, core = .55 * intensity / BASELINE * .5;
+  for (let k = 0; k < strokes.length; k += 2) {
+    assert.ok(alphaOf(strokes[k][1]) >= halo - 1e-9 && alphaOf(strokes[k][1]) <= Math.min(1, halo * 9) + 1e-9);
+    assert.ok(alphaOf(strokes[k + 1][1]) >= core - 1e-9 && alphaOf(strokes[k + 1][1]) <= 1 + 1e-9);
+  }
+  assert.ok(strokes.some((call, k) => k % 2 === 0 && Math.abs(alphaOf(call[1]) - halo) < 1e-9), "away from the pulses, the handoff alpha");
   diagrams.destroy();
 });
 

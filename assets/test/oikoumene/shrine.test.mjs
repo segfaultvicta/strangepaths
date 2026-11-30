@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { shrineHit, towerParts, eyeAboveGroundKm, underShrine, towerCentre, EYE_KM, TOWER } from "../../js/oikoumene/sim/shrine.js";
+
+const rad = Math.PI / 180;
+// A unit ray at a bearing (degrees from north, clockwise) and an altitude (degrees above level).
+const ray = (bearing, altitude) => [
+  Math.sin(bearing * rad) * Math.cos(altitude * rad), Math.cos(bearing * rad) * Math.cos(altitude * rad), Math.sin(altitude * rad),
+];
+
+test("the eye stands EYE_KM above the gallery floor, and only the pole has the tower", () => {
+  assert.ok(Math.abs(eyeAboveGroundKm("pole") - (TOWER.floorKm + EYE_KM)) < 1e-12);
+  assert.equal(eyeAboveGroundKm("near"), EYE_KM);
+  const [ce, cn] = towerCentre();
+  assert.ok(underShrine(ce, cn) && underShrine(ce + .002, cn) && !underShrine(ce + .003, cn));
+  // A corner of the eight-sided base is closer than its flat face.
+  assert.ok(!underShrine(ce + .002, cn + .002));
+});
+
+test("straight down lands on the floor at the eye's height; level and upward rays see nothing", () => {
+  const down = shrineHit([0, 0, -1]);
+  assert.equal(down.part, "floor");
+  assert.deepEqual(down.normal, [0, 0, 1]);
+  assert.ok(Math.abs(down.distance - EYE_KM) < 1e-12);
+  for (const bearing of [0, 45, 173, 300]) {
+    assert.equal(shrineHit(ray(bearing, 0)), null);
+    assert.equal(shrineHit(ray(bearing, 20)), null);
+  }
+});
+
+// The parapet is switched off by default (TOWER.parapet); these tests build the tower with it, so it still works when
+// it is switched back on.
+const withParapet = towerParts({ ...TOWER, parapet: true });
+
+test("by default the gallery has no parapet: nothing stands above the floor", () => {
+  assert.equal(TOWER.parapet, false);
+  assert.equal(towerParts().parapet, null);
+  for (let bearing = 0; bearing < 360; bearing += 15) assert.notEqual(shrineHit(ray(bearing, -20))?.part, "parapet");
+});
+
+test("with the parapet: across the gallery it is in view just below level, facing the eye", () => {
+  for (let bearing = -60; bearing <= 60; bearing += 7.5) {
+    const d = ray(bearing, -20);
+    const face = shrineHit(d, withParapet);
+    assert.equal(face?.part, "parapet", `bearing ${bearing}`);
+    assert.ok(face.normal[0] * d[0] + face.normal[1] * d[1] + face.normal[2] * d[2] < 0, "the face looks back at the eye");
+  }
+  assert.equal(shrineHit(ray(0, -60), withParapet)?.part, "floor", "the floor behind the observer");
+});
+
+test("with the parapet: the eye stands near the south parapet: looking out that way it clears the edge sooner than looking north", () => {
+  // South, 30° down: over the near parapet to the ground.
+  assert.equal(shrineHit(ray(180, -30), withParapet), null);
+  // North, 30° down: the far side of the gallery.
+  assert.notEqual(shrineHit(ray(0, -30), withParapet), null);
+  // Over the parapet top the ray clears the tower: its body is hidden below the gallery.
+  for (const bearing of [0, 22.5, 45, 173]) assert.equal(shrineHit(ray(bearing, -8), withParapet), null);
+});

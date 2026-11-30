@@ -16,7 +16,7 @@ import { tau, rad, wrap, clamp, dot, hash, smooth, mix, alt } from "./sim/maths.
 import { epochLongitude, distance, giantRadius, moonRadius, orbitPoint } from "./sim/core.js"
 import { drakonSurface, cloudRotation } from "./sim/weather.js"
 import { cameraBasis } from "./sim/globe.js"
-import { BASELINE } from "./sim/aurora.js"
+import { BASELINE, tubeColour, tubePulse, surgeLevel } from "./sim/aurora.js"
 
 const sin = Math.sin, cos = Math.cos, hypot = Math.hypot
 
@@ -182,33 +182,39 @@ function drawEschara(ctx,center,radius) {
 // Aurora strokes on the moon orbit (phase 8 Task 4, panels-map §6). Ctx units are CSS px (the canvas
 // transform carries the DPR), so the widths and radius are not scaled by dpr again.
 const auroraFloor = .001;
-const auroraHalo = {width: 5, colour: [140, 205, 255], factor: .18};
-const auroraCore = {width: 1.2, colour: [190, 230, 255], factor: .55};
-const auroraFootprint = {radius: 3, colour: [190, 230, 255], factor: .6};
+// The tube runs teal, violet, rose from the moon to the giant (sim/aurora.js tubeColour), with pulses running along it.
+const auroraHalo = {width: 5, factor: .18};
+const auroraCore = {width: 1.2, factor: .55};
+const auroraFootprint = {radius: 3, factor: .6};
+const tubeRGB = (along, whiten = 0) => tubeColour(along).map(value => Math.round(255 * (value + (1 - value) * whiten)));
 const auroraAlpha = (factor, intensity) => clamp(factor * intensity / BASELINE * .5, 0, 1);
 const rgba = (colour, alpha) => `rgba(${colour[0]},${colour[1]},${colour[2]},${alpha})`;
 
-// Each arc, split into segments on the back (depth sum <= 0) or the front (> 0), like the orbit.
+// Each arc, split into segments on the back (depth sum <= 0) or the front (> 0), like the orbit. Each segment carries
+// how far along its arc it is (0 at the moon, 1 at the giant).
 function auroraSegments(arcs, depth) {
   const back = [], front = [];
   for (const arc of arcs) {
     for (let i = 1; i < arc.length; i++) {
-      const segment = [arc[i - 1], arc[i]];
+      const segment = [arc[i - 1], arc[i], (i - .5) / (arc.length - 1)];
       (depth(segment[0]) + depth(segment[1]) <= 0 ? back : front).push(segment);
     }
   }
   return {back, front};
 }
 
-function strokeAuroraSegments(ctx, segments, project, intensity) {
-  for (const [a, b] of segments) {
+// glow: {intensity, seconds, surge}. Each segment takes the tube's colour at its place, brightened where a pulse is.
+function strokeAuroraSegments(ctx, segments, project, glow) {
+  for (const [a, b, along] of segments) {
     const points = [project(a), project(b)];
-    strokePath(ctx, points, rgba(auroraHalo.colour, auroraAlpha(auroraHalo.factor, intensity)), [], auroraHalo.width);
-    strokePath(ctx, points, rgba(auroraCore.colour, auroraAlpha(auroraCore.factor, intensity)), [], auroraCore.width);
+    const pulse = tubePulse(along, glow.seconds, glow.surge);
+    const boost = 1 + 1.5 * pulse;
+    strokePath(ctx, points, rgba(tubeRGB(along), auroraAlpha(auroraHalo.factor * boost, glow.intensity)), [], auroraHalo.width * (1 + .4 * pulse));
+    strokePath(ctx, points, rgba(tubeRGB(along, .3 * Math.min(1, pulse)), auroraAlpha(auroraCore.factor * boost, glow.intensity)), [], auroraCore.width);
   }
 }
 
-// `aurora` is {tube, intensity} or null. Absent, or below the floor, nothing is drawn.
+// `aurora` is {tube, intensity, seconds, surge} or null. Absent, or below the floor, nothing is drawn.
 function drawMoonOrbit(element, geometry, coverage, camera, following, zenith, art, aurora = null) {
   const {ctx, width, height} = canvasFrame(element, art.devicePixelRatio);
   if (!width || !height) return;
@@ -253,7 +259,7 @@ function drawMoonOrbit(element, geometry, coverage, camera, following, zenith, a
   const moonRadiusOnScreen = Math.max(5.5, scale * moonRadius / distance * 1.2);
   const moonInFront = depth(geometry.moon) >= 0;
   if(!following && !moonInFront) drawOrbitMoon(ctx,project,depth,geometry,coverage,scale,moonRadiusOnScreen,zenith);
-  if(glow) strokeAuroraSegments(ctx,segments.back,project,glow.intensity);
+  if(glow) strokeAuroraSegments(ctx,segments.back,project,glow);
   drawDrakon(ctx,center,bodyRadius,basis,geometry.drakonAxes,toward,art);
   for(let i=1;i<orbit.length;i++){
     if(depth(orbit[i-1])+depth(orbit[i])>0){
@@ -261,11 +267,11 @@ function drawMoonOrbit(element, geometry, coverage, camera, following, zenith, a
     }
   }
   if(glow) {
-    strokeAuroraSegments(ctx,segments.front,project,glow.intensity);
+    strokeAuroraSegments(ctx,segments.front,project,glow);
     for(const arc of arcs) {
       const foot = arc[arc.length-1];
       if(depth(foot)>=0) disc(ctx,project(foot),auroraFootprint.radius,
-        rgba(auroraFootprint.colour,auroraAlpha(auroraFootprint.factor,glow.intensity)));
+        rgba(tubeRGB(1),auroraAlpha(auroraFootprint.factor,glow.intensity)));
     }
   }
   if(!following && moonInFront) drawOrbitMoon(ctx,project,depth,geometry,coverage,scale,moonRadiusOnScreen,zenith);
@@ -367,7 +373,8 @@ export function createDiagrams({
   function drawMoon() {
     const {reading, geometry, location} = last;
     drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon,
-      location.zenith, artFor("drakon"), {tube: last.tube, intensity: last.aurora});
+      location.zenith, artFor("drakon"),
+      {tube: last.tube, intensity: last.aurora, seconds: last.weather?.seconds ?? 0, surge: surgeLevel(last.time)});
     const shadows = moonCanvas.dataset.labelShadows.split("|");
     const shadow = shadows[shadowIndex(reading)];
     moonCanvas.setAttribute("aria-label", moonCanvas.dataset.labelTemplate.split("{shadow}").join(shadow));

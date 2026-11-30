@@ -754,7 +754,7 @@ test("the moon-orbit diagram gets the aurora: halo strokes are drawn with no Web
   const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
   runFrame(0);
   const halo = dom.moon.context.calls.filter(([name, style, width]) =>
-    name === "stroke" && width === 5 && String(style).startsWith("rgba(140,205,255,"));
+    name === "stroke" && width >= 5 && width <= 7 && String(style).startsWith("rgba("));
   assert.ok(halo.length > 0, "the moon-orbit diagram draws aurora segments");
   oikoumene.destroy();
 });

@@ -86,3 +86,29 @@ export const shimmer = seconds =>
 export const auroraIntensity = (simDay, wallSeconds) => BASELINE * shimmer(wallSeconds) * surge(simDay)
 
 export const auroraDaylight = day => 1 - DAYLIGHT_FADE * smooth(.02, .6, day)
+
+// The tube's look, shared by the surface view (gl/aurora.js) and the panels (diagrams.js, gl/globe.js). Colour along the
+// tube, moon (0) to giant (1): teal-green, violet, rose.
+export const TUBE_TEAL = [.30, 1, .72]
+export const TUBE_VIOLET = [.62, .40, 1]
+export const TUBE_ROSE = [1, .42, .70]
+const mix3 = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t)
+export const tubeColour = along => mix3(mix3(TUBE_TEAL, TUBE_VIOLET, smooth(.12, .5, along)), TUBE_ROSE, smooth(.55, .92, along))
+
+// How strongly a surge is running, 0 to 1, for the tube's look (more and faster pulses, colours pushed toward rose).
+export const surgeLevel = time => smooth(1.5, 6, surge(time))
+
+// The panels' pulses: bright knots running moon to giant and back on wall-clock time, more and faster in a surge. A
+// simpler cousin of the surface view's. Returns the summed brightness at `along`.
+export function tubePulse(along, seconds, level) {
+  const count = 2 + 3 * level, speed = .06 + .14 * level
+  let total = 0
+  for (let j = 0; j < 5; j++) {
+    const on = clamp(count - j, 0, 1)
+    if (on <= 0) break
+    const phase = ((seconds * speed * (.8 + .4 * hash(j, 31)) + hash(j, 37)) % 1 + 1) % 1
+    const position = 1 - Math.abs(2 * phase - 1)
+    total += on * Math.exp(-(((along - position) / .05) ** 2))
+  }
+  return total
+}

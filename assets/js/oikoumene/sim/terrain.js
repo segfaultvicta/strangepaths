@@ -1,6 +1,7 @@
 import { tau, rad, wrap, clamp, unit, smooth, mix, noise, cloud } from "./maths.js"
 import { moonRadius, locationFor } from "./core.js"
 import { sites, surfaceTerrainStyles, groundReliefScale, theoriaSummit } from "./sites.js"
+import { eyeAboveGroundKm } from "./shrine.js"
 
 const sin = Math.sin, cos = Math.cos, exp = Math.exp
 
@@ -34,9 +35,29 @@ export const siteLocation = (key, maps) =>
   locationFor(sites[key].lat, sites[key].lon, observerHeightKm(key, maps))
 
 // Handoff lines 821-901, parameterised on maps.
+// The maps are latitude-longitude grids, so near the north pole a row's columns are all the same few square km seen
+// from different compass directions. Sampling them by longitude there gives height and colour that change only with
+// bearing: stripes radiating from the observer (glade step 2). For the pole site the first POLAR_ROWS rows are
+// replaced by their mean over every column, blending back to the real map between POLAR_BLEND rows.
+const POLAR_ROWS=4, POLAR_BLEND=[1.5,3.5];
+function polarMeans(maps){
+  const rows=[];
+  for(let row=0;row<POLAR_ROWS;row++){
+    let height=0; const colour=[0,0,0];
+    for(let col=0;col<maps.width;col++){
+      const i=row*maps.width+col;
+      height+=maps.elevation[i];
+      for(let channel=0;channel<3;channel++) colour[channel]+=maps.colors[i*4+channel];
+    }
+    rows.push({height:height/maps.width,colour:colour.map(value=>value/maps.width)});
+  }
+  return rows;
+}
+
 export function makeTerrainSampler(key, maps){
   const observer=sites[key];
   const style=surfaceTerrainStyles[key];
+  const polar=key==="pole"?polarMeans(maps):null;
   const latitude=observer.lat*rad, longitude=observer.lon*rad;
   const zenith=[cos(latitude)*cos(longitude),cos(latitude)*sin(longitude),sin(latitude)];
   const eastward=[-sin(longitude),cos(longitude),0];
@@ -55,8 +76,15 @@ export function makeTerrainSampler(key, maps){
     const col=wrap(Math.floor(x),maps.width), next=(col+1)%maps.width;
     const row=Math.floor(y)*maps.width, lower=Math.min(maps.height-1,Math.floor(y)+1)*maps.width;
     const u=x-Math.floor(x), v=y-Math.floor(y);
-    const regionalHeight=mix(mix(maps.elevation[row+col],maps.elevation[row+next],u),
+    let regionalHeight=mix(mix(maps.elevation[row+col],maps.elevation[row+next],u),
       mix(maps.elevation[lower+col],maps.elevation[lower+next],u),v)/1000;
+    let polarWeight=0, polarColour=null;
+    if(polar && y<POLAR_BLEND[1]){
+      const r0=Math.min(POLAR_ROWS-1,Math.floor(y)), r1=Math.min(POLAR_ROWS-1,r0+1), f=y-Math.floor(y);
+      polarWeight=1-smooth(POLAR_BLEND[0],POLAR_BLEND[1],y);
+      regionalHeight=mix(regionalHeight,mix(polar[r0].height,polar[r1].height,f)/1000,polarWeight);
+      polarColour=[0,1,2].map(channel=>mix(polar[r0].colour[channel],polar[r1].colour[channel],f));
+    }
     const uplift=style.exaggeration*Math.max(0,regionalHeight-style.base)
       *smooth(style.base,style.base+2.4,regionalHeight);
     const detailWeight=(1-smooth(1.1,9,range))*smooth(.025,.12,regionalHeight);
@@ -76,7 +104,7 @@ export function makeTerrainSampler(key, maps){
         +close*((broken-.5)*.00072+(grit-.5)*.00018));
       tint=detailWeight*((rolling-.5)*13+(hollows-.5)*9+(rock-.5)*15+(crevices-.5)*6
         +close*((broken-.5)*22+(grit-.5)*12));
-      if(key==="pole"){
+      if(key==="pole" && style.hummocks!==false){
         relief+=detailWeight*.007*smooth(.38,.74,rolling*.43+hollows*.57);
       }
     }
@@ -102,7 +130,7 @@ export function makeTerrainSampler(key, maps){
         const crown=noise(east*136+77+patch,north*147-51);
         const clustered=smooth(.22,.77,patch*.35+crown*.65);
         canopy=density*clustered;
-        relief+=(key==="alsos"?.008+.013*patch:.012+.015*patch)*canopy;
+        if(style.canopyRelief!==false) relief+=(key==="alsos"?.008+.013*patch:.012+.015*patch)*canopy;
       }
     }
     // Keep the very top clear of generated bumps. Refine the descent off the
@@ -111,8 +139,8 @@ export function makeTerrainSampler(key, maps){
       const shoulder=.078*(1-exp(-range/.5))*(1-smooth(3,12,range));
       relief=relief*smooth(.012,.11,range)-shoulder;
     }
-    return {height:groundReliefScale*Math.max(0,regionalHeight+uplift+relief),row,lower,col,next,u,v,
-      water:regionalHeight<=0,tint,canopy};
+    return {height:(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief),row,lower,col,next,u,v,
+      water:regionalHeight<=0,tint,canopy,polarWeight,polarColour};
   };
 }
 
@@ -126,7 +154,8 @@ export function buildSurfaceVista(key, maps){
   const colors=new Uint8ClampedArray(columns*rows*3);
   const normals=new Int8Array(columns*rows*3);
   const material=new Uint8Array(columns*rows);
-  const eye=sampleTerrain(0,0).height+.00172;
+  // On the shrine's top terrace at the pole, on the ground elsewhere (sim/shrine.js).
+  const eye=sampleTerrain(0,0).height+eyeAboveGroundKm(key);
   const distances=[];
   for(let distance=.00024;distance<545;distance*=1.053) distances.push(distance);
 
@@ -164,7 +193,8 @@ export function buildSurfaceVista(key, maps){
               maps.colors[(row+next)*4+channel],u);
             const bottom=mix(maps.colors[(lower+col)*4+channel],
               maps.colors[(lower+next)*4+channel],u);
-            const tint=mix(upper,bottom,v)+hit.tint;
+            const mapped=mix(upper,bottom,v);
+            const tint=(hit.polarColour?mix(mapped,hit.polarColour[channel],hit.polarWeight):mapped)+hit.tint;
             const leaf=hit.canopy*(channel===1?8:-13);
             colors[offset+channel]=(nearStone?mix(tint,stone[channel]+hit.tint,nearStone):tint)+leaf;
             normals[offset+channel]=Math.round(normal[channel]*127);

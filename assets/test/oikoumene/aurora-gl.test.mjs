@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { observerLocal, auroraState, ribbonVertices, createAurora } from "../../js/oikoumene/gl/aurora.js";
+import { observerLocal, auroraState, ribbonVertices, refineArc, ribbonWidthKm, createAurora, RIBBON_POINTS, RIBBON_SUBDIVISIONS, RIBBON_FOOT_FLARE } from "../../js/oikoumene/gl/aurora.js";
 import { createSurface, VISTA_TEXEL_GLSL } from "../../js/oikoumene/gl/surface.js";
 import { locationFor, moonFrame, newYearTotality, giantRadius, moonRadius, distance } from "../../js/oikoumene/sim/core.js";
 import { TUBE_POINTS, RIBBON_WIDTH_KM } from "../../js/oikoumene/sim/aurora.js";
@@ -99,35 +99,37 @@ test("auroraState() puts the giant's centre below the observer and both footpoin
   assert.ok(Math.abs(norm(state.giant) - moonKm) <= moonRadius + 1e-6, `giant range ${norm(state.giant)} km`);
 });
 
-test("ribbonVertices() packs 2 arcs × TUBE_POINTS × 2 vertices of 5 floats, with s = ±1 and along = i/(N−1)", () => {
+test("ribbonVertices() packs 2 refined arcs × RIBBON_POINTS × 2 vertices of 5 floats, with s = ±1 and along = i/(N−1)", () => {
   const v = ribbonVertices([syntheticArc, syntheticArc]);
-  assert.equal(v.length, 2 * TUBE_POINTS * 2 * 5);
+  assert.equal(v.length, 2 * RIBBON_POINTS * 2 * 5);
   assert.ok(v instanceof Float32Array);
   for (let a = 0; a < 2; a++) {
-    for (let i = 0; i < TUBE_POINTS; i++) {
-      const plus = (a * TUBE_POINTS * 2 + 2 * i) * 5;
+    for (let i = 0; i < RIBBON_POINTS; i++) {
+      const plus = (a * RIBBON_POINTS * 2 + 2 * i) * 5;
       const minus = plus + 5;
       assert.equal(v[plus + 3], 1, "first vertex of the pair is on the +side");
       assert.equal(v[minus + 3], -1, "second vertex of the pair is on the -side");
-      const along = i / (TUBE_POINTS - 1);
+      const along = i / (RIBBON_POINTS - 1);
       assert.ok(Math.abs(v[plus + 4] - along) < 1e-6);
       assert.ok(Math.abs(v[minus + 4] - along) < 1e-6);
     }
   }
 });
 
-test("ribbonVertices() side vectors are perpendicular to the tangent and to the point, with length half the width", () => {
+test("ribbonVertices() side vectors are perpendicular to the tangent and to the point, with length half the width there", () => {
   const v = ribbonVertices([syntheticArc]);
-  const N = TUBE_POINTS;
+  const refined = refineArc(syntheticArc);
+  const N = RIBBON_POINTS;
+  assert.equal(refined.length, N);
   for (let i = 1; i < N - 1; i++) {
     const plus = [v[10 * i], v[10 * i + 1], v[10 * i + 2]];
     const minus = [v[10 * i + 5], v[10 * i + 6], v[10 * i + 7]];
-    const point = syntheticArc[i];
+    const point = refined[i];
     const side = plus.map((x, k) => (x - minus[k]) / 2);
     const mid = plus.map((x, k) => (x + minus[k]) / 2);
     for (let k = 0; k < 3; k++) assert.ok(Math.abs(mid[k] - point[k]) < 1e-2, "the pair is centred on the point");
-    assert.ok(Math.abs(norm(side) - RIBBON_WIDTH_KM / 2) < 1e-2, `side length ${norm(side)}`);
-    const tangent = syntheticArc[i + 1].map((x, k) => x - syntheticArc[i - 1][k]);
+    assert.ok(Math.abs(norm(side) - ribbonWidthKm(i / (N - 1)) / 2) < 1e-2, `side length ${norm(side)}`);
+    const tangent = refined[i + 1].map((x, k) => x - refined[i - 1][k]);
     const tangentUnit = tangent.map(x => x / norm(tangent));
     // Relative to the vector lengths, since the points are about 1000 km and float32 keeps ~1e-7 of that.
     assert.ok(Math.abs(dot(side, tangentUnit)) / norm(side) < 1e-4, "side is perpendicular to the tangent");
@@ -147,9 +149,9 @@ test("draw() uploads the ribbons and draws each arc as a strip, with additive bl
   const blend = calls.find(([name]) => name === "blendFunc");
   assert.deepEqual(blend.slice(1), [gl.ONE, gl.ONE], "additive blending");
   const upload = calls.find(([name]) => name === "bufferSubData");
-  assert.equal(upload[3].length, 2 * TUBE_POINTS * 2 * 5);
+  assert.equal(upload[3].length, 2 * RIBBON_POINTS * 2 * 5);
   const strips = calls.filter(([name, mode]) => name === "drawArrays" && mode === gl.TRIANGLE_STRIP);
-  assert.deepEqual(strips.map(c => c.slice(2)), [[0, TUBE_POINTS * 2], [TUBE_POINTS * 2, TUBE_POINTS * 2]]);
+  assert.deepEqual(strips.map(c => c.slice(2)), [[0, RIBBON_POINTS * 2], [RIBBON_POINTS * 2, RIBBON_POINTS * 2]]);
   const order = calls.map(c => c[0]);
   assert.ok(order.indexOf("blendFunc") < order.indexOf("drawArrays"), "blending is set before drawing");
   assert.ok(calls.some(([name, location, value]) => name === "uniform1f" && location.name === "uIntensity" && value === 0.5));
@@ -232,4 +234,19 @@ test("the aurora and scene fragment shaders declare highp sampler2D, so the R32F
   createSurface(gl);
   const scene = shaders().find(source => source.includes("drakonSurface(n, limb)"));
   assert.ok(scene.includes("precision highp sampler2D;"), "scene fragment shader");
+});
+
+test("refineArc() keeps the sim's points and puts smooth points between them", () => {
+  const refined = refineArc(syntheticArc);
+  for (let i = 0; i < syntheticArc.length; i++) {
+    const kept = refined[i * RIBBON_SUBDIVISIONS];
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(kept[k] - syntheticArc[i][k]) < 1e-9);
+  }
+});
+
+test("ribbonWidthKm() keeps the moon end at RIBBON_WIDTH_KM and flares toward the giant", () => {
+  assert.equal(ribbonWidthKm(0), RIBBON_WIDTH_KM);
+  assert.equal(ribbonWidthKm(.3), RIBBON_WIDTH_KM);
+  assert.ok(Math.abs(ribbonWidthKm(1) - RIBBON_WIDTH_KM * RIBBON_FOOT_FLARE) < 1e-9);
+  for (let a = 0; a < 1; a += .05) assert.ok(ribbonWidthKm(a + .05) >= ribbonWidthKm(a));
 });
