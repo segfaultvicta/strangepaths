@@ -283,8 +283,9 @@
       hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
       maxDistance: 100,
       curvature: -4,
-      mountains: { from: 0.8, lift: 6, near: 15, far: 35 },
-      snow: { line: 2.2, full: 3.2 },
+      mountains: { from: 0.8, lift: 8, near: 15, far: 35, ridges: 1 },
+      theoria: { bearing: 112, range: 82, radius: 14, height: 14, crestLow: 0.45, crestSpan: 70 },
+      snow: { line: 2.4, full: 2.55 },
       forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
     },
     rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
@@ -385,8 +386,34 @@
       }
       let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       if (style.mountains && regionalHeight > style.mountains.from) {
-        const { from, lift, near, far } = style.mountains;
-        uplift += lift * (regionalHeight - from) * smooth(near, far, range);
+        const { from, lift, near, far, ridges = 0 } = style.mountains;
+        let shape = 1;
+        if (ridges) {
+          const broad = 1 - Math.abs(2 * noise(east / 3.1 + 71, north / 3.1 - 29) - 1);
+          const fine = 1 - Math.abs(2 * noise(east / 1.1 - 13, north / 1.1 + 57) - 1);
+          shape = mix(1, 0.35 + 1.1 * broad * broad * (0.6 + 0.4 * fine), ridges);
+        }
+        let toward = 1;
+        if (style.theoria) {
+          const off = Math.abs(((Math.atan2(east, north) / rad - style.theoria.bearing) % 360 + 540) % 360 - 180);
+          toward = mix(style.theoria.crestLow, 1, 1 - smooth(0, style.theoria.crestSpan, off));
+        }
+        uplift += lift * (regionalHeight - from) * smooth(near, far, range) * shape * toward;
+      }
+      let snowLift = 0;
+      if (style.theoria) {
+        const { bearing, range: at, radius, height: peak } = style.theoria;
+        const b = bearing * rad;
+        const dx = east - at * sin(b), dy = north - at * cos(b);
+        const d = Math.hypot(dx, dy) / radius;
+        if (d < 1) {
+          const around = Math.atan2(dx, dy) + 0.9 * (noise(d * 2.3 + 3, 7) - 0.5);
+          const arete = 1 - Math.abs(2 * noise(Math.cos(around) * 1.3 + d * 2.6 + 5, Math.sin(around) * 1.3 - d * 2.1 - 8) - 1);
+          const rough = noise(dx / 1.6 + 9, dy / 1.6 - 4);
+          const cone = (1 - d) ** 1.6;
+          uplift += peak * cone * (0.72 + 0.38 * arete * arete * smooth(0.08, 0.35, d) + 0.12 * (rough - 0.5) + 0.3 * (1 - smooth(0, 0.15, d)));
+          snowLift = Math.max(snowLift, (peak * 0.4 + 1.2 * (noise(dx / 2.5 - 6, dy / 2.5 + 2) - 0.5)) * (1 - smooth(0.8, 1, d)));
+        }
       }
       const detailWeight = (1 - smooth(1.1, 9, range)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
@@ -472,6 +499,7 @@
       }
       return {
         height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        snowLift,
         row,
         lower,
         col,
@@ -511,13 +539,17 @@
     for (let distance2 = 24e-5; distance2 < reach; distance2 *= 1.053)
       distances.push(distance2);
     const look = (distance2, surface, eastward, northward) => {
+      var _a3, _b3;
       const east = distance2 * eastward, north = distance2 * northward;
       const step = clamp(distance2 * 0.01, 38e-5, 0.58);
       const eastSlope = (sampleTerrain(east + step, north).height - sampleTerrain(east - step, north).height) / (2 * step);
       const northSlope = (sampleTerrain(east, north + step).height - sampleTerrain(east, north - step).height) / (2 * step);
       const normal = surface.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
       const nearStone = stone && !surface.water ? 0.42 * (1 - smooth(0.06, 1.2, distance2)) : 0;
-      const snowCover = snow && !surface.water ? smooth(snow.line, snow.full, surface.height) * smooth(0.55, 0.85, normal[2]) : 0;
+      const line = snow ? snow.line + ((_a3 = surface.snowLift) != null ? _a3 : 0) : 0;
+      const snowCover = snow && !surface.water ? smooth(line, line + (snow.full - snow.line), surface.height) * smooth(0.55, 0.85, normal[2]) : 0;
+      const treeline = (_b3 = surfaceTerrainStyles[key].forest) == null ? void 0 : _b3.treeline;
+      const rockCover = treeline && !surface.water ? smooth(treeline, treeline + 0.6, surface.height) * (1 - surface.canopy) : 0;
       const { row, lower, col, next, u, v } = surface;
       const colour = [0, 1, 2].map((channel) => {
         const upper = mix(maps2.colors[(row + col) * 4 + channel], maps2.colors[(row + next) * 4 + channel], u);
@@ -526,7 +558,8 @@
         const tint = (surface.polarColour ? mix(mapped, surface.polarColour[channel], surface.polarWeight) : mapped) + surface.tint;
         const leaf = surface.canopy * (channel === 1 ? 8 : -13);
         const ground = (nearStone ? mix(tint, stone[channel] + surface.tint, nearStone) : tint) + leaf;
-        return snowCover ? mix(ground, [226, 234, 248][channel], snowCover) : ground;
+        const bare = rockCover ? mix(ground, [98, 92, 86][channel] + surface.tint * 0.5, rockCover) : ground;
+        return snowCover ? mix(bare, [226, 234, 248][channel], snowCover) : bare;
       });
       return { normal, colour, water: surface.water, canopy: surface.canopy, valley: surface.valley };
     };

@@ -89,8 +89,43 @@ export function makeTerrainSampler(key, maps){
       *smooth(style.base,style.base+2.4,regionalHeight);
     // Far highlands raised into mountains (the Alsos diorama, sites.js).
     if(style.mountains && regionalHeight>style.mountains.from){
-      const {from,lift,near,far}=style.mountains;
-      uplift+=lift*(regionalHeight-from)*smooth(near,far,range);
+      const {from,lift,near,far,ridges=0}=style.mountains;
+      // Sharp ridges (ridged noise, 1 − |2n − 1|: knife-edge crests, about 3 km apart in the diorama, with a finer
+      // octave of peaks on them), in place of the map's smooth swells.
+      let shape=1;
+      if(ridges){
+        const broad=1-Math.abs(2*noise(east/3.1+71,north/3.1-29)-1);
+        const fine=1-Math.abs(2*noise(east/1.1-13,north/1.1+57)-1);
+        shape=mix(1,.35+1.1*broad*broad*(.6+.4*fine),ridges);
+      }
+      // The crest rising toward Theoria Hypsiste (style.theoria): the range is lower away from its bearing.
+      let toward=1;
+      if(style.theoria){
+        const off=Math.abs(((Math.atan2(east,north)/rad-style.theoria.bearing)%360+540)%360-180);
+        toward=mix(style.theoria.crestLow,1,1-smooth(0,style.theoria.crestSpan,off));
+      }
+      uplift+=lift*(regionalHeight-from)*smooth(near,far,range)*shape*toward;
+    }
+    // Theoria Hypsiste itself (the Alsos): the real summit is about 2,460 km away, past even the diorama's reach, so a
+    // massif is placed by hand on its true bearing near the far edge: a great cone with arêtes radiating from the
+    // summit (ridged noise around it), towering over the range.
+    let snowLift=0;
+    if(style.theoria){
+      const {bearing,range:at,radius,height:peak}=style.theoria;
+      const b=bearing*rad;
+      const dx=east-at*sin(b), dy=north-at*cos(b);
+      const d=Math.hypot(dx,dy)/radius;
+      if(d<1){
+        // A few bold arêtes (their bearing wanders as they descend), faces broken by a finer rough octave, so the
+        // flanks read as ridges and faces rather than the vertical stripes of a pattern that only turned with angle.
+        const around=Math.atan2(dx,dy)+.9*(noise(d*2.3+3,7)-.5);
+        const arete=1-Math.abs(2*noise(Math.cos(around)*1.3+d*2.6+5,Math.sin(around)*1.3-d*2.1-8)-1);
+        const rough=noise(dx/1.6+9,dy/1.6-4);
+        const cone=(1-d)**1.6;
+        uplift+=peak*cone*(.72+.38*arete*arete*smooth(.08,.35,d)+.12*(rough-.5)+.3*(1-smooth(0,.15,d)));
+        // Its own snowline, about two fifths of the way up, ragged; bare rock below.
+        snowLift=Math.max(snowLift,(peak*.4+1.2*(noise(dx/2.5-6,dy/2.5+2)-.5))*(1-smooth(.8,1,d)));
+      }
     }
     const detailWeight=(1-smooth(1.1,9,range))*smooth(.025,.12,regionalHeight);
     let relief=0, tint=0;
@@ -191,7 +226,7 @@ export function makeTerrainSampler(key, maps){
       const shoulder=.078*(1-exp(-range/.5))*(1-smooth(3,12,range));
       relief=relief*smooth(.012,.11,range)-shoulder;
     }
-    return {height:(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief),row,lower,col,next,u,v,
+    return {height:(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief),snowLift,row,lower,col,next,u,v,
       water:regionalHeight<=0,tint,canopy,polarWeight,polarColour,valley};
   };
 }
@@ -236,7 +271,11 @@ export function buildSurfaceVista(key, maps){
     const normal=surface.water?[0,0,1]:unit([-eastSlope,-northSlope,1]);
     const nearStone=stone && !surface.water ? .42*(1-smooth(.06,1.2,distance)):0;
     // Snow on the high ground, thinner on steep slopes (bluish white: blue in the shade).
-    const snowCover=snow && !surface.water ? smooth(snow.line,snow.full,surface.height)*smooth(.55,.85,normal[2]):0;
+    const line=snow?snow.line+(surface.snowLift??0):0;
+    const snowCover=snow && !surface.water ? smooth(line,line+(snow.full-snow.line),surface.height)*smooth(.55,.85,normal[2]):0;
+    // Bare rock above the treeline (the Alsos mountains), grey-brown in place of the map's green.
+    const treeline=surfaceTerrainStyles[key].forest?.treeline;
+    const rockCover=treeline && !surface.water ? smooth(treeline,treeline+.6,surface.height)*(1-surface.canopy) : 0;
     const {row,lower,col,next,u,v}=surface;
     const colour=[0,1,2].map(channel=>{
       const upper=mix(maps.colors[(row+col)*4+channel],maps.colors[(row+next)*4+channel],u);
@@ -245,7 +284,8 @@ export function buildSurfaceVista(key, maps){
       const tint=(surface.polarColour?mix(mapped,surface.polarColour[channel],surface.polarWeight):mapped)+surface.tint;
       const leaf=surface.canopy*(channel===1?8:-13);
       const ground=(nearStone?mix(tint,stone[channel]+surface.tint,nearStone):tint)+leaf;
-      return snowCover?mix(ground,[226,234,248][channel],snowCover):ground;
+      const bare=rockCover?mix(ground,[98,92,86][channel]+surface.tint*.5,rockCover):ground;
+      return snowCover?mix(bare,[226,234,248][channel],snowCover):bare;
     });
     return {normal,colour,water:surface.water,canopy:surface.canopy,valley:surface.valley};
   };

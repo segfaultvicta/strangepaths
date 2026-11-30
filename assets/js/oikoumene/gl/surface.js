@@ -1147,6 +1147,11 @@ void main() {
       // The sea keeps more of its own darker blue (hazed as fully as the land, the far sea, land and mist all became
       // one pale band at the horizon).
       float aerialGain = h.material == 1 ? .45 : 1.;
+      // Thinner air up high: the haze thins over the high peaks (km above the pillar's foot, the diorama's bowl taken
+      // out), so Theoria and the high crests keep their rock, snow and shading at a distance.
+      float altitude = r.z / max(length(r.xy), 1e-4) * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+        + ${(surfaceTerrainStyles.alsos.curvature ?? 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+      aerialGain *= mix(1., .35, smoothstep(1., 7., altitude));
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
       col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);

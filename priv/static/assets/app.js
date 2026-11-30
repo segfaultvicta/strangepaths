@@ -6525,10 +6525,10 @@ void main() {
   }
   var cloudRotation = (time) => tau * wrap(time * earthHoursPerDay / 14, 1);
   function drakonSurface(axes, sun, ambient, { rotation, cloud: cloud2, weather }) {
-    var _a2, _b;
+    var _a2, _b2;
     const { prime, east, north } = axes;
     const { width, height, color, lightningMaps } = cloud2;
-    const lightningWidth = (_a2 = cloud2.lightningWidth) != null ? _a2 : width, lightningHeight = (_b = cloud2.lightningHeight) != null ? _b : height;
+    const lightningWidth = (_a2 = cloud2.lightningWidth) != null ? _a2 : width, lightningHeight = (_b2 = cloud2.lightningHeight) != null ? _b2 : height;
     const downstreamTexels = Math.round(3 * width / lightningWidth);
     return (nx, ny, nz, limb, rgb) => {
       const latitude = Math.asin(clamp2(nx * north[0] + ny * north[1] + nz * north[2], -1, 1));
@@ -6701,8 +6701,9 @@ void main() {
       hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
       maxDistance: 100,
       curvature: -4,
-      mountains: { from: 0.8, lift: 6, near: 15, far: 35 },
-      snow: { line: 2.2, full: 3.2 },
+      mountains: { from: 0.8, lift: 8, near: 15, far: 35, ridges: 1 },
+      theoria: { bearing: 112, range: 82, radius: 14, height: 14, crestLow: 0.45, crestSpan: 70 },
+      snow: { line: 2.4, full: 2.55 },
       forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
     },
     rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
@@ -6748,8 +6749,8 @@ void main() {
   var towerCentre = (tower = TOWER) => tower.eyeAtCentre ? [0, 0] : [0, tower.parapetApothemKm - tower.eyeToParapetKm];
   var AXES = [0, 1, 2, 3].map((k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
   var eyeAboveGroundKm = (key) => {
-    var _a2, _b;
-    return ((_b = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b : 0) + EYE_KM;
+    var _a2, _b2;
+    return ((_b2 = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b2 : 0) + EYE_KM;
   };
   function underShrine(east, north, tower = TOWER) {
     const [ce, cn] = towerCentre(tower);
@@ -6846,8 +6847,34 @@ void main() {
       }
       let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       if (style.mountains && regionalHeight > style.mountains.from) {
-        const { from, lift, near, far } = style.mountains;
-        uplift += lift * (regionalHeight - from) * smooth(near, far, range2);
+        const { from, lift, near, far, ridges = 0 } = style.mountains;
+        let shape = 1;
+        if (ridges) {
+          const broad = 1 - Math.abs(2 * noise(east / 3.1 + 71, north / 3.1 - 29) - 1);
+          const fine = 1 - Math.abs(2 * noise(east / 1.1 - 13, north / 1.1 + 57) - 1);
+          shape = mix(1, 0.35 + 1.1 * broad * broad * (0.6 + 0.4 * fine), ridges);
+        }
+        let toward = 1;
+        if (style.theoria) {
+          const off = Math.abs(((Math.atan2(east, north) / rad2 - style.theoria.bearing) % 360 + 540) % 360 - 180);
+          toward = mix(style.theoria.crestLow, 1, 1 - smooth(0, style.theoria.crestSpan, off));
+        }
+        uplift += lift * (regionalHeight - from) * smooth(near, far, range2) * shape * toward;
+      }
+      let snowLift = 0;
+      if (style.theoria) {
+        const { bearing, range: at, radius, height: peak } = style.theoria;
+        const b = bearing * rad2;
+        const dx = east - at * sin2(b), dy = north - at * cos2(b);
+        const d = Math.hypot(dx, dy) / radius;
+        if (d < 1) {
+          const around = Math.atan2(dx, dy) + 0.9 * (noise(d * 2.3 + 3, 7) - 0.5);
+          const arete = 1 - Math.abs(2 * noise(Math.cos(around) * 1.3 + d * 2.6 + 5, Math.sin(around) * 1.3 - d * 2.1 - 8) - 1);
+          const rough = noise(dx / 1.6 + 9, dy / 1.6 - 4);
+          const cone = (1 - d) ** 1.6;
+          uplift += peak * cone * (0.72 + 0.38 * arete * arete * smooth(0.08, 0.35, d) + 0.12 * (rough - 0.5) + 0.3 * (1 - smooth(0, 0.15, d)));
+          snowLift = Math.max(snowLift, (peak * 0.4 + 1.2 * (noise(dx / 2.5 - 6, dy / 2.5 + 2) - 0.5)) * (1 - smooth(0.8, 1, d)));
+        }
       }
       const detailWeight = (1 - smooth(1.1, 9, range2)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
@@ -6933,6 +6960,7 @@ void main() {
       }
       return {
         height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        snowLift,
         row,
         lower,
         col,
@@ -7087,7 +7115,7 @@ ivec2 vistaTexel(vec3 r) {
   var vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var _a;
+  var _a, _b;
   var fragmentSource = `#version 300 es
 precision highp float;
 precision highp int;
@@ -8081,6 +8109,11 @@ void main() {
       // The sea keeps more of its own darker blue (hazed as fully as the land, the far sea, land and mist all became
       // one pale band at the horizon).
       float aerialGain = h.material == 1 ? .45 : 1.;
+      // Thinner air up high: the haze thins over the high peaks (km above the pillar's foot, the diorama's bowl taken
+      // out), so Theoria and the high crests keep their rock, snow and shading at a distance.
+      float altitude = r.z / max(length(r.xy), 1e-4) * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+        + ${((_a = surfaceTerrainStyles.alsos.curvature) != null ? _a : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+      aerialGain *= mix(1., .35, smoothstep(1., 7., altitude));
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
       col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);
@@ -8088,7 +8121,7 @@ void main() {
       // curve taken back out (sim/sites.js curvature) so far valleys pool too.
       float across = max(length(r.xy), 1e-4);
       float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_a = surfaceTerrainStyles.alsos.curvature) != null ? _a : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_b = surfaceTerrainStyles.alsos.curvature) != null ? _b : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       vec2 where = r.xy / across * h.depth;
       // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
       // the ground's contours.
@@ -8462,7 +8495,7 @@ void main() {
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
       draw(frame, weather, { time, width, height, aurora }) {
-        var _a2, _b, _c, _d, _e, _f, _g;
+        var _a2, _b2, _c, _d, _e, _f, _g;
         if (frame.forest && !canopyBake.done)
           bakeCanopy();
         ({ prog, U } = frame.forest && forestVariant() || base);
@@ -8513,7 +8546,7 @@ void main() {
         const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork);
         gl.uniform1fv(U.uFork, forks);
         const layers = new Float32Array(90);
-        (_b = weather.lightningLayers) == null ? void 0 : _b.forEach((row, variant) => row.forEach((value, k) => {
+        (_b2 = weather.lightningLayers) == null ? void 0 : _b2.forEach((row, variant) => row.forEach((value, k) => {
           layers[(variant * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
         }));
         gl.uniform3fv(U.uLayers, layers);
@@ -8828,7 +8861,7 @@ void main() {
       gl.uniform1i(U.uVistaDepth, 0);
       return {
         draw(u) {
-          var _a2, _b, _c, _d, _e, _f;
+          var _a2, _b2, _c, _d, _e, _f;
           if (!(u.intensity >= INTENSITY_FLOOR))
             return;
           const vista = vistaDepth();
@@ -8846,7 +8879,7 @@ void main() {
           gl.uniform1f(U.uPanini, (_a2 = u.panini) != null ? _a2 : 0);
           gl.uniform1f(U.uSeaHorizon, u.seaHorizon);
           gl.uniform1f(U.uIntensity, u.intensity);
-          gl.uniform1f(U.uSeconds, (_b = u.seconds) != null ? _b : 0);
+          gl.uniform1f(U.uSeconds, (_b2 = u.seconds) != null ? _b2 : 0);
           gl.uniform1f(U.uSurge, (_c = u.surge) != null ? _c : 0);
           gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d = u.seconds) != null ? _d : 0, (_e = u.surge) != null ? _e : 0));
           gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
@@ -9759,8 +9792,8 @@ void main() {
           count = meadow.flowers.length;
         },
         draw(u) {
-          var _a2, _b, _c, _d, _e, _f, _g;
-          const glowing = u.floralNight > NIGHT_FLOOR || ((_b = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b : 0) > 1e-3;
+          var _a2, _b2, _c, _d, _e, _f, _g;
+          const glowing = u.floralNight > NIGHT_FLOOR || ((_b2 = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b2 : 0) > 1e-3;
           const budding = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || budding))
             return;
@@ -10071,7 +10104,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
       const prism = ({ apothem, bottom, top, bevel = 0 }) => [apothem, bottom, top, bevel];
       return {
         draw(frame, { site, width, height }) {
-          var _a2, _b, _c;
+          var _a2, _b2, _c;
           const tower = towerFor(site);
           if (!tower)
             return;
@@ -10086,7 +10119,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.uniform1f(U.ROSE_M, tower.roseRadiusKm * 1e3);
           gl.uniform2fv(U.CENTRE, parts.centre);
           gl.uniform1i(U.uOne, 1);
-          gl.uniform1f(U.uNightLight, (_b = tower.nightLight) != null ? _b : 0.14);
+          gl.uniform1f(U.uNightLight, (_b2 = tower.nightLight) != null ? _b2 : 0.14);
           gl.bindVertexArray(vao);
           gl.disable(gl.BLEND);
           gl.uniform2f(U.uResolution, width, height);
@@ -10506,7 +10539,7 @@ void main() {
         },
         upload,
         draw(u) {
-          var _a2, _b;
+          var _a2, _b2;
           const glowing = u.night > NIGHT_FLOOR;
           const pigment = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || pigment))
@@ -10524,7 +10557,7 @@ void main() {
           gl.uniform1f(U.uNight, u.night);
           gl.uniform1f(U.uDay, u.day);
           gl.uniform1f(U.uStepFrac, u.stepFrac);
-          gl.uniform4fv(U.uWaves, (_b = u.waves) != null ? _b : new Float32Array(MAX_WAVES * 4));
+          gl.uniform4fv(U.uWaves, (_b2 = u.waves) != null ? _b2 : new Float32Array(MAX_WAVES * 4));
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
           gl.uniform1f(U.uVistaRowScale, vista.rowScale);
           gl.activeTexture(gl.TEXTURE0);
@@ -11616,9 +11649,9 @@ void main() {
       drawSolarOrbit(solarCanvas, last.geometry, views.systemOrbit, artFor("eschara"));
     }
     function drawMoon() {
-      var _a2, _b;
+      var _a2, _b2;
       const { reading, geometry, location: location2 } = last;
-      drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon, location2.zenith, artFor("drakon"), { tube: last.tube, intensity: last.aurora, seconds: (_b = (_a2 = last.weather) == null ? void 0 : _a2.seconds) != null ? _b : 0, surge: surgeLevel(last.time) });
+      drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon, location2.zenith, artFor("drakon"), { tube: last.tube, intensity: last.aurora, seconds: (_b2 = (_a2 = last.weather) == null ? void 0 : _a2.seconds) != null ? _b2 : 0, surge: surgeLevel(last.time) });
       const shadows = moonCanvas.dataset.labelShadows.split("|");
       const shadow = shadows[shadowIndex(reading)];
       moonCanvas.setAttribute("aria-label", moonCanvas.dataset.labelTemplate.split("{shadow}").join(shadow));
@@ -12073,7 +12106,7 @@ void main() {
         canvas2.setAttribute("aria-label", staticLabel);
     });
     function render({ time, reading, frame, siteKey, tube = null, aurora = 0 }, ratio) {
-      var _a2, _b, _c, _d;
+      var _a2, _b2, _c, _d;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
       if (!cssWidth || !cssHeight)
         return false;
@@ -12115,7 +12148,7 @@ void main() {
       gl2.clear(gl2.COLOR_BUFFER_BIT);
       gl2.bindVertexArray(vao);
       gl2.drawArrays(gl2.TRIANGLES, 0, 3);
-      const doc2 = (_b = canvas2.ownerDocument) != null ? _b : globalThis.document;
+      const doc2 = (_b2 = canvas2.ownerDocument) != null ? _b2 : globalThis.document;
       for (const { button, direction } of spotData) {
         if (!direction) {
           button.hidden = true;
@@ -12189,14 +12222,14 @@ void main() {
       });
     }
     function draw(args) {
-      var _a2, _b, _c, _d;
+      var _a2, _b2, _c, _d;
       if (destroyed || !gpu || !visible)
         return;
       last = args;
       const ratio = currentRatio();
       const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
       const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
-      const now = (_d = args.now) != null ? _d : (_c = (_b = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b.call(_a2)) != null ? _c : 0;
+      const now = (_d = args.now) != null ? _d : (_c = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c : 0;
       if (glowing) {
         if (!dirty && now - renderedAt < auroraInterval)
           return;
@@ -12455,7 +12488,7 @@ void main() {
     };
   }
   function createPersistence(storage = safeStorage()) {
-    var _a2, _b;
+    var _a2, _b2;
     let pending = null;
     let timer = null;
     const flush = () => {
@@ -12467,7 +12500,7 @@ void main() {
       timer = null;
     };
     const onPageHide = () => flush();
-    (_b = (_a2 = globalThis.window) == null ? void 0 : _a2.addEventListener) == null ? void 0 : _b.call(_a2, "pagehide", onPageHide);
+    (_b2 = (_a2 = globalThis.window) == null ? void 0 : _a2.addEventListener) == null ? void 0 : _b2.call(_a2, "pagehide", onPageHide);
     return {
       read: () => storage.read(),
       save(state) {
@@ -12476,8 +12509,8 @@ void main() {
           timer = setTimeout(flush, SAVE_DELAY_MS);
       },
       destroy() {
-        var _a3, _b2;
-        (_b2 = (_a3 = globalThis.window) == null ? void 0 : _a3.removeEventListener) == null ? void 0 : _b2.call(_a3, "pagehide", onPageHide);
+        var _a3, _b3;
+        (_b3 = (_a3 = globalThis.window) == null ? void 0 : _a3.removeEventListener) == null ? void 0 : _b3.call(_a3, "pagehide", onPageHide);
         flush();
       }
     };
@@ -12857,7 +12890,7 @@ void main() {
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b, _c, _d, _e, _f;
+    var _a2, _b2, _c, _d, _e, _f;
     const cleanups = [];
     let destroyed = false;
     const listen = (element, type, fn, options) => {
@@ -12866,7 +12899,7 @@ void main() {
     };
     const surface = root.querySelector("[data-surface]");
     const overlay = root.querySelector("[data-overlay]");
-    const octx = (_b = (_a2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a2.call(overlay, "2d")) != null ? _b : null;
+    const octx = (_b2 = (_a2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a2.call(overlay, "2d")) != null ? _b2 : null;
     const fallback = root.querySelector("[data-fallback]");
     const message = root.querySelector("[data-message]");
     const showMessage = (key) => {
