@@ -39,10 +39,9 @@ function fakeCanvas({ clientHeight = 600 } = {}) {
 const down = (pointerId, clientX, clientY, extra = {}) => ({ pointerId, clientX, clientY, button: 0, ...extra });
 
 test("siteDefaults converts the site table's azimuth and elevation to radians", () => {
-  // Teratourgeion can't see the giant, so it keeps the site table's view.
-  const far = siteDefaults("far");
-  close(far.bearing, 344 * rad);
-  close(far.altitude, 4 * rad);
+  // Teratourgeion can't see the giant: it faces its mountain.
+  close(siteDefaults("far").bearing, 303 * rad);
+  close(siteDefaults("far").altitude, 14 * rad);
 });
 
 test("sites that can see the giant face it by default", () => {
@@ -135,12 +134,12 @@ test("createSurfaceCamera wraps and clamps its initial view", () => {
 test("reset moves bearing and altitude to the site and leaves the field of view alone", () => {
   const camera = createSurfaceCamera({ bearing: 0, altitude: 0, fieldOfView: 60 * rad });
   camera.reset("far");
-  close(camera.state.bearing, 344 * rad, 1e-12);
-  close(camera.state.altitude, 4 * rad, 1e-12);
+  close(camera.state.bearing, 303 * rad, 1e-12);
+  close(camera.state.altitude, 14 * rad, 1e-12);
   close(camera.state.fieldOfView, 60 * rad, 1e-12);
   camera.step(10000);
-  close(camera.state.bearing, 344 * rad, 1e-9);
-  close(camera.state.altitude, 4 * rad, 1e-9);
+  close(camera.state.bearing, 303 * rad, 1e-9);
+  close(camera.state.altitude, 14 * rad, 1e-9);
 });
 
 test("setView sets state and goal immediately, so a step does not move the view", () => {

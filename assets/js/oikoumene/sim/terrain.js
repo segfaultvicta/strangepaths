@@ -1,4 +1,4 @@
-import { tau, rad, wrap, clamp, unit, smooth, mix, noise, cloud } from "./maths.js"
+import { tau, rad, wrap, clamp, unit, smooth, mix, noise, cloud, hash } from "./maths.js"
 import { moonRadius, locationFor } from "./core.js"
 import { sites, surfaceTerrainStyles, groundReliefScale, theoriaSummit } from "./sites.js"
 import { eyeAboveGroundKm } from "./shrine.js"
@@ -64,6 +64,7 @@ export function makeTerrainSampler(key, maps){
   const northward=[-sin(latitude)*cos(longitude),-sin(latitude)*sin(longitude),cos(latitude)];
   let summitTop=null;   // the summit's own height (km), for a site with a summit massif (style.summit)
   let rangeTop=null;    // the real range's crest height where the summit's ridge meets it
+  let parkLevel=null;   // the park's ground height (km), for a site with a park (style.park)
   const sampler=(east,north)=>{
     const range=Math.hypot(east,north);
     const distanceScale=1+style.compression*smooth(style.start,style.end,range);
@@ -364,9 +365,214 @@ export function makeTerrainSampler(key, maps){
       }
     }
     bare=Math.max(bare,crestWeight*.85);
-    return {height,snowLift,rock,bare,row,lower,col,next,u,v,
-      water:regionalHeight<=0,tint,canopy,polarWeight,polarColour,valley};
+    // The Teratourgeion (style.volcano; 2026-11-30): the real summit is 420 km away on a vast shield, so a mountain is
+    // placed by hand on its bearing and pulled in close: its foot `range − radius` km from the eye, its flanks concave
+    // (steepening toward the top, `concave`), a caldera `caldera` of its radius across sunk `calderaDepth` of its height
+    // inside a raised lip, faint ribs down the flanks and rough rock; rust-red (volcanic, for the colour).
+    // The park (style.park; Teratourgeion step 2): the ground around the pillar calmed to a level plateau (within
+    // `calm` km, easing out by twice that) so the mountain's foot shows beside it; within `radius` km a tended park:
+    // lawn, gravel paths (a ring and spokes, one toward the mountain), and round ornamental trees standing in it.
+    let park=0, parkTree=0, parkPath=0;
+    const parkStyle=style.park;
+    if(parkStyle && parkLevel!==null){
+      const {radius,calm}=parkStyle;
+      const settle=1-smooth(calm,calm*2.2,range);
+      height=mix(height,parkLevel+.0015*(noise(east/.08+2,north/.08-5)-.5),settle);
+      park=1-smooth(radius*.85,radius,range);
+      if(park>0){
+        const bearing=Math.atan2(east,north);
+        const spoke=Math.min(...[303,33,123,213].map(b=>{
+          const a=bearing-b*rad; return Math.abs(Math.sin(a))*range+(Math.cos(a)<0?1:0);
+        }));
+        const ring=Math.abs(range-radius*.45);
+        parkPath=(1-smooth(.0016,.0026,Math.min(spoke,ring)))*smooth(.012,.016,range);
+        // The trees are drawn by the shader (gl/surface.js parkTree), not in the ground's height.
+      }
+    }
+    // The processional way: the park's path toward the mountain carried on past the park's edge to the foot of the
+    // grand stair (style.park.way: its bearing and half-width, km), paved, with darker kerbs (a gap of bare ground there
+    // left the stair unreached).
+    let way=0, wayKerb=0;
+    if(parkStyle?.way && style.volcano){
+      const wb=parkStyle.way.bearing*rad;
+      const along=east*sin(wb)+north*cos(wb), across=Math.abs(east*cos(wb)-north*sin(wb));
+      // It runs on up the mountain's gentle lowest slope to where the city (and the stair) begins, about 3.5% of the
+      // radius in, at the stair's own width and in its own stone, so the way becomes the stair (flaring from a narrow
+      // pale road into a broad stair, it made an hourglass of a third kind of road).
+      const end=style.volcano.range-style.volcano.radius*.962;
+      const half=parkStyle.way.half;
+      const on=smooth(parkStyle.radius*.8,parkStyle.radius*.95,along)*(1-smooth(end+.02,end+.06,along));
+      way=on*(1-smooth(half*.82,half*.88,across));
+      wayKerb=on*smooth(half*.82,half*.88,across)*(1-smooth(half,half*1.06,across));
+      // A forecourt where the garden path meets the way, at the park's gate: a paved square in the way's stone
+      // (`forecourt` km across), kerbed, with a darker inset band, so the change from path to way is deliberate.
+      const court=parkStyle.way.forecourt;
+      if(court){
+        const centre=parkStyle.radius+court*.4;
+        const box=Math.max(Math.abs(along-centre),across)/(court/2);   // 0 at the centre, 1 at the edge
+        const inside=1-smooth(.95,1,box);
+        const kerb=smooth(.9,.95,box)*inside+smooth(.97,1,box)*(1-smooth(1,1.04,box));
+        const inset=smooth(.62,.66,box)*(1-smooth(.7,.74,box));
+        // (The way runs on through its front and back edges, as openings in the kerb.)
+        way=Math.max(way,inside*(1-kerb)*(1-inset*.6));
+        wayKerb=Math.max(wayKerb*(1-inside),Math.max(kerb,inset*.6)*(1-way));
+      }
+    }
+    let volcanic=0, ruddy=0;
+    const volcano=style.volcano;
+    if(volcano){
+      const b=volcano.bearing*rad;
+      const dx=east-volcano.range*sin(b), dy=north-volcano.range*cos(b);
+      const dRaw=Math.hypot(dx,dy)/volcano.radius;
+      // Great tiers (volcano.tiers): at each, a level ledge `ledge` of the radius wide, then a steep wall `wall` wide
+      // down to the slope (the profile read at a warped distance: held on the ledge, hurried down the wall).
+      let d=dRaw;
+      for(const at of volcano.tiers??[])
+        d+=-clamp(dRaw-at,0,volcano.ledge)+volcano.ledge/volcano.wall*clamp(dRaw-at-volcano.ledge,0,volcano.wall);
+      // The mountain stands on level ground (the park's): the map's own high ground under its far side lifted the far
+      // rim above the near one, and parted from the shader's copy of the mountain, which places the city.
+      if(parkLevel!==null) height=mix(height,parkLevel,1-smooth(.98,1.12,dRaw));
+      // The ruddy highlands around it (style.highlands; Teratourgeion, 2026-11-30), so it stands as a mountain among
+      // mountains rather than a tower on a plain: broken ridges rising from `from` to `full` km out (`height` km at
+      // most, `scale` km across), merging as shoulders into its lower slopes; and lesser peaks flanking it.
+      const highlands=style.highlands;
+      // The valley floor ruddy too, everywhere outside the park (the old desert ground showed through pale).
+      if(highlands) ruddy=Math.max(ruddy,.85*(1-park));
+      if(highlands && parkLevel!==null){
+        // From the mountain's foot, low at first and growing away from it, as foothills (a flat band left it in a
+        // bowl; rising up its lower slopes, they stood as walls either side of it).
+        const rise=smooth(highlands.from,highlands.full,range)*smooth(1.,1.7,dRaw);
+        if(rise>0){
+          const sc=highlands.scale;
+          const n1=1-Math.abs(2*noise(east/sc+3,north/sc-7)-1);
+          const n2=1-Math.abs(2*noise(east/(sc*.4)-11,north/(sc*.4)+5)-1);
+          const n3=noise(east/(sc*2.6)+2,north/(sc*2.6)+9);
+          height+=rise*highlands.height*(Math.pow(n1,1.6)*.65+n2*.2+.35*n3);
+          ruddy=Math.max(ruddy,rise);
+        }
+        for(const [pb,pr,pRadius,pHeight] of highlands.peaks??[]){
+          const bb=pb*rad, px=east-pr*sin(bb), py=north-pr*cos(bb);
+          const pd=Math.hypot(px,py)/pRadius;
+          if(pd<1){
+            const around=Math.atan2(px,py);
+            const rib=1-(2*noise(Math.cos(around)*3+pd+5,Math.sin(around)*3-pd-2)-1)**2;
+            height+=pHeight*Math.pow(1-pd,1.7)*(1+.12*(rib-.5))*smooth(.75,1.1,dRaw);
+            ruddy=Math.max(ruddy,smooth(1,.8,pd));
+          }
+        }
+      }
+      if(dRaw<1){
+        const {height:peak,concave,caldera,calderaDepth}=volcano;
+        let shape=volcanoProfile(volcano).shape(dRaw);
+        shape+=.025*Math.exp(-(((d-caldera)/.03)**2));
+        const around=Math.atan2(dx,dy);
+        const rib=1-(2*noise(Math.cos(around)*4.5+d*.8+3,Math.sin(around)*4.5-d*.5-7)-1)**2;
+        // Ribs and rough rock on the open slopes only: on the tiers they raised humps along the ledges (the shader's
+        // copy of the mountain, which places the city, has no ribs).
+        const onTier=Math.max(0,...(volcano.tiers??[]).map(at=>smooth(at-.012,at,dRaw)*(1-smooth(at+volcano.ledge+volcano.wall,at+volcano.ledge+volcano.wall+.012,dRaw))));
+        shape*=1+(.06*(rib-.5)*smooth(caldera,.4,d)+.03*(noise(dx/1.3+5,dy/1.3-2)-.5))*(1-onTier);
+        height+=peak*shape*(1-smooth(.96,1,dRaw));
+        volcanic=smooth(1,.94,dRaw);
+        snowLift=dRaw;   // (unused at this site; carries how far up the mountain this is, for the colour)
+      }
+    }
+    // Synydron (style.island and style.city; 2026-12-01). The island is built by hand in place of the map: a plain at
+    // `level` km with low ridged foothills; the great volcano (`volcano`) behind the pillar, which stands partway down
+    // its broad southern flank (its profile steep near the summit and easing out, so the slopes below the pillar are
+    // in view); lesser cones (`cones`) bracketing the city; the coast about `coast` km out (ragged by `ragged`), open
+    // sea beyond. The city is a level circle on the plain, never sea.
+    let city=0, dry=false, sea=false, isleUp=-1, inland=0, gully=0;
+    const island=style.island, cityStyle=style.city;
+    if(island){
+      const {level}=island;
+      const cityAt=cityStyle?Math.hypot(east-cityStyle.range*sin(cityStyle.bearing*rad),north-cityStyle.range*cos(cityStyle.bearing*rad))/cityStyle.radius:9;
+      // Low foothills, ridged, kept off the city and the volcano's own flanks.
+      const ridged=1-Math.abs(2*noise(east/2.6+4,north/2.6-6)-1);
+      const hills=island.hills*Math.pow(ridged,2.2)*smooth(1.15,1.7,cityAt)+.06*noise(east/.9+1,north/.9+3);
+      let h=level+hills, up=0;
+      const v=island.volcano, vb=v.bearing*rad;
+      const dv=Math.hypot(east-v.range*sin(vb),north-v.range*cos(vb))/v.radius;
+      if(dv<1){
+        const around=Math.atan2(east-v.range*sin(vb),north-v.range*cos(vb));
+        const rib=1-(2*noise(Math.cos(around)*5+3,Math.sin(around)*5-2+dv*2)-1)**2;
+        // (The foot eased onto the plain: a hard foot creased the ground where it met it.)
+        const fall=(v.height-level)*(1-Math.pow(dv,v.power))*(1+.05*(rib-.5)*smooth(.05,.3,dv))*smooth(1,.82,dv);
+        // Gullies scored down the fall line (step 2): ridged noise round the volcano, stretched along its radius, deepest
+        // on the middle flanks, none at the summit or the foot.
+        // A finer set branches between the main ones (the finer vista resolves them; 2026-12-01).
+        const gc=island.gullies.count;
+        const g=1-Math.abs(2*noise(Math.cos(around)*gc,Math.sin(around)*gc+dv*1.6)-1);
+        const g2=1-Math.abs(2*noise(Math.cos(around)*gc*2.6+11,Math.sin(around)*gc*2.6-4+dv*4.5)-1);
+        const flank=smooth(.08,.3,dv)*(1-smooth(.7,.95,dv));
+        const scour=(Math.pow(1-g,2.2)*.75+Math.pow(1-g2,2)*.35*smooth(.15,.4,dv))*flank;
+        h=Math.max(h,level+fall-island.gullies.depth*scour);
+        gully=Math.max(gully,Math.min(1,scour));
+        up=Math.max(up,1-Math.pow(dv,v.power));
+      }
+      for(const [cb,cr,cRadius,cHeight] of island.cones){
+        const bb=cb*rad, dx=east-cr*sin(bb), dy=north-cr*cos(bb);
+        const d=Math.hypot(dx,dy)/cRadius;
+        if(d<1){
+          // A cone with a small crater at its top.
+          const ca=Math.atan2(dx,dy);
+          const cg=1-Math.abs(2*noise(Math.cos(ca)*11+cb,Math.sin(ca)*11-cb+d*1.6)-1);
+          const cg2=1-Math.abs(2*noise(Math.cos(ca)*26-cb,Math.sin(ca)*26+cb+d*3.5)-1);
+          const scored=(Math.pow(1-cg,1.8)*.75+Math.pow(1-cg2,1.8)*.35)*smooth(.15,.35,d)*(1-smooth(.7,.95,d));
+          const cone=cHeight*Math.pow(1-d,1.25)-cHeight*.12*(1-smooth(.06,.16,d))-cHeight*.12*scored;
+          gully=Math.max(gully,scored);
+          h=Math.max(h,level+cone);
+          up=Math.max(up,.75*Math.pow(1-d,1.25));
+        }
+      }
+      height=h;
+      const around=Math.atan2(east,north);
+      const shore=island.coast*(1+island.ragged*(noise(Math.cos(around)*2.5+7,Math.sin(around)*2.5-3)-.5)*2);
+      const out=smooth(shore*.9,shore,range);
+      height=mix(height,-.05,out);
+      sea=out>.5;
+      dry=!sea;
+      isleUp=up;
+      inland=shore-range;
+    }
+    if(cityStyle){
+      const b=cityStyle.bearing*rad;
+      const dc=Math.hypot(east-cityStyle.range*sin(b),north-cityStyle.range*cos(b))/cityStyle.radius;
+      height=mix(height,island?.level??height,1-smooth(1,1.08,dc));
+      // (Just inside the floor mesh's rim, which covers it: gl/city-floor.js. Out to the rim, it stair-stepped past it.)
+      city=1-smooth(.975,.99,dc);
+      if(dc<1.1){ dry=true; sea=false; }
+    }
+    // Synydron's river (style.river; step 3): the distance to its course, the course wandering outside the city's
+    // zigzag scratch; a shallow channel, water, and darker banks.
+    let river=0, riverBank=0;
+    const riverStyle=style.river;
+    if(riverStyle && !sea){
+      const pts=riverStyle.points, [s0,s1]=riverStyle.scratch;
+      const nearCity=cityStyle?smooth(1.05,1.5,Math.hypot(east-cityStyle.range*sin(cityStyle.bearing*rad),north-cityStyle.range*cos(cityStyle.bearing*rad))/cityStyle.radius):1;
+      let best=Infinity, at=0, straight=false;
+      for(let i=0;i<pts.length-1;i++){
+        const [ax,ay]=pts[i], [bx,by]=pts[i+1];
+        const inScratch=i>=s0&&i<s1;
+        // Outside the scratch the course wanders: the sample is shifted by slow noise before measuring.
+        // (It runs straight near the city too, so the vista's course meets the city floor's exactly: sim/city.js.)
+        const w=inScratch?0:riverStyle.wander*nearCity;
+        const qx=east+w*(noise(north/1.3+3,east/1.3-1)-.5)*2, qy=north+w*(noise(east/1.3-6,north/1.3+4)-.5)*2;
+        const dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy;
+        const t=clamp(((qx-ax)*dx+(qy-ay)*dy)/len2,0,1);
+        const d=Math.hypot(qx-ax-t*dx,qy-ay-t*dy);
+        if(d<best){ best=d; at=i+t; straight=inScratch; }
+      }
+      const half=riverStyle.width/2*(straight?1:mix(.35,1,smooth(0,s0,at)));
+      // Softly edged, and by colour only: the colour fades into the banks over a wide band. (Drawn as water, each vista
+      // pixel was water or not, and the river came out in stair-steps.)
+      river=1-smooth(half*.55,half*1.05,best);
+      riverBank=smooth(half*.7,half*1.05,best)*(1-smooth(half*1.2,half*1.9,best));
+      if(river>0){ height-=.025*river; dry=true; }
+    }
+    return {height,snowLift,rock,bare,volcanic,ruddy,way,wayKerb,park,parkTree,parkPath,city,isleUp,inland,gully,river,riverBank,row,lower,col,next,u,v,
+      water:sea||(regionalHeight<=0&&!dry),tint,canopy,polarWeight,polarColour,valley};
   };
+  if(style.park) parkLevel=sampler(0,0).height;
   if(style.summit){
     summitTop=sampler(0,0).height;
     const ridge=style.summit.ridge;
@@ -441,11 +647,79 @@ export function buildSurfaceVista(key, maps){
       const leaf=surface.canopy*(channel===1?8:-13);
       const ground=(nearStone?mix(tint,stone[channel]+surface.tint,nearStone):tint)+leaf;
       const bare=rockCover?mix(ground,[98,92,86][channel]+surface.tint*.5,rockCover):ground;
-      return snowCover?mix(bare,[226,234,248][channel],snowCover):bare;
+      // The Teratourgeion's red mountain: rust low down, darker and deeper toward the caldera.
+      const volcano=surfaceTerrainStyles[key].volcano;
+      const red=surface.volcanic&&volcano?mix(bare,mix(volcano.colour[channel],volcano.top[channel],smooth(.8,.1,surface.snowLift))+surface.tint*.4,surface.volcanic):bare;
+      // The ruddy highlands: rust-brown, by their own colour.
+      const highlandColour=surfaceTerrainStyles[key].highlands?.colour;
+      const ruddied=surface.ruddy&&highlandColour?mix(red,highlandColour[channel]+surface.tint*.5,surface.ruddy*(1-(surface.volcanic??0))):red;
+      // The park: lawn, pale gravel paths, dark round trees.
+      let tended=ruddied;
+      if(surface.park){
+        const lawn=[62+surface.tint*.3,96+surface.tint*.4,52][channel];
+        tended=mix(tended,lawn,surface.park);
+        tended=mix(tended,[176,160,136][channel],surface.parkPath*surface.park);
+        tended=mix(tended,[34,58,38][channel]*(.8+.3*surface.parkTree),surface.parkTree>0?surface.park:0);
+      }
+      if(surface.way||surface.wayKerb){
+        // The stair's stone (gl/surface.js cityCity: the mountain's red, paler) and its dark parapets.
+        tended=mix(tended,[75,34,23][channel],surface.wayKerb??0);
+        tended=mix(tended,[170,76,46][channel]+surface.tint*.15,surface.way??0);
+      }
+      // Synydron's island (2026-12-01, step 2): its own bright volcanic palette in place of the map's. Deep blue sea
+      // and turquoise shallows off the coast, a pale sand beach, a green-gold plain, and the volcano banded from green
+      // lower slopes through ochre and rust to dark basalt with sulphur streaks near the summit.
+      if(surface.isleUp>-1){
+        const n=noise(east/1.7+3,north/1.7-8), fine=noise(east/.45-2,north/.45+6);
+        const around=Math.atan2(east,north);
+        const streak=noise(Math.cos(around)*14+5,Math.sin(around)*14-1+distance*.15);   // down-slope streaks
+        if(surface.water){
+          const shallow=smooth(-2.2,0,surface.inland);
+          tended=mix([18,52,96][channel],[56,168,170][channel],shallow);
+        }else{
+          const up=clamp(surface.isleUp,0,1);
+          // Patchy cover (step 2): dark forest in the gullies and in clumps on the plain and lower slopes, golden
+          // grassland between; bare rock showing through high up.
+          // (2026-12-01, with the finer vista.) Forest denser in some regions than others, along the drainage and in
+          // the low ground, sparse on ridges and higher foothills; clumps at three scales; crowns inside the forest; the
+          // grassland greener in the hollows and golder on the ridges.
+          const region=noise(east/6+9,north/6-4);
+          // Rich, fertile land (the user): a good deal of forest. Clumps at two scales with soft edges (a 120 m scale
+          // with sharp edges was finer than the vista's rows and aliased into blocks). On the cones, forest follows
+          // only the deeper gullies, leaving grass and rock between the ribs.
+          const clump=noise(east/1.3-5,north/1.3+2)*.62+noise(east/.42+3,north/.42-1)*.38;
+          const rise=clamp((surface.height-.3)/.5,0,1);   // up the foothills (the plain is .3 km)
+          const threshold=.47-.2*(region-.5)+.1*rise;
+          const forest=Math.max(smooth(threshold-.1,threshold+.1,clump),smooth(.5,.85,surface.gully??0)*.9)*(1-smooth(.45,.6,surface.isleUp));
+          const crowns=.78+.36*noise(east/.07+2,north/.07-9);
+          const grass=mix([88,130,54][channel],[164,152,72][channel],clamp(smooth(.3,.75,n)*.6+rise*.5-(surface.gully??0)*.4,0,1));
+          const plain=mix(grass,[34,72,40][channel]*crowns,forest);
+          const lower=mix(mix([62,110,48][channel],[34,72,40][channel]*crowns,forest),[160,118,52][channel],smooth(.34,.52,up+.12*(streak-.5)));
+          const upper=mix([160,118,52][channel],[142,62,38][channel],smooth(.5,.7,up+.15*(streak-.5)));
+          const top=mix(upper,[46,40,40][channel],smooth(.74,.92,up+.12*(streak-.5)));
+          let ground=up<.02?plain:mix(plain,lower,smooth(.0,.06,up));
+          if(up>=.45) ground=mix(lower,top,smooth(.45,.6,up));
+          ground=mix(ground,[214,196,58][channel],smooth(.72,.8,streak)*smooth(.82,.95,up)*.8);   // sulphur
+          ground=mix(ground,[96,90,86][channel],smooth(.6,.8,up)*smooth(.55,.75,fine)*.6);   // bare rock
+          ground=mix(ground,ground*.72,smooth(.3,.8,surface.gully??0)*smooth(.1,.3,up));      // shade in the gullies
+          ground=ground*(.88+.24*fine);
+          const beach=smooth(.35,.1,surface.inland)*(surface.city?0:1);
+          tended=mix(ground,[222,206,160][channel],beach);
+          tended=mix(tended,[52,64,44][channel],(surface.riverBank??0)*.8);   // the river's banks
+          tended=mix(tended,[44,104,118][channel],surface.river??0);          // its water, fading into them
+        }
+      }
+      // Synydron's city (placeholder until its fabric is built): pale stone.
+      if(surface.city) tended=mix(tended,[196,188,170][channel]+surface.tint*.2,surface.city*(1-Math.max(surface.river??0,(surface.riverBank??0)*.8)));
+      return snowCover?mix(tended,[226,234,248][channel],snowCover):tended;
     });
-    return {normal,colour,water:surface.water,canopy:surface.canopy,valley:surface.valley};
+    return {normal,colour,water:surface.water,canopy:surface.canopy,valley:surface.valley,volcanic:surface.volcanic??0,way:surface.way??0,wayKerb:surface.wayKerb??0};
   };
 
+  // Finer colour (style.fineLook; Synydron, 2026-12-01): where one distance step covers several rows, each row takes
+  // its own look rather than a blend of the steps either side (from 7 km up, a step covered a few hundred metres and
+  // the plain's forest clumps came out as blocks). Several times the build time, so only where it is asked for.
+  const fineLook=surfaceTerrainStyles[key].fineLook;
   for(let column=0;column<columns;column++){
     const azimuth=(column+.5)*tau/columns;
     const eastward=sin(azimuth), northward=cos(azimuth);
@@ -470,10 +744,13 @@ export function buildSurfaceVista(key, maps){
           const water=f<.5?before.water:here.water;
           // The low three bits: water 1, canopy 2, else 0; above them, how far down a valley it is (0–15), for the mist.
           const valleyLevel=Math.round(15*clamp(mix(before.valley,here.valley,f),0,1));
-          material[index]=(water?1:mix(before.canopy,here.canopy,f)>.30?2:0)|(valleyLevel<<3);
-          const normal=water?[0,0,1]:unit([0,1,2].map(i=>mix(before.normal[i],here.normal[i],f)));
+          // Material 3: the Teratourgeion's mountain (the shader draws its city there).
+          const city=mix(before.volcanic,here.volcanic,f)>.5;
+          material[index]=(water?1:mix(before.canopy,here.canopy,f)>.30?2:city?3:0)|(valleyLevel<<3);
+          const own=fineLook&&row-lastRow>1&&f>0&&f<1&&!water ? look(depth,sampleTerrain(depth*eastward,depth*northward),eastward,northward) : null;
+          const normal=water?[0,0,1]:own?own.normal:unit([0,1,2].map(i=>mix(before.normal[i],here.normal[i],f)));
           for(let channel=0;channel<3;channel++){
-            colors[offset+channel]=mix(before.colour[channel],here.colour[channel],f);
+            colors[offset+channel]=own?own.colour[channel]:mix(before.colour[channel],here.colour[channel],f);
             normals[offset+channel]=Math.round(normal[channel]*127);
           }
         }
@@ -486,7 +763,10 @@ export function buildSurfaceVista(key, maps){
       if(lastRow===rows-1) break;
     }
   }
-  return {columns,rows,rowScale,highest,bottom,depths,colors,normals,material};
+  // The eye's height and, at Synydron, the city floor's level (km), for the passes that draw on the ground in the eye's
+  // frame (gl/city-floor.js).
+  const view={height:eye,level:surfaceTerrainStyles[key].island?.level};
+  return {columns,rows,rowScale,highest,bottom,depths,colors,normals,material,eye:view};
 }
 
 // Handoff lines 969-975, unchanged.
@@ -578,4 +858,32 @@ export function buildFarRing(key, maps, { width = 2048, height = 96 } = {}) {
     }
   }
   return { width, height, data, capZ }
+}
+
+// The Teratourgeion's mountain profile (style.volcano), shared by the terrain, the shader's exact copy (gl/surface.js
+// cityShape) and the vents. warp: the distance read held on each tier's ledge and hurried down its wall. Its flank is
+// the concave curve (1 − w)^concave sampled at the tiers' edges and joined by straight lines (a curve between tiers
+// dished each one into a saucer once the outline was exact). knots: [w, height 0–1] from the caldera's rim to the
+// foot. shape(d): height over the foot (0–1) at the true distance fraction d.
+export function volcanoProfile(volcano) {
+  const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano
+  const warp = d => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge)
+    + ledge / wall * Math.min(Math.max(d - at - ledge, 0), wall), d)
+  const curve = w => Math.pow(Math.max(1 - w, 0), concave)
+  const ws = [caldera, 1, ...tiers.flatMap(at => [warp(at), warp(at + ledge + wall)])]
+    .filter(w => w >= caldera && w <= 1).sort((a, b) => a - b)
+  const knots = ws.filter((w, i) => i === 0 || w - ws[i - 1] > 1e-6).map(w => [w, curve(w)])
+  const flank = w => {
+    for (let i = 1; i < knots.length; i++)
+      if (w <= knots[i][0]) {
+        const [w0, h0] = knots[i - 1], [w1, h1] = knots[i]
+        return h0 + (h1 - h0) * (w - w0) / Math.max(w1 - w0, 1e-9)
+      }
+    return 0
+  }
+  const shape = d => {
+    const w = warp(d)
+    return w > caldera ? flank(w) : curve(caldera) - calderaDepth * (1 - (w / caldera) ** 2)
+  }
+  return { warp, knots, shape }
 }

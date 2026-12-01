@@ -6013,14 +6013,14 @@ within:
     }
     return shader;
   }
-  function program(gl, vertexSource9, fragmentSource9) {
+  function program(gl, vertexSource12, fragmentSource12) {
     var _a2;
     const shaders = [];
     let prog = null;
     const started = typeof performance !== "undefined" ? performance.now() : 0;
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource9));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource9));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource12));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource12));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6029,7 +6029,7 @@ within:
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
       if (typeof performance !== "undefined" && typeof console !== "undefined") {
-        const label = ((_a2 = fragmentSource9.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource9.length} characters`])[1];
+        const label = ((_a2 = fragmentSource12.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource12.length} characters`])[1];
         console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`);
       }
       return prog;
@@ -6042,11 +6042,11 @@ within:
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource9, fragmentSource9) {
+  function startProgram(gl, vertexSource12, fragmentSource12) {
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource9], [gl.FRAGMENT_SHADER, fragmentSource9]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource12], [gl.FRAGMENT_SHADER, fragmentSource12]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -6675,7 +6675,40 @@ void main() {
     far: { name: "Teratourgeion", lat: -12.1, lon: -160.8, azimuth: 344, elevation: 4 }
   };
   var surfaceTerrainStyles = {
-    near: { compression: 6.8, start: 0.85, end: 10, base: 0.3, exaggeration: 2.3, roughness: 0.65, stone: [106, 100, 79] },
+    near: {
+      compression: 6.8,
+      start: 0.85,
+      end: 10,
+      base: 0.3,
+      exaggeration: 2.3,
+      roughness: 0.65,
+      stone: [106, 100, 79],
+      fineLook: true,
+      island: {
+        level: 0.3,
+        hills: 0.5,
+        coast: 22,
+        ragged: 0.18,
+        gullies: { count: 9, depth: 0.35 },
+        volcano: { bearing: 8, range: 9, height: 6.5, radius: 10.5, power: 0.7 },
+        cones: [[132, 10, 3.2, 1.7], [232, 11.5, 3.6, 2], [262, 7, 2.2, 1.1]]
+      },
+      city: { bearing: 182, range: 7, radius: 4 },
+      river: { width: 0.18, wander: 0.35, scratch: [4, 7], points: [
+        [2.2, 5.2],
+        [1.3, 2.7],
+        [0.6, 0.5],
+        [0.75, -1.6],
+        [0.925, -3.17],
+        [0.925, -6.321],
+        [-1.413, -7.671],
+        [-1.413, -10.821],
+        [-0.9, -13.8],
+        [0.5, -17.2],
+        [-0.7, -20.5],
+        [-0.4, -26]
+      ] }
+    },
     pole: {
       compression: 3,
       start: 12,
@@ -6735,7 +6768,44 @@ void main() {
       },
       snow: { line: 0, full: 0.15, slope: [0.62, 0.85], farEase: 0.45, farAt: [15, 50] }
     },
-    far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
+    far: {
+      compression: 7.4,
+      start: 6,
+      end: 24,
+      base: 2.1,
+      exaggeration: 6,
+      roughness: 1.5,
+      stone: [132, 94, 85],
+      towers: [
+        [8, 17, 9.5, 0.46, 4, 1],
+        [31, 14, 7.8, 0.38, 3, 0],
+        [56, 19, 10.5, 0.5, 4, 1],
+        [79, 15, 8.4, 0.4, 3, 0],
+        [104, 19, 10, 0.48, 4, 1],
+        [123, 14, 8, 0.38, 3, 0],
+        [143, 17, 9.6, 0.46, 4, 1],
+        [166, 15, 8.6, 0.42, 3, 1],
+        [190, 18, 10.2, 0.48, 4, 0],
+        [216, 14, 8, 0.38, 3, 1],
+        [238, 17, 9.4, 0.44, 4, 0]
+      ],
+      highlands: { from: 2.5, full: 12, height: 5, scale: 6, colour: [128, 60, 42], peaks: [[268, 27, 10, 14], [340, 29, 11, 12]] },
+      park: { radius: 0.22, calm: 0.9, way: { bearing: 303, half: 0.0145, forecourt: 0.05 } },
+      volcano: {
+        bearing: 303,
+        range: 22,
+        radius: 20.5,
+        height: 22,
+        concave: 1.8,
+        caldera: 0.09,
+        calderaDepth: 0.12,
+        tiers: [0.3, 0.46, 0.63, 0.8],
+        ledge: 0.03,
+        wall: 0.014,
+        colour: [136, 62, 42],
+        top: [112, 50, 42]
+      }
+    }
   };
   var siteOrder = ["near", "pole", "rim", "far", "alsos"];
   var defaultSite = "near";
@@ -6769,7 +6839,14 @@ void main() {
     plinthApothemKm: 3e-3,
     plinthHeightKm: 18e-4
   });
-  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER };
+  var SYNYDRON_TOWER = __spreadProps(__spreadValues({}, TOWER), {
+    floorKm: 7,
+    floating: true,
+    glass: true,
+    eyeAtCentre: false,
+    eyeToParapetKm: 3e-4
+  });
+  var TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER };
   var towerFor = (key) => {
     var _a2;
     return (_a2 = TOWERS[key]) != null ? _a2 : null;
@@ -6781,6 +6858,8 @@ void main() {
     return ((_b2 = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b2 : 0) + EYE_KM;
   };
   function underShrine(east, north, tower = TOWER) {
+    if (tower.floating)
+      return false;
     const [ce, cn] = towerCentre(tower);
     return AXES.every(([ax, ay]) => Math.abs((east - ce) * ax + (north - cn) * ay) < tower.plinthApothemKm);
   }
@@ -6788,7 +6867,7 @@ void main() {
     const floorTop = -EYE_KM;
     const floorBottom = floorTop - tower.floorThicknessKm;
     const ground = -(tower.floorKm + EYE_KM);
-    return {
+    const parts = {
       floorTop,
       ground,
       centre: towerCentre(tower),
@@ -6803,6 +6882,10 @@ void main() {
         inner: { apothem: tower.parapetApothemKm, bottom: floorTop - 1e-6, top: floorTop + tower.parapetHeightKm + 1e-6 }
       } : null
     };
+    if (tower.floating)
+      for (const name of ["plinth", "shaft", "corbel"])
+        delete parts.solids[name];
+    return parts;
   }
 
   // js/oikoumene/sim/terrain.js
@@ -6852,8 +6935,9 @@ void main() {
     const northward = [-sin2(latitude) * cos2(longitude), -sin2(latitude) * sin2(longitude), cos2(latitude)];
     let summitTop = null;
     let rangeTop = null;
+    let parkLevel = null;
     const sampler = (east, north) => {
-      var _a2, _b2, _c2, _d;
+      var _a2, _b2, _c2, _d, _e, _f, _g, _h;
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
@@ -7070,18 +7154,201 @@ void main() {
         }
       }
       bare = Math.max(bare, crestWeight * 0.85);
+      let park = 0, parkTree = 0, parkPath = 0;
+      const parkStyle = style.park;
+      if (parkStyle && parkLevel !== null) {
+        const { radius, calm } = parkStyle;
+        const settle = 1 - smooth(calm, calm * 2.2, range2);
+        height = mix(height, parkLevel + 15e-4 * (noise(east / 0.08 + 2, north / 0.08 - 5) - 0.5), settle);
+        park = 1 - smooth(radius * 0.85, radius, range2);
+        if (park > 0) {
+          const bearing = Math.atan2(east, north);
+          const spoke = Math.min(...[303, 33, 123, 213].map((b) => {
+            const a = bearing - b * rad2;
+            return Math.abs(Math.sin(a)) * range2 + (Math.cos(a) < 0 ? 1 : 0);
+          }));
+          const ring = Math.abs(range2 - radius * 0.45);
+          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring))) * smooth(0.012, 0.016, range2);
+        }
+      }
+      let way = 0, wayKerb = 0;
+      if ((parkStyle == null ? void 0 : parkStyle.way) && style.volcano) {
+        const wb = parkStyle.way.bearing * rad2;
+        const along = east * sin2(wb) + north * cos2(wb), across = Math.abs(east * cos2(wb) - north * sin2(wb));
+        const end = style.volcano.range - style.volcano.radius * 0.962;
+        const half = parkStyle.way.half;
+        const on = smooth(parkStyle.radius * 0.8, parkStyle.radius * 0.95, along) * (1 - smooth(end + 0.02, end + 0.06, along));
+        way = on * (1 - smooth(half * 0.82, half * 0.88, across));
+        wayKerb = on * smooth(half * 0.82, half * 0.88, across) * (1 - smooth(half, half * 1.06, across));
+        const court = parkStyle.way.forecourt;
+        if (court) {
+          const centre = parkStyle.radius + court * 0.4;
+          const box = Math.max(Math.abs(along - centre), across) / (court / 2);
+          const inside = 1 - smooth(0.95, 1, box);
+          const kerb = smooth(0.9, 0.95, box) * inside + smooth(0.97, 1, box) * (1 - smooth(1, 1.04, box));
+          const inset = smooth(0.62, 0.66, box) * (1 - smooth(0.7, 0.74, box));
+          way = Math.max(way, inside * (1 - kerb) * (1 - inset * 0.6));
+          wayKerb = Math.max(wayKerb * (1 - inside), Math.max(kerb, inset * 0.6) * (1 - way));
+        }
+      }
+      let volcanic = 0, ruddy = 0;
+      const volcano = style.volcano;
+      if (volcano) {
+        const b = volcano.bearing * rad2;
+        const dx = east - volcano.range * sin2(b), dy = north - volcano.range * cos2(b);
+        const dRaw = Math.hypot(dx, dy) / volcano.radius;
+        let d = dRaw;
+        for (const at of (_e = volcano.tiers) != null ? _e : [])
+          d += -clamp2(dRaw - at, 0, volcano.ledge) + volcano.ledge / volcano.wall * clamp2(dRaw - at - volcano.ledge, 0, volcano.wall);
+        if (parkLevel !== null)
+          height = mix(height, parkLevel, 1 - smooth(0.98, 1.12, dRaw));
+        const highlands = style.highlands;
+        if (highlands)
+          ruddy = Math.max(ruddy, 0.85 * (1 - park));
+        if (highlands && parkLevel !== null) {
+          const rise = smooth(highlands.from, highlands.full, range2) * smooth(1, 1.7, dRaw);
+          if (rise > 0) {
+            const sc = highlands.scale;
+            const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
+            const n2 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
+            const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
+            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n2 * 0.2 + 0.35 * n3);
+            ruddy = Math.max(ruddy, rise);
+          }
+          for (const [pb, pr, pRadius, pHeight] of (_f = highlands.peaks) != null ? _f : []) {
+            const bb = pb * rad2, px = east - pr * sin2(bb), py = north - pr * cos2(bb);
+            const pd = Math.hypot(px, py) / pRadius;
+            if (pd < 1) {
+              const around = Math.atan2(px, py);
+              const rib = 1 - (2 * noise(Math.cos(around) * 3 + pd + 5, Math.sin(around) * 3 - pd - 2) - 1) ** 2;
+              height += pHeight * Math.pow(1 - pd, 1.7) * (1 + 0.12 * (rib - 0.5)) * smooth(0.75, 1.1, dRaw);
+              ruddy = Math.max(ruddy, smooth(1, 0.8, pd));
+            }
+          }
+        }
+        if (dRaw < 1) {
+          const { height: peak, concave, caldera, calderaDepth } = volcano;
+          let shape = volcanoProfile(volcano).shape(dRaw);
+          shape += 0.025 * Math.exp(-(((d - caldera) / 0.03) ** 2));
+          const around = Math.atan2(dx, dy);
+          const rib = 1 - (2 * noise(Math.cos(around) * 4.5 + d * 0.8 + 3, Math.sin(around) * 4.5 - d * 0.5 - 7) - 1) ** 2;
+          const onTier = Math.max(0, ...((_g = volcano.tiers) != null ? _g : []).map((at) => smooth(at - 0.012, at, dRaw) * (1 - smooth(at + volcano.ledge + volcano.wall, at + volcano.ledge + volcano.wall + 0.012, dRaw))));
+          shape *= 1 + (0.06 * (rib - 0.5) * smooth(caldera, 0.4, d) + 0.03 * (noise(dx / 1.3 + 5, dy / 1.3 - 2) - 0.5)) * (1 - onTier);
+          height += peak * shape * (1 - smooth(0.96, 1, dRaw));
+          volcanic = smooth(1, 0.94, dRaw);
+          snowLift = dRaw;
+        }
+      }
+      let city = 0, dry = false, sea = false, isleUp = -1, inland = 0, gully = 0;
+      const island = style.island, cityStyle = style.city;
+      if (island) {
+        const { level } = island;
+        const cityAt = cityStyle ? Math.hypot(east - cityStyle.range * sin2(cityStyle.bearing * rad2), north - cityStyle.range * cos2(cityStyle.bearing * rad2)) / cityStyle.radius : 9;
+        const ridged = 1 - Math.abs(2 * noise(east / 2.6 + 4, north / 2.6 - 6) - 1);
+        const hills = island.hills * Math.pow(ridged, 2.2) * smooth(1.15, 1.7, cityAt) + 0.06 * noise(east / 0.9 + 1, north / 0.9 + 3);
+        let h = level + hills, up = 0;
+        const v2 = island.volcano, vb = v2.bearing * rad2;
+        const dv = Math.hypot(east - v2.range * sin2(vb), north - v2.range * cos2(vb)) / v2.radius;
+        if (dv < 1) {
+          const around2 = Math.atan2(east - v2.range * sin2(vb), north - v2.range * cos2(vb));
+          const rib = 1 - (2 * noise(Math.cos(around2) * 5 + 3, Math.sin(around2) * 5 - 2 + dv * 2) - 1) ** 2;
+          const fall = (v2.height - level) * (1 - Math.pow(dv, v2.power)) * (1 + 0.05 * (rib - 0.5) * smooth(0.05, 0.3, dv)) * smooth(1, 0.82, dv);
+          const gc = island.gullies.count;
+          const g = 1 - Math.abs(2 * noise(Math.cos(around2) * gc, Math.sin(around2) * gc + dv * 1.6) - 1);
+          const g2 = 1 - Math.abs(2 * noise(Math.cos(around2) * gc * 2.6 + 11, Math.sin(around2) * gc * 2.6 - 4 + dv * 4.5) - 1);
+          const flank = smooth(0.08, 0.3, dv) * (1 - smooth(0.7, 0.95, dv));
+          const scour = (Math.pow(1 - g, 2.2) * 0.75 + Math.pow(1 - g2, 2) * 0.35 * smooth(0.15, 0.4, dv)) * flank;
+          h = Math.max(h, level + fall - island.gullies.depth * scour);
+          gully = Math.max(gully, Math.min(1, scour));
+          up = Math.max(up, 1 - Math.pow(dv, v2.power));
+        }
+        for (const [cb, cr, cRadius, cHeight] of island.cones) {
+          const bb = cb * rad2, dx = east - cr * sin2(bb), dy = north - cr * cos2(bb);
+          const d = Math.hypot(dx, dy) / cRadius;
+          if (d < 1) {
+            const ca = Math.atan2(dx, dy);
+            const cg = 1 - Math.abs(2 * noise(Math.cos(ca) * 11 + cb, Math.sin(ca) * 11 - cb + d * 1.6) - 1);
+            const cg2 = 1 - Math.abs(2 * noise(Math.cos(ca) * 26 - cb, Math.sin(ca) * 26 + cb + d * 3.5) - 1);
+            const scored = (Math.pow(1 - cg, 1.8) * 0.75 + Math.pow(1 - cg2, 1.8) * 0.35) * smooth(0.15, 0.35, d) * (1 - smooth(0.7, 0.95, d));
+            const cone = cHeight * Math.pow(1 - d, 1.25) - cHeight * 0.12 * (1 - smooth(0.06, 0.16, d)) - cHeight * 0.12 * scored;
+            gully = Math.max(gully, scored);
+            h = Math.max(h, level + cone);
+            up = Math.max(up, 0.75 * Math.pow(1 - d, 1.25));
+          }
+        }
+        height = h;
+        const around = Math.atan2(east, north);
+        const shore = island.coast * (1 + island.ragged * (noise(Math.cos(around) * 2.5 + 7, Math.sin(around) * 2.5 - 3) - 0.5) * 2);
+        const out = smooth(shore * 0.9, shore, range2);
+        height = mix(height, -0.05, out);
+        sea = out > 0.5;
+        dry = !sea;
+        isleUp = up;
+        inland = shore - range2;
+      }
+      if (cityStyle) {
+        const b = cityStyle.bearing * rad2;
+        const dc = Math.hypot(east - cityStyle.range * sin2(b), north - cityStyle.range * cos2(b)) / cityStyle.radius;
+        height = mix(height, (_h = island == null ? void 0 : island.level) != null ? _h : height, 1 - smooth(1, 1.08, dc));
+        city = 1 - smooth(0.975, 0.99, dc);
+        if (dc < 1.1) {
+          dry = true;
+          sea = false;
+        }
+      }
+      let river = 0, riverBank = 0;
+      const riverStyle = style.river;
+      if (riverStyle && !sea) {
+        const pts = riverStyle.points, [s0, s1] = riverStyle.scratch;
+        const nearCity = cityStyle ? smooth(1.05, 1.5, Math.hypot(east - cityStyle.range * sin2(cityStyle.bearing * rad2), north - cityStyle.range * cos2(cityStyle.bearing * rad2)) / cityStyle.radius) : 1;
+        let best = Infinity, at = 0, straight = false;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+          const inScratch = i >= s0 && i < s1;
+          const w = inScratch ? 0 : riverStyle.wander * nearCity;
+          const qx = east + w * (noise(north / 1.3 + 3, east / 1.3 - 1) - 0.5) * 2, qy = north + w * (noise(east / 1.3 - 6, north / 1.3 + 4) - 0.5) * 2;
+          const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+          const t = clamp2(((qx - ax) * dx + (qy - ay) * dy) / len2, 0, 1);
+          const d = Math.hypot(qx - ax - t * dx, qy - ay - t * dy);
+          if (d < best) {
+            best = d;
+            at = i + t;
+            straight = inScratch;
+          }
+        }
+        const half = riverStyle.width / 2 * (straight ? 1 : mix(0.35, 1, smooth(0, s0, at)));
+        river = 1 - smooth(half * 0.55, half * 1.05, best);
+        riverBank = smooth(half * 0.7, half * 1.05, best) * (1 - smooth(half * 1.2, half * 1.9, best));
+        if (river > 0) {
+          height -= 0.025 * river;
+          dry = true;
+        }
+      }
       return {
         height,
         snowLift,
         rock,
         bare,
+        volcanic,
+        ruddy,
+        way,
+        wayKerb,
+        park,
+        parkTree,
+        parkPath,
+        city,
+        isleUp,
+        inland,
+        gully,
+        river,
+        riverBank,
         row,
         lower,
         col,
         next,
         u,
         v,
-        water: regionalHeight <= 0,
+        water: sea || regionalHeight <= 0 && !dry,
         tint,
         canopy,
         polarWeight,
@@ -7089,6 +7356,8 @@ void main() {
         valley
       };
     };
+    if (style.park)
+      parkLevel = sampler(0, 0).height;
     if (style.summit) {
       summitTop = sampler(0, 0).height;
       const ridge = style.summit.ridge;
@@ -7180,6 +7449,26 @@ void main() {
     }
     return { width, height, data, capZ };
   }
+  function volcanoProfile(volcano) {
+    const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano;
+    const warp = (d) => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge) + ledge / wall * Math.min(Math.max(d - at - ledge, 0), wall), d);
+    const curve = (w) => Math.pow(Math.max(1 - w, 0), concave);
+    const ws = [caldera, 1, ...tiers.flatMap((at) => [warp(at), warp(at + ledge + wall)])].filter((w) => w >= caldera && w <= 1).sort((a, b) => a - b);
+    const knots = ws.filter((w, i) => i === 0 || w - ws[i - 1] > 1e-6).map((w) => [w, curve(w)]);
+    const flank = (w) => {
+      for (let i = 1; i < knots.length; i++)
+        if (w <= knots[i][0]) {
+          const [w0, h0] = knots[i - 1], [w1, h1] = knots[i];
+          return h0 + (h1 - h0) * (w - w0) / Math.max(w1 - w0, 1e-9);
+        }
+      return 0;
+    };
+    const shape = (d) => {
+      const w = warp(d);
+      return w > caldera ? flank(w) : curve(caldera) - calderaDepth * (1 - (w / caldera) ** 2);
+    };
+    return { warp, knots, shape };
+  }
 
   // js/oikoumene/sim/forest.js
   var NEAR_GIANTS = Array.from({ length: 10 }, (_, i) => {
@@ -7233,6 +7522,31 @@ void main() {
   var ALSOS_HAZE = 0.05;
   var RIM_CLOUDS = surfaceTerrainStyles.rim.clouds;
   var RIM_PLUME = surfaceTerrainStyles.rim.plume;
+  var TERA = surfaceTerrainStyles.far.volcano;
+  var TERA_PROFILE = volcanoProfile(TERA);
+  var TERA_TOWERS = surfaceTerrainStyles.far.towers.map(([bearing, range2, height, half, stages, lantern]) => [range2 * Math.sin(bearing * Math.PI / 180), range2 * Math.cos(bearing * Math.PI / 180), height, half, stages, lantern]);
+  var TERA_VENTS = (() => {
+    const { shape } = TERA_PROFILE;
+    const b = TERA.bearing * Math.PI / 180;
+    const centre = [TERA.range * Math.sin(b), TERA.range * Math.cos(b)];
+    const toEye = Math.atan2(-centre[0], -centre[1]);
+    let seed = 7;
+    const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const vents = [];
+    while (vents.length < 10) {
+      const d = 0.18 + 0.5 * next(), turn = (next() - 0.5) * 2.2;
+      if (TERA.tiers.some((at) => d > at - 0.01 && d < at + TERA.ledge + TERA.wall + 0.01))
+        continue;
+      const angle = toEye + turn, r = d * TERA.radius;
+      vents.push([
+        centre[0] + r * Math.sin(angle),
+        centre[1] + r * Math.cos(angle),
+        -(TOWER.floorKm + EYE_KM) + TERA.height * shape(d),
+        next()
+      ]);
+    }
+    return vents;
+  })();
   var VALLEY_MIST_TOP = 0.025;
   var VALLEY_MIST_FULL = -0.035;
   var STORM_WALL = [1, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.5, 0.45, 0.45];
@@ -7316,7 +7630,7 @@ uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
 uniform vec3 uSkyColor, uLowColor;
-uniform bool uRim, uPolar, uForest, uHasVista;
+uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
 uniform float uVistaRowScale;
 uniform sampler2D uVistaDepth, uVistaColor, uVistaNormal;
@@ -8494,6 +8808,561 @@ vec4 plume(vec3 r) {
 }
 #endif
 
+#ifdef CITY
+// The Teratourgeion's memorial city (2026-11-30, docs/design-plans/2026-11-30-teratourgeion.md step 3), drawn on the
+// red mountain (material 3) as a pattern in the mountain's own coordinates: how far up (its distance from the centre,
+// over its radius) and how far around. Terraces along the contours, each a lit flat top over a shadowed facade with
+// rows of dark apertures; every sixth a broad pale avenue set with metal that glints in the sun; switchback ramps
+// zig-zagging between terraces. Each part fades to its average once smaller than a pixel. Returns the colour, and in
+// cityTilt how the terraces tilt the surface for the light.
+const vec2 CITY_CENTRE = vec2(${(TERA.range * Math.sin(TERA.bearing * Math.PI / 180)).toFixed(4)}, ${(TERA.range * Math.cos(TERA.bearing * Math.PI / 180)).toFixed(4)});
+const float CITY_RADIUS = ${TERA.radius.toFixed(3)};
+const float CITY_HEIGHT = ${TERA.height.toFixed(3)};
+// The steepest slope of the mountain's profile (km up per km across), with a margin, for mountainHit's steps.
+const float CITY_STEEPEST = ${(() => {
+    let m = 0;
+    for (let i = 0; i < 4e3; i++) {
+      const d = i / 4e3, e = 1 / 8e3;
+      m = Math.max(m, Math.abs(TERA_PROFILE.shape(d + e) - TERA_PROFILE.shape(d - e)) / (2 * e));
+    }
+    return (m * TERA.height / TERA.radius * 1.3).toFixed(3);
+  })()};
+const float CITY_BASE = ${(-(TOWER.floorKm + EYE_KM)).toFixed(5)};   // the mountain's foot relative to the eye (km)
+const float TIERS[${TERA.tiers.length}] = float[${TERA.tiers.length}](${TERA.tiers.map((v) => v.toFixed(3)).join(", ")});
+const float TIER_LEDGE = ${TERA.ledge.toFixed(4)};
+const float TIER_WALL = ${TERA.wall.toFixed(4)};
+// The profile's warped distance (sim/terrain.js, the volcano block): held on each tier's ledge, hurried down its wall.
+float cityWarp(float d) {
+  float w = d;
+  for (int k = 0; k < ${TERA.tiers.length} * uOne; k++)
+    w += -clamp(d - TIERS[k], 0., TIER_LEDGE) + TIER_LEDGE / TIER_WALL * clamp(d - TIERS[k] - TIER_LEDGE, 0., TIER_WALL);
+  return w;
+}
+// The mountain's height over its foot (0\u20131) at a fraction d of its radius from the centre, without its ribs and
+// roughness (sim/terrain.js volcanoProfile: straight flanks between the tiers' edges).
+const vec2 TERA_KNOTS[${TERA_PROFILE.knots.length}] = vec2[${TERA_PROFILE.knots.length}](${TERA_PROFILE.knots.map(([w, h]) => `vec2(${w.toFixed(5)}, ${h.toFixed(5)})`).join(", ")});
+float cityShape(float d) {
+  float w = cityWarp(d);
+  if (w <= ${TERA.caldera.toFixed(3)})
+    return TERA_KNOTS[0].y - ${TERA.calderaDepth.toFixed(3)} * (1. - pow(w / ${TERA.caldera.toFixed(3)}, 2.));
+  for (int k = 1; k < ${TERA_PROFILE.knots.length} * uOne; k++)
+    if (w <= TERA_KNOTS[k].x) {
+      vec2 a = TERA_KNOTS[k - 1], b = TERA_KNOTS[k];
+      return mix(a.y, b.y, (w - a.x) / max(b.x - a.x, 1e-6));
+    }
+  return 0.;
+}
+// A carved rock front in a cell (x across 0\u20131, y down 0\u20131, sun the sun's side as \u22121\u20131): a pale carved surround (jambs
+// and lintel), a tall doorway with a rounded arch and a threshold, its inside darkest at the back with one sunlit
+// reveal, and small windows above some. Returns (colour multiplier over the rock, how much is carved front).
+// The last front's doorway and window masks, for the lights by night.
+float frontDoor = 0., frontWindow = 0.;
+vec2 carvedFront(vec2 q, float seed, float sun) {
+  float frame = step(.12, q.x) * step(q.x, .88) * step(.08, q.y);
+  // The doorway: centred, its arch's top a third of the way down, its foot at the bottom.
+  float dx = (q.x - .5) / .13;
+  float archTop = .36 + .1 * (1. - sqrt(max(1. - dx * dx, 0.)));
+  float door = step(abs(dx), 1.) * step(archTop, q.y);
+  // The surround: a band just outside the doorway, and a lintel above it.
+  float surround = step(abs(dx), 1.45) * step(archTop - .06, q.y) * (1. - door);
+  // Inside: darkest at the back, a sunlit reveal down one jamb.
+  float reveal = smoothstep(.55, 1., dx * sign(sun + 1e-3)) * abs(sun);
+  float inside = .08 + .14 * reveal + .05 * (1. - smoothstep(.5, 1., q.y));
+  // A threshold step at the foot.
+  float threshold = step(abs(dx), 1.7) * step(.93, q.y);
+  // Windows above some doorways.
+  float windows = step(.5, seed) * step(.16, q.y) * step(q.y, .26) * step(.5, fract(q.x * 3. + .5)) * step(.2, q.x) * step(q.x, .8);
+  float shade = 1.;
+  shade = mix(shade, 1.12, frame);
+  shade = mix(shade, 1.3, surround + threshold);
+  shade = mix(shade, .22, windows);
+  shade = mix(shade, inside, door);
+  frontDoor = door * frame;
+  frontWindow = windows * frame;
+  return vec2(shade, frame);
+}
+// The city's lights by night (step 4): warm, steady, coming on one by one through dusk and breathing very slowly,
+// a memorial, not a bustle. Set by cityCity, added in main after the light.
+vec3 cityGlow = vec3(0.);
+const vec3 CITY_AMBER = vec3(1., .58, .26);
+const vec3 CITY_GOLD = vec3(1., .82, .55);
+// How lit one light is now (0\u20131): awake once the sun is deep enough for it (its own threshold, 0\u20139\xB0 down), breathing.
+float cityLamp(float seed) {
+  // Spread over the sun's first 17\xB0 below the horizon, each switching on crisply, so they come on one by one.
+  float awake = smoothstep(seed * .29, seed * .29 + .012, -uSun.z + .005);
+  return awake * (.82 + .18 * sin(uChurnSeconds * (.1 + .08 * seed) + seed * 40.));
+}
+// The mountain's exact outline (sawtooth fix, 2026-11-30): where the line of sight first meets the shader's copy of
+// the mountain (horizontal km), or \u22121. Stepped through the mountain's bounds and refined by halving. The terrain
+// grid sawed the near-vertical tier walls along the skyline into steps; this decides the outline instead.
+float mountainHit(vec3 r) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  float a = dot(CITY_CENTRE, along), miss2 = dot(CITY_CENTRE, CITY_CENTRE) - a * a;
+  if (miss2 > CITY_RADIUS * CITY_RADIUS) return -1.;
+  float half_ = sqrt(CITY_RADIUS * CITY_RADIUS - miss2);
+  float s0 = max(a - half_, 0.), s1 = a + half_;
+  // Quickly out if the ray passes above the summit.
+  if (rise * s0 > CITY_BASE + CITY_HEIGHT * 1.02 && rise >= 0.) return -1.;
+  // Steps sized by the gap above the surface over the mountain's steepest slope (CITY_STEEPEST, km up per km across),
+  // so no step can pass through a tier wall (sized by the gap alone, steps under a ledge jumped through the wall
+  // inward of it, and those pixels fell back to plain hillside), never more than 400 m nor less than 30 m.
+  float prev = s0, sAt = s0;
+  for (int k = 1; k <= 220 * uOne; k++) {
+    float d0 = length(along * sAt - CITY_CENTRE) / CITY_RADIUS;
+    float gap = rise * sAt - (CITY_BASE + CITY_HEIGHT * cityShape(d0));
+    prev = sAt;
+    sAt += clamp(gap / (CITY_STEEPEST + abs(rise)), .03, .4);
+    if (sAt > s1) return -1.;
+    float d = length(along * sAt - CITY_CENTRE) / CITY_RADIUS;
+    if (rise * sAt <= CITY_BASE + CITY_HEIGHT * cityShape(d)) {
+      float lo = prev, hi = sAt;
+      for (int m = 0; m < 10 * uOne; m++) {
+        float mid = .5 * (lo + hi);
+        float dm = length(along * mid - CITY_CENTRE) / CITY_RADIUS;
+        if (rise * mid <= CITY_BASE + CITY_HEIGHT * cityShape(dm)) hi = mid; else lo = mid;
+      }
+      return hi;
+    }
+  }
+  // Out of steps (a ray grazing the mountain for kilometres): undecided, so the terrain grid's answer stands.
+  return -2.;
+}
+
+vec3 cityTilt = vec3(0.);
+// The mountain's exact surface direction where the ray met it (the vista's normals vary column by column on the steep
+// walls and streaked their light).
+vec3 cityNormal = vec3(0., 0., 1.);
+vec3 cityCity(vec3 r, float depthKm, vec3 rock) {
+  cityTilt = vec3(0.);
+  cityGlow = vec3(0.);
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along2 = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  // Where the ray meets the mountain itself, refined near the vista's depth (whose rows quantise depth).
+  float lo = depthKm * .8, hi = depthKm * 1.2;
+  for (int k = 0; k < 14 * uOne; k++) {
+    float mid = .5 * (lo + hi);
+    float d = length(along2 * mid - CITY_CENTRE) / CITY_RADIUS;
+    if (rise * mid <= CITY_BASE + CITY_HEIGHT * cityShape(d)) hi = mid; else lo = mid;
+  }
+  float hitKm = hi;
+  vec2 rel = along2 * hitKm - CITY_CENTRE;
+  float fromCentre = length(rel);
+  vec2 outward = rel / max(fromCentre, 1e-4);
+  float d = fromCentre / CITY_RADIUS;
+  float e = .0015;
+  float slope = CITY_HEIGHT * (cityShape(d + e) - cityShape(d - e)) / (2. * e * CITY_RADIUS);
+  cityNormal = normalize(vec3(-slope * outward, 1.));
+  vec2 toEye = -CITY_CENTRE;
+  float eyeAngle = atan(toEye.x, toEye.y);
+  // Measured from the line toward the eye (angle \xD7 radius slants with height far round the mountain: everything
+  // drawn along the contours leaned).
+  float angle = atan(rel.x, rel.y);
+  float turn = angle - eyeAngle;
+  turn -= TAU * floor((turn + PI) / TAU);
+  float around = turn * fromCentre;           // km along the contour
+  float up = CITY_RADIUS - fromCentre;        // km up from the foot, across the ground
+  // The caldera's rim, catching the pit's red light (stronger by night).
+  // Only its very lip (spread over the outer cone, it painted the summit as a red disc).
+  cityGlow = vec3(1., .2, .07) * .9 * exp(-pow((d - ${TERA.caldera.toFixed(3)}) / .006, 2.)) * (.3 + .7 * (1. - smoothstep(0., .3, uDay)));
+  if (up < .05 || d < .11) return rock;
+  vec3 view = r / length(r);
+  // The mountain's own palette (sim/sites.js volcano colour and top), not the vista's colour: on the steep walls that
+  // changed from one vista column to the next and streaked them like a barcode.
+  rock = mix(vec3(${TERA.colour.map((v) => (v / 255).toFixed(3)).join(", ")}), vec3(${TERA.top.map((v) => (v / 255).toFixed(3)).join(", ")}), smoothstep(.8, .1, d));
+  float footprint = hitKm * uPixel * inversesqrt(max(abs(dot(view, vec3(outward, 0.))) + .05, .05));
+  float sunUp = smoothstep(-.02, .05, uSun.z);
+  // The bare mountain: red rock with natural strata and mottling.
+  float strata = noise(vec2(angle * 9., d * 70.)) * .6 + noise(vec2(angle * 31., d * 210.)) * .4;
+  vec3 colour = rock * (.88 + .24 * strata);
+  float shown = 1. - smoothstep(.3, .9, footprint / .12);   // detail about 120 m across
+  float fine = 1. - smoothstep(.3, .9, footprint / .035);   // detail about 35 m across
+  // The great tiers: which one (if any) this is on, and where on its ledge or wall.
+  float ledge = 0., wall = 0., wallV = 0., ledgeU = 0., wallRadius = 1.;
+  for (int k = 0; k < ${TERA.tiers.length} * uOne; k++) {
+    float into = d - TIERS[k];
+    if (into >= 0. && into < TIER_LEDGE) { ledge = 1.; ledgeU = into / TIER_LEDGE; }
+    else if (into >= TIER_LEDGE && into < TIER_LEDGE + TIER_WALL) { wall = 1.; wallV = (into - TIER_LEDGE) / TIER_WALL; wallRadius = (TIERS[k] + TIER_LEDGE) * CITY_RADIUS; }
+  }
+  // Ledges: paved plazas, set with metal domes.
+  if (ledge > 0.) {
+    colour = mix(colour, rock * vec3(1.25, 1.12, 1.) * (.92 + .08 * strata), .8);
+    vec2 cellAt = vec2(around / .3, ledgeU * TIER_LEDGE * CITY_RADIUS / .3);
+    vec2 cell = floor(cellAt), inCell = fract(cellAt) - .5;
+    float has = step(.55, forestHash(cell + 21.));
+    float r2 = dot(inCell, inCell) / .09;
+    if (has > 0. && r2 < 1.) {
+      vec3 n = normalize(vec3(outward * inCell.y + vec2(outward.y, -outward.x) * inCell.x, sqrt(1. - r2) * .3));
+      float glint = pow(max(0., dot(reflect(view, n), uSun)), 30.) * sunUp;
+      colour = mix(colour, vec3(.7, .62, .46) * (.6 + .4 * max(dot(n, uSun), 0.)), fine * .9) + glint * vec3(2.2, 1.9, 1.3) * max(fine, .4);
+    }
+  }
+  // Walls: rock-cut fronts with doorways and columns, a metal lip along the top.
+  if (wall > 0.) {
+    // A fixed grid of cells, each front a varying width centred in its cell (widths chosen per block and used to lay
+    // out the cells jumped at every block's edge and left sliver fronts: a barcode).
+    // Along the wall by bearing from the eye (scaled to km at the wall's nearest point), so a front's sides stand
+    // plumb in the view: the walls slope, and laid out round the mountain the doorways leaned off to the sides.
+    vec2 hitAt = along2 * hitKm;
+    float fromEye = atan(hitAt.x, hitAt.y) - atan(CITY_CENTRE.x, CITY_CENTRE.y);
+    fromEye -= TAU * floor((fromEye + PI) / TAU);
+    float wallAround = fromEye * (length(CITY_CENTRE) - wallRadius);
+    float cell = floor(wallAround / .4);
+    float seed = forestHash(vec2(cell, 7.));
+    float width = .45 + .4 * forestHash(vec2(cell, 3.));
+    vec2 q = vec2((fract(wallAround / .4) - .5) / width + .5, wallV);
+    float sunSide = dot(uSun.xy, vec2(outward.y, -outward.x)) / max(length(uSun.xy), 1e-3);
+    vec2 front = carvedFront(q, seed, sunSide) * step(.6, seed) * step(0., q.x) * step(q.x, 1.);
+    float fronted = step(.6, seed);
+    // Lit doorways and windows; far off, their average.
+    float doorLit = cityLamp(forestHash(vec2(cell, 31.))) * step(.15, forestHash(vec2(cell, 17.)));
+    // Far off, an even mean (per front, it came out as patchy bars).
+    float glowDoor = mix(.035, frontDoor * fronted * doorLit, fine);
+    float glowWindow = mix(.008, frontWindow * fronted * doorLit, fine);
+    // Lamps along the wall's metal lip, every 150 m.
+    float lampX = (fract(wallAround / .15) - .5) * .15, lampY = (wallV - .06) * .3;
+    // Pinpoints at least a pixel across, keeping most of their brightness far off (averaged, they vanished).
+    float lampW = max(.012, uPixel * .9 * hitKm);
+    float lamp = exp(-(lampX * lampX + lampY * lampY) / (lampW * lampW)) * mix(.65, 1., min(1., .012 / lampW))
+      * cityLamp(forestHash(vec2(floor(wallAround / .15), 53.)));
+    cityGlow += CITY_AMBER * (1.4 * glowDoor + .9 * glowWindow) + CITY_GOLD * 1.6 * lamp;
+    colour = rock * .7;
+    colour = mix(colour, rock * .7 * front.x, front.y * fine);
+    float lip = 1. - smoothstep(.06, .12, wallV);
+    float lipGlint = pow(max(0., dot(reflect(view, normalize(vec3(outward * .6, .8))), uSun)), 25.) * sunUp;
+    colour = mix(colour, vec3(.74, .64, .45), lip * .85) + lip * lipGlint * vec3(2., 1.7, 1.1);
+  }
+  // Between the tiers: patches of inbuilt edifices, carved fronts and dark burrow mouths, ending raggedly.
+  if (ledge == 0. && wall == 0.) {
+    float quarter = smoothstep(.6, .7, noise(vec2(angle * 3.2 + 4., d * 13.)) + .15 * noise(vec2(angle * 14., d * 60.)));
+    if (quarter > 0.) {
+      float rowH = .14 + .1 * forestHash(vec2(floor(angle * 3.2), floor(d * 13.)));
+      float rowAt = up / rowH;
+      float along_ = around / .3 + floor(rowAt) * .37;
+      float cell = floor(along_);
+      float seed = forestHash(vec2(cell, floor(rowAt)));
+      float width = .5 + .4 * forestHash(vec2(cell + 9., floor(rowAt)));
+      vec2 q = vec2((fract(along_) - .5) / width + .5, fract(rowAt));
+      float sunSide = dot(uSun.xy, vec2(outward.y, -outward.x)) / max(length(uSun.xy), 1e-3);
+      vec2 front = carvedFront(vec2(q.x, 1. - q.y), seed, sunSide) * step(.55, seed) * step(0., q.x) * step(q.x, 1.);
+      colour = mix(colour, colour * front.x, front.y * quarter * fine);
+      // Burrow mouths between the fronts.
+      vec2 b = vec2(around / .05, up / .05);
+      float burrow = step(.88, forestHash(floor(b))) * step(length(fract(b) - .5), .3);
+      colour = mix(colour, rock * .12, burrow * quarter * fine * (1. - front.y));
+      // Some fronts and burrow mouths glow; far off, a soft glow over the inhabited quarter.
+      float frontLit = cityLamp(forestHash(vec2(cell, floor(rowAt) + 71.))) * step(.3, forestHash(vec2(cell, floor(rowAt) + 13.)));
+      float burrowLit = cityLamp(forestHash(floor(b) + 5.)) * step(.65, forestHash(floor(b) - 3.));
+      float near = mix(.03, (frontDoor + .6 * frontWindow) * step(.55, seed) * frontLit, fine) + mix(.006, burrow * (1. - front.y) * burrowLit, fine);
+      cityGlow += CITY_AMBER * 1.3 * near * quarter;
+      // Metal bands across some fronts.
+      float band = step(.75, seed) * step(.12, q.y) * step(q.y, .18) * front.y;
+      float bandGlint = pow(max(0., dot(reflect(view, normalize(vec3(outward * .5, .85))), uSun)), 25.) * sunUp;
+      colour = mix(colour, vec3(.72, .63, .46), band * quarter * shown) + band * quarter * bandGlint * vec3(1.8, 1.5, 1.);
+    }
+    // Fumaroles: sulphur-stained crusts around dark vents, mostly higher up.
+    // Small, broken crusts (a few hundred metres), each torn by finer noise, around a dark vent.
+    float ventField = noise(vec2(angle * 16. - 2., d * 75.));
+    float torn = noise(vec2(angle * 70. + 5., d * 320.));
+    float vent = smoothstep(.78, .86, ventField) * smoothstep(.35, .6, torn) * (1. - smoothstep(.45, .75, d));
+    float ventCore = smoothstep(.93, .96, ventField) * (1. - smoothstep(.45, .75, d));
+    colour = mix(colour, vec3(.8, .74, .42) * (.75 + .25 * strata), vent * .65 * fine);
+    colour = mix(colour, rock * .35, ventCore * fine * .8);
+  }
+  // The grand stair, straight up from the park's path, and three switchback roads zig-zagging up the faces.
+  float stairOff = abs(turn) * fromCentre;
+  // Narrow, with darker parapet edges and a paler landing every few hundred metres.
+  // About 28 m wide, as the processional way that leads to it (sim/sites.js park.way).
+  float stair = 1. - smoothstep(.0135, .0155, stairOff);
+  float parapet = smoothstep(.0118, .0128, stairOff) * stair;
+  float landing = step(.85, fract(up / .35));
+  vec3 steps = rock * vec3(1.28, 1.15, 1.02) * (.9 + .1 * step(.5, fract(up / .015))) * (1. + .08 * landing);
+  colour = mix(colour, mix(steps, rock * .55, parapet), stair * shown);
+  // Paired lamps at each landing up the stair.
+  float stairLampY = (fract(up / .35) - .92) * .35, stairLampX = stairOff - .0145;
+  float stairW = max(.004, uPixel * .9 * hitKm);
+  float stairLamp = exp(-(stairLampX * stairLampX + stairLampY * stairLampY) / (stairW * stairW)) * mix(.65, 1., min(1., .01 / stairW));
+  cityGlow += CITY_GOLD * 1.8 * stairLamp * cityLamp(forestHash(vec2(floor(up / .35), 91.)));
+  // Two switchback roads, one either side of the stair, climbing in broad zig-zags: legs about 1.6 km side to side,
+  // five per radius, 150 m wide, pale stone with a dark cut along the uphill side (so they
+  // read as terraces carved into the slope, not paint) and a kerb on the other; where a road meets a tier wall it
+  // passes under it; by night lamps every 150 m along it.
+  float road = 0., cut = 0., kerb = 0., portal = 0., roadLamp = 0.;
+  for (int k = 0; k < 2 * uOne; k++) {
+    float side = k == 0 ? -1. : 1.;
+    float phase = d * 5. + (side > 0. ? .25 : .75);
+    float tri = abs(fract(phase) - .5) * 2.;
+    float dPdD = (fract(phase) < .5 ? -1. : 1.) * 5. * 2. * 2.6 * CITY_RADIUS / CITY_RADIUS;   // the leg's slant
+    // About 9\xB0 round the mountain from the stair either side (the park is so close to the foot that further round
+    // they were out of view), zig-zagging 1.6 km side to side.
+    float path = side * .16 * fromCentre + (tri - .5) * 1.6;
+    float off = around - path;
+    float a = abs(off);
+    float onRoad = 1. - smoothstep(.09, .1, a);
+    float uphill = step(0., off * sign(dPdD));
+    road = max(road, onRoad);
+    cut = max(cut, uphill * smoothstep(.092, .1, a) * (1. - smoothstep(.1, .13, a)));
+    kerb = max(kerb, (1. - uphill) * smoothstep(.092, .1, a) * (1. - smoothstep(.1, .108, a)));
+    // Lamps along the middle of the road, every 150 m, pinpoints at least a pixel across.
+    float lampX = (fract(around / .15) - .5) * .15, lampY = off;
+    float lampW = max(.012, uPixel * .9 * hitKm);
+    roadLamp = max(roadLamp, exp(-(lampX * lampX + lampY * lampY) / (lampW * lampW)) * (1. - wall) * (1. - ledge)
+      * cityLamp(forestHash(vec2(floor(around / .15), floor(d * 40.) + side * 7.))));
+  }
+  float open_ = (1. - wall) * (1. - ledge);
+  colour = mix(colour, rock * .32, cut * shown * open_);
+  colour = mix(colour, rock * .62, kerb * shown * open_);
+  colour = mix(colour, vec3(.62, .46, .36) * (.94 + .06 * step(.5, fract(up / .02))), road * shown * open_);
+  cityGlow += CITY_GOLD * 1.5 * roadLamp;
+  return colour;
+}
+
+// The fumes (step 5): vapour from the vents and the summit's ash plume, each a column in the eye's frame (base, height,
+// lean), met by the view ray at its closest approach; density across the column, fading up it, churning upward on
+// wall-clock time; hidden where the ground is nearer than the column. Returns (colour, opacity).
+const vec4 VENTS[${TERA_VENTS.length}] = vec4[${TERA_VENTS.length}](${TERA_VENTS.map((v) => "vec4(" + v.map((x) => x.toFixed(4)).join(", ") + ")").join(", ")});
+const vec2 FUME_WIND = vec2(.55, .35);   // lean per km of rise (east, north)
+// Closest approach of the view ray (from the eye, unit dir) to the segment base\u2192top: (distance, along the segment
+// 0\u20131, along the ray km).
+vec3 fumeApproach(vec3 dir, vec3 base, vec3 top) {
+  vec3 u = top - base;
+  float b = dot(dir, u), c = dot(u, u), d = dot(dir, base), e = dot(u, base);
+  float denom = max(c - b * b, 1e-6);
+  float sAt = clamp((b * d - e) / denom, 0., 1.);
+  float tAt = max(dot(dir, base + u * sAt), 0.);
+  return vec3(length(dir * tAt - (base + u * sAt)), sAt, tAt);
+}
+vec4 fumeColumn(vec3 dir, float hitKm, vec3 base, float rise, float width, float seed, float spread) {
+  vec3 top = base + vec3(FUME_WIND * rise, rise);
+  vec3 a = fumeApproach(dir, base, top);
+  float horizontalT = a.z * length(dir.xy);
+  if (horizontalT > hitKm + .05) return vec4(0.);
+  float w = width * (1. + spread * a.y);
+  float across = a.x / w;
+  if (across > 2.2) return vec4(0.);
+  float t = uChurnSeconds;
+  vec2 q = vec2(across * 1.3 + seed * 17., a.y * rise / w * 1.2 - t * .25 / (1. + spread));
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.4;
+  float churn = noise(q) * .5 + noise(q * 2.3 + 5.) * .3 + noise(q * 5.1 - 2.) * .2;
+  // Billowing edges: the column's width wanders with the churn.
+  float density = exp(-across * across * 1.4 / (.75 + .5 * churn)) * smoothstep(0., .06, a.y) * (1. - smoothstep(.6, 1., a.y)) * (.45 + .9 * churn);
+  return vec4(churn, a.y, density, 0.);
+}
+vec4 fumeColumnStraight(vec3 dir, float hitKm, vec3 base, vec3 top, float width, float seed, float spread) {
+  vec3 a = fumeApproach(dir, base, top);
+  if (a.z * length(dir.xy) > hitKm + .05) return vec4(0.);
+  float rise = length(top - base);
+  float w = width * (1. + spread * a.y);
+  float across = a.x / w;
+  if (across > 2.2) return vec4(0.);
+  float t = uChurnSeconds;
+  vec2 q = vec2(across * 1.3 + seed * 17., a.y * rise / w * 1.2 - t * .25 / (1. + spread));
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.4;
+  float churn = noise(q) * .6 + noise(q * 2.3 + 5.) * .4;
+  float density = exp(-across * across * 1.6) * (.45 + .9 * churn);
+  return vec4(churn, a.y, density, 0.);
+}
+vec4 cityFumes(vec3 r, float hitKm) {
+  vec3 dir = r / length(r);
+  float sunUp = smoothstep(-.04, .05, uSun.z);
+  float night = 1. - smoothstep(0., .3, uDay);
+  vec3 colour = vec3(0.);
+  float clear = 1.;
+  // The vents: pale vapour, sunlit by day, faintly amber from the city by night.
+  for (int k = 0; k < ${TERA_VENTS.length} * uOne; k++) {
+    vec4 v = VENTS[k];
+    vec4 f = fumeColumn(dir, hitKm, v.xyz, .9 + 1.2 * v.w, .07 + .06 * v.w, v.w, 3.);
+    float alpha = clamp(f.z * .55, 0., .8);
+    if (alpha < .003) continue;
+    vec3 vapour = vec3(.86, .85, .82) * (.18 + .8 * uDay + .15 * sunUp * f.x) + CITY_AMBER * .22 * night * (1. - f.y);
+    colour += clear * alpha * vapour;
+    clear *= 1. - alpha;
+  }
+  // The summit's ash plume: from the caldera, rising high, widening and leaning; dark, lit sunward, glowing orange
+  // from the caldera at its foot by night.
+  // It rises straight out of the pit first, wide and heavy (leaning from the ground, it came out of the caldera
+  // already slanting off to one side), then bends downwind higher up. Lit red from the pit below.
+  vec3 pit = vec3(CITY_CENTRE, CITY_BASE + CITY_HEIGHT * cityShape(0.));
+  float rimZ = CITY_BASE + CITY_HEIGHT * cityShape(${TERA.caldera.toFixed(3)});
+  vec3 bend = pit + vec3(0., 0., rimZ - pit.z + 7.);
+  // Denser and smokier (the user, 2026-12-01): wider, more opaque, darker cores.
+  vec4 lower = fumeColumnStraight(dir, hitKm, pit, bend, 2.6, .37, 1.3);
+  vec4 upper = fumeColumn(dir, hitKm, bend - vec3(0., 0., 1.5), 30., 5.5, .61, 2.4);
+  for (int k = 0; k < 2 * uOne; k++) {
+    vec4 f = k == 0 ? lower : upper;
+    float height = k == 0 ? f.y * (bend.z - pit.z) : bend.z - pit.z - 1.5 + f.y * 30.;
+    float plumeAlpha = clamp(f.z * 1.5, 0., .97);
+    if (plumeAlpha < .003) continue;
+    vec3 ash = vec3(.17, .14, .13) * (.2 + .8 * uDay) * (.7 + .5 * f.x) + vec3(.55, .47, .4) * sunUp * (.15 + .5 * f.x * f.x) * (.4 + .6 * uDay);
+    // The pit's red light on its underside, by day and stronger by night.
+    float underlit = exp(-max(height - (rimZ - pit.z), 0.) / 4.) * (.35 + .65 * night);
+    ash += vec3(1., .18, .06) * 1.1 * underlit * (.55 + .45 * f.x);
+    colour += clear * plumeAlpha * ash;
+    clear *= 1. - plumeAlpha;
+  }
+  // The pit's glow welling up above the rim: a red halo, day and night.
+  vec3 toRim = vec3(CITY_CENTRE, rimZ + .6);
+  float rimAngle = acos(clamp(dot(dir, normalize(toRim)), -1., 1.));
+  float halo = exp(-pow(rimAngle / .045, 2.)) * .8 + exp(-rimAngle / .03) * .5;
+  // Air above the pit: hidden by the mountain's face in front of it (painted over the face, it read as a red disc).
+  halo *= step(length(toRim.xy) - 1.5, hitKm) * (.35 + .65 * night);
+  colour += clear * vec3(1., .2, .07) * halo;
+  clear *= 1. - clamp(halo * .4, 0., .5);
+  float opacity = 1. - clear;
+  return vec4(opacity > 1e-4 ? colour / opacity : vec3(0.), opacity);
+}
+
+// The black stone towers (step 6): colossal, in and beyond the hills behind the park, rising from them (their feet
+// hidden by the ridges in front). Each rises in stages, narrowing at every setback, to a gold crown band and a
+// pyramidal pinnacle; some carry an open lantern stage below the crown. Polished black stone reflecting the sky, with
+// shallow vertical ribs and a fine gold inlay at each setback; by night thin lit slits up the faces and the lanterns
+// glowing. Found by stepping the line of sight through each tower's bounds and refining by halving (setbacks and a
+// pyramid have no simple exact meeting). Returns whether a tower is met before the ground, and its colour in out.
+const vec4 BLACK_TOWERS[${TERA_TOWERS.length}] = vec4[${TERA_TOWERS.length}](${TERA_TOWERS.map((t) => "vec4(" + t.slice(0, 4).map((x) => x.toFixed(4)).join(", ") + ")").join(", ")});
+const vec3 BLACK_TOWER_FORM[${TERA_TOWERS.length}] = vec3[${TERA_TOWERS.length}](${TERA_TOWERS.map((t, i) => "vec3(" + [0.3 + i * 0.7, t[4], t[5]].map((x) => x.toFixed(3)).join(", ") + ")").join(", ")});   // turn, stages, lantern
+const float BLACK_TOWER_FOOT = -2.;   // km relative to the eye: where the stages are measured from (well below the hills)
+// The half-width (km) at height z of tower k (its foot half-width w, top zt, stages n); 0 above the pinnacle.
+float towerWidth(float z, float w, float zt, float n) {
+  float f = (z - BLACK_TOWER_FOOT) / (zt - BLACK_TOWER_FOOT);
+  if (f < 1.) {
+    float stage = floor(max(f, 0.) * n);
+    return w * (1. - .22 * stage) * (1. - .05 * fract(max(f, 0.) * n));
+  }
+  // Art deco: a stepped crown (three quick setbacks, each half its width tall) and then a slender needle spire.
+  float topW = w * (1. - .22 * (n - 1.)) * .95;
+  float above = (z - zt) / topW;
+  if (above < 1.5) return topW * (.78 - .2 * floor(above / .5));
+  if (above < 5.5) return topW * .045 * (1. - (above - 1.5) / 4.4);
+  return 0.;
+}
+bool towerInside(vec3 p, vec4 tw, vec3 form, mat2 rot) {
+  vec2 q = rot * (p.xy - tw.xy);
+  float hw = towerWidth(p.z, tw.w, CITY_BASE + tw.z, form.y);
+  return max(abs(q.x), abs(q.y)) < hw;
+}
+bool blackTower(vec3 r, float hitKm, out vec3 colour) {
+  colour = vec3(0.);
+  vec3 dir = r / length(r);
+  float best = 1e9;
+  int which = -1;
+  for (int k = 0; k < ${TERA_TOWERS.length} * uOne; k++) {
+    vec4 tw = BLACK_TOWERS[k];
+    vec3 form = BLACK_TOWER_FORM[k];
+    mat2 rot = mat2(cos(form.x), sin(form.x), -sin(form.x), cos(form.x));
+    // The bounds: a circle round the widest stage, crossed by the ray (horizontally).
+    vec2 c = tw.xy;
+    float reach = tw.w * 1.5;
+    vec2 d2 = dir.xy / max(length(dir.xy), 1e-5);
+    float along = dot(c, d2), miss2 = dot(c, c) - along * along;
+    if (miss2 > reach * reach) continue;
+    float half_ = sqrt(reach * reach - miss2);
+    float s0 = max(along - half_, 0.), s1 = along + half_;   // horizontal km
+    float rise = dir.z / max(length(dir.xy), 1e-5);
+    float prev = s0;
+    for (int j = 0; j <= 20 * uOne; j++) {
+      float sAt = mix(s0, s1, float(j) / 20.);
+      vec3 p = vec3(d2 * sAt, rise * sAt);
+      if (towerInside(p, tw, form, rot)) {
+        float lo = prev, hi = sAt;
+        for (int m = 0; m < 6 * uOne; m++) {
+          float mid = .5 * (lo + hi);
+          if (towerInside(vec3(d2 * mid, rise * mid), tw, form, rot)) hi = mid; else lo = mid;
+        }
+        if (hi < best) { best = hi; which = k; }
+        break;
+      }
+      prev = sAt;
+    }
+  }
+  if (which < 0 || best > hitKm) return false;
+  vec4 tw = BLACK_TOWERS[which];
+  vec3 form = BLACK_TOWER_FORM[which];
+  mat2 rot = mat2(cos(form.x), sin(form.x), -sin(form.x), cos(form.x));
+  mat2 back = mat2(cos(form.x), -sin(form.x), sin(form.x), cos(form.x));
+  float rise = dir.z / max(length(dir.xy), 1e-5);
+  vec2 d2 = dir.xy / max(length(dir.xy), 1e-5);
+  vec3 p = vec3(d2 * best, rise * best);
+  vec2 q = rot * (p.xy - tw.xy);
+  float zt = CITY_BASE + tw.z;
+  float hw = max(towerWidth(p.z, tw.w, zt, form.y), 1e-4);
+  bool xFace = abs(q.x) > abs(q.y);
+  vec2 nLocal = xFace ? vec2(sign(q.x), 0.) : vec2(0., sign(q.y));
+  float across = (xFace ? q.y : q.x) / hw;   // \u22121\u20131 across the face
+  float topW = tw.w * (1. - .22 * (form.y - 1.)) * .95;
+  float above = (p.z - zt) / topW;            // crown steps 0\u20131.5, needle above
+  float needle = step(1.5, above);
+  vec3 normal = normalize(vec3(back * nLocal, 0.));
+  float f = (p.z - BLACK_TOWER_FOOT) / (zt - BLACK_TOWER_FOOT);
+  float stageF = fract(f * form.y);
+  float sunUp = smoothstep(-.02, .05, uSun.z);
+  float night = 1. - smoothstep(0., .3, uDay);
+  float awake = cityLamp(fract(float(which) * .37 + .2));
+  // Polished black stone: the sky mirrored, a sharp glint of sun.
+  vec3 reflected = reflect(dir, normal);
+  float fresnel = .05 + .45 * pow(1. - max(dot(-dir, normal), 0.), 4.);
+  vec3 skyIn = uSkyColor + uLowColor * exp(-max(0., reflected.z) * 7.);
+  float glint = pow(max(dot(reflected, uSun), 0.), 90.) * sunUp;
+  colour = vec3(.022, .02, .026) * (.3 + .7 * uDay) + skyIn * fresnel + vec3(1., .95, .85) * glint * 2.5;
+  vec3 gold = vec3(.72, .58, .3) * (.25 + .9 * max(dot(normal, uSun), 0.) * sunUp) + vec3(1., .9, .6) * glint * 2.;
+  // A pixel across the face, in the face's own units (across: half-widths; up: stages), so thin lines keep at least a
+  // pixel's width and dim to match (thinner, they broke into dashes far off).
+  // (Seen at an angle, a face is squeezed across: its lines come closer than its width suggests.)
+  float pxAcross = uPixel * best / hw / max(abs(dot(dir, normal)), .08);
+  // Once its lines are only a pixel or two apart, a face's detail fades to its average glow (drawn apart, they
+  // flickered into each other far off).
+  float faceDetail = 1. - smoothstep(.12, .35, pxAcross);
+  float pxUp = uPixel * best / (zt - BLACK_TOWER_FOOT) * form.y;
+  // A line of half-width w at distance x from its centre, widened to a pixel and dimmed to keep its light.
+  #define TOWER_LINE(x, w, px) ((1. - smoothstep(max(w, (px) * .7) * .6, max(w, (px) * .7), (x))) * min(1., (w) / max(w, (px) * .7)))
+  // Strong verticals: corner piers, slightly paler, edged in gold; two fine gold lines up every stage.
+  float aa = abs(across);
+  float pier = smoothstep(.8, .84, aa);
+  float pierEdge = TOWER_LINE(abs(aa - .82), .03, pxAcross);
+  float lines = TOWER_LINE(abs(aa - .4), .025, pxAcross);
+  colour = mix(colour, colour * 1.6 + vec3(.012), pier);
+  colour = mix(colour, gold, mix(.12, max(pierEdge, lines * (1. - pier)), faceDetail) * (1. - needle));
+  // Gold inlay at each setback, and gilded crown steps' edges.
+  float inlay = TOWER_LINE(stageF, .025, pxUp) * step(f, 1.) * step(.5, f * form.y);
+  float crownEdge = step(0., above) * (1. - needle) * (1. - smoothstep(.0, .06, fract(above / .5)));
+  colour = mix(colour, gold, max(inlay, crownEdge));
+  colour = mix(colour, gold * .9, needle);
+  // The lantern: an open band near the top of the last stage, between the piers.
+  // The lantern: most of the last stage open between its corner piers (large enough for its deco grille to read):
+  // seven gold mullions, two transoms, and a stepped head rising to the middle, each line at least a pixel wide.
+  float lanternStage = form.z * step(1. - 1. / form.y, f) * step(f, 1.);
+  float lanternOpen = lanternStage * step(aa, .76) * step(.16, stageF) * step(stageF, .86);
+  float slot = fract((across + .76) / 1.52 * 7.);
+  float mullion = TOWER_LINE(abs(slot - .5) * 1.52 / 7., .022, pxAcross);
+  float transom = max(TOWER_LINE(abs(stageF - .4), .01, pxUp), TOWER_LINE(abs(stageF - .62), .01, pxUp));
+  // The head: stepped down from the centre in three steps (a ziggurat of gold bars above the glass).
+  float headLine = .86 - .06 * min(floor(aa / .25), 3.);
+  float head = step(headLine, stageF);
+  float grille = mix(.35 * lanternOpen, max(max(mullion, transom), head) * lanternOpen, faceDetail);
+  // Warm glass, brighter toward the bottom, as if lit from within.
+  vec3 glass = mix(vec3(.012, .01, .014) + skyIn * .1, vec3(1., .8, .48) * (.6 + .5 * (1. - stageF)), night * awake);
+  colour = mix(colour, glass, lanternOpen);
+  colour = mix(colour, gold * (1. - .5 * night) + vec3(.35, .22, .08) * night * awake, grille);
+  float strip = TOWER_LINE(aa, .07, pxAcross) * step(f, 1.) * (1. - lanternOpen) * step(.04, stageF);
+  colour += vec3(1., .84, .55) * mix(.1 * step(f, 1.) * (1. - lanternOpen), strip, faceDetail) * night * awake * (.35 + .9 * f);
+  float crownLit = step(0., above) * (1. - needle) * (1. - fract(above / .5));
+  colour += vec3(1., .78, .45) * crownLit * night * awake * .55;
+  float beacon = needle * smoothstep(5.1, 5.45, above);
+  colour += vec3(1., .9, .7) * beacon * night * awake * 2.5;
+  float hz = (1. - exp(-best * .009)) * (.24 + .32 * uDay) * .5;
+  colour = mix(colour, uSkyColor + uLowColor * .35, hz);
+  return true;
+}
+
+#endif
+
+// The Teratourgeion's air (2026-12-01): a slightly reddish cast to its sky and haze, the forge's smoke in it.
+vec3 farAir(vec3 c) {
+  if (!uFarSite) return c;
+  return mix(c, c * vec3(1.4, .74, .6) + vec3(.07, .012, 0.) * (.15 + uDay), .7);
+}
+
 ${PROJECTION_GLSL}
 
 void main() {
@@ -8506,11 +9375,49 @@ void main() {
 
   // A. Terrain (render-map \xA71.4, handoff 1180\u20131204).
   VistaHit h = sampleVista(r);
+#ifdef CITY
+  // The mountain's outline from its exact shape (mountainHit), not the terrain grid's steps.
+  if (uFarSite) {
+    float m = mountainHit(r);
+    // The exact mountain wins wherever it is met (the grid's own rougher copy poked through the walls as stray
+    // triangles), unless something else (the park, a nearer hill) stands in front.
+    if (m > 0. && (!h.hit || h.material == 3 || h.depth > m)) {
+      h.hit = true; h.depth = m; h.material = 3; h.valley = 0.; h.color = vec3(.5, .22, .15);
+    } else if (m > -1.5 && m < 0. && h.hit && h.material == 3) {
+      // A grid tooth past the true edge: what lies behind it is what the grid shows just above (sky or a farther hill).
+      vec3 upward = normalize(vec3(0., 0., 1.) - r * r.z);
+      VistaHit behind;
+      behind.hit = false;
+      for (int k = 1; k <= 8 * uOne; k++) {
+        behind = sampleVista(normalize(r + upward * uPixel * 2. * float(k)));
+        if (!behind.hit || behind.material != 3) break;
+      }
+      // Still the grid's mountain above: this is where its foothills merge into the mountain's foot (the grid's copy
+      // is wider there than the exact one); draw it as plain hillside, not city (city patterns on it came out as a
+      // garbled band where the tiers meet the hills).
+      if (behind.hit && behind.material == 3) { behind = h; behind.material = 0; }
+      h = behind;
+    }
+  }
+#endif
+#ifdef CITY
+  {
+    vec3 towerColour;
+    if (blackTower(r, h.hit ? h.depth : 1e9, towerColour)) { fragColor = vec4(vig * towerColour, 1.); return; }
+  }
+#endif
   if (h.hit) {
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
     vec3 groundColour = h.color;
     // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
     // compiler drops it and the other sites never pay for it.
+#ifdef CITY
+    if (h.material == 3) {
+      cityNormal = h.normal;
+      groundColour = cityCity(r, h.depth, h.color);
+      h.normal = cityNormal;
+    }
+#endif
 #ifdef FOREST
     if (uForest && h.material == 2) {
       vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color);
@@ -8522,7 +9429,8 @@ void main() {
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
     // Thinner air at Theoria: less haze over its terrain.
-    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : 1.);
+    // Thinner air at Theoria, and less at the Teratourgeion too (its highlands should keep their red).
+    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : (uFarSite ? .5 : 1.));
     vec3 lit = groundColour * light;
     if (uForest) {
       // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
@@ -8536,6 +9444,10 @@ void main() {
     // The moss and lichen glow by night, under the haze and mist.
     if (uForest) lit += forestGlow;
 #endif
+#ifdef CITY
+    // The memorial city's lights.
+    if (h.material == 3) lit += cityGlow;
+#endif
     // Alpenglow (low-sun effects step 4): Theoria's summit keeps the last light after the clouds below have gone into
     // shadow, its snow and rock glowing rose on the faces toward the sunset.
     if (uRim) {
@@ -8543,7 +9455,7 @@ void main() {
       vec3 sunward = normalize(vec3(uSun.xy, .35));
       lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
     }
-    vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
+    vec3 col = mix(lit, farAir(uSkyColor + uLowColor * .35), haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
       float aerial = 1. - exp(-h.depth * ${ALSOS_HAZE.toFixed(4)});
@@ -8612,6 +9524,9 @@ void main() {
         * (1. - smoothstep(3., 18., h.depth));
       col += glow * vec3(.055, .22, .19);
     }
+#ifdef CITY
+    { vec4 fume = cityFumes(r, h.depth); col = mix(col, fume.rgb, fume.a); }
+#endif
 #ifdef CLOUDS
     if (uRim) {
       vec4 deck = cloudDeck(r, h.depth);
@@ -8649,7 +9564,7 @@ void main() {
   float horizon = exp(-max(0., r.z) * 7.);
   float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
   float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
-  vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
+  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
   // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
   // along the horizon, where the view crosses the most air.
   if (uRim) {
@@ -8712,6 +9627,9 @@ void main() {
 #ifdef CLOUDS
   if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
 #endif
+#ifdef CITY
+  { vec4 fume = cityFumes(r, 1e9); fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return; }
+#endif
   fragColor = vec4(vig * sky, 0.);
 }`;
   var UNIFORM_NAMES = [
@@ -8749,6 +9667,7 @@ void main() {
     "uSkyColor",
     "uLowColor",
     "uRim",
+    "uFarSite",
     "uPolar",
     "uForest",
     "uHasVista",
@@ -9016,7 +9935,7 @@ void main() {
         var _a2, _b2, _c2, _d, _e, _f, _g, _h;
         if (frame.forest && !canopyBake.done)
           bakeCanopy();
-        ({ prog, U } = frame.forest && variant("forest", "FOREST") || frame.rim && variant("clouds", "CLOUDS") || base);
+        ({ prog, U } = frame.forest && variant("forest", "FOREST") || frame.rim && variant("clouds", "CLOUDS") || frame.far && variant("city", "CITY") || base);
         gl.useProgram(prog);
         gl.bindVertexArray(vao);
         gl.enable(gl.BLEND);
@@ -9054,6 +9973,7 @@ void main() {
         gl.uniform3fv(U.uSkyColor, frame.skyColor);
         gl.uniform3fv(U.uLowColor, frame.lowColor);
         gl.uniform1i(U.uRim, frame.rim ? 1 : 0);
+        gl.uniform1i(U.uFarSite, frame.far ? 1 : 0);
         gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2);
         gl.uniform1i(U.uPolar, frame.polar ? 1 : 0);
         gl.uniform1i(U.uForest, frame.forest ? 1 : 0);
@@ -10420,6 +11340,16 @@ uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uDay, uFarSkylight;
 // The light by night (sim/shrine.js nightLight: dimmer at the Alsos, so the marble doesn't glare over the dark forest).
 uniform float uNightLight;
+// Synydron's gallery (sim/shrine.js SYNYDRON_TOWER.glass): a round disc of smoked grey glass, blended over the scene,
+// with nothing under it.
+uniform int uGlass;
+// What lies behind the glass: a copy of the frame so far, mipmapped, read back blurred (frosted: ground glass softens
+// the island below; the user's call, 2026-12-01, which also hides the terrain's stair-steps under the gallery).
+uniform sampler2D uBehind;
+uniform float uBlurPx;
+// The glass: how much light it lets through looking straight down, and its refractive index (for the reflection).
+const vec3 GLASS_THROUGH = vec3(.64, .66, .68);
+const float GLASS_INDEX = 2.;
 
 out vec4 fragColor;
 
@@ -10461,6 +11391,23 @@ bool prism(vec3 r, vec4 p, out float tIn, out float tOut, out vec3 nIn, out vec3
     }
   }
   return tIn <= tOut && tOut > 0.;
+}
+
+// A ray from the eye (above it) onto a round disc: radius p.x, bottom p.y, top p.z, its axis at CENTRE. Returns the
+// distance (or -1) and the outward normal: the top face, or the rim.
+float disc(vec3 r, vec4 p, out vec3 n) {
+  n = vec3(0., 0., 1.);
+  if (r.z >= 0.) return -1.;
+  float t = p.z / r.z;
+  if (length(t * r.xy - CENTRE) <= p.x) return t;
+  float a = dot(r.xy, r.xy), b = -2. * dot(r.xy, CENTRE), c = dot(CENTRE, CENTRE) - p.x * p.x;
+  float k = b * b - 4. * a * c;
+  if (k < 0.) return -1.;
+  t = (-b - sqrt(k)) / (2. * a);
+  float z = t * r.z;
+  if (t <= 0. || z < p.y || z > p.z) return -1.;
+  n = vec3(normalize(t * r.xy - CENTRE), 0.);
+  return t;
 }
 
 void solid(vec3 r, vec4 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
@@ -10516,6 +11463,46 @@ void main() {
   float best = 1e9;
   vec3 normal = vec3(0.);
   int part = -1;   // 0 plinth, 1 shaft, 2 corbel, 3 floor, 4 parapet
+  if (uGlass == 1) {
+    vec3 n;
+    float t = disc(r, FLOOR, n);
+    if (t < 0.) discard;
+    vec3 m = t * r * 1000.;
+    // Reflection by Schlick's approximation for the glass's index: weak looking straight down, a mirror at a graze.
+    float f0 = pow((GLASS_INDEX - 1.) / (GLASS_INDEX + 1.), 2.);
+    float cosine = max(0., -dot(r, n));
+    float fresnel = f0 + (1. - f0) * pow(1. - cosine, 5.);
+    // What it reflects: the sky (paler toward the horizon), or the sun's glint.
+    vec3 reflected = reflect(r, n);
+    vec3 sky = mix(vec3(.62, .72, .86), vec3(.2, .36, .66), smoothstep(0., .6, reflected.z)) * (.06 + uDay) + uNightLight * .3;
+    vec3 col = sky * fresnel + vec3(1., .97, .9) * uDay * pow(max(0., dot(reflected, uSun)), 3000.) * 3.;
+    // Through it: grey, darker the longer the path through the glass (refraction shortens the slant inside).
+    float inside = 1. / max(.25, sqrt(1. - (1. - cosine * cosine) / (GLASS_INDEX * GLASS_INDEX)));
+    vec3 through = pow(GLASS_THROUGH, vec3(inside)) * (1. - fresnel);
+    float frost = 0.;
+    if (n.z > .99) {
+      // The compass rose, frosted into the glass.
+      if (rose(m.xy - CENTRE * 1000.) == 1) frost = .55;
+    } else {
+      // The polished rim: thick glass seen edge-on, light caught inside it (mostly reflected back within).
+      frost = .7;
+      col += vec3(.7, .74, .78) * (.25 + .6 * uDay) * .5;
+    }
+    col += vec3(.85, .87, .9) * (uNightLight + .55 * uDay) * frost * .6;
+    through *= 1. - frost;
+    // What passes through: the scene behind, blurred (a ring of taps read from a coarser mip level, more where frosted),
+    // and dimmed grey.
+    vec2 here = gl_FragCoord.xy / uResolution;
+    float radius = uBlurPx * (1. + frost);
+    float lod = log2(max(1., radius * .5));
+    vec3 behind = textureLod(uBehind, here, lod).rgb * .2;
+    for (int k = 0; k < (12) * uOne; k++) {
+      float a = float(k) * 2.39996, d = sqrt((float(k) + .5) / 12.);
+      behind += textureLod(uBehind, here + vec2(cos(a), sin(a)) * d * radius / uResolution, lod).rgb * (.8 / 12.);
+    }
+    fragColor = vec4(col + behind * through, 1.);
+    return;
+  }
   solid(r, PLINTH, 0, best, normal, part);
   solid(r, SHAFT, 1, best, normal, part);
   solid(r, CORBEL, 2, best, normal, part);
@@ -10612,7 +11599,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     "FLOOR_TOP",
     "ROSE_M",
     "CENTRE",
-    "uOne"
+    "uOne",
+    "uGlass",
+    "uBehind",
+    "uBlurPx"
   ];
   function createShrine(gl) {
     const built = [];
@@ -10622,7 +11612,27 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
       const U = Object.fromEntries(UNIFORM_NAMES4.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
-      const prism = ({ apothem, bottom, top, bevel = 0 }) => [apothem, bottom, top, bevel];
+      let behind = null, behindW = 0, behindH = 0;
+      const copyBehind = (width, height) => {
+        if (!behind || behindW !== width || behindH !== height) {
+          if (behind)
+            gl.deleteTexture(behind);
+          behind = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, behind);
+          gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGB8, width, height);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          behindW = width;
+          behindH = height;
+        }
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, behind);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      };
+      const prism = ({ apothem, bottom, top, bevel = 0 } = { apothem: 0, bottom: 0, top: 0 }) => [apothem, bottom, top, bevel];
       return {
         draw(frame, { site, width, height }) {
           var _a2, _b2, _c2;
@@ -10641,6 +11651,12 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.uniform2fv(U.CENTRE, parts.centre);
           gl.uniform1i(U.uOne, 1);
           gl.uniform1f(U.uNightLight, (_b2 = tower.nightLight) != null ? _b2 : 0.14);
+          gl.uniform1i(U.uGlass, tower.glass ? 1 : 0);
+          if (tower.glass) {
+            copyBehind(width, height);
+            gl.uniform1i(U.uBehind, 0);
+            gl.uniform1f(U.uBlurPx, 7 * height / Math.max(1, gl.canvas.clientHeight || height));
+          }
           gl.bindVertexArray(vao);
           gl.disable(gl.BLEND);
           gl.uniform2f(U.uResolution, width, height);
@@ -10659,6 +11675,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.bindVertexArray(null);
         },
         destroy() {
+          if (behind)
+            gl.deleteTexture(behind);
           gl.deleteVertexArray(vao);
           gl.deleteProgram(prog);
         }
@@ -11574,6 +12592,1003 @@ void main() {
     }
   }
 
+  // js/oikoumene/sim/park.js
+  var PARK_TREES = (() => {
+    const trees = [];
+    let seed = 11;
+    const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (const bearing of [303, 33, 123, 213]) {
+      const b = bearing * Math.PI / 180, along = [Math.sin(b), Math.cos(b)], side = [along[1], -along[0]];
+      for (let d = 0.032; d < 0.2; d += 0.017)
+        for (const s of [-1, 1]) {
+          const off = 75e-4 + 8e-4 * (next() - 0.5);
+          trees.push([along[0] * d + side[0] * off * s, along[1] * d + side[1] * off * s, 13e-4 + 5e-4 * next(), 0.011 + 5e-3 * next()]);
+        }
+    }
+    for (const bearing of [348, 78, 168, 258])
+      for (const d of [0.09, 0.16]) {
+        const b = (bearing + (next() - 0.5) * 18) * Math.PI / 180, dd = d + (next() - 0.5) * 0.02;
+        trees.push([Math.sin(b) * dd, Math.cos(b) * dd, -(65e-4 + 25e-4 * next()), 0.012 + 3e-3 * next()]);
+      }
+    return trees;
+  })();
+  var GATE_PYLONS = (() => {
+    const park = surfaceTerrainStyles.far.park;
+    if (!(park == null ? void 0 : park.way))
+      return [];
+    const b = park.way.bearing * Math.PI / 180, along = park.radius + 0.012, off = park.way.half + 7e-3;
+    const a = [Math.sin(b), Math.cos(b)], side = [a[1], -a[0]];
+    return [-1, 1].map((s) => [a[0] * along + side[0] * off * s, a[1] * along + side[1] * off * s, b]);
+  })();
+  function parkTreeMesh(ground, trees = PARK_TREES, pylons = GATE_PYLONS) {
+    const positions = [], normals = [], local = [], shadow = [], indices = [];
+    const tuft = (seed, i, j) => {
+      const v = Math.sin(seed * 12.9898 + i * 78.233 + j * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const lathe = (x, y, rings, segments, profile, kind, seed, rough) => {
+      const start = positions.length / 3;
+      for (let i = 0; i <= rings; i++) {
+        const t = i / rings, [r0, z] = profile(t);
+        const [ra, za] = profile(Math.max(t - 0.02, 0)), [rb, zb] = profile(Math.min(t + 0.02, 1));
+        const slope = (rb - ra) / Math.max(zb - za, 1e-6);
+        const ends = i === 0 || i === rings;
+        for (let j = 0; j <= segments; j++) {
+          const a = j / segments * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+          const r = r0 * (ends ? 1 : 1 + rough * (tuft(seed, i, j % segments) - 0.5));
+          positions.push(x + r * s, y + r * c, ground + z);
+          const n = [s, c, -slope], len = Math.hypot(...n);
+          normals.push(n[0] / len, n[1] / len, n[2] / len);
+          local.push(a * 4, z * 1e3, kind);
+          shadow.push(0);
+        }
+      }
+      for (let i = 0; i < rings; i++)
+        for (let j = 0; j < segments; j++) {
+          const a = start + i * (segments + 1) + j, b = a + segments + 1;
+          indices.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+    };
+    const shadowOf = (x, y, r, height) => {
+      const start = positions.length / 3;
+      positions.push(x, y, ground + 2e-4);
+      normals.push(0, 0, 1);
+      local.push(0, 0, 3);
+      shadow.push(height);
+      for (let j = 0; j <= 16; j++) {
+        const a = j / 16 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
+        positions.push(x + r * s, y + r * c, ground + 2e-4);
+        normals.push(s, c, 0);
+        local.push(1, 0, 3);
+        shadow.push(height);
+      }
+      for (let j = 0; j < 16; j++)
+        indices.push(start, start + 1 + j, start + 2 + j);
+    };
+    trees.forEach(([x, y, radius, height], k) => {
+      const seed = k * 1.618 + 0.37;
+      if (radius > 0) {
+        lathe(x, y, 1, 6, (t) => [28e-5, t * 16e-4], 2, seed, 0);
+        const foot = 9e-4, tall = height - foot;
+        lathe(x, y, 14, 12, (t) => {
+          const body = t < 0.12 ? Math.sqrt(t / 0.12) * 0.85 : 1 - 0.15 * ((t - 0.12) / 0.88);
+          return [radius * Math.max(body * Math.pow(Math.max(1 - t, 0), 0.55) * 1.25, 0) + 1e-5, foot + t * tall];
+        }, 0, seed, 0.32);
+        shadowOf(x, y, radius * 1.05, height);
+      } else {
+        const r = -radius;
+        lathe(x, y, 3, 7, (t) => [7e-4 * (1 - 0.35 * t), t * (height - 12e-4)], 2, seed, 0.1);
+        lathe(x, y, 8, 18, (t) => {
+          const u = t * 2 - 1;
+          return [r * Math.sqrt(Math.max(1 - u * u, 0)) * (u < 0 ? 0.85 + 0.15 * (u + 1) : 1) + 1e-5, height + u * 24e-4];
+        }, 1, seed, 0.38);
+        shadowOf(x, y, r * 0.9, height);
+      }
+    });
+    const box = (x, y, facing, hx, hy, z0, z1, kind) => {
+      const c = Math.cos(facing), s = Math.sin(facing);
+      const world = (u, v) => [x + u * c + v * s, y - u * s + v * c];
+      const faces = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [nu, nv] of faces) {
+        const start2 = positions.length / 3;
+        const tu = -nv, tv = nu;
+        const half = nu !== 0 ? hy : hx;
+        for (const [k, z] of [[-1, z0], [1, z0], [1, z1], [-1, z1]]) {
+          const u = nu * hx + tu * half * k, v = nv * hy + tv * half * k;
+          const [px, py] = world(u, v);
+          positions.push(px, py, ground + z);
+          normals.push(nu * c + nv * s, -nu * s + nv * c, 0);
+          local.push(k * half * 1e3, z * 1e3, kind);
+          shadow.push(0);
+        }
+        indices.push(start2, start2 + 1, start2 + 2, start2, start2 + 2, start2 + 3);
+      }
+      const start = positions.length / 3;
+      for (const [u, v] of [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]) {
+        const [px, py] = world(u, v);
+        positions.push(px, py, ground + z1);
+        normals.push(0, 0, 1);
+        local.push(u * 1e3, z1 * 1e3, kind);
+        shadow.push(0);
+      }
+      indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    };
+    for (const [x, y, facing] of pylons) {
+      box(x, y, facing, 36e-4, 36e-4, 0, 12e-4, 4);
+      box(x, y, facing, 28e-4, 28e-4, 12e-4, 0.0115, 4);
+      box(x, y, facing, 21e-4, 21e-4, 0.0115, 0.0135, 4);
+      box(x, y, facing, 12e-4, 12e-4, 0.0135, 0.0152, 5);
+      box(x, y, facing, 16e-4, 16e-4, 0.0152, 0.0156, 4);
+      shadowOf(x, y, 32e-4, 0.014);
+    }
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      local: new Float32Array(local),
+      shadowHeight: new Float32Array(shadow),
+      indices: new Uint16Array(indices)
+    };
+  }
+
+  // js/oikoumene/gl/park-trees.js
+  var NEAR_KM3 = 3e-4;
+  var vertexSource8 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp, uSun;
+uniform float uPlane, uAspect;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aLocal;
+layout(location = 3) in float aShadow;
+out vec3 vNormal;
+out vec3 vLocal;
+${PROJECTION_GLSL}
+void main() {
+  vec3 p = aPos;
+  // Shadows: from the trunk's foot along the ground away from the sun, the far side stretched by the caster's height
+  // (no further than four times it), the side toward the sun kept at the foot.
+  if (aLocal.z > 2.5 && aLocal.z < 3.5) {
+    vec2 away = -uSun.xy / max(length(uSun.xy), 1e-4);
+    float reach = length(uSun.xy) / max(uSun.z, .25) * aShadow;
+    float k = aLocal.x < .5 ? .5 : clamp(dot(aNormal.xy, away) * .5 + .5, 0., 1.);
+    p.xy += away * reach * k;
+  }
+  vNormal = aNormal;
+  vLocal = aLocal;
+  float w = paniniDepth(p);
+  gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM3}, w);
+}`;
+  var fragmentSource8 = `#version 300 es
+precision highp float;
+uniform vec3 uSun;
+uniform float uDay;
+uniform int uPass;   // 0 the shadows, 1 the trees
+in vec3 vNormal;
+in vec3 vLocal;
+out vec4 fragColor;
+float hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  float kind = vLocal.z;
+  float sunUp = smoothstep(-.03, .05, uSun.z);
+  bool isShadow = kind > 2.5 && kind < 3.5;
+  if (isShadow != (uPass == 0)) discard;
+  if (isShadow) {
+    // A shadow on the lawn, softer at its edge, only by day.
+    fragColor = vec4(0., 0., 0., .42 * uDay * sunUp * (1. - smoothstep(.6, 1., vLocal.x)));
+    return;
+  }
+  vec3 n = normalize(vNormal);
+  float night = 1. - smoothstep(0., .3, uDay);
+  if (kind > 3.5) {
+    // The gate pylons: polished black stone (a little of the sky in it), a gold band below the top stage, gold-edged
+    // steps; the lantern glowing warm by night.
+    float zM = vLocal.y;
+    vec3 stone = vec3(.03, .028, .034) * (.4 + .6 * uDay) + vec3(.12, .15, .2) * .25 * uDay * (.3 + .7 * max(n.z, 0.));
+    float sunlit = max(0., dot(n, uSun)) * sunUp;
+    vec3 gold = vec3(.72, .58, .3) * (.25 + .9 * sunlit) * (.3 + .7 * uDay);
+    float band = step(10.2, zM) * step(zM, 10.9) + step(1.05, zM) * step(zM, 1.2) + step(13.35, zM) * step(zM, 13.5);
+    float edge = step(abs(vLocal.x), 3.6) * (1. - step(abs(vLocal.x), 3.2)) * step(zM, 11.5) * 0.;
+    vec3 colour = mix(stone + vec3(.05) * sunlit * uDay, gold, max(band, edge));
+    if (kind > 4.5) colour = mix(vec3(.02) + gold * .3, vec3(1., .82, .5) * 1.3, night);
+    fragColor = vec4(colour, 1.);
+    return;
+  }
+  vec3 albedo = kind < .5 ? vec3(.13, .24, .12) : (kind < 1.5 ? vec3(.2, .3, .13) : vec3(.3, .19, .13));
+  // Leafy texture: clumps over the crown, darker hollows between.
+  float leafy = kind < 1.5 ? .6 + .55 * noise(vLocal.xy * .9) * (.6 + .4 * noise(vLocal.xy * 2.6 + 3.)) : .85 + .3 * noise(vLocal.xy * vec2(1., .3));
+  // A pine's underside falls into its own shade.
+  if (kind > .5 && kind < 1.5) albedo *= mix(.45, 1., smoothstep(-.4, .3, n.z));
+  float diffuse = max(0., dot(n, uSun)) * sunUp;
+  // Brighter where the light reaches the tops, the sunlit side warmer.
+  float light = .16 + .4 * uDay * (.55 + .45 * max(n.z, 0.)) + .6 * uDay * diffuse;
+  light = mix(light, .05 + .05 * max(n.z, 0.), night);
+  fragColor = vec4(albedo * leafy * light + vec3(1., .58, .26) * .015 * night * (1. - max(n.z, 0.)), 1.);
+}`;
+  var UNIFORMS = ["uForward", "uRight", "uUp", "uSun", "uPlane", "uAspect", "uPanini", "uDay", "uPass"];
+  function createParkTrees(gl) {
+    const prog = program(gl, vertexSource8, fragmentSource8);
+    const U = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const mesh = parkTreeMesh(-(TOWER.floorKm + EYE_KM));
+    const vao = gl.createVertexArray();
+    const buffers = [];
+    gl.bindVertexArray(vao);
+    const attribute = (location2, data, size) => {
+      const buffer = gl.createBuffer();
+      buffers.push(buffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(location2);
+      gl.vertexAttribPointer(location2, size, gl.FLOAT, false, 0, 0);
+    };
+    attribute(0, mesh.positions, 3);
+    attribute(1, mesh.normals, 3);
+    attribute(2, mesh.local, 3);
+    attribute(3, mesh.shadowHeight, 1);
+    const indexBuffer = gl.createBuffer();
+    buffers.push(indexBuffer);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    const count = mesh.indices.length;
+    return {
+      draw(frame, { site, width, height }) {
+        var _a2;
+        if (site !== "far")
+          return;
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.uniform3fv(U.uForward, frame.forward);
+        gl.uniform3fv(U.uRight, frame.right);
+        gl.uniform3fv(U.uUp, frame.up);
+        gl.uniform3fv(U.uSun, frame.sun);
+        gl.uniform1f(U.uPlane, frame.plane);
+        gl.uniform1f(U.uAspect, width / height);
+        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform1f(U.uDay, frame.day);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(U.uPass, 0);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+        gl.uniform1i(U.uPass, 1);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.bindVertexArray(null);
+      },
+      destroy() {
+        for (const buffer of buffers)
+          gl.deleteBuffer(buffer);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(prog);
+      }
+    };
+  }
+
+  // js/oikoumene/sim/city.js
+  var rad3 = Math.PI / 180;
+  function cityCircle(key = "near") {
+    const city = surfaceTerrainStyles[key].city;
+    const b = city.bearing * rad3;
+    return { east: city.range * Math.sin(b), north: city.range * Math.cos(b), radius: city.radius };
+  }
+  var RING_IN = 0.11;
+  var RING_WIDTH = 0.16;
+  var SEED_R = 1.35;
+  var OUTER_R = 3;
+  var deg = Math.PI / 180;
+  var seedCentres = [0, 1, 2, 3, 4, 5].map((i) => [SEED_R * Math.cos((30 + 60 * i) * deg), SEED_R * Math.sin((30 + 60 * i) * deg)]);
+  var sigilLenses = [
+    ...[0, 1, 2, 3, 4, 5].map((i) => {
+      const a = (30 + 60 * i) * deg;
+      return [SEED_R / 2 * Math.cos(a), SEED_R / 2 * Math.sin(a), a, SEED_R * 0.98, SEED_R * 0.5, i !== 0 && i !== 3];
+    }),
+    ...[0, 2, 3, 5].map((i) => {
+      const a = 60 * i * deg, m = SEED_R * (1 + Math.sqrt(3)) / 2;
+      return [m * Math.cos(a), m * Math.sin(a), a, SEED_R * (Math.sqrt(3) - 1) * 0.98, SEED_R * 0.36, true];
+    }),
+    ...Array.from({ length: 12 }, (_, i) => {
+      const a = (15 + 30 * i) * deg;
+      return [OUTER_R * Math.cos(a), OUTER_R * Math.sin(a), a + Math.PI / 2, 0.62, 0.26, true];
+    })
+  ];
+  var sigilPools = [[0, 0, 0.3], [...seedCentres[0], 0.34], [...seedCentres[3], 0.34]];
+  var lensParts = sigilLenses.map(([cu, cv, a, len, wid, iris]) => ({ cu, cv, ca: Math.cos(a), sa: Math.sin(a), half: len / 2, wid, iris, reach2: (len / 2 + 0.02) ** 2 }));
+  var hyp = (a, b) => Math.sqrt(a * a + b * b);
+  function riverDistance(segments, x, y) {
+    let best = Infinity;
+    for (let i = 0; i < segments.length; i++) {
+      const [ax, ay, dx, dy, len2] = segments[i];
+      const t = clamp2(((x - ax) * dx + (y - ay) * dy) / len2, 0, 1);
+      const ex = x - ax - t * dx, ey = y - ay - t * dy;
+      best = Math.min(best, ex * ex + ey * ey);
+    }
+    return Math.sqrt(best);
+  }
+  function riverSegments(river, { east, north, radius }, reach = 0.3) {
+    const out = [];
+    const pts = river.points;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      const t = clamp2(((east - ax) * dx + (north - ay) * dy) / len2, 0, 1);
+      if (Math.hypot(east - ax - t * dx, north - ay - t * dy) < radius + reach)
+        out.push([ax, ay, dx, dy, len2]);
+    }
+    return out;
+  }
+  function cityFloorMesh(key = "near", levelZ = 0, rings = 48, segments = 256) {
+    const { east, north, radius } = cityCircle(key);
+    const positions = new Float32Array((1 + rings * segments) * 3);
+    positions.set([east, north, levelZ], 0);
+    for (let k = 1; k <= rings; k++)
+      for (let s = 0; s < segments; s++) {
+        const a = s / segments * 2 * Math.PI, r = radius * k / rings;
+        positions.set([east + r * Math.cos(a), north + r * Math.sin(a), levelZ], (1 + (k - 1) * segments + s) * 3);
+      }
+    const indices = [];
+    const at = (k, s) => k === 0 ? 0 : 1 + (k - 1) * segments + s % segments;
+    for (let s = 0; s < segments; s++)
+      indices.push(0, at(1, s), at(1, s + 1));
+    for (let k = 1; k < rings; k++)
+      for (let s = 0; s < segments; s++)
+        indices.push(at(k, s), at(k + 1, s), at(k + 1, s + 1), at(k, s), at(k + 1, s + 1), at(k, s + 1));
+    return { positions, indices: new Uint32Array(indices) };
+  }
+  var ROSETTE_SPACING = 0.26;
+  function academyParts(key = "near") {
+    const { east, north, radius } = cityCircle(key);
+    const river = surfaceTerrainStyles[key].river;
+    const segments = river ? riverSegments(river, { east, north, radius }) : [];
+    const parts = [];
+    const landmarks = [];
+    for (const i of [1, 2, 4, 5]) {
+      const [x, y] = seedCentres[i];
+      parts.push({ kind: "spire", x, y, angle: 0, length: 0.11, depth: 0.11, height: 0.8, steps: 6, tone: 0 });
+      landmarks.push([x, y, 0.16]);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i * 30 * deg, x = 2 * SEED_R * Math.cos(a), y = 2 * SEED_R * Math.sin(a);
+      if (riverDistance(segments, x + east, y + north) < 0.2)
+        continue;
+      parts.push({ kind: "obelisk", x, y, angle: a, length: 0.045, depth: 0.045, height: 0.2, steps: 4, tone: 0 });
+      landmarks.push([x, y, 0.07]);
+    }
+    for (const a of [0, 120, 180, 300]) {
+      const x = SEED_R * Math.sqrt(3) * Math.cos(a * deg), y = SEED_R * Math.sqrt(3) * Math.sin(a * deg);
+      parts.push({ kind: "confluence", x, y, angle: a * deg, length: 0.13, depth: 0.13, height: 0.14, steps: 1, tone: 0 });
+      landmarks.push([x, y, 0.2]);
+    }
+    for (const i of [0, 3])
+      landmarks.push([seedCentres[i][0], seedCentres[i][1], 0.45]);
+    const free = (u, v, foot) => {
+      const r = hyp(u, v);
+      if (r + foot > radius - RING_IN - RING_WIDTH / 2 - 0.02)
+        return false;
+      const clear = (d, w) => Math.abs(d) > w + foot + 0.012;
+      if (!clear(r - SEED_R, 0.022) || !clear(r - OUTER_R, 0.018) || !clear(r - 2 * SEED_R, 0.024))
+        return false;
+      for (const [cu, cv] of seedCentres)
+        if (!clear(hyp(u - cu, v - cv) - SEED_R, 0.022))
+          return false;
+      for (const L of lensParts) {
+        const du = u - L.cu, dv = v - L.cv;
+        if (du * du + dv * dv > (L.half + foot + 0.03) ** 2)
+          continue;
+        const t = clamp2((du * L.ca + dv * L.sa) / L.half, -1, 1);
+        const n2 = Math.abs(-du * L.sa + dv * L.ca);
+        if (n2 - (1 - t * t) * L.wid / 2 < foot + 0.02)
+          return false;
+      }
+      for (const [cu, cv, pr] of sigilPools)
+        if (hyp(u - cu, v - cv) < pr + foot + 0.03)
+          return false;
+      if (river && riverDistance(segments, u + east, v + north) < river.width / 2 + 0.012 + foot + 0.025)
+        return false;
+      for (const [x, y, keep] of landmarks)
+        if (hyp(u - x, v - y) < keep + foot)
+          return false;
+      return true;
+    };
+    const S = ROSETTE_SPACING;
+    const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S];
+    const n = Math.ceil(radius / (S * 0.8)) + 2;
+    const rand = (i, j, k) => {
+      let h = i * 374761393 + j * 668265263 + k * 2246822519 >>> 0;
+      h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
+      return ((h ^ h >>> 16) >>> 0) / 4294967296;
+    };
+    for (let i = -n; i <= n; i++)
+      for (let j = -n; j <= n; j++) {
+        const cx = i * a1[0] + j * a2[0], cy = i * a1[1] + j * a2[1];
+        if (hyp(cx, cy) > radius)
+          continue;
+        const tone = ((i - j) % 3 + 3) % 3;
+        const around = Math.atan2(cy, cx), swell = 0.5 + 0.5 * Math.cos(6 * around) * Math.cos(hyp(cx, cy) * 2.2);
+        const pick = rand(i, j, 1);
+        const character = pick < 0.1 ? "plaza" : pick < 0.3 ? "college" : pick < 0.3 + 0.1 + 0.12 * swell ? "tower" : "rosette";
+        if (character === "plaza")
+          continue;
+        if (character === "college") {
+          const side = 0.2, h = 0.03 + 0.035 * rand(i, j, 2) + 0.02 * swell;
+          for (let k = 0; k < 4; k++) {
+            const a = (30 + 90 * k) * deg, px = cx + side / 2 * Math.cos(a), py = cy + side / 2 * Math.sin(a);
+            if (free(px, py, 0.05))
+              parts.push({ kind: "petal", x: px, y: py, angle: a + Math.PI / 2, length: side + 0.04, depth: 0.04, height: h, steps: 1, tone });
+          }
+          continue;
+        }
+        const tower = character === "tower";
+        const coreHeight = tower ? 0.18 + 0.2 * rand(i, j, 3) + 0.05 * swell : 0.05 + 0.05 * rand(i, j, 3) + 0.03 * swell;
+        if (free(cx, cy, tower ? 0.05 : 0.045))
+          parts.push({ kind: tower ? "tower" : "core", x: cx, y: cy, angle: 30 * deg, length: tower ? 0.065 : 0.06, depth: tower ? 0.065 : 0.06, height: coreHeight, steps: tower ? 5 : 3, tone });
+        for (let k = 0; k < 6; k++) {
+          const a = (30 + 60 * k) * deg, px = cx + 0.088 * Math.cos(a), py = cy + 0.088 * Math.sin(a);
+          const h = (tower ? 0.03 : 0.02) + 0.035 * rand(i, j, 10 + k) + 0.012 * swell;
+          if (free(px, py, 0.04))
+            parts.push({ kind: "petal", x: px, y: py, angle: a, length: 0.07, depth: 0.045, height: h, steps: h > 0.045 ? 2 : 1, tone });
+        }
+      }
+    return parts.map((p) => __spreadProps(__spreadValues({}, p), { x: p.x + east, y: p.y + north }));
+  }
+  function academySpirals(key = "near") {
+    const { east, north } = cityCircle(key);
+    const spirals = [];
+    const top = 0.8;
+    for (const i of [1, 2, 4, 5]) {
+      const [cx, cy] = seedCentres[i];
+      for (const strand of [0, 1, 2]) {
+        const path = [];
+        for (let k = 0; k <= 240; k++) {
+          const t = k / 240, a = strand * 2 * Math.PI / 3 + i + t * 2.75 * 2 * Math.PI;
+          const r = 0.066 - 0.036 * t + 0.03 * smooth(0.8, 1, t);
+          path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, 0.02 + (top - 0.04) * t, 1 + 1.6 * smooth(0.78, 1, t) ** 1.5]);
+        }
+        spirals.push({ path, width: 0.01, thickness: 0.014, flange: true });
+      }
+      for (const [count, length, rise, lift, spread, offset] of [[12, 0.21, 0.1, 0, 0.11, 0], [8, 0.12, 0.09, 0.035, 0.17, 0.4]]) {
+        for (let k = 0; k < count; k++) {
+          const a0 = (k + offset) / count * 2 * Math.PI + i;
+          const path = [];
+          for (let m = 0; m <= 60; m++) {
+            const u = m / 60, along = u < 0.5 ? 2 * u : 2 - 2 * u, side = u < 0.5 ? -1 : 1;
+            const a = a0 + side * spread * Math.sin(Math.PI * along);
+            const r = 0.028 + length * along;
+            const z = top - 0.01 + lift + rise * Math.sin(Math.PI * along * 0.8) - 0.04 * along * along;
+            path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, z, 1]);
+          }
+          spirals.push({ path, width: 5e-3, thickness: 5e-3, flange: false });
+        }
+      }
+    }
+    for (const i of [0, 3]) {
+      const [cx, cy] = seedCentres[i];
+      for (const strand of [0, 1, 2]) {
+        const path = [];
+        for (let k = 0; k <= 300; k++) {
+          const t = k / 300, a = strand * 2 * Math.PI / 3 + (i ? Math.PI : 0) + t * 1.6 * 2 * Math.PI;
+          const r = 0.33 * (1 - t) ** 1.6 + 0.045 + 0.16 * smooth(0.82, 1, t) ** 2;
+          path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, 0.45 * t ** 0.85]);
+        }
+        spirals.push({ path, width: 0.022, thickness: 7e-3, flange: false });
+      }
+    }
+    return spirals;
+  }
+  function academyMesh(key = "near") {
+    const KIND2 = { spire: 0, obelisk: 1, core: 2, petal: 3, tower: 4, spiral: 5, confluence: 6 };
+    const positions = [], normals = [], kinds = [], indices = [];
+    const box = (cx, cy, a, len, dep, z0, z1, kind) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      const corner = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
+      const hl = len / 2, hd = dep / 2;
+      const q = [corner(-hl, -hd), corner(hl, -hd), corner(hl, hd), corner(-hl, hd)];
+      const face = (pts, n) => {
+        const base = positions.length / 3;
+        for (const p of pts) {
+          positions.push(...p);
+          normals.push(...n);
+          kinds.push(kind);
+        }
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
+      for (let k = 0; k < 4; k++) {
+        const [ax, ay] = q[k], [bx, by] = q[(k + 1) % 4];
+        const nx = by - ay, ny = -(bx - ax), nl = Math.hypot(nx, ny);
+        face([[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], [nx / nl, ny / nl, 0]);
+      }
+      face(q.map(([x, y]) => [x, y, z1]), [0, 0, 1]);
+    };
+    const quad = (a, b, c, d, n, kind) => {
+      const base = positions.length / 3;
+      for (const p of [a, b, c, d]) {
+        positions.push(...p);
+        normals.push(...n);
+        kinds.push(kind);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    for (const { path, width, thickness, flange } of academySpirals(key)) {
+      const rings = path.map((p, k) => {
+        var _a2;
+        const q = path[Math.min(path.length - 1, k + 1)], o = path[Math.max(0, k - 1)];
+        const tangent = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], tl = Math.hypot(...tangent);
+        const t = tangent.map((v) => v / tl);
+        let out = [t[1], -t[0], 0], ol = Math.hypot(...out);
+        out = ol < 1e-6 ? [1, 0, 0] : out.map((v) => v / ol);
+        const up = [out[1] * t[2] - out[2] * t[1], out[2] * t[0] - out[0] * t[2], out[0] * t[1] - out[1] * t[0]];
+        const at = (u, v) => [p[0] + out[0] * u + up[0] * v, p[1] + out[1] * u + up[1] * v, p[2] + out[2] * u + up[2] * v];
+        const scale = (_a2 = p[3]) != null ? _a2 : 1;
+        const hw = width / 2 * scale, ht = thickness / 2 * scale;
+        const inner = flange ? ht : 0;
+        return { corners: [at(-ht + inner, -hw), at(ht + inner, -hw), at(ht + inner, hw), at(-ht + inner, hw)], out, up };
+      });
+      for (let k = 0; k < rings.length - 1; k++) {
+        const A = rings[k].corners, B = rings[k + 1].corners, { out, up } = rings[k];
+        const neg = (v) => v.map((x) => -x);
+        quad(A[1], B[1], B[2], A[2], out, KIND2.spiral);
+        quad(A[3], B[3], B[0], A[0], neg(out), KIND2.spiral);
+        quad(A[2], B[2], B[3], A[3], up, KIND2.spiral);
+        quad(A[0], B[0], B[1], A[1], neg(up), KIND2.spiral);
+      }
+    }
+    for (const p of academyParts(key)) {
+      if (p.kind === "confluence") {
+        const c = Math.cos(p.angle), s = Math.sin(p.angle);
+        const at = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c];
+        const GOLD_KIND = KIND2.confluence + 100;
+        const h = p.length / 2, pier = 0.03, pierTop = 0.17;
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          box(x, y, p.angle, pier, pier, 0, pierTop, KIND2.confluence);
+          box(x, y, p.angle, pier * 1.3, pier * 1.3, pierTop, pierTop + 8e-3, GOLD_KIND);
+          box(x, y, p.angle, 0.01, 0.01, pierTop + 8e-3, pierTop + 0.1, GOLD_KIND);
+        }
+        for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
+          const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          box(x, y, p.angle + a * deg, p.length - pier, 0.014, pierTop - 0.022, pierTop, KIND2.confluence);
+        }
+        const tiers = 6, base = pierTop + 0.01, rise = 0.036;
+        let prev = null;
+        for (let k = 0; k < tiers; k++) {
+          const half = h * (0.95 - 0.72 * k / tiers), z2 = base + k * rise;
+          for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
+            const [x, y] = at(u * half, v * half);
+            box(x, y, p.angle + a * deg, 2 * half + 0.01, 0.01, z2, z2 + 0.01, GOLD_KIND);
+          }
+          if (prev !== null)
+            for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+              const mid = (half + prev) / 2;
+              const [x, y] = at(u * mid, v * mid);
+              box(x, y, p.angle, 8e-3, 8e-3, z2 - rise, z2, GOLD_KIND);
+            }
+          prev = half;
+        }
+        for (let k = 0; k < 16; k++) {
+          const a = k / 16 * 2 * Math.PI, rr = h * 0.78;
+          const [x, y] = at(rr * Math.cos(a), rr * Math.sin(a));
+          box(x, y, p.angle + a + Math.PI / 2, 2 * Math.PI * rr / 16 + 4e-3, 8e-3, base + 2.5 * rise, base + 2.5 * rise + 0.01, GOLD_KIND);
+        }
+        box(p.x, p.y, p.angle + 45 * deg, 0.014, 0.014, base + (tiers - 1) * rise, base + tiers * rise + 0.16, GOLD_KIND);
+        continue;
+      }
+      let z = 0;
+      for (let k = 0; k < p.steps; k++) {
+        const shrink = 1 - k / (p.steps + 1);
+        const share = p.steps === 1 ? 1 : k === p.steps - 1 ? 0.12 : 0.88 / (p.steps - 1);
+        const top = z + p.height * share;
+        const crown = p.steps > 1 && k === p.steps - 1 ? 100 : 0;
+        box(p.x, p.y, p.angle, p.length * shrink, p.depth * shrink, z, top, KIND2[p.kind] + 10 * p.tone + crown);
+        z = top;
+      }
+    }
+    return { positions: new Float32Array(positions), normals: new Float32Array(normals), kinds: new Float32Array(kinds), indices: new Uint32Array(indices) };
+  }
+
+  // js/oikoumene/gl/academy.js
+  var NEAR_KM4 = 1;
+  var SHADOW_SIZE = 4096;
+  var SHADOW_EXTENT = 4.25;
+  var SHADOW_DEPTH = 6;
+  var SHADOW_GLSL = `
+uniform highp sampler2DShadow uShadowMap;
+uniform vec3 uShadowCentre, uShadowRight, uShadowUp, uShadowForward;
+uniform float uShadowOn;
+float sunShadow(vec3 p, vec3 n) {
+  if (uShadowOn < .5) return 1.;
+  vec3 q = p - uShadowCentre + n * .0015;
+  vec3 s = vec3(dot(q, uShadowRight) / ${SHADOW_EXTENT.toFixed(2)}, dot(q, uShadowUp) / ${SHADOW_EXTENT.toFixed(2)}, dot(q, uShadowForward) / ${SHADOW_DEPTH.toFixed(1)}) * .5 + .5;
+  if (any(lessThan(s.xy, vec2(0.))) || any(greaterThan(s.xy, vec2(1.)))) return 1.;
+  float texel = 1. / ${SHADOW_SIZE.toFixed(1)};
+  float ref = s.z - .0004;
+  return .25 * (texture(uShadowMap, vec3(s.xy + vec2(-.6, -.6) * texel, ref)) + texture(uShadowMap, vec3(s.xy + vec2(.6, -.6) * texel, ref))
+    + texture(uShadowMap, vec3(s.xy + vec2(-.6, .6) * texel, ref)) + texture(uShadowMap, vec3(s.xy + vec2(.6, .6) * texel, ref)));
+}`;
+  var SHADOW_UNIFORMS = ["uShadowMap", "uShadowCentre", "uShadowRight", "uShadowUp", "uShadowForward", "uShadowOn"];
+  var PLACE_GLSL = `vec3 place(vec3 a) { return vec3(a.xy, uLevelZ + a.z - dot(a.xy, a.xy) / ${(2 * moonRadius).toFixed(1)}); }`;
+  var shadowVertexSource = `#version 300 es
+precision highp float;
+uniform float uLevelZ;
+uniform vec3 uShadowCentre, uShadowRight, uShadowUp, uShadowForward;
+layout(location = 0) in vec3 aPos;
+${PLACE_GLSL}
+void main() {
+  vec3 q = place(aPos) - uShadowCentre;
+  gl_Position = vec4(dot(q, uShadowRight) / ${SHADOW_EXTENT.toFixed(2)}, dot(q, uShadowUp) / ${SHADOW_EXTENT.toFixed(2)}, dot(q, uShadowForward) / ${SHADOW_DEPTH.toFixed(1)}, 1.);
+}`;
+  var shadowFragmentSource = `#version 300 es
+precision highp float;
+out vec4 fragColor;
+void main() { fragColor = vec4(1.); }`;
+  var vertexSource9 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uLevelZ;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in float aKind;
+out vec3 vPos;
+out vec3 vNormal;
+flat out float vKind;
+${PROJECTION_GLSL}
+${PLACE_GLSL}
+void main() {
+  // On the city floor (its level relative to the eye, falling away with the moon's curve).
+  vec3 p = place(aPos);
+  vPos = p;
+  vNormal = aNormal;
+  vKind = aKind;
+  float w = paniniDepth(p);
+  gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM4.toFixed(4)}, w);
+}`;
+  var fragmentSource9 = `#version 300 es
+precision highp float;
+uniform vec3 uSun, uSkyColor, uLowColor;
+uniform float uDay, uFarSkylight;
+in vec3 vPos;
+in vec3 vNormal;
+flat in float vKind;
+out vec4 fragColor;
+${SHADOW_GLSL}
+void main() {
+  vec3 n = normalize(vNormal);
+  // kind (0 spire, 1 obelisk, 2 rosette core, 3 petal, 4 tower, 5 gold spiral, 6 confluence) + 10\xB7tone + 100 on a crown (sim/city.js academyMesh).
+  float crown = step(99.5, vKind);
+  float rest = vKind - 100. * crown;
+  float tone = floor(rest / 10. + .01);
+  float kind = rest - 10. * tone;
+  bool roof = n.z > .5;
+  // Deco materials: obsidian spires, bronze obelisks, dark stone walls; roofs glazed lapis, verdigris or ivory by the
+  // tessellation's three colours; gold crowns and landmark tops.
+  vec3 wall = kind < .5 ? vec3(.055, .055, .07) : kind < 1.5 ? vec3(.36, .24, .13) : kind > 5.5 ? vec3(.12, .1, .16) : kind > 3.5 ? vec3(.3, .25, .33) : vec3(.2, .18, .22) * (1. + .08 * tone);
+  vec3 glaze = tone < .5 ? vec3(.15, .26, .62) : tone < 1.5 ? vec3(.24, .55, .47) : vec3(.9, .86, .75);
+  if (kind > 2.5 && kind < 3.5) glaze *= .85;
+  vec3 gold = vec3(.85, .66, .3);
+  float golden = max(max(crown, roof && kind < 1.5 ? 1. : 0.), kind > 4.5 && kind < 5.5 ? 1. : 0.);
+  vec3 albedo = golden > .5 ? gold : roof ? glaze : wall;
+  float sunUp = smoothstep(-.03, .05, uSun.z);
+  float shade = sunShadow(vPos, n);
+  float diffuse = max(0., dot(n, uSun)) * sunUp * shade;
+  // Walls see less of the sky than roofs.
+  float sky = n.z > .5 ? 1. : .72;
+  float depth = length(vPos);
+  float skylight = .24 * uDay * smoothstep(18., 82., depth) + uFarSkylight;
+  float light = .14 + .38 * uDay * sky + .46 * uDay * diffuse + skylight;
+  float haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
+  vec3 col = albedo * light;
+  // Polish: obsidian mirrors the sky a little; gold and glaze catch the sun.
+  vec3 toEye = -normalize(vPos);
+  float glint = pow(max(0., dot(reflect(-uSun, n), toEye)), golden > .5 ? 12. : 40.) * sunUp * uDay * shade;
+  col += (golden > .5 ? gold * 1.2 : vec3(.5)) * glint * (golden > .5 ? .8 : (roof ? .25 : (kind < .5 ? .5 : .1)));
+  if (kind < .5 && !roof) col += uSkyColor * .18 * uDay;
+  fragColor = vec4(mix(col, uSkyColor + uLowColor * .35, haze), 1.);
+}`;
+  var UNIFORMS2 = [
+    "uForward",
+    "uRight",
+    "uUp",
+    "uPlane",
+    "uAspect",
+    "uPanini",
+    "uLevelZ",
+    "uSun",
+    "uSkyColor",
+    "uLowColor",
+    "uDay",
+    "uFarSkylight",
+    ...SHADOW_UNIFORMS
+  ];
+  function lightFrame(sun, centre) {
+    const forward = [-sun[0], -sun[1], -sun[2]];
+    const up0 = Math.abs(forward[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit2 = (v) => {
+      const l = Math.hypot(...v);
+      return v.map((x) => x / l);
+    };
+    const right = unit2(cross3(forward, up0)), up = cross3(right, forward);
+    return { centre, right, up, forward };
+  }
+  function createAcademy(gl, key = "near") {
+    const prog = program(gl, vertexSource9, fragmentSource9);
+    const U = Object.fromEntries(UNIFORMS2.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const shadowProg = program(gl, shadowVertexSource, shadowFragmentSource);
+    const SU = Object.fromEntries(["uLevelZ", "uShadowCentre", "uShadowRight", "uShadowUp", "uShadowForward"].map((name) => [name, gl.getUniformLocation(shadowProg, name)]));
+    const shadowMap = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, shadowMap);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    const shadowBuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const circle = cityCircle(key);
+    let light = null, lightKey = "", shadowOn = false;
+    const mesh = academyMesh(key);
+    const vao = gl.createVertexArray();
+    const buffers = [];
+    gl.bindVertexArray(vao);
+    const attribute = (location2, data, size) => {
+      const buffer = gl.createBuffer();
+      buffers.push(buffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(location2);
+      gl.vertexAttribPointer(location2, size, gl.FLOAT, false, 0, 0);
+    };
+    attribute(0, mesh.positions, 3);
+    attribute(1, mesh.normals, 3);
+    attribute(2, mesh.kinds, 1);
+    const indexBuffer = gl.createBuffer();
+    buffers.push(indexBuffer);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    const count = mesh.indices.length;
+    const bindShadow = (glx, V, unit2) => {
+      glx.activeTexture(glx.TEXTURE0 + unit2);
+      glx.bindTexture(glx.TEXTURE_2D, shadowMap);
+      glx.uniform1i(V.uShadowMap, unit2);
+      glx.uniform1f(V.uShadowOn, shadowOn && light ? 1 : 0);
+      if (light) {
+        glx.uniform3fv(V.uShadowCentre, light.centre);
+        glx.uniform3fv(V.uShadowRight, light.right);
+        glx.uniform3fv(V.uShadowUp, light.up);
+        glx.uniform3fv(V.uShadowForward, light.forward);
+      }
+    };
+    return {
+      bindShadow,
+      prepare(frame, { site, width, height, eye }) {
+        if (site !== key || eye === void 0)
+          return;
+        shadowOn = frame.sun[2] > 0.02;
+        if (!shadowOn)
+          return;
+        const levelZ = eye.level - eye.height;
+        const lk = frame.sun.map((v) => v.toFixed(4)).join() + levelZ.toFixed(5);
+        if (lk === lightKey)
+          return;
+        lightKey = lk;
+        light = lightFrame(frame.sun, [circle.east, circle.north, levelZ - (circle.east ** 2 + circle.north ** 2) / (2 * moonRadius)]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+        gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(2, 4);
+        gl.useProgram(shadowProg);
+        gl.uniform1f(SU.uLevelZ, levelZ);
+        gl.uniform3fv(SU.uShadowCentre, light.centre);
+        gl.uniform3fv(SU.uShadowRight, light.right);
+        gl.uniform3fv(SU.uShadowUp, light.up);
+        gl.uniform3fv(SU.uShadowForward, light.forward);
+        gl.bindVertexArray(vao);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        gl.bindVertexArray(null);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, width, height);
+      },
+      draw(frame, { site, width, height, eye }) {
+        var _a2;
+        if (site !== key || eye === void 0)
+          return;
+        gl.useProgram(prog);
+        bindShadow(gl, U, 1);
+        gl.bindVertexArray(vao);
+        gl.uniform3fv(U.uForward, frame.forward);
+        gl.uniform3fv(U.uRight, frame.right);
+        gl.uniform3fv(U.uUp, frame.up);
+        gl.uniform1f(U.uPlane, frame.plane);
+        gl.uniform1f(U.uAspect, width / height);
+        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform1f(U.uLevelZ, eye.level - eye.height);
+        gl.uniform3fv(U.uSun, frame.sun);
+        gl.uniform3fv(U.uSkyColor, frame.skyColor);
+        gl.uniform3fv(U.uLowColor, frame.lowColor);
+        gl.uniform1f(U.uDay, frame.day);
+        gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(null);
+      },
+      destroy() {
+        gl.deleteFramebuffer(shadowBuffer);
+        gl.deleteTexture(shadowMap);
+        gl.deleteProgram(shadowProg);
+        for (const buffer of buffers)
+          gl.deleteBuffer(buffer);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(prog);
+      }
+    };
+  }
+
+  // js/oikoumene/gl/city-floor.js
+  var vertexSource10 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uLevelZ;
+layout(location = 0) in vec3 aPos;
+out vec3 vPos;
+${PROJECTION_GLSL}
+void main() {
+  // The city's level relative to the eye, falling away with the moon's curve.
+  vec3 p = vec3(aPos.xy, uLevelZ - dot(aPos.xy, aPos.xy) / ${(2 * moonRadius).toFixed(1)});
+  vPos = p;
+  float w = paniniDepth(p);
+  gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w * .5, w);
+}`;
+  var fragmentSource10 = `#version 300 es
+precision highp float;
+uniform sampler2D uFloor;
+uniform vec3 uSun, uSkyColor, uLowColor;
+uniform vec2 uCentre;
+uniform float uRadius, uDay, uFarSkylight;
+in vec3 vPos;
+out vec4 fragColor;
+${SHADOW_GLSL}
+void main() {
+  vec2 uv = (vPos.xy - uCentre) / (2. * uRadius) + .5;
+  vec4 floorColour = texture(uFloor, uv);
+  // The rim smoothed over a pixel, whatever the texture's resolution there.
+  float r = length(vPos.xy - uCentre);
+  float rim = 1. - smoothstep(uRadius - fwidth(r), uRadius, r);
+  float alpha = floorColour.a * rim;
+  if (alpha <= 0.) discard;
+  // The terrain's light and haze (gl/surface.js): level ground, so the sun's height is its diffuse term.
+  float depth = length(vPos);
+  float skylight = .24 * uDay * smoothstep(18., 82., depth) + uFarSkylight;
+  // The academy's shadows fall on it (gl/academy.js).
+  float light = .14 + .38 * uDay + .46 * uDay * max(0., uSun.z) * sunShadow(vPos, vec3(0., 0., 1.)) + skylight;
+  float haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
+  vec3 col = mix(floorColour.rgb * light, uSkyColor + uLowColor * .35, haze);
+  fragColor = vec4(col * alpha, alpha);
+}`;
+  var UNIFORMS3 = [
+    "uForward",
+    "uRight",
+    "uUp",
+    "uPlane",
+    "uAspect",
+    "uPanini",
+    "uLevelZ",
+    "uFloor",
+    "uSun",
+    "uSkyColor",
+    "uLowColor",
+    "uCentre",
+    "uRadius",
+    "uDay",
+    "uFarSkylight",
+    ...SHADOW_UNIFORMS
+  ];
+  function createCityFloor(gl, key = "near") {
+    const prog = program(gl, vertexSource10, fragmentSource10);
+    const U = Object.fromEntries(UNIFORMS3.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const mesh = cityFloorMesh(key);
+    const circle = cityCircle(key);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const indexBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    const count = mesh.indices.length;
+    let tex = null;
+    return {
+      setTexture({ size, data }) {
+        if (tex)
+          gl.deleteTexture(tex);
+        tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+        if (aniso)
+          gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      },
+      draw(frame, { site, width, height, eye, shadow }) {
+        var _a2;
+        if (site !== key || !tex || eye === void 0)
+          return;
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform1i(U.uFloor, 0);
+        if (shadow)
+          shadow(gl, U, 1);
+        else
+          gl.uniform1f(U.uShadowOn, 0);
+        gl.uniform3fv(U.uForward, frame.forward);
+        gl.uniform3fv(U.uRight, frame.right);
+        gl.uniform3fv(U.uUp, frame.up);
+        gl.uniform1f(U.uPlane, frame.plane);
+        gl.uniform1f(U.uAspect, width / height);
+        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform1f(U.uLevelZ, eye.level - eye.height);
+        gl.uniform3fv(U.uSun, frame.sun);
+        gl.uniform3fv(U.uSkyColor, frame.skyColor);
+        gl.uniform3fv(U.uLowColor, frame.lowColor);
+        gl.uniform2f(U.uCentre, circle.east, circle.north);
+        gl.uniform1f(U.uRadius, circle.radius);
+        gl.uniform1f(U.uDay, frame.day);
+        gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        gl.bindVertexArray(null);
+      },
+      destroy() {
+        if (tex)
+          gl.deleteTexture(tex);
+        gl.deleteBuffer(buffer);
+        gl.deleteBuffer(indexBuffer);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(prog);
+      }
+    };
+  }
+
   // js/oikoumene/camera.js
   var ZOOM_PER_PIXEL2 = 0.02;
   var ZOOM_TAU_MS2 = 220;
@@ -11617,7 +13632,8 @@ void main() {
     near: { azimuth: 300, elevation: 55 },
     pole: { azimuth: 181, elevation: 11 },
     alsos: { azimuth: 265, elevation: 4 },
-    rim: { azimuth: 253, elevation: -3 }
+    rim: { azimuth: 253, elevation: -3 },
+    far: { azimuth: 303, elevation: 14 }
   };
   function siteDefaults(siteKey) {
     var _a2;
@@ -12341,11 +14357,11 @@ void main() {
   var resetView = { yaw: 0, pitch: 14 };
   var auroraFloor2 = 1e-3;
   var auroraInterval = 33;
-  var vertexSource8 = `#version 300 es
+  var vertexSource11 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource8(mapWidth2, mapHeight2) {
+  function fragmentSource11(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -12512,7 +14528,7 @@ void main() {
     "uAuroraI"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource8, fragmentSource8(maps.width, maps.height));
+    made.prog = program(gl, vertexSource11, fragmentSource11(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -13527,6 +15543,10 @@ void main() {
     let mossGL = null;
     let mistGL = null;
     let treelineGL = null;
+    let parkTreesGL = null;
+    let cityFloorGL = null;
+    let academyGL = null;
+    let cityFloorTexture = null;
     let treelineMask = null;
     let lightMapAt = -Infinity;
     let frameNow = 0;
@@ -13672,6 +15692,9 @@ void main() {
         } else if (data.type === "treeline") {
           treelineMask = data.mask;
           treelineGL == null ? void 0 : treelineGL.setMask(treelineMask);
+        } else if (data.type === "cityFloor") {
+          cityFloorTexture = data.texture;
+          cityFloorGL == null ? void 0 : cityFloorGL.setTexture(cityFloorTexture);
         }
         applySurface();
         if (cloud2 && vistas.has(site))
@@ -13681,6 +15704,7 @@ void main() {
       worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() });
       requestVista(site);
       worker.postMessage({ type: "treeline" });
+      worker.postMessage({ type: "cityFloor" });
     }
     function startGL(sky, background, starAtlasImage) {
       if (!gl)
@@ -13703,6 +15727,12 @@ void main() {
         built.push(() => mist.destroy());
         const treeline = createTreeline(gl);
         built.push(() => treeline.destroy());
+        const parkTrees = createParkTrees(gl);
+        built.push(() => parkTrees.destroy());
+        const cityFloor = createCityFloor(gl);
+        built.push(() => cityFloor.destroy());
+        const academy = createAcademy(gl);
+        built.push(() => academy.destroy());
         stars2 = starLayer;
         sceneGL = scene;
         if (maps)
@@ -13715,6 +15745,11 @@ void main() {
         mossGL = moss;
         mistGL = mist;
         treelineGL = treeline;
+        parkTreesGL = parkTrees;
+        cityFloorGL = cityFloor;
+        academyGL = academy;
+        if (cityFloorTexture)
+          cityFloorGL.setTexture(cityFloorTexture);
         if (treelineMask)
           treelineGL.setMask(treelineMask);
         applySurface();
@@ -13729,6 +15764,9 @@ void main() {
         mossGL = null;
         mistGL = null;
         treelineGL = null;
+        parkTreesGL = null;
+        cityFloorGL = null;
+        academyGL = null;
         for (const release of built) {
           try {
             release();
@@ -13812,6 +15850,7 @@ void main() {
       });
     }
     function drawFrame(f2, starMatrix2) {
+      var _a3, _b3, _c3;
       const width = surface.width, height = surface.height;
       const scale = dpr();
       gl.viewport(0, 0, width, height);
@@ -13904,6 +15943,14 @@ void main() {
         treelineGL.draw(f2, { site, seconds: weather.seconds, width, height });
       if (flowersOn && open[KIND.SINGULAR] > 0)
         flowersGL.draw(__spreadProps(__spreadValues({}, flowerFrame), { onlyKind: KIND.SINGULAR }));
+      if (surfaceReady() && parkTreesGL)
+        parkTreesGL.draw(f2, { site, width, height });
+      if (surfaceReady() && academyGL)
+        academyGL.prepare(f2, { site, width, height, eye: (_a3 = vistas.get(site)) == null ? void 0 : _a3.eye });
+      if (surfaceReady() && cityFloorGL)
+        cityFloorGL.draw(f2, { site, width, height, eye: (_b3 = vistas.get(site)) == null ? void 0 : _b3.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow });
+      if (surfaceReady() && academyGL)
+        academyGL.draw(f2, { site, width, height, eye: (_c3 = vistas.get(site)) == null ? void 0 : _c3.eye });
       if (surfaceReady() && shrineGL)
         shrineGL.draw(f2, { site, width, height });
     }

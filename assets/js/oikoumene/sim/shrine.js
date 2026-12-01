@@ -51,9 +51,23 @@ export const ALSOS_TOWER = {
   plinthHeightKm: .0018,
 }
 
+// Synydron's gallery (2026-12-01): floating high in the air over the island (the user: "the Synydron is FULL of
+// magic"), so the city's sigil is seen from well above; and, for this one only, not marble but a round disc of grey
+// glass with a high refractive index, so the observer can look straight down through it (`glass`; gl/shrine.js).
+// Nothing under it (`floating`: no shaft, plinth or corbel). The observer stands 30 cm in from its south edge, so
+// little of the steep view down is behind the rim.
+export const SYNYDRON_TOWER = {
+  ...TOWER,
+  floorKm: 7.0,
+  floating: true,
+  glass: true,
+  eyeAtCentre: false,
+  eyeToParapetKm: .0003,
+}
+
 // Each site's tower, if it has one.
 // Theoria Hypsiste (rim) stands on its summit, so it takes the Telesterion's tower as is (user, 2026-11-30).
-export const TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER }
+export const TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER }
 export const towerFor = key => TOWERS[key] ?? null
 
 // The tower's centre (east, north) relative to the eye.
@@ -71,6 +85,7 @@ export const eyeAboveGroundKm = key => (towerFor(key)?.floorKm ?? 0) + EYE_KM
 
 // True when a ground point (east, north) lies under the tower's base.
 export function underShrine(east, north, tower = TOWER) {
+  if (tower.floating) return false
   const [ce, cn] = towerCentre(tower)
   return AXES.every(([ax, ay]) => Math.abs((east - ce) * ax + (north - cn) * ay) < tower.plinthApothemKm)
 }
@@ -81,7 +96,7 @@ export function towerParts(tower = TOWER) {
   const floorTop = -EYE_KM
   const floorBottom = floorTop - tower.floorThicknessKm
   const ground = -(tower.floorKm + EYE_KM)
-  return {
+  const parts = {
     floorTop, ground, centre: towerCentre(tower),
     solids: {
       plinth: { apothem: tower.plinthApothemKm, bottom: ground - tower.sinkKm, top: ground + tower.plinthHeightKm },
@@ -94,6 +109,9 @@ export function towerParts(tower = TOWER) {
       inner: { apothem: tower.parapetApothemKm, bottom: floorTop - 1e-6, top: floorTop + tower.parapetHeightKm + 1e-6 },
     } : null,
   }
+  // A floating gallery (Synydron) has nothing under its floor.
+  if (tower.floating) for (const name of ["plinth", "shaft", "corbel"]) delete parts.solids[name]
+  return parts
 }
 
 // A ray from the eye (unit direction d) through an eight-sided prism centred at `centre` (east, north): { tIn, tOut,

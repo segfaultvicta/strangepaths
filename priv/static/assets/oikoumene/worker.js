@@ -257,7 +257,40 @@
     far: { name: "Teratourgeion", lat: -12.1, lon: -160.8, azimuth: 344, elevation: 4 }
   };
   var surfaceTerrainStyles = {
-    near: { compression: 6.8, start: 0.85, end: 10, base: 0.3, exaggeration: 2.3, roughness: 0.65, stone: [106, 100, 79] },
+    near: {
+      compression: 6.8,
+      start: 0.85,
+      end: 10,
+      base: 0.3,
+      exaggeration: 2.3,
+      roughness: 0.65,
+      stone: [106, 100, 79],
+      fineLook: true,
+      island: {
+        level: 0.3,
+        hills: 0.5,
+        coast: 22,
+        ragged: 0.18,
+        gullies: { count: 9, depth: 0.35 },
+        volcano: { bearing: 8, range: 9, height: 6.5, radius: 10.5, power: 0.7 },
+        cones: [[132, 10, 3.2, 1.7], [232, 11.5, 3.6, 2], [262, 7, 2.2, 1.1]]
+      },
+      city: { bearing: 182, range: 7, radius: 4 },
+      river: { width: 0.18, wander: 0.35, scratch: [4, 7], points: [
+        [2.2, 5.2],
+        [1.3, 2.7],
+        [0.6, 0.5],
+        [0.75, -1.6],
+        [0.925, -3.17],
+        [0.925, -6.321],
+        [-1.413, -7.671],
+        [-1.413, -10.821],
+        [-0.9, -13.8],
+        [0.5, -17.2],
+        [-0.7, -20.5],
+        [-0.4, -26]
+      ] }
+    },
     pole: {
       compression: 3,
       start: 12,
@@ -317,7 +350,44 @@
       },
       snow: { line: 0, full: 0.15, slope: [0.62, 0.85], farEase: 0.45, farAt: [15, 50] }
     },
-    far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
+    far: {
+      compression: 7.4,
+      start: 6,
+      end: 24,
+      base: 2.1,
+      exaggeration: 6,
+      roughness: 1.5,
+      stone: [132, 94, 85],
+      towers: [
+        [8, 17, 9.5, 0.46, 4, 1],
+        [31, 14, 7.8, 0.38, 3, 0],
+        [56, 19, 10.5, 0.5, 4, 1],
+        [79, 15, 8.4, 0.4, 3, 0],
+        [104, 19, 10, 0.48, 4, 1],
+        [123, 14, 8, 0.38, 3, 0],
+        [143, 17, 9.6, 0.46, 4, 1],
+        [166, 15, 8.6, 0.42, 3, 1],
+        [190, 18, 10.2, 0.48, 4, 0],
+        [216, 14, 8, 0.38, 3, 1],
+        [238, 17, 9.4, 0.44, 4, 0]
+      ],
+      highlands: { from: 2.5, full: 12, height: 5, scale: 6, colour: [128, 60, 42], peaks: [[268, 27, 10, 14], [340, 29, 11, 12]] },
+      park: { radius: 0.22, calm: 0.9, way: { bearing: 303, half: 0.0145, forecourt: 0.05 } },
+      volcano: {
+        bearing: 303,
+        range: 22,
+        radius: 20.5,
+        height: 22,
+        concave: 1.8,
+        caldera: 0.09,
+        calderaDepth: 0.12,
+        tiers: [0.3, 0.46, 0.63, 0.8],
+        ledge: 0.03,
+        wall: 0.014,
+        colour: [136, 62, 42],
+        top: [112, 50, 42]
+      }
+    }
   };
 
   // js/oikoumene/sim/shrine.js
@@ -349,7 +419,14 @@
     plinthApothemKm: 3e-3,
     plinthHeightKm: 18e-4
   });
-  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER };
+  var SYNYDRON_TOWER = __spreadProps(__spreadValues({}, TOWER), {
+    floorKm: 7,
+    floating: true,
+    glass: true,
+    eyeAtCentre: false,
+    eyeToParapetKm: 3e-4
+  });
+  var TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER };
   var towerFor = (key) => {
     var _a2;
     return (_a2 = TOWERS[key]) != null ? _a2 : null;
@@ -391,8 +468,9 @@
     const northward = [-sin(latitude) * cos(longitude), -sin(latitude) * sin(longitude), cos(latitude)];
     let summitTop = null;
     let rangeTop = null;
+    let parkLevel = null;
     const sampler = (east, north) => {
-      var _a2, _b2, _c, _d;
+      var _a2, _b2, _c, _d, _e, _f, _g, _h;
       const range = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range);
       const azimuthRadius = range * distanceScale / moonRadius;
@@ -609,18 +687,201 @@
         }
       }
       bare = Math.max(bare, crestWeight * 0.85);
+      let park = 0, parkTree = 0, parkPath = 0;
+      const parkStyle = style.park;
+      if (parkStyle && parkLevel !== null) {
+        const { radius, calm } = parkStyle;
+        const settle = 1 - smooth(calm, calm * 2.2, range);
+        height = mix(height, parkLevel + 15e-4 * (noise(east / 0.08 + 2, north / 0.08 - 5) - 0.5), settle);
+        park = 1 - smooth(radius * 0.85, radius, range);
+        if (park > 0) {
+          const bearing = Math.atan2(east, north);
+          const spoke = Math.min(...[303, 33, 123, 213].map((b) => {
+            const a = bearing - b * rad;
+            return Math.abs(Math.sin(a)) * range + (Math.cos(a) < 0 ? 1 : 0);
+          }));
+          const ring = Math.abs(range - radius * 0.45);
+          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring))) * smooth(0.012, 0.016, range);
+        }
+      }
+      let way = 0, wayKerb = 0;
+      if ((parkStyle == null ? void 0 : parkStyle.way) && style.volcano) {
+        const wb = parkStyle.way.bearing * rad;
+        const along = east * sin(wb) + north * cos(wb), across = Math.abs(east * cos(wb) - north * sin(wb));
+        const end = style.volcano.range - style.volcano.radius * 0.962;
+        const half = parkStyle.way.half;
+        const on = smooth(parkStyle.radius * 0.8, parkStyle.radius * 0.95, along) * (1 - smooth(end + 0.02, end + 0.06, along));
+        way = on * (1 - smooth(half * 0.82, half * 0.88, across));
+        wayKerb = on * smooth(half * 0.82, half * 0.88, across) * (1 - smooth(half, half * 1.06, across));
+        const court = parkStyle.way.forecourt;
+        if (court) {
+          const centre = parkStyle.radius + court * 0.4;
+          const box = Math.max(Math.abs(along - centre), across) / (court / 2);
+          const inside2 = 1 - smooth(0.95, 1, box);
+          const kerb = smooth(0.9, 0.95, box) * inside2 + smooth(0.97, 1, box) * (1 - smooth(1, 1.04, box));
+          const inset = smooth(0.62, 0.66, box) * (1 - smooth(0.7, 0.74, box));
+          way = Math.max(way, inside2 * (1 - kerb) * (1 - inset * 0.6));
+          wayKerb = Math.max(wayKerb * (1 - inside2), Math.max(kerb, inset * 0.6) * (1 - way));
+        }
+      }
+      let volcanic = 0, ruddy = 0;
+      const volcano = style.volcano;
+      if (volcano) {
+        const b = volcano.bearing * rad;
+        const dx = east - volcano.range * sin(b), dy = north - volcano.range * cos(b);
+        const dRaw = Math.hypot(dx, dy) / volcano.radius;
+        let d = dRaw;
+        for (const at of (_e = volcano.tiers) != null ? _e : [])
+          d += -clamp(dRaw - at, 0, volcano.ledge) + volcano.ledge / volcano.wall * clamp(dRaw - at - volcano.ledge, 0, volcano.wall);
+        if (parkLevel !== null)
+          height = mix(height, parkLevel, 1 - smooth(0.98, 1.12, dRaw));
+        const highlands = style.highlands;
+        if (highlands)
+          ruddy = Math.max(ruddy, 0.85 * (1 - park));
+        if (highlands && parkLevel !== null) {
+          const rise = smooth(highlands.from, highlands.full, range) * smooth(1, 1.7, dRaw);
+          if (rise > 0) {
+            const sc = highlands.scale;
+            const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
+            const n2 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
+            const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
+            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n2 * 0.2 + 0.35 * n3);
+            ruddy = Math.max(ruddy, rise);
+          }
+          for (const [pb, pr, pRadius, pHeight] of (_f = highlands.peaks) != null ? _f : []) {
+            const bb = pb * rad, px = east - pr * sin(bb), py = north - pr * cos(bb);
+            const pd = Math.hypot(px, py) / pRadius;
+            if (pd < 1) {
+              const around = Math.atan2(px, py);
+              const rib = 1 - (2 * noise(Math.cos(around) * 3 + pd + 5, Math.sin(around) * 3 - pd - 2) - 1) ** 2;
+              height += pHeight * Math.pow(1 - pd, 1.7) * (1 + 0.12 * (rib - 0.5)) * smooth(0.75, 1.1, dRaw);
+              ruddy = Math.max(ruddy, smooth(1, 0.8, pd));
+            }
+          }
+        }
+        if (dRaw < 1) {
+          const { height: peak, concave, caldera, calderaDepth } = volcano;
+          let shape = volcanoProfile(volcano).shape(dRaw);
+          shape += 0.025 * Math.exp(-(((d - caldera) / 0.03) ** 2));
+          const around = Math.atan2(dx, dy);
+          const rib = 1 - (2 * noise(Math.cos(around) * 4.5 + d * 0.8 + 3, Math.sin(around) * 4.5 - d * 0.5 - 7) - 1) ** 2;
+          const onTier = Math.max(0, ...((_g = volcano.tiers) != null ? _g : []).map((at) => smooth(at - 0.012, at, dRaw) * (1 - smooth(at + volcano.ledge + volcano.wall, at + volcano.ledge + volcano.wall + 0.012, dRaw))));
+          shape *= 1 + (0.06 * (rib - 0.5) * smooth(caldera, 0.4, d) + 0.03 * (noise(dx / 1.3 + 5, dy / 1.3 - 2) - 0.5)) * (1 - onTier);
+          height += peak * shape * (1 - smooth(0.96, 1, dRaw));
+          volcanic = smooth(1, 0.94, dRaw);
+          snowLift = dRaw;
+        }
+      }
+      let city = 0, dry = false, sea = false, isleUp = -1, inland = 0, gully = 0;
+      const island = style.island, cityStyle = style.city;
+      if (island) {
+        const { level } = island;
+        const cityAt = cityStyle ? Math.hypot(east - cityStyle.range * sin(cityStyle.bearing * rad), north - cityStyle.range * cos(cityStyle.bearing * rad)) / cityStyle.radius : 9;
+        const ridged = 1 - Math.abs(2 * noise(east / 2.6 + 4, north / 2.6 - 6) - 1);
+        const hills = island.hills * Math.pow(ridged, 2.2) * smooth(1.15, 1.7, cityAt) + 0.06 * noise(east / 0.9 + 1, north / 0.9 + 3);
+        let h = level + hills, up = 0;
+        const v2 = island.volcano, vb = v2.bearing * rad;
+        const dv = Math.hypot(east - v2.range * sin(vb), north - v2.range * cos(vb)) / v2.radius;
+        if (dv < 1) {
+          const around2 = Math.atan2(east - v2.range * sin(vb), north - v2.range * cos(vb));
+          const rib = 1 - (2 * noise(Math.cos(around2) * 5 + 3, Math.sin(around2) * 5 - 2 + dv * 2) - 1) ** 2;
+          const fall = (v2.height - level) * (1 - Math.pow(dv, v2.power)) * (1 + 0.05 * (rib - 0.5) * smooth(0.05, 0.3, dv)) * smooth(1, 0.82, dv);
+          const gc = island.gullies.count;
+          const g = 1 - Math.abs(2 * noise(Math.cos(around2) * gc, Math.sin(around2) * gc + dv * 1.6) - 1);
+          const g2 = 1 - Math.abs(2 * noise(Math.cos(around2) * gc * 2.6 + 11, Math.sin(around2) * gc * 2.6 - 4 + dv * 4.5) - 1);
+          const flank = smooth(0.08, 0.3, dv) * (1 - smooth(0.7, 0.95, dv));
+          const scour = (Math.pow(1 - g, 2.2) * 0.75 + Math.pow(1 - g2, 2) * 0.35 * smooth(0.15, 0.4, dv)) * flank;
+          h = Math.max(h, level + fall - island.gullies.depth * scour);
+          gully = Math.max(gully, Math.min(1, scour));
+          up = Math.max(up, 1 - Math.pow(dv, v2.power));
+        }
+        for (const [cb, cr, cRadius, cHeight] of island.cones) {
+          const bb = cb * rad, dx = east - cr * sin(bb), dy = north - cr * cos(bb);
+          const d = Math.hypot(dx, dy) / cRadius;
+          if (d < 1) {
+            const ca = Math.atan2(dx, dy);
+            const cg = 1 - Math.abs(2 * noise(Math.cos(ca) * 11 + cb, Math.sin(ca) * 11 - cb + d * 1.6) - 1);
+            const cg2 = 1 - Math.abs(2 * noise(Math.cos(ca) * 26 - cb, Math.sin(ca) * 26 + cb + d * 3.5) - 1);
+            const scored = (Math.pow(1 - cg, 1.8) * 0.75 + Math.pow(1 - cg2, 1.8) * 0.35) * smooth(0.15, 0.35, d) * (1 - smooth(0.7, 0.95, d));
+            const cone = cHeight * Math.pow(1 - d, 1.25) - cHeight * 0.12 * (1 - smooth(0.06, 0.16, d)) - cHeight * 0.12 * scored;
+            gully = Math.max(gully, scored);
+            h = Math.max(h, level + cone);
+            up = Math.max(up, 0.75 * Math.pow(1 - d, 1.25));
+          }
+        }
+        height = h;
+        const around = Math.atan2(east, north);
+        const shore = island.coast * (1 + island.ragged * (noise(Math.cos(around) * 2.5 + 7, Math.sin(around) * 2.5 - 3) - 0.5) * 2);
+        const out = smooth(shore * 0.9, shore, range);
+        height = mix(height, -0.05, out);
+        sea = out > 0.5;
+        dry = !sea;
+        isleUp = up;
+        inland = shore - range;
+      }
+      if (cityStyle) {
+        const b = cityStyle.bearing * rad;
+        const dc = Math.hypot(east - cityStyle.range * sin(b), north - cityStyle.range * cos(b)) / cityStyle.radius;
+        height = mix(height, (_h = island == null ? void 0 : island.level) != null ? _h : height, 1 - smooth(1, 1.08, dc));
+        city = 1 - smooth(0.975, 0.99, dc);
+        if (dc < 1.1) {
+          dry = true;
+          sea = false;
+        }
+      }
+      let river = 0, riverBank = 0;
+      const riverStyle = style.river;
+      if (riverStyle && !sea) {
+        const pts = riverStyle.points, [s0, s1] = riverStyle.scratch;
+        const nearCity = cityStyle ? smooth(1.05, 1.5, Math.hypot(east - cityStyle.range * sin(cityStyle.bearing * rad), north - cityStyle.range * cos(cityStyle.bearing * rad)) / cityStyle.radius) : 1;
+        let best = Infinity, at = 0, straight = false;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+          const inScratch = i >= s0 && i < s1;
+          const w = inScratch ? 0 : riverStyle.wander * nearCity;
+          const qx = east + w * (noise(north / 1.3 + 3, east / 1.3 - 1) - 0.5) * 2, qy = north + w * (noise(east / 1.3 - 6, north / 1.3 + 4) - 0.5) * 2;
+          const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+          const t = clamp(((qx - ax) * dx + (qy - ay) * dy) / len2, 0, 1);
+          const d = Math.hypot(qx - ax - t * dx, qy - ay - t * dy);
+          if (d < best) {
+            best = d;
+            at = i + t;
+            straight = inScratch;
+          }
+        }
+        const half = riverStyle.width / 2 * (straight ? 1 : mix(0.35, 1, smooth(0, s0, at)));
+        river = 1 - smooth(half * 0.55, half * 1.05, best);
+        riverBank = smooth(half * 0.7, half * 1.05, best) * (1 - smooth(half * 1.2, half * 1.9, best));
+        if (river > 0) {
+          height -= 0.025 * river;
+          dry = true;
+        }
+      }
       return {
         height,
         snowLift,
         rock,
         bare,
+        volcanic,
+        ruddy,
+        way,
+        wayKerb,
+        park,
+        parkTree,
+        parkPath,
+        city,
+        isleUp,
+        inland,
+        gully,
+        river,
+        riverBank,
         row,
         lower,
         col,
         next,
         u,
         v,
-        water: regionalHeight <= 0,
+        water: sea || regionalHeight <= 0 && !dry,
         tint,
         canopy,
         polarWeight,
@@ -628,6 +889,8 @@
         valley
       };
     };
+    if (style.park)
+      parkLevel = sampler(0, 0).height;
     if (style.summit) {
       summitTop = sampler(0, 0).height;
       const ridge = style.summit.ridge;
@@ -649,7 +912,7 @@
   var VISTA_COLUMNS = 3072;
   var VISTA_ROWS = 1200;
   function buildSurfaceVista(key, maps2) {
-    var _a2, _b2;
+    var _a2, _b2, _c;
     const sampleTerrain = makeTerrainSampler(key, maps2);
     const { stone } = surfaceTerrainStyles[key];
     const columns = VISTA_COLUMNS, rows = VISTA_ROWS, highest = 1, bottom = -1;
@@ -666,7 +929,7 @@
     for (let distance2 = 24e-5; distance2 < reach; distance2 *= 1.053)
       distances.push(distance2);
     const look = (distance2, surface, eastward, northward) => {
-      var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j;
+      var _a3, _b3, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
       const east = distance2 * eastward, north = distance2 * northward;
       const step = clamp(distance2 * 0.01, 38e-5, 0.58);
       const eastSlope = (sampleTerrain(east + step, north).height - sampleTerrain(east - step, north).height) / (2 * step);
@@ -674,13 +937,14 @@
       const normal = surface.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
       const nearStone = stone && !surface.water ? 0.42 * (1 - smooth(0.06, 1.2, distance2)) : 0;
       const line = snow ? snow.line + ((_a3 = surface.snowLift) != null ? _a3 : 0) : 0;
-      const ease = ((_b3 = snow == null ? void 0 : snow.farEase) != null ? _b3 : 0) * smooth((_d = (_c = snow == null ? void 0 : snow.farAt) == null ? void 0 : _c[0]) != null ? _d : 0, (_f = (_e = snow == null ? void 0 : snow.farAt) == null ? void 0 : _e[1]) != null ? _f : 1, distance2);
+      const ease = ((_b3 = snow == null ? void 0 : snow.farEase) != null ? _b3 : 0) * smooth((_d = (_c2 = snow == null ? void 0 : snow.farAt) == null ? void 0 : _c2[0]) != null ? _d : 0, (_f = (_e = snow == null ? void 0 : snow.farAt) == null ? void 0 : _e[1]) != null ? _f : 1, distance2);
       const [flatFrom, flatTo] = ((_g = snow == null ? void 0 : snow.slope) != null ? _g : [0.55, 0.85]).map((v2) => v2 - ease);
       const snowCover = snow && !surface.water ? smooth(line, line + (snow.full - snow.line), surface.height) * smooth(flatFrom, flatTo, normal[2]) * (1 - ((_h = surface.bare) != null ? _h : 0)) : 0;
       const treeline = (_i = surfaceTerrainStyles[key].forest) == null ? void 0 : _i.treeline;
       const rockCover = surface.water ? 0 : Math.max(treeline ? smooth(treeline, treeline + 0.6, surface.height) * (1 - surface.canopy) : 0, (_j = surface.rock) != null ? _j : 0);
       const { row, lower, col, next, u, v } = surface;
       const colour = [0, 1, 2].map((channel) => {
+        var _a4, _b4, _c3, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k2;
         const upper = mix(maps2.colors[(row + col) * 4 + channel], maps2.colors[(row + next) * 4 + channel], u);
         const lowerRow = mix(maps2.colors[(lower + col) * 4 + channel], maps2.colors[(lower + next) * 4 + channel], u);
         const mapped = mix(upper, lowerRow, v);
@@ -688,10 +952,61 @@
         const leaf = surface.canopy * (channel === 1 ? 8 : -13);
         const ground = (nearStone ? mix(tint, stone[channel] + surface.tint, nearStone) : tint) + leaf;
         const bare = rockCover ? mix(ground, [98, 92, 86][channel] + surface.tint * 0.5, rockCover) : ground;
-        return snowCover ? mix(bare, [226, 234, 248][channel], snowCover) : bare;
+        const volcano = surfaceTerrainStyles[key].volcano;
+        const red = surface.volcanic && volcano ? mix(bare, mix(volcano.colour[channel], volcano.top[channel], smooth(0.8, 0.1, surface.snowLift)) + surface.tint * 0.4, surface.volcanic) : bare;
+        const highlandColour = (_a4 = surfaceTerrainStyles[key].highlands) == null ? void 0 : _a4.colour;
+        const ruddied = surface.ruddy && highlandColour ? mix(red, highlandColour[channel] + surface.tint * 0.5, surface.ruddy * (1 - ((_b4 = surface.volcanic) != null ? _b4 : 0))) : red;
+        let tended = ruddied;
+        if (surface.park) {
+          const lawn = [62 + surface.tint * 0.3, 96 + surface.tint * 0.4, 52][channel];
+          tended = mix(tended, lawn, surface.park);
+          tended = mix(tended, [176, 160, 136][channel], surface.parkPath * surface.park);
+          tended = mix(tended, [34, 58, 38][channel] * (0.8 + 0.3 * surface.parkTree), surface.parkTree > 0 ? surface.park : 0);
+        }
+        if (surface.way || surface.wayKerb) {
+          tended = mix(tended, [75, 34, 23][channel], (_c3 = surface.wayKerb) != null ? _c3 : 0);
+          tended = mix(tended, [170, 76, 46][channel] + surface.tint * 0.15, (_d2 = surface.way) != null ? _d2 : 0);
+        }
+        if (surface.isleUp > -1) {
+          const n = noise(east / 1.7 + 3, north / 1.7 - 8), fine = noise(east / 0.45 - 2, north / 0.45 + 6);
+          const around = Math.atan2(east, north);
+          const streak = noise(Math.cos(around) * 14 + 5, Math.sin(around) * 14 - 1 + distance2 * 0.15);
+          if (surface.water) {
+            const shallow = smooth(-2.2, 0, surface.inland);
+            tended = mix([18, 52, 96][channel], [56, 168, 170][channel], shallow);
+          } else {
+            const up = clamp(surface.isleUp, 0, 1);
+            const region = noise(east / 6 + 9, north / 6 - 4);
+            const clump = noise(east / 1.3 - 5, north / 1.3 + 2) * 0.62 + noise(east / 0.42 + 3, north / 0.42 - 1) * 0.38;
+            const rise = clamp((surface.height - 0.3) / 0.5, 0, 1);
+            const threshold = 0.47 - 0.2 * (region - 0.5) + 0.1 * rise;
+            const forest = Math.max(smooth(threshold - 0.1, threshold + 0.1, clump), smooth(0.5, 0.85, (_e2 = surface.gully) != null ? _e2 : 0) * 0.9) * (1 - smooth(0.45, 0.6, surface.isleUp));
+            const crowns = 0.78 + 0.36 * noise(east / 0.07 + 2, north / 0.07 - 9);
+            const grass = mix([88, 130, 54][channel], [164, 152, 72][channel], clamp(smooth(0.3, 0.75, n) * 0.6 + rise * 0.5 - ((_f2 = surface.gully) != null ? _f2 : 0) * 0.4, 0, 1));
+            const plain = mix(grass, [34, 72, 40][channel] * crowns, forest);
+            const lower2 = mix(mix([62, 110, 48][channel], [34, 72, 40][channel] * crowns, forest), [160, 118, 52][channel], smooth(0.34, 0.52, up + 0.12 * (streak - 0.5)));
+            const upper2 = mix([160, 118, 52][channel], [142, 62, 38][channel], smooth(0.5, 0.7, up + 0.15 * (streak - 0.5)));
+            const top = mix(upper2, [46, 40, 40][channel], smooth(0.74, 0.92, up + 0.12 * (streak - 0.5)));
+            let ground2 = up < 0.02 ? plain : mix(plain, lower2, smooth(0, 0.06, up));
+            if (up >= 0.45)
+              ground2 = mix(lower2, top, smooth(0.45, 0.6, up));
+            ground2 = mix(ground2, [214, 196, 58][channel], smooth(0.72, 0.8, streak) * smooth(0.82, 0.95, up) * 0.8);
+            ground2 = mix(ground2, [96, 90, 86][channel], smooth(0.6, 0.8, up) * smooth(0.55, 0.75, fine) * 0.6);
+            ground2 = mix(ground2, ground2 * 0.72, smooth(0.3, 0.8, (_g2 = surface.gully) != null ? _g2 : 0) * smooth(0.1, 0.3, up));
+            ground2 = ground2 * (0.88 + 0.24 * fine);
+            const beach = smooth(0.35, 0.1, surface.inland) * (surface.city ? 0 : 1);
+            tended = mix(ground2, [222, 206, 160][channel], beach);
+            tended = mix(tended, [52, 64, 44][channel], ((_h2 = surface.riverBank) != null ? _h2 : 0) * 0.8);
+            tended = mix(tended, [44, 104, 118][channel], (_i2 = surface.river) != null ? _i2 : 0);
+          }
+        }
+        if (surface.city)
+          tended = mix(tended, [196, 188, 170][channel] + surface.tint * 0.2, surface.city * (1 - Math.max((_j2 = surface.river) != null ? _j2 : 0, ((_k2 = surface.riverBank) != null ? _k2 : 0) * 0.8)));
+        return snowCover ? mix(tended, [226, 234, 248][channel], snowCover) : tended;
       });
-      return { normal, colour, water: surface.water, canopy: surface.canopy, valley: surface.valley };
+      return { normal, colour, water: surface.water, canopy: surface.canopy, valley: surface.valley, volcanic: (_k = surface.volcanic) != null ? _k : 0, way: (_l = surface.way) != null ? _l : 0, wayKerb: (_m = surface.wayKerb) != null ? _m : 0 };
     };
+    const fineLook = surfaceTerrainStyles[key].fineLook;
     for (let column = 0; column < columns; column++) {
       const azimuth = (column + 0.5) * tau / columns;
       const eastward = sin(azimuth), northward = cos(azimuth);
@@ -715,10 +1030,12 @@
             depths[index] = depth + 1e-3;
             const water = f < 0.5 ? before.water : here.water;
             const valleyLevel = Math.round(15 * clamp(mix(before.valley, here.valley, f), 0, 1));
-            material[index] = (water ? 1 : mix(before.canopy, here.canopy, f) > 0.3 ? 2 : 0) | valleyLevel << 3;
-            const normal = water ? [0, 0, 1] : unit([0, 1, 2].map((i) => mix(before.normal[i], here.normal[i], f)));
+            const city = mix(before.volcanic, here.volcanic, f) > 0.5;
+            material[index] = (water ? 1 : mix(before.canopy, here.canopy, f) > 0.3 ? 2 : city ? 3 : 0) | valleyLevel << 3;
+            const own = fineLook && row - lastRow > 1 && f > 0 && f < 1 && !water ? look(depth, sampleTerrain(depth * eastward, depth * northward), eastward, northward) : null;
+            const normal = water ? [0, 0, 1] : own ? own.normal : unit([0, 1, 2].map((i) => mix(before.normal[i], here.normal[i], f)));
             for (let channel = 0; channel < 3; channel++) {
-              colors[offset + channel] = mix(before.colour[channel], here.colour[channel], f);
+              colors[offset + channel] = own ? own.colour[channel] : mix(before.colour[channel], here.colour[channel], f);
               normals[offset + channel] = Math.round(normal[channel] * 127);
             }
           }
@@ -732,7 +1049,28 @@
           break;
       }
     }
-    return { columns, rows, rowScale, highest, bottom, depths, colors, normals, material };
+    const view = { height: eye, level: (_c = surfaceTerrainStyles[key].island) == null ? void 0 : _c.level };
+    return { columns, rows, rowScale, highest, bottom, depths, colors, normals, material, eye: view };
+  }
+  function volcanoProfile(volcano) {
+    const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano;
+    const warp = (d) => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge) + ledge / wall * Math.min(Math.max(d - at - ledge, 0), wall), d);
+    const curve = (w) => Math.pow(Math.max(1 - w, 0), concave);
+    const ws = [caldera, 1, ...tiers.flatMap((at) => [warp(at), warp(at + ledge + wall)])].filter((w) => w >= caldera && w <= 1).sort((a, b) => a - b);
+    const knots = ws.filter((w, i) => i === 0 || w - ws[i - 1] > 1e-6).map((w) => [w, curve(w)]);
+    const flank = (w) => {
+      for (let i = 1; i < knots.length; i++)
+        if (w <= knots[i][0]) {
+          const [w0, h0] = knots[i - 1], [w1, h1] = knots[i];
+          return h0 + (h1 - h0) * (w - w0) / Math.max(w1 - w0, 1e-9);
+        }
+      return 0;
+    };
+    const shape = (d) => {
+      const w = warp(d);
+      return w > caldera ? flank(w) : curve(caldera) - calderaDepth * (1 - (w / caldera) ** 2);
+    };
+    return { warp, knots, shape };
   }
 
   // js/oikoumene/sim/treeline.js
@@ -918,6 +1256,189 @@
     };
   }
 
+  // js/oikoumene/sim/city.js
+  var rad2 = Math.PI / 180;
+  function cityCircle(key = "near") {
+    const city = surfaceTerrainStyles[key].city;
+    const b = city.bearing * rad2;
+    return { east: city.range * Math.sin(b), north: city.range * Math.cos(b), radius: city.radius };
+  }
+  var CITY_STONE = [196, 188, 170];
+  var RIVER_WATER = [44, 104, 118];
+  var QUAY = [120, 112, 100];
+  var RING_IN = 0.11;
+  var RING_WIDTH = 0.16;
+  var PAVING = [46, 36, 58];
+  var KERB = [214, 208, 194];
+  var MEDIAN = [82, 112, 62];
+  var TREE = [40, 74, 44];
+  var GOLD = [196, 160, 84];
+  var BRIDGE = [170, 162, 150];
+  var SEED_R = 1.35;
+  var OUTER_R = 3;
+  var AVENUE = [46, 36, 58];
+  var ROAD_KERB = [70, 58, 84];
+  var GARDEN = [86, 114, 70];
+  var PUPIL = [26, 32, 40];
+  var deg = Math.PI / 180;
+  var seedCentres = [0, 1, 2, 3, 4, 5].map((i) => [SEED_R * Math.cos((30 + 60 * i) * deg), SEED_R * Math.sin((30 + 60 * i) * deg)]);
+  var sigilLenses = [
+    ...[0, 1, 2, 3, 4, 5].map((i) => {
+      const a = (30 + 60 * i) * deg;
+      return [SEED_R / 2 * Math.cos(a), SEED_R / 2 * Math.sin(a), a, SEED_R * 0.98, SEED_R * 0.5, i !== 0 && i !== 3];
+    }),
+    ...[0, 2, 3, 5].map((i) => {
+      const a = 60 * i * deg, m = SEED_R * (1 + Math.sqrt(3)) / 2;
+      return [m * Math.cos(a), m * Math.sin(a), a, SEED_R * (Math.sqrt(3) - 1) * 0.98, SEED_R * 0.36, true];
+    }),
+    ...Array.from({ length: 12 }, (_, i) => {
+      const a = (15 + 30 * i) * deg;
+      return [OUTER_R * Math.cos(a), OUTER_R * Math.sin(a), a + Math.PI / 2, 0.62, 0.26, true];
+    })
+  ];
+  var sigilPools = [[0, 0, 0.3], [...seedCentres[0], 0.34], [...seedCentres[3], 0.34]];
+  var lensParts = sigilLenses.map(([cu, cv, a, len, wid, iris]) => ({ cu, cv, ca: Math.cos(a), sa: Math.sin(a), half: len / 2, wid, iris, reach2: (len / 2 + 0.02) ** 2 }));
+  var hyp = (a, b) => Math.sqrt(a * a + b * b);
+  var inBand = (v, a, b, edge) => smooth(a - edge, a + edge, v) * (1 - smooth(b - edge, b + edge, v));
+  function blend(c, to, f, k = 1) {
+    if (f <= 0)
+      return;
+    c[0] += (to[0] * k - c[0]) * f;
+    c[1] += (to[1] * k - c[1]) * f;
+    c[2] += (to[2] * k - c[2]) * f;
+  }
+  function sigil(u, v, c, edge, x, y) {
+    const fine = 0.96 + 0.08 * noise(x / 0.04 + 7, y / 0.04 - 5);
+    const avenue = (d, w) => d > w + 0.01 || d < -w - 0.01 ? 0 : inBand(d, -w, w, edge);
+    const fromCentre = hyp(u, v);
+    let on = avenue(fromCentre - SEED_R, 0.022);
+    for (let i = 0; i < 6; i++)
+      on = Math.max(on, avenue(hyp(u - seedCentres[i][0], v - seedCentres[i][1]) - SEED_R, 0.022));
+    on = Math.max(on, avenue(fromCentre - OUTER_R, 0.018));
+    blend(c, AVENUE, on, fine);
+    const great = fromCentre - 2 * SEED_R;
+    if (great < 0.04 && great > -0.04) {
+      blend(c, AVENUE, avenue(great, 0.024), fine);
+      blend(c, GOLD, avenue(great, 0.014), fine);
+    }
+    for (let i = 0; i < lensParts.length; i++) {
+      const L = lensParts[i];
+      const du = u - L.cu, dv = v - L.cv;
+      if (du * du + dv * dv > L.reach2)
+        continue;
+      const t = (du * L.ca + dv * L.sa) / L.half;
+      if (t >= 1.02 || t <= -1.02)
+        continue;
+      const n = Math.abs(-du * L.sa + dv * L.ca);
+      const inside2 = (1 - t * t) * L.wid / 2 - n;
+      if (inside2 < -0.01)
+        continue;
+      blend(c, KERB, inBand(inside2, -6e-3, 4e-3, edge));
+      blend(c, GARDEN, inBand(inside2, 0, 1, edge), 0.85 + 0.3 * noise(x / 0.03 + L.cu * 9, y / 0.03 - L.cv * 9));
+      if (L.iris) {
+        const d = hyp(du, dv), ir = L.wid * 0.32;
+        if (d < ir + 0.01) {
+          blend(c, RIVER_WATER, inBand(-d, -ir, 1, edge));
+          blend(c, GOLD, inBand(d, ir - 6e-3, ir + 4e-3, edge));
+          blend(c, PUPIL, inBand(-d, -L.wid * 0.13, 1, edge));
+        }
+      }
+    }
+  }
+  function pools(u, v, c, edge) {
+    for (let i = 0; i < 3; i++) {
+      const [cu, cv, pr] = sigilPools[i];
+      const d = hyp(u - cu, v - cv);
+      if (d > pr + 0.03)
+        continue;
+      blend(c, RIVER_WATER, inBand(-d, -pr, 1, edge));
+      blend(c, GOLD, inBand(d, pr - 2e-3, pr + 0.016, edge));
+    }
+  }
+  function riverDistance(segments, x, y) {
+    let best = Infinity;
+    for (let i = 0; i < segments.length; i++) {
+      const [ax, ay, dx, dy, len2] = segments[i];
+      const t = clamp(((x - ax) * dx + (y - ay) * dy) / len2, 0, 1);
+      const ex = x - ax - t * dx, ey = y - ay - t * dy;
+      best = Math.min(best, ex * ex + ey * ey);
+    }
+    return Math.sqrt(best);
+  }
+  function riverSegments(river, { east, north, radius }, reach = 0.3) {
+    const out = [];
+    const pts = river.points;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      const t = clamp(((east - ax) * dx + (north - ay) * dy) / len2, 0, 1);
+      if (Math.hypot(east - ax - t * dx, north - ay - t * dy) < radius + reach)
+        out.push([ax, ay, dx, dy, len2]);
+    }
+    return out;
+  }
+  function cityFloorTexture(key = "near", size = 2048) {
+    const style = surfaceTerrainStyles[key];
+    const { east, north, radius } = cityCircle(key);
+    const river = style.river;
+    const half = river ? river.width / 2 : 0;
+    const quay = 0.012;
+    const data = new Uint8Array(size * size * 4);
+    const texel = 2 * radius / size;
+    const segments = river ? riverSegments(river, { east, north, radius }) : [];
+    const edge = texel * 0.75;
+    const band = (v, a, b) => inBand(v, a, b, edge);
+    for (let j = 0; j < size; j++) {
+      const y = north - radius + (j + 0.5) * texel;
+      for (let i = 0; i < size; i++) {
+        const x = east - radius + (i + 0.5) * texel;
+        const o = (j * size + i) * 4;
+        const r = hyp(x - east, y - north);
+        const inside2 = 1 - smooth(radius - texel, radius, r);
+        const stone = 0.96 + 0.06 * noise(x / 0.3 + 3, y / 0.3 - 2);
+        const colour = [CITY_STONE[0] * stone, CITY_STONE[1] * stone, CITY_STONE[2] * stone];
+        if (r < radius)
+          sigil(x - east, y - north, colour, edge, x, y);
+        if (river) {
+          const d = riverDistance(segments, x, y);
+          if (d < half + quay + edge) {
+            blend(colour, QUAY, smooth(half - edge, half + edge, d) * (1 - smooth(half + quay - edge, half + quay + edge, d)));
+            blend(colour, RIVER_WATER, 1 - smooth(half - edge, half + edge, d));
+          }
+        }
+        pools(x - east, y - north, colour, edge);
+        const across = radius - RING_IN - r;
+        const w = RING_WIDTH / 2;
+        const road = band(across, -w, w);
+        if (road > 0) {
+          const kerbs = band(Math.abs(across), w - 6e-3, w);
+          const gold = band(Math.abs(across), w - 95e-4, w - 7e-3);
+          const median = band(Math.abs(across), 0, 0.016);
+          const around = Math.atan2(y - north, x - east) * (radius - RING_IN);
+          const tree = median * (1 - smooth(6e-3, 85e-4, Math.hypot(Math.abs(across), (around % 0.018 + 0.018) % 0.018 - 9e-3)));
+          const pave = 0.97 + 0.05 * noise(x / 0.05 + 1, y / 0.05 - 3);
+          const surface = [PAVING[0] * pave, PAVING[1] * pave, PAVING[2] * pave];
+          blend(surface, ROAD_KERB, kerbs);
+          blend(surface, GOLD, gold);
+          blend(surface, MEDIAN, median);
+          blend(surface, TREE, tree);
+          if (river) {
+            const d = riverDistance(segments, x, y);
+            const over = 1 - smooth(half + quay - edge, half + quay + edge, d);
+            blend(surface, BRIDGE, over * (1 - median) * 0.5);
+            blend(surface, QUAY, band(Math.abs(across), w - 3e-3, w + 2e-3) * over, 0.6);
+          }
+          blend(colour, surface, road);
+        }
+        data[o] = colour[0];
+        data[o + 1] = colour[1];
+        data[o + 2] = colour[2];
+        data[o + 3] = Math.round(255 * inside2);
+      }
+    }
+    return { size, data };
+  }
+
   // js/oikoumene/worker.js
   var maps = null;
   var waiting = [];
@@ -949,6 +1470,9 @@
     } else if (data.type === "treeline") {
       const mask = buildTreeline();
       self.postMessage({ type: "treeline", mask }, [mask.data.buffer]);
+    } else if (data.type === "cityFloor") {
+      const texture = cityFloorTexture();
+      self.postMessage({ type: "cityFloor", texture }, [texture.data.buffer]);
     } else if (data.type === "events") {
       const where = locationFor(data.lat, data.lon, data.height);
       self.postMessage({ type: "events", site: data.site, year: data.year, events: eclipseEvents(data.year, where) });

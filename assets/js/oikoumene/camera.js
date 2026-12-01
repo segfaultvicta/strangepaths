@@ -77,6 +77,8 @@ const VIEW_OVERRIDES = {
   pole: { azimuth: 181, elevation: 11 },
   alsos: { azimuth: 265, elevation: 4 },
   rim: { azimuth: 253, elevation: -3 },
+  // Teratourgeion can't see it, so it faces its mountain (303°).
+  far: { azimuth: 303, elevation: 14 },
 }
 
 export function siteDefaults(siteKey) {

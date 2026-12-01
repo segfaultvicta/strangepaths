@@ -4,6 +4,7 @@ import { buildSurfaceVista } from "./sim/terrain.js"
 import { eclipseEvents, locationFor } from "./sim/core.js"
 import { buildTreeline } from "./sim/treeline.js"
 import { createVistaCache } from "./vista-cache.js"
+import { cityFloorTexture } from "./sim/city.js"
 
 let maps = null
 const waiting = []
@@ -42,6 +43,10 @@ self.onmessage = ({ data }) => {
     // The Telesterion treeline's silhouette mask (about 0.4 s to rasterise, so off the main thread).
     const mask = buildTreeline()
     self.postMessage({ type: "treeline", mask }, [mask.data.buffer])
+  } else if (data.type === "cityFloor") {
+    // Synydron's city floor texture (sim/city.js; a second or so to bake, so off the main thread).
+    const texture = cityFloorTexture()
+    self.postMessage({ type: "cityFloor", texture }, [texture.data.buffer])
   } else if (data.type === "events") {
     // Observer location is sent as numbers because functions cannot cross postMessage.
     const where = locationFor(data.lat, data.lon, data.height)

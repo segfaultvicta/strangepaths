@@ -476,7 +476,8 @@ test("the surface draws once the baked cloud images are in; uHasVista is 1 only 
 
   calls.length = 0;
   runFrame(0);
-  assert.equal(triangleDraws(), 1, "the surface draws with the cloud map and no vista yet");
+  // The surface, and the default site's pillar (Synydron has one since 2026-12-01).
+  assert.equal(triangleDraws(), 2, "the surface draws with the cloud map and no vista yet");
   assert.deepEqual(uHasVistaValues(), [0], "no vista for the current site: uHasVista is 0");
 
   worker.onmessage({

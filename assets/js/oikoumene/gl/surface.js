@@ -7,9 +7,9 @@ import { program, texture, updateTexture, fullscreenTriangle, startProgram, prog
 import { cloudRotation, storms } from "../sim/weather.js"
 import { tau, wrap } from "../sim/maths.js"
 import { TUBE_ROSE } from "../sim/aurora.js"
-import { VISTA_ROW_BEND } from "../sim/terrain.js"
+import { VISTA_ROW_BEND, volcanoProfile } from "../sim/terrain.js"
 import { NEAR_GIANTS } from "../sim/forest.js"
-import { ALSOS_TOWER, EYE_KM } from "../sim/shrine.js"
+import { ALSOS_TOWER, TOWER, EYE_KM } from "../sim/shrine.js"
 import { surfaceTerrainStyles } from "../sim/sites.js"
 
 // Churning storms (tier 2, wall-clock): each storm turns about its eye, fastest at the core and still at its edge, in
@@ -88,6 +88,32 @@ export const ALSOS_HAZE = .05
 // Theoria's cloud deck (sim/sites.js, the rim style's clouds).
 const RIM_CLOUDS = surfaceTerrainStyles.rim.clouds
 const RIM_PLUME = surfaceTerrainStyles.rim.plume
+// The Teratourgeion's mountain (sim/sites.js, the far style's volcano).
+const TERA = surfaceTerrainStyles.far.volcano
+const TERA_PROFILE = volcanoProfile(TERA)
+// The Teratourgeion's fumaroles (step 5): vents on the open slopes facing the park, placed once from a fixed seed,
+// each (east, north, height relative to the eye, km; its seed 0–1). The mountain's profile is the shader's cityShape.
+// The black towers behind the park (step 6): [east, north (km), height (km), half-width at the foot (km)], from
+// [bearing°, range km, height km, half-width km] (sim/sites.js, the far style's towers).
+const TERA_TOWERS = surfaceTerrainStyles.far.towers.map(([bearing, range, height, half, stages, lantern]) =>
+  [range * Math.sin(bearing * Math.PI / 180), range * Math.cos(bearing * Math.PI / 180), height, half, stages, lantern])
+const TERA_VENTS = (() => {
+  const { shape } = TERA_PROFILE
+  const b = TERA.bearing * Math.PI / 180
+  const centre = [TERA.range * Math.sin(b), TERA.range * Math.cos(b)]
+  const toEye = Math.atan2(-centre[0], -centre[1])
+  let seed = 7
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const vents = []
+  while (vents.length < 10) {
+    const d = .18 + .5 * next(), turn = (next() - .5) * 2.2
+    if (TERA.tiers.some(at => d > at - .01 && d < at + TERA.ledge + TERA.wall + .01)) continue
+    const angle = toEye + turn, r = d * TERA.radius
+    vents.push([centre[0] + r * Math.sin(angle), centre[1] + r * Math.cos(angle),
+      -(TOWER.floorKm + EYE_KM) + TERA.height * shape(d), next()])
+  }
+  return vents
+})()
 export const VALLEY_MIST_TOP = .025
 export const VALLEY_MIST_FULL = -.035
 export const STORM_WALL = [1, .55, .45, .55, .45, .55, .45, .5, .45, .45]
@@ -182,7 +208,7 @@ uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
 uniform vec3 uSkyColor, uLowColor;
-uniform bool uRim, uPolar, uForest, uHasVista;
+uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
 uniform float uVistaRowScale;
 uniform sampler2D uVistaDepth, uVistaColor, uVistaNormal;
@@ -1360,6 +1386,554 @@ vec4 plume(vec3 r) {
 }
 #endif
 
+#ifdef CITY
+// The Teratourgeion's memorial city (2026-11-30, docs/design-plans/2026-11-30-teratourgeion.md step 3), drawn on the
+// red mountain (material 3) as a pattern in the mountain's own coordinates: how far up (its distance from the centre,
+// over its radius) and how far around. Terraces along the contours, each a lit flat top over a shadowed facade with
+// rows of dark apertures; every sixth a broad pale avenue set with metal that glints in the sun; switchback ramps
+// zig-zagging between terraces. Each part fades to its average once smaller than a pixel. Returns the colour, and in
+// cityTilt how the terraces tilt the surface for the light.
+const vec2 CITY_CENTRE = vec2(${(TERA.range * Math.sin(TERA.bearing * Math.PI / 180)).toFixed(4)}, ${(TERA.range * Math.cos(TERA.bearing * Math.PI / 180)).toFixed(4)});
+const float CITY_RADIUS = ${TERA.radius.toFixed(3)};
+const float CITY_HEIGHT = ${TERA.height.toFixed(3)};
+// The steepest slope of the mountain's profile (km up per km across), with a margin, for mountainHit's steps.
+const float CITY_STEEPEST = ${(() => { let m = 0; for (let i = 0; i < 4000; i++) { const d = i / 4000, e = 1 / 8000; m = Math.max(m, Math.abs(TERA_PROFILE.shape(d + e) - TERA_PROFILE.shape(d - e)) / (2 * e)) } return (m * TERA.height / TERA.radius * 1.3).toFixed(3) })()};
+const float CITY_BASE = ${(-(TOWER.floorKm + EYE_KM)).toFixed(5)};   // the mountain's foot relative to the eye (km)
+const float TIERS[${TERA.tiers.length}] = float[${TERA.tiers.length}](${TERA.tiers.map(v => v.toFixed(3)).join(", ")});
+const float TIER_LEDGE = ${TERA.ledge.toFixed(4)};
+const float TIER_WALL = ${TERA.wall.toFixed(4)};
+// The profile's warped distance (sim/terrain.js, the volcano block): held on each tier's ledge, hurried down its wall.
+float cityWarp(float d) {
+  float w = d;
+  for (int k = 0; k < ${TERA.tiers.length} * uOne; k++)
+    w += -clamp(d - TIERS[k], 0., TIER_LEDGE) + TIER_LEDGE / TIER_WALL * clamp(d - TIERS[k] - TIER_LEDGE, 0., TIER_WALL);
+  return w;
+}
+// The mountain's height over its foot (0–1) at a fraction d of its radius from the centre, without its ribs and
+// roughness (sim/terrain.js volcanoProfile: straight flanks between the tiers' edges).
+const vec2 TERA_KNOTS[${TERA_PROFILE.knots.length}] = vec2[${TERA_PROFILE.knots.length}](${TERA_PROFILE.knots.map(([w, h]) => `vec2(${w.toFixed(5)}, ${h.toFixed(5)})`).join(", ")});
+float cityShape(float d) {
+  float w = cityWarp(d);
+  if (w <= ${TERA.caldera.toFixed(3)})
+    return TERA_KNOTS[0].y - ${TERA.calderaDepth.toFixed(3)} * (1. - pow(w / ${TERA.caldera.toFixed(3)}, 2.));
+  for (int k = 1; k < ${TERA_PROFILE.knots.length} * uOne; k++)
+    if (w <= TERA_KNOTS[k].x) {
+      vec2 a = TERA_KNOTS[k - 1], b = TERA_KNOTS[k];
+      return mix(a.y, b.y, (w - a.x) / max(b.x - a.x, 1e-6));
+    }
+  return 0.;
+}
+// A carved rock front in a cell (x across 0–1, y down 0–1, sun the sun's side as −1–1): a pale carved surround (jambs
+// and lintel), a tall doorway with a rounded arch and a threshold, its inside darkest at the back with one sunlit
+// reveal, and small windows above some. Returns (colour multiplier over the rock, how much is carved front).
+// The last front's doorway and window masks, for the lights by night.
+float frontDoor = 0., frontWindow = 0.;
+vec2 carvedFront(vec2 q, float seed, float sun) {
+  float frame = step(.12, q.x) * step(q.x, .88) * step(.08, q.y);
+  // The doorway: centred, its arch's top a third of the way down, its foot at the bottom.
+  float dx = (q.x - .5) / .13;
+  float archTop = .36 + .1 * (1. - sqrt(max(1. - dx * dx, 0.)));
+  float door = step(abs(dx), 1.) * step(archTop, q.y);
+  // The surround: a band just outside the doorway, and a lintel above it.
+  float surround = step(abs(dx), 1.45) * step(archTop - .06, q.y) * (1. - door);
+  // Inside: darkest at the back, a sunlit reveal down one jamb.
+  float reveal = smoothstep(.55, 1., dx * sign(sun + 1e-3)) * abs(sun);
+  float inside = .08 + .14 * reveal + .05 * (1. - smoothstep(.5, 1., q.y));
+  // A threshold step at the foot.
+  float threshold = step(abs(dx), 1.7) * step(.93, q.y);
+  // Windows above some doorways.
+  float windows = step(.5, seed) * step(.16, q.y) * step(q.y, .26) * step(.5, fract(q.x * 3. + .5)) * step(.2, q.x) * step(q.x, .8);
+  float shade = 1.;
+  shade = mix(shade, 1.12, frame);
+  shade = mix(shade, 1.3, surround + threshold);
+  shade = mix(shade, .22, windows);
+  shade = mix(shade, inside, door);
+  frontDoor = door * frame;
+  frontWindow = windows * frame;
+  return vec2(shade, frame);
+}
+// The city's lights by night (step 4): warm, steady, coming on one by one through dusk and breathing very slowly,
+// a memorial, not a bustle. Set by cityCity, added in main after the light.
+vec3 cityGlow = vec3(0.);
+const vec3 CITY_AMBER = vec3(1., .58, .26);
+const vec3 CITY_GOLD = vec3(1., .82, .55);
+// How lit one light is now (0–1): awake once the sun is deep enough for it (its own threshold, 0–9° down), breathing.
+float cityLamp(float seed) {
+  // Spread over the sun's first 17° below the horizon, each switching on crisply, so they come on one by one.
+  float awake = smoothstep(seed * .29, seed * .29 + .012, -uSun.z + .005);
+  return awake * (.82 + .18 * sin(uChurnSeconds * (.1 + .08 * seed) + seed * 40.));
+}
+// The mountain's exact outline (sawtooth fix, 2026-11-30): where the line of sight first meets the shader's copy of
+// the mountain (horizontal km), or −1. Stepped through the mountain's bounds and refined by halving. The terrain
+// grid sawed the near-vertical tier walls along the skyline into steps; this decides the outline instead.
+float mountainHit(vec3 r) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  float a = dot(CITY_CENTRE, along), miss2 = dot(CITY_CENTRE, CITY_CENTRE) - a * a;
+  if (miss2 > CITY_RADIUS * CITY_RADIUS) return -1.;
+  float half_ = sqrt(CITY_RADIUS * CITY_RADIUS - miss2);
+  float s0 = max(a - half_, 0.), s1 = a + half_;
+  // Quickly out if the ray passes above the summit.
+  if (rise * s0 > CITY_BASE + CITY_HEIGHT * 1.02 && rise >= 0.) return -1.;
+  // Steps sized by the gap above the surface over the mountain's steepest slope (CITY_STEEPEST, km up per km across),
+  // so no step can pass through a tier wall (sized by the gap alone, steps under a ledge jumped through the wall
+  // inward of it, and those pixels fell back to plain hillside), never more than 400 m nor less than 30 m.
+  float prev = s0, sAt = s0;
+  for (int k = 1; k <= 220 * uOne; k++) {
+    float d0 = length(along * sAt - CITY_CENTRE) / CITY_RADIUS;
+    float gap = rise * sAt - (CITY_BASE + CITY_HEIGHT * cityShape(d0));
+    prev = sAt;
+    sAt += clamp(gap / (CITY_STEEPEST + abs(rise)), .03, .4);
+    if (sAt > s1) return -1.;
+    float d = length(along * sAt - CITY_CENTRE) / CITY_RADIUS;
+    if (rise * sAt <= CITY_BASE + CITY_HEIGHT * cityShape(d)) {
+      float lo = prev, hi = sAt;
+      for (int m = 0; m < 10 * uOne; m++) {
+        float mid = .5 * (lo + hi);
+        float dm = length(along * mid - CITY_CENTRE) / CITY_RADIUS;
+        if (rise * mid <= CITY_BASE + CITY_HEIGHT * cityShape(dm)) hi = mid; else lo = mid;
+      }
+      return hi;
+    }
+  }
+  // Out of steps (a ray grazing the mountain for kilometres): undecided, so the terrain grid's answer stands.
+  return -2.;
+}
+
+vec3 cityTilt = vec3(0.);
+// The mountain's exact surface direction where the ray met it (the vista's normals vary column by column on the steep
+// walls and streaked their light).
+vec3 cityNormal = vec3(0., 0., 1.);
+vec3 cityCity(vec3 r, float depthKm, vec3 rock) {
+  cityTilt = vec3(0.);
+  cityGlow = vec3(0.);
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along2 = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  // Where the ray meets the mountain itself, refined near the vista's depth (whose rows quantise depth).
+  float lo = depthKm * .8, hi = depthKm * 1.2;
+  for (int k = 0; k < 14 * uOne; k++) {
+    float mid = .5 * (lo + hi);
+    float d = length(along2 * mid - CITY_CENTRE) / CITY_RADIUS;
+    if (rise * mid <= CITY_BASE + CITY_HEIGHT * cityShape(d)) hi = mid; else lo = mid;
+  }
+  float hitKm = hi;
+  vec2 rel = along2 * hitKm - CITY_CENTRE;
+  float fromCentre = length(rel);
+  vec2 outward = rel / max(fromCentre, 1e-4);
+  float d = fromCentre / CITY_RADIUS;
+  float e = .0015;
+  float slope = CITY_HEIGHT * (cityShape(d + e) - cityShape(d - e)) / (2. * e * CITY_RADIUS);
+  cityNormal = normalize(vec3(-slope * outward, 1.));
+  vec2 toEye = -CITY_CENTRE;
+  float eyeAngle = atan(toEye.x, toEye.y);
+  // Measured from the line toward the eye (angle × radius slants with height far round the mountain: everything
+  // drawn along the contours leaned).
+  float angle = atan(rel.x, rel.y);
+  float turn = angle - eyeAngle;
+  turn -= TAU * floor((turn + PI) / TAU);
+  float around = turn * fromCentre;           // km along the contour
+  float up = CITY_RADIUS - fromCentre;        // km up from the foot, across the ground
+  // The caldera's rim, catching the pit's red light (stronger by night).
+  // Only its very lip (spread over the outer cone, it painted the summit as a red disc).
+  cityGlow = vec3(1., .2, .07) * .9 * exp(-pow((d - ${TERA.caldera.toFixed(3)}) / .006, 2.)) * (.3 + .7 * (1. - smoothstep(0., .3, uDay)));
+  if (up < .05 || d < .11) return rock;
+  vec3 view = r / length(r);
+  // The mountain's own palette (sim/sites.js volcano colour and top), not the vista's colour: on the steep walls that
+  // changed from one vista column to the next and streaked them like a barcode.
+  rock = mix(vec3(${TERA.colour.map(v => (v / 255).toFixed(3)).join(", ")}), vec3(${TERA.top.map(v => (v / 255).toFixed(3)).join(", ")}), smoothstep(.8, .1, d));
+  float footprint = hitKm * uPixel * inversesqrt(max(abs(dot(view, vec3(outward, 0.))) + .05, .05));
+  float sunUp = smoothstep(-.02, .05, uSun.z);
+  // The bare mountain: red rock with natural strata and mottling.
+  float strata = noise(vec2(angle * 9., d * 70.)) * .6 + noise(vec2(angle * 31., d * 210.)) * .4;
+  vec3 colour = rock * (.88 + .24 * strata);
+  float shown = 1. - smoothstep(.3, .9, footprint / .12);   // detail about 120 m across
+  float fine = 1. - smoothstep(.3, .9, footprint / .035);   // detail about 35 m across
+  // The great tiers: which one (if any) this is on, and where on its ledge or wall.
+  float ledge = 0., wall = 0., wallV = 0., ledgeU = 0., wallRadius = 1.;
+  for (int k = 0; k < ${TERA.tiers.length} * uOne; k++) {
+    float into = d - TIERS[k];
+    if (into >= 0. && into < TIER_LEDGE) { ledge = 1.; ledgeU = into / TIER_LEDGE; }
+    else if (into >= TIER_LEDGE && into < TIER_LEDGE + TIER_WALL) { wall = 1.; wallV = (into - TIER_LEDGE) / TIER_WALL; wallRadius = (TIERS[k] + TIER_LEDGE) * CITY_RADIUS; }
+  }
+  // Ledges: paved plazas, set with metal domes.
+  if (ledge > 0.) {
+    colour = mix(colour, rock * vec3(1.25, 1.12, 1.) * (.92 + .08 * strata), .8);
+    vec2 cellAt = vec2(around / .3, ledgeU * TIER_LEDGE * CITY_RADIUS / .3);
+    vec2 cell = floor(cellAt), inCell = fract(cellAt) - .5;
+    float has = step(.55, forestHash(cell + 21.));
+    float r2 = dot(inCell, inCell) / .09;
+    if (has > 0. && r2 < 1.) {
+      vec3 n = normalize(vec3(outward * inCell.y + vec2(outward.y, -outward.x) * inCell.x, sqrt(1. - r2) * .3));
+      float glint = pow(max(0., dot(reflect(view, n), uSun)), 30.) * sunUp;
+      colour = mix(colour, vec3(.7, .62, .46) * (.6 + .4 * max(dot(n, uSun), 0.)), fine * .9) + glint * vec3(2.2, 1.9, 1.3) * max(fine, .4);
+    }
+  }
+  // Walls: rock-cut fronts with doorways and columns, a metal lip along the top.
+  if (wall > 0.) {
+    // A fixed grid of cells, each front a varying width centred in its cell (widths chosen per block and used to lay
+    // out the cells jumped at every block's edge and left sliver fronts: a barcode).
+    // Along the wall by bearing from the eye (scaled to km at the wall's nearest point), so a front's sides stand
+    // plumb in the view: the walls slope, and laid out round the mountain the doorways leaned off to the sides.
+    vec2 hitAt = along2 * hitKm;
+    float fromEye = atan(hitAt.x, hitAt.y) - atan(CITY_CENTRE.x, CITY_CENTRE.y);
+    fromEye -= TAU * floor((fromEye + PI) / TAU);
+    float wallAround = fromEye * (length(CITY_CENTRE) - wallRadius);
+    float cell = floor(wallAround / .4);
+    float seed = forestHash(vec2(cell, 7.));
+    float width = .45 + .4 * forestHash(vec2(cell, 3.));
+    vec2 q = vec2((fract(wallAround / .4) - .5) / width + .5, wallV);
+    float sunSide = dot(uSun.xy, vec2(outward.y, -outward.x)) / max(length(uSun.xy), 1e-3);
+    vec2 front = carvedFront(q, seed, sunSide) * step(.6, seed) * step(0., q.x) * step(q.x, 1.);
+    float fronted = step(.6, seed);
+    // Lit doorways and windows; far off, their average.
+    float doorLit = cityLamp(forestHash(vec2(cell, 31.))) * step(.15, forestHash(vec2(cell, 17.)));
+    // Far off, an even mean (per front, it came out as patchy bars).
+    float glowDoor = mix(.035, frontDoor * fronted * doorLit, fine);
+    float glowWindow = mix(.008, frontWindow * fronted * doorLit, fine);
+    // Lamps along the wall's metal lip, every 150 m.
+    float lampX = (fract(wallAround / .15) - .5) * .15, lampY = (wallV - .06) * .3;
+    // Pinpoints at least a pixel across, keeping most of their brightness far off (averaged, they vanished).
+    float lampW = max(.012, uPixel * .9 * hitKm);
+    float lamp = exp(-(lampX * lampX + lampY * lampY) / (lampW * lampW)) * mix(.65, 1., min(1., .012 / lampW))
+      * cityLamp(forestHash(vec2(floor(wallAround / .15), 53.)));
+    cityGlow += CITY_AMBER * (1.4 * glowDoor + .9 * glowWindow) + CITY_GOLD * 1.6 * lamp;
+    colour = rock * .7;
+    colour = mix(colour, rock * .7 * front.x, front.y * fine);
+    float lip = 1. - smoothstep(.06, .12, wallV);
+    float lipGlint = pow(max(0., dot(reflect(view, normalize(vec3(outward * .6, .8))), uSun)), 25.) * sunUp;
+    colour = mix(colour, vec3(.74, .64, .45), lip * .85) + lip * lipGlint * vec3(2., 1.7, 1.1);
+  }
+  // Between the tiers: patches of inbuilt edifices, carved fronts and dark burrow mouths, ending raggedly.
+  if (ledge == 0. && wall == 0.) {
+    float quarter = smoothstep(.6, .7, noise(vec2(angle * 3.2 + 4., d * 13.)) + .15 * noise(vec2(angle * 14., d * 60.)));
+    if (quarter > 0.) {
+      float rowH = .14 + .1 * forestHash(vec2(floor(angle * 3.2), floor(d * 13.)));
+      float rowAt = up / rowH;
+      float along_ = around / .3 + floor(rowAt) * .37;
+      float cell = floor(along_);
+      float seed = forestHash(vec2(cell, floor(rowAt)));
+      float width = .5 + .4 * forestHash(vec2(cell + 9., floor(rowAt)));
+      vec2 q = vec2((fract(along_) - .5) / width + .5, fract(rowAt));
+      float sunSide = dot(uSun.xy, vec2(outward.y, -outward.x)) / max(length(uSun.xy), 1e-3);
+      vec2 front = carvedFront(vec2(q.x, 1. - q.y), seed, sunSide) * step(.55, seed) * step(0., q.x) * step(q.x, 1.);
+      colour = mix(colour, colour * front.x, front.y * quarter * fine);
+      // Burrow mouths between the fronts.
+      vec2 b = vec2(around / .05, up / .05);
+      float burrow = step(.88, forestHash(floor(b))) * step(length(fract(b) - .5), .3);
+      colour = mix(colour, rock * .12, burrow * quarter * fine * (1. - front.y));
+      // Some fronts and burrow mouths glow; far off, a soft glow over the inhabited quarter.
+      float frontLit = cityLamp(forestHash(vec2(cell, floor(rowAt) + 71.))) * step(.3, forestHash(vec2(cell, floor(rowAt) + 13.)));
+      float burrowLit = cityLamp(forestHash(floor(b) + 5.)) * step(.65, forestHash(floor(b) - 3.));
+      float near = mix(.03, (frontDoor + .6 * frontWindow) * step(.55, seed) * frontLit, fine) + mix(.006, burrow * (1. - front.y) * burrowLit, fine);
+      cityGlow += CITY_AMBER * 1.3 * near * quarter;
+      // Metal bands across some fronts.
+      float band = step(.75, seed) * step(.12, q.y) * step(q.y, .18) * front.y;
+      float bandGlint = pow(max(0., dot(reflect(view, normalize(vec3(outward * .5, .85))), uSun)), 25.) * sunUp;
+      colour = mix(colour, vec3(.72, .63, .46), band * quarter * shown) + band * quarter * bandGlint * vec3(1.8, 1.5, 1.);
+    }
+    // Fumaroles: sulphur-stained crusts around dark vents, mostly higher up.
+    // Small, broken crusts (a few hundred metres), each torn by finer noise, around a dark vent.
+    float ventField = noise(vec2(angle * 16. - 2., d * 75.));
+    float torn = noise(vec2(angle * 70. + 5., d * 320.));
+    float vent = smoothstep(.78, .86, ventField) * smoothstep(.35, .6, torn) * (1. - smoothstep(.45, .75, d));
+    float ventCore = smoothstep(.93, .96, ventField) * (1. - smoothstep(.45, .75, d));
+    colour = mix(colour, vec3(.8, .74, .42) * (.75 + .25 * strata), vent * .65 * fine);
+    colour = mix(colour, rock * .35, ventCore * fine * .8);
+  }
+  // The grand stair, straight up from the park's path, and three switchback roads zig-zagging up the faces.
+  float stairOff = abs(turn) * fromCentre;
+  // Narrow, with darker parapet edges and a paler landing every few hundred metres.
+  // About 28 m wide, as the processional way that leads to it (sim/sites.js park.way).
+  float stair = 1. - smoothstep(.0135, .0155, stairOff);
+  float parapet = smoothstep(.0118, .0128, stairOff) * stair;
+  float landing = step(.85, fract(up / .35));
+  vec3 steps = rock * vec3(1.28, 1.15, 1.02) * (.9 + .1 * step(.5, fract(up / .015))) * (1. + .08 * landing);
+  colour = mix(colour, mix(steps, rock * .55, parapet), stair * shown);
+  // Paired lamps at each landing up the stair.
+  float stairLampY = (fract(up / .35) - .92) * .35, stairLampX = stairOff - .0145;
+  float stairW = max(.004, uPixel * .9 * hitKm);
+  float stairLamp = exp(-(stairLampX * stairLampX + stairLampY * stairLampY) / (stairW * stairW)) * mix(.65, 1., min(1., .01 / stairW));
+  cityGlow += CITY_GOLD * 1.8 * stairLamp * cityLamp(forestHash(vec2(floor(up / .35), 91.)));
+  // Two switchback roads, one either side of the stair, climbing in broad zig-zags: legs about 1.6 km side to side,
+  // five per radius, 150 m wide, pale stone with a dark cut along the uphill side (so they
+  // read as terraces carved into the slope, not paint) and a kerb on the other; where a road meets a tier wall it
+  // passes under it; by night lamps every 150 m along it.
+  float road = 0., cut = 0., kerb = 0., portal = 0., roadLamp = 0.;
+  for (int k = 0; k < 2 * uOne; k++) {
+    float side = k == 0 ? -1. : 1.;
+    float phase = d * 5. + (side > 0. ? .25 : .75);
+    float tri = abs(fract(phase) - .5) * 2.;
+    float dPdD = (fract(phase) < .5 ? -1. : 1.) * 5. * 2. * 2.6 * CITY_RADIUS / CITY_RADIUS;   // the leg's slant
+    // About 9° round the mountain from the stair either side (the park is so close to the foot that further round
+    // they were out of view), zig-zagging 1.6 km side to side.
+    float path = side * .16 * fromCentre + (tri - .5) * 1.6;
+    float off = around - path;
+    float a = abs(off);
+    float onRoad = 1. - smoothstep(.09, .1, a);
+    float uphill = step(0., off * sign(dPdD));
+    road = max(road, onRoad);
+    cut = max(cut, uphill * smoothstep(.092, .1, a) * (1. - smoothstep(.1, .13, a)));
+    kerb = max(kerb, (1. - uphill) * smoothstep(.092, .1, a) * (1. - smoothstep(.1, .108, a)));
+    // Lamps along the middle of the road, every 150 m, pinpoints at least a pixel across.
+    float lampX = (fract(around / .15) - .5) * .15, lampY = off;
+    float lampW = max(.012, uPixel * .9 * hitKm);
+    roadLamp = max(roadLamp, exp(-(lampX * lampX + lampY * lampY) / (lampW * lampW)) * (1. - wall) * (1. - ledge)
+      * cityLamp(forestHash(vec2(floor(around / .15), floor(d * 40.) + side * 7.))));
+  }
+  float open_ = (1. - wall) * (1. - ledge);
+  colour = mix(colour, rock * .32, cut * shown * open_);
+  colour = mix(colour, rock * .62, kerb * shown * open_);
+  colour = mix(colour, vec3(.62, .46, .36) * (.94 + .06 * step(.5, fract(up / .02))), road * shown * open_);
+  cityGlow += CITY_GOLD * 1.5 * roadLamp;
+  return colour;
+}
+
+// The fumes (step 5): vapour from the vents and the summit's ash plume, each a column in the eye's frame (base, height,
+// lean), met by the view ray at its closest approach; density across the column, fading up it, churning upward on
+// wall-clock time; hidden where the ground is nearer than the column. Returns (colour, opacity).
+const vec4 VENTS[${TERA_VENTS.length}] = vec4[${TERA_VENTS.length}](${TERA_VENTS.map(v => "vec4(" + v.map(x => x.toFixed(4)).join(", ") + ")").join(", ")});
+const vec2 FUME_WIND = vec2(.55, .35);   // lean per km of rise (east, north)
+// Closest approach of the view ray (from the eye, unit dir) to the segment base→top: (distance, along the segment
+// 0–1, along the ray km).
+vec3 fumeApproach(vec3 dir, vec3 base, vec3 top) {
+  vec3 u = top - base;
+  float b = dot(dir, u), c = dot(u, u), d = dot(dir, base), e = dot(u, base);
+  float denom = max(c - b * b, 1e-6);
+  float sAt = clamp((b * d - e) / denom, 0., 1.);
+  float tAt = max(dot(dir, base + u * sAt), 0.);
+  return vec3(length(dir * tAt - (base + u * sAt)), sAt, tAt);
+}
+vec4 fumeColumn(vec3 dir, float hitKm, vec3 base, float rise, float width, float seed, float spread) {
+  vec3 top = base + vec3(FUME_WIND * rise, rise);
+  vec3 a = fumeApproach(dir, base, top);
+  float horizontalT = a.z * length(dir.xy);
+  if (horizontalT > hitKm + .05) return vec4(0.);
+  float w = width * (1. + spread * a.y);
+  float across = a.x / w;
+  if (across > 2.2) return vec4(0.);
+  float t = uChurnSeconds;
+  vec2 q = vec2(across * 1.3 + seed * 17., a.y * rise / w * 1.2 - t * .25 / (1. + spread));
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.4;
+  float churn = noise(q) * .5 + noise(q * 2.3 + 5.) * .3 + noise(q * 5.1 - 2.) * .2;
+  // Billowing edges: the column's width wanders with the churn.
+  float density = exp(-across * across * 1.4 / (.75 + .5 * churn)) * smoothstep(0., .06, a.y) * (1. - smoothstep(.6, 1., a.y)) * (.45 + .9 * churn);
+  return vec4(churn, a.y, density, 0.);
+}
+vec4 fumeColumnStraight(vec3 dir, float hitKm, vec3 base, vec3 top, float width, float seed, float spread) {
+  vec3 a = fumeApproach(dir, base, top);
+  if (a.z * length(dir.xy) > hitKm + .05) return vec4(0.);
+  float rise = length(top - base);
+  float w = width * (1. + spread * a.y);
+  float across = a.x / w;
+  if (across > 2.2) return vec4(0.);
+  float t = uChurnSeconds;
+  vec2 q = vec2(across * 1.3 + seed * 17., a.y * rise / w * 1.2 - t * .25 / (1. + spread));
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.4;
+  float churn = noise(q) * .6 + noise(q * 2.3 + 5.) * .4;
+  float density = exp(-across * across * 1.6) * (.45 + .9 * churn);
+  return vec4(churn, a.y, density, 0.);
+}
+vec4 cityFumes(vec3 r, float hitKm) {
+  vec3 dir = r / length(r);
+  float sunUp = smoothstep(-.04, .05, uSun.z);
+  float night = 1. - smoothstep(0., .3, uDay);
+  vec3 colour = vec3(0.);
+  float clear = 1.;
+  // The vents: pale vapour, sunlit by day, faintly amber from the city by night.
+  for (int k = 0; k < ${TERA_VENTS.length} * uOne; k++) {
+    vec4 v = VENTS[k];
+    vec4 f = fumeColumn(dir, hitKm, v.xyz, .9 + 1.2 * v.w, .07 + .06 * v.w, v.w, 3.);
+    float alpha = clamp(f.z * .55, 0., .8);
+    if (alpha < .003) continue;
+    vec3 vapour = vec3(.86, .85, .82) * (.18 + .8 * uDay + .15 * sunUp * f.x) + CITY_AMBER * .22 * night * (1. - f.y);
+    colour += clear * alpha * vapour;
+    clear *= 1. - alpha;
+  }
+  // The summit's ash plume: from the caldera, rising high, widening and leaning; dark, lit sunward, glowing orange
+  // from the caldera at its foot by night.
+  // It rises straight out of the pit first, wide and heavy (leaning from the ground, it came out of the caldera
+  // already slanting off to one side), then bends downwind higher up. Lit red from the pit below.
+  vec3 pit = vec3(CITY_CENTRE, CITY_BASE + CITY_HEIGHT * cityShape(0.));
+  float rimZ = CITY_BASE + CITY_HEIGHT * cityShape(${TERA.caldera.toFixed(3)});
+  vec3 bend = pit + vec3(0., 0., rimZ - pit.z + 7.);
+  // Denser and smokier (the user, 2026-12-01): wider, more opaque, darker cores.
+  vec4 lower = fumeColumnStraight(dir, hitKm, pit, bend, 2.6, .37, 1.3);
+  vec4 upper = fumeColumn(dir, hitKm, bend - vec3(0., 0., 1.5), 30., 5.5, .61, 2.4);
+  for (int k = 0; k < 2 * uOne; k++) {
+    vec4 f = k == 0 ? lower : upper;
+    float height = k == 0 ? f.y * (bend.z - pit.z) : bend.z - pit.z - 1.5 + f.y * 30.;
+    float plumeAlpha = clamp(f.z * 1.5, 0., .97);
+    if (plumeAlpha < .003) continue;
+    vec3 ash = vec3(.17, .14, .13) * (.2 + .8 * uDay) * (.7 + .5 * f.x) + vec3(.55, .47, .4) * sunUp * (.15 + .5 * f.x * f.x) * (.4 + .6 * uDay);
+    // The pit's red light on its underside, by day and stronger by night.
+    float underlit = exp(-max(height - (rimZ - pit.z), 0.) / 4.) * (.35 + .65 * night);
+    ash += vec3(1., .18, .06) * 1.1 * underlit * (.55 + .45 * f.x);
+    colour += clear * plumeAlpha * ash;
+    clear *= 1. - plumeAlpha;
+  }
+  // The pit's glow welling up above the rim: a red halo, day and night.
+  vec3 toRim = vec3(CITY_CENTRE, rimZ + .6);
+  float rimAngle = acos(clamp(dot(dir, normalize(toRim)), -1., 1.));
+  float halo = exp(-pow(rimAngle / .045, 2.)) * .8 + exp(-rimAngle / .03) * .5;
+  // Air above the pit: hidden by the mountain's face in front of it (painted over the face, it read as a red disc).
+  halo *= step(length(toRim.xy) - 1.5, hitKm) * (.35 + .65 * night);
+  colour += clear * vec3(1., .2, .07) * halo;
+  clear *= 1. - clamp(halo * .4, 0., .5);
+  float opacity = 1. - clear;
+  return vec4(opacity > 1e-4 ? colour / opacity : vec3(0.), opacity);
+}
+
+// The black stone towers (step 6): colossal, in and beyond the hills behind the park, rising from them (their feet
+// hidden by the ridges in front). Each rises in stages, narrowing at every setback, to a gold crown band and a
+// pyramidal pinnacle; some carry an open lantern stage below the crown. Polished black stone reflecting the sky, with
+// shallow vertical ribs and a fine gold inlay at each setback; by night thin lit slits up the faces and the lanterns
+// glowing. Found by stepping the line of sight through each tower's bounds and refining by halving (setbacks and a
+// pyramid have no simple exact meeting). Returns whether a tower is met before the ground, and its colour in out.
+const vec4 BLACK_TOWERS[${TERA_TOWERS.length}] = vec4[${TERA_TOWERS.length}](${TERA_TOWERS.map(t => "vec4(" + t.slice(0, 4).map(x => x.toFixed(4)).join(", ") + ")").join(", ")});
+const vec3 BLACK_TOWER_FORM[${TERA_TOWERS.length}] = vec3[${TERA_TOWERS.length}](${TERA_TOWERS.map((t, i) => "vec3(" + [.3 + i * .7, t[4], t[5]].map(x => x.toFixed(3)).join(", ") + ")").join(", ")});   // turn, stages, lantern
+const float BLACK_TOWER_FOOT = -2.;   // km relative to the eye: where the stages are measured from (well below the hills)
+// The half-width (km) at height z of tower k (its foot half-width w, top zt, stages n); 0 above the pinnacle.
+float towerWidth(float z, float w, float zt, float n) {
+  float f = (z - BLACK_TOWER_FOOT) / (zt - BLACK_TOWER_FOOT);
+  if (f < 1.) {
+    float stage = floor(max(f, 0.) * n);
+    return w * (1. - .22 * stage) * (1. - .05 * fract(max(f, 0.) * n));
+  }
+  // Art deco: a stepped crown (three quick setbacks, each half its width tall) and then a slender needle spire.
+  float topW = w * (1. - .22 * (n - 1.)) * .95;
+  float above = (z - zt) / topW;
+  if (above < 1.5) return topW * (.78 - .2 * floor(above / .5));
+  if (above < 5.5) return topW * .045 * (1. - (above - 1.5) / 4.4);
+  return 0.;
+}
+bool towerInside(vec3 p, vec4 tw, vec3 form, mat2 rot) {
+  vec2 q = rot * (p.xy - tw.xy);
+  float hw = towerWidth(p.z, tw.w, CITY_BASE + tw.z, form.y);
+  return max(abs(q.x), abs(q.y)) < hw;
+}
+bool blackTower(vec3 r, float hitKm, out vec3 colour) {
+  colour = vec3(0.);
+  vec3 dir = r / length(r);
+  float best = 1e9;
+  int which = -1;
+  for (int k = 0; k < ${TERA_TOWERS.length} * uOne; k++) {
+    vec4 tw = BLACK_TOWERS[k];
+    vec3 form = BLACK_TOWER_FORM[k];
+    mat2 rot = mat2(cos(form.x), sin(form.x), -sin(form.x), cos(form.x));
+    // The bounds: a circle round the widest stage, crossed by the ray (horizontally).
+    vec2 c = tw.xy;
+    float reach = tw.w * 1.5;
+    vec2 d2 = dir.xy / max(length(dir.xy), 1e-5);
+    float along = dot(c, d2), miss2 = dot(c, c) - along * along;
+    if (miss2 > reach * reach) continue;
+    float half_ = sqrt(reach * reach - miss2);
+    float s0 = max(along - half_, 0.), s1 = along + half_;   // horizontal km
+    float rise = dir.z / max(length(dir.xy), 1e-5);
+    float prev = s0;
+    for (int j = 0; j <= 20 * uOne; j++) {
+      float sAt = mix(s0, s1, float(j) / 20.);
+      vec3 p = vec3(d2 * sAt, rise * sAt);
+      if (towerInside(p, tw, form, rot)) {
+        float lo = prev, hi = sAt;
+        for (int m = 0; m < 6 * uOne; m++) {
+          float mid = .5 * (lo + hi);
+          if (towerInside(vec3(d2 * mid, rise * mid), tw, form, rot)) hi = mid; else lo = mid;
+        }
+        if (hi < best) { best = hi; which = k; }
+        break;
+      }
+      prev = sAt;
+    }
+  }
+  if (which < 0 || best > hitKm) return false;
+  vec4 tw = BLACK_TOWERS[which];
+  vec3 form = BLACK_TOWER_FORM[which];
+  mat2 rot = mat2(cos(form.x), sin(form.x), -sin(form.x), cos(form.x));
+  mat2 back = mat2(cos(form.x), -sin(form.x), sin(form.x), cos(form.x));
+  float rise = dir.z / max(length(dir.xy), 1e-5);
+  vec2 d2 = dir.xy / max(length(dir.xy), 1e-5);
+  vec3 p = vec3(d2 * best, rise * best);
+  vec2 q = rot * (p.xy - tw.xy);
+  float zt = CITY_BASE + tw.z;
+  float hw = max(towerWidth(p.z, tw.w, zt, form.y), 1e-4);
+  bool xFace = abs(q.x) > abs(q.y);
+  vec2 nLocal = xFace ? vec2(sign(q.x), 0.) : vec2(0., sign(q.y));
+  float across = (xFace ? q.y : q.x) / hw;   // −1–1 across the face
+  float topW = tw.w * (1. - .22 * (form.y - 1.)) * .95;
+  float above = (p.z - zt) / topW;            // crown steps 0–1.5, needle above
+  float needle = step(1.5, above);
+  vec3 normal = normalize(vec3(back * nLocal, 0.));
+  float f = (p.z - BLACK_TOWER_FOOT) / (zt - BLACK_TOWER_FOOT);
+  float stageF = fract(f * form.y);
+  float sunUp = smoothstep(-.02, .05, uSun.z);
+  float night = 1. - smoothstep(0., .3, uDay);
+  float awake = cityLamp(fract(float(which) * .37 + .2));
+  // Polished black stone: the sky mirrored, a sharp glint of sun.
+  vec3 reflected = reflect(dir, normal);
+  float fresnel = .05 + .45 * pow(1. - max(dot(-dir, normal), 0.), 4.);
+  vec3 skyIn = uSkyColor + uLowColor * exp(-max(0., reflected.z) * 7.);
+  float glint = pow(max(dot(reflected, uSun), 0.), 90.) * sunUp;
+  colour = vec3(.022, .02, .026) * (.3 + .7 * uDay) + skyIn * fresnel + vec3(1., .95, .85) * glint * 2.5;
+  vec3 gold = vec3(.72, .58, .3) * (.25 + .9 * max(dot(normal, uSun), 0.) * sunUp) + vec3(1., .9, .6) * glint * 2.;
+  // A pixel across the face, in the face's own units (across: half-widths; up: stages), so thin lines keep at least a
+  // pixel's width and dim to match (thinner, they broke into dashes far off).
+  // (Seen at an angle, a face is squeezed across: its lines come closer than its width suggests.)
+  float pxAcross = uPixel * best / hw / max(abs(dot(dir, normal)), .08);
+  // Once its lines are only a pixel or two apart, a face's detail fades to its average glow (drawn apart, they
+  // flickered into each other far off).
+  float faceDetail = 1. - smoothstep(.12, .35, pxAcross);
+  float pxUp = uPixel * best / (zt - BLACK_TOWER_FOOT) * form.y;
+  // A line of half-width w at distance x from its centre, widened to a pixel and dimmed to keep its light.
+  #define TOWER_LINE(x, w, px) ((1. - smoothstep(max(w, (px) * .7) * .6, max(w, (px) * .7), (x))) * min(1., (w) / max(w, (px) * .7)))
+  // Strong verticals: corner piers, slightly paler, edged in gold; two fine gold lines up every stage.
+  float aa = abs(across);
+  float pier = smoothstep(.8, .84, aa);
+  float pierEdge = TOWER_LINE(abs(aa - .82), .03, pxAcross);
+  float lines = TOWER_LINE(abs(aa - .4), .025, pxAcross);
+  colour = mix(colour, colour * 1.6 + vec3(.012), pier);
+  colour = mix(colour, gold, mix(.12, max(pierEdge, lines * (1. - pier)), faceDetail) * (1. - needle));
+  // Gold inlay at each setback, and gilded crown steps' edges.
+  float inlay = TOWER_LINE(stageF, .025, pxUp) * step(f, 1.) * step(.5, f * form.y);
+  float crownEdge = step(0., above) * (1. - needle) * (1. - smoothstep(.0, .06, fract(above / .5)));
+  colour = mix(colour, gold, max(inlay, crownEdge));
+  colour = mix(colour, gold * .9, needle);
+  // The lantern: an open band near the top of the last stage, between the piers.
+  // The lantern: most of the last stage open between its corner piers (large enough for its deco grille to read):
+  // seven gold mullions, two transoms, and a stepped head rising to the middle, each line at least a pixel wide.
+  float lanternStage = form.z * step(1. - 1. / form.y, f) * step(f, 1.);
+  float lanternOpen = lanternStage * step(aa, .76) * step(.16, stageF) * step(stageF, .86);
+  float slot = fract((across + .76) / 1.52 * 7.);
+  float mullion = TOWER_LINE(abs(slot - .5) * 1.52 / 7., .022, pxAcross);
+  float transom = max(TOWER_LINE(abs(stageF - .4), .01, pxUp), TOWER_LINE(abs(stageF - .62), .01, pxUp));
+  // The head: stepped down from the centre in three steps (a ziggurat of gold bars above the glass).
+  float headLine = .86 - .06 * min(floor(aa / .25), 3.);
+  float head = step(headLine, stageF);
+  float grille = mix(.35 * lanternOpen, max(max(mullion, transom), head) * lanternOpen, faceDetail);
+  // Warm glass, brighter toward the bottom, as if lit from within.
+  vec3 glass = mix(vec3(.012, .01, .014) + skyIn * .1, vec3(1., .8, .48) * (.6 + .5 * (1. - stageF)), night * awake);
+  colour = mix(colour, glass, lanternOpen);
+  colour = mix(colour, gold * (1. - .5 * night) + vec3(.35, .22, .08) * night * awake, grille);
+  float strip = TOWER_LINE(aa, .07, pxAcross) * step(f, 1.) * (1. - lanternOpen) * step(.04, stageF);
+  colour += vec3(1., .84, .55) * mix(.1 * step(f, 1.) * (1. - lanternOpen), strip, faceDetail) * night * awake * (.35 + .9 * f);
+  float crownLit = step(0., above) * (1. - needle) * (1. - fract(above / .5));
+  colour += vec3(1., .78, .45) * crownLit * night * awake * .55;
+  float beacon = needle * smoothstep(5.1, 5.45, above);
+  colour += vec3(1., .9, .7) * beacon * night * awake * 2.5;
+  float hz = (1. - exp(-best * .009)) * (.24 + .32 * uDay) * .5;
+  colour = mix(colour, uSkyColor + uLowColor * .35, hz);
+  return true;
+}
+
+#endif
+
+// The Teratourgeion's air (2026-12-01): a slightly reddish cast to its sky and haze, the forge's smoke in it.
+vec3 farAir(vec3 c) {
+  if (!uFarSite) return c;
+  return mix(c, c * vec3(1.4, .74, .6) + vec3(.07, .012, 0.) * (.15 + uDay), .7);
+}
+
 ${PROJECTION_GLSL}
 
 void main() {
@@ -1372,11 +1946,49 @@ void main() {
 
   // A. Terrain (render-map §1.4, handoff 1180–1204).
   VistaHit h = sampleVista(r);
+#ifdef CITY
+  // The mountain's outline from its exact shape (mountainHit), not the terrain grid's steps.
+  if (uFarSite) {
+    float m = mountainHit(r);
+    // The exact mountain wins wherever it is met (the grid's own rougher copy poked through the walls as stray
+    // triangles), unless something else (the park, a nearer hill) stands in front.
+    if (m > 0. && (!h.hit || h.material == 3 || h.depth > m)) {
+      h.hit = true; h.depth = m; h.material = 3; h.valley = 0.; h.color = vec3(.5, .22, .15);
+    } else if (m > -1.5 && m < 0. && h.hit && h.material == 3) {
+      // A grid tooth past the true edge: what lies behind it is what the grid shows just above (sky or a farther hill).
+      vec3 upward = normalize(vec3(0., 0., 1.) - r * r.z);
+      VistaHit behind;
+      behind.hit = false;
+      for (int k = 1; k <= 8 * uOne; k++) {
+        behind = sampleVista(normalize(r + upward * uPixel * 2. * float(k)));
+        if (!behind.hit || behind.material != 3) break;
+      }
+      // Still the grid's mountain above: this is where its foothills merge into the mountain's foot (the grid's copy
+      // is wider there than the exact one); draw it as plain hillside, not city (city patterns on it came out as a
+      // garbled band where the tiers meet the hills).
+      if (behind.hit && behind.material == 3) { behind = h; behind.material = 0; }
+      h = behind;
+    }
+  }
+#endif
+#ifdef CITY
+  {
+    vec3 towerColour;
+    if (blackTower(r, h.hit ? h.depth : 1e9, towerColour)) { fragColor = vec4(vig * towerColour, 1.); return; }
+  }
+#endif
   if (h.hit) {
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
     vec3 groundColour = h.color;
     // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
     // compiler drops it and the other sites never pay for it.
+#ifdef CITY
+    if (h.material == 3) {
+      cityNormal = h.normal;
+      groundColour = cityCity(r, h.depth, h.color);
+      h.normal = cityNormal;
+    }
+#endif
 #ifdef FOREST
     if (uForest && h.material == 2) {
       vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color);
@@ -1388,7 +2000,8 @@ void main() {
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
     // Thinner air at Theoria: less haze over its terrain.
-    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : 1.);
+    // Thinner air at Theoria, and less at the Teratourgeion too (its highlands should keep their red).
+    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : (uFarSite ? .5 : 1.));
     vec3 lit = groundColour * light;
     if (uForest) {
       // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
@@ -1402,6 +2015,10 @@ void main() {
     // The moss and lichen glow by night, under the haze and mist.
     if (uForest) lit += forestGlow;
 #endif
+#ifdef CITY
+    // The memorial city's lights.
+    if (h.material == 3) lit += cityGlow;
+#endif
     // Alpenglow (low-sun effects step 4): Theoria's summit keeps the last light after the clouds below have gone into
     // shadow, its snow and rock glowing rose on the faces toward the sunset.
     if (uRim) {
@@ -1409,7 +2026,7 @@ void main() {
       vec3 sunward = normalize(vec3(uSun.xy, .35));
       lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
     }
-    vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
+    vec3 col = mix(lit, farAir(uSkyColor + uLowColor * .35), haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
       float aerial = 1. - exp(-h.depth * ${ALSOS_HAZE.toFixed(4)});
@@ -1478,6 +2095,9 @@ void main() {
         * (1. - smoothstep(3., 18., h.depth));
       col += glow * vec3(.055, .22, .19);
     }
+#ifdef CITY
+    { vec4 fume = cityFumes(r, h.depth); col = mix(col, fume.rgb, fume.a); }
+#endif
 #ifdef CLOUDS
     if (uRim) {
       vec4 deck = cloudDeck(r, h.depth);
@@ -1515,7 +2135,7 @@ void main() {
   float horizon = exp(-max(0., r.z) * 7.);
   float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
   float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
-  vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
+  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
   // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
   // along the horizon, where the view crosses the most air.
   if (uRim) {
@@ -1578,6 +2198,9 @@ void main() {
 #ifdef CLOUDS
   if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
 #endif
+#ifdef CITY
+  { vec4 fume = cityFumes(r, 1e9); fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return; }
+#endif
   fragColor = vec4(vig * sky, 0.);
 }`
 
@@ -1585,7 +2208,7 @@ const UNIFORM_NAMES = [
   "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uGiant", "uPrime", "uEast", "uNorth",
   "uCloudRotation", "uWeatherPhase", "uChurnSeconds", "uCloudSize", "uLightningSize", "uSize", "uGiantLimit", "uExactLimb", "uSunLimit", "uSinLimit",
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
-  "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
+  "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uFarSite", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
   "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
 ]
@@ -1828,7 +2451,7 @@ export function createSurface(gl) {
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
     draw(frame, weather, { time, width, height, aurora }) {
       if (frame.forest && !canopyBake.done) bakeCanopy()
-        ; ({ prog, U } = (frame.forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || base)
+        ; ({ prog, U } = (frame.forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || (frame.far && variant("city", "CITY")) || base)
       gl.useProgram(prog)
       gl.bindVertexArray(vao)
       gl.enable(gl.BLEND)
@@ -1868,6 +2491,7 @@ export function createSurface(gl) {
       gl.uniform3fv(U.uSkyColor, frame.skyColor)
       gl.uniform3fv(U.uLowColor, frame.lowColor)
       gl.uniform1i(U.uRim, frame.rim ? 1 : 0)
+      gl.uniform1i(U.uFarSite, frame.far ? 1 : 0)
       gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2)
       gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
       gl.uniform1i(U.uForest, frame.forest ? 1 : 0)

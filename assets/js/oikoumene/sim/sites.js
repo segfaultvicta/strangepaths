@@ -10,7 +10,25 @@ export const sites = {
 // The summit crater belongs to the atlas. The observer stands on its outer slope.
 export const teratourgeionSummit = {lat:-10, lon:-164};
 export const surfaceTerrainStyles={
-  near:{compression:6.8,start:.85,end:10,base:.3,exaggeration:2.3,roughness:.65,stone:[106,100,79]},
+  // Synydron (2026-12-01, docs/design-plans/2026-12-01-synydron.md), built by hand in place of the map (`island`):
+  // a plain at `level` km with ridged foothills up to `hills` km; gullies down the volcano (`gullies`: about `count`
+  // round it, `depth` km deep); the great volcano behind and below the floating
+  // gallery (`volcano`: summit `bearing`° and `range` km out, `radius` km across, `height` km, steep near the top by
+  // `power`), the gallery out over its southern foot; lesser cones bracketing the city (`cones`: [bearing°, range, radius, height]);
+  // the coast about `coast` km out, ragged by `ragged`, open sea beyond. The circular city lies on the plain (`city`:
+  // centre `bearing`° and `range` km out, `radius` km across). fineLook: each vista row takes its own colour (sim/terrain.js).
+  near:{compression:6.8,start:.85,end:10,base:.3,exaggeration:2.3,roughness:.65,stone:[106,100,79],fineLook:true,
+    island:{level:.3,hills:.5,coast:22,ragged:.18,gullies:{count:9,depth:.35},
+      volcano:{bearing:8,range:9,height:6.5,radius:10.5,power:.7},
+      cones:[[132,10,3.2,1.7],[232,11.5,3.6,2.0],[262,7,2.2,1.1]]},
+    city:{bearing:182,range:7,radius:4},
+    // The river (step 3): off the volcano's flank, through the city, to the sea, through `points` (east, north km);
+    // across the city (`scratch`: the points from and to which it runs straight) on the sigil's own lines (step 4: down
+    // the lattice line through a petal tip to the north-east circle's centre, through the seed's centre to the opposite
+    // circle's centre, and out parallel to how it came in: sim/city.js), elsewhere wandering by `wander` km; `width` km
+    // wide at the city, narrowing toward its source.
+    river:{width:.18,wander:.35,scratch:[4,7],points:[[2.2,5.2],[1.3,2.7],[.6,.5],[.75,-1.6],
+      [0.925,-3.170],[0.925,-6.321],[-1.413,-7.671],[-1.413,-10.821],[-.9,-13.8],[.5,-17.2],[-.7,-20.5],[-.4,-26]]}},
   // Telesterion (2026-11-29 glade step 1): no relief exaggeration, gentle rolling ground, and no canopy bumps or
   // pole hummocks in the height (the jungle will be its own layer). Canopy still tints the ground.
   pole:{compression:3.0,start:12,end:73,base:.7,exaggeration:1.2,roughness:.15,stone:[69,103,79],
@@ -67,7 +85,27 @@ export const surfaceTerrainStyles={
     farRing:{from:3500,to:6500,rotate:15,tint:{from:60,to:140,edge:20,colour:[158,86,50],amount:.7}},
     summit:{fall:1.5,scale:3,cliff:.25,spurs:.3,outTo:30,crag:.25,steps:.6,towers:.35,snowDepth:4,
       ridge:{bearing:60,join:38,peaks:.3,crags:.12,towers:.4,rough:.08,width:.85,wander:2.5,prominence:.6,drop:.7}},snow:{line:0,full:.15,slope:[.62,.85],farEase:.45,farAt:[15,50]}},
-  far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85]}
+  // Teratourgeion (2026-11-30, docs/design-plans/2026-11-30-teratourgeion.md): the red mountain, placed by hand on
+  // the real summit's bearing (303°) and pulled in close: `range` km to its centre, `radius` km to its foot (about
+  // 1.5 km from the eye), `height` km tall, flanks steepening toward the top (`concave`), a caldera `caldera` of its
+  // radius across sunk `calderaDepth` of its height; rust `colour` low down, `top` near the caldera.
+  far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85],
+    // The black stone towers in and beyond the hills all round the park, rising above them (none toward the mountain
+    // and its flanking peaks) ([bearing°, range km, height km above the park, half-width km at the foot, stages,
+    // lantern 0/1]; gl/surface.js blackTower).
+    towers:[[8,17,9.5,.46,4,1],[31,14,7.8,.38,3,0],[56,19,10.5,.5,4,1],[79,15,8.4,.4,3,0],[104,19,10,.48,4,1],
+      [123,14,8,.38,3,0],[143,17,9.6,.46,4,1],[166,15,8.6,.42,3,1],[190,18,10.2,.48,4,0],[216,14,8,.38,3,1],
+      [238,17,9.4,.44,4,0]],
+    // The ruddy highlands around the mountain (sim/terrain.js, in the volcano block): broken ridges from `from` to
+    // `full` km out, `height` km at most, `scale` km across, in `colour`; `peaks` flanking it ([bearing°, range km,
+    // radius km, height km]).
+    highlands:{from:2.5,full:12,height:5,scale:6,colour:[128,60,42],peaks:[[268,27,10,14],[340,29,11,12]]},
+    // The park around the pillar: the ground calmed within `calm` km, a tended park within `radius` km.
+    park:{radius:.22,calm:.9,way:{bearing:303,half:.0145,forecourt:.05}},
+    // Great tiers at fractions of the radius from the centre (`tiers`), each a ledge `ledge` wide and a wall `wall` wide.
+    volcano:{bearing:303,range:22,radius:20.5,height:22,concave:1.8,caldera:.09,calderaDepth:.12,
+      tiers:[.3,.46,.63,.8],ledge:.03,wall:.014,
+      colour:[136,62,42],top:[112,50,42]}}
 };
 
 // Globe/DOM order used by the handoff's site buttons and the template.

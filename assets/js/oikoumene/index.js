@@ -13,6 +13,9 @@ import { createShrine } from "./gl/shrine.js"
 import { createMoss } from "./gl/moss.js"
 import { createMist } from "./gl/mist.js"
 import { createTreeline } from "./gl/treeline.js"
+import { createParkTrees } from "./gl/park-trees.js"
+import { createCityFloor } from "./gl/city-floor.js"
+import { createAcademy } from "./gl/academy.js"
 import { buildLightMap } from "./sim/mist.js"
 import { activeWaves, packWaves } from "./sim/waves.js"
 import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
@@ -187,6 +190,10 @@ export function createOikoumene(root) {
   let mossGL = null
   let mistGL = null
   let treelineGL = null
+  let parkTreesGL = null
+  let cityFloorGL = null
+  let academyGL = null
+  let cityFloorTexture = null
   // The treeline's silhouette mask, from the worker; applied to the GL layer whenever both exist.
   let treelineMask = null
   let lightMapAt = -Infinity
@@ -361,6 +368,10 @@ export function createOikoumene(root) {
         treelineMask = data.mask
         treelineGL?.setMask(treelineMask)
       }
+      else if (data.type === "cityFloor") {
+        cityFloorTexture = data.texture
+        cityFloorGL?.setTexture(cityFloorTexture)
+      }
       applySurface()
       if (cloud && vistas.has(site)) hideMessage()
     }
@@ -369,6 +380,7 @@ export function createOikoumene(root) {
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() })
     requestVista(site)
     worker.postMessage({ type: "treeline" })
+    worker.postMessage({ type: "cityFloor" })
   }
 
   // All-or-nothing: if any program fails to build, everything built so far is released and the fallback
@@ -395,6 +407,12 @@ export function createOikoumene(root) {
       built.push(() => mist.destroy())
       const treeline = createTreeline(gl)
       built.push(() => treeline.destroy())
+      const parkTrees = createParkTrees(gl)
+      built.push(() => parkTrees.destroy())
+      const cityFloor = createCityFloor(gl)
+      built.push(() => cityFloor.destroy())
+      const academy = createAcademy(gl)
+      built.push(() => academy.destroy())
       stars = starLayer
       sceneGL = scene
       // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
@@ -407,6 +425,10 @@ export function createOikoumene(root) {
       mossGL = moss
       mistGL = mist
       treelineGL = treeline
+      parkTreesGL = parkTrees
+      cityFloorGL = cityFloor
+      academyGL = academy
+      if (cityFloorTexture) cityFloorGL.setTexture(cityFloorTexture)
       if (treelineMask) treelineGL.setMask(treelineMask)
       applySurface()
       // Registered only once everything has succeeded, so a failure above is released here and never twice.
@@ -421,6 +443,9 @@ export function createOikoumene(root) {
       mossGL = null
       mistGL = null
       treelineGL = null
+      parkTreesGL = null
+      cityFloorGL = null
+      academyGL = null
       for (const release of built) {
         try {
           release()
@@ -587,6 +612,14 @@ export function createOikoumene(root) {
     if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height })
     // The New Year's blooms after the mist: they cut through it.
     if (flowersOn && open[KIND.SINGULAR] > 0) flowersGL.draw({ ...flowerFrame, onlyKind: KIND.SINGULAR })
+    // The Teratourgeion's park trees (meshes; only the tower stands in front of them).
+    if (surfaceReady() && parkTreesGL) parkTreesGL.draw(f, { site, width, height })
+    // Synydron's city floor (a mesh; nothing stands between it and the floating gallery).
+    // (The academy's shadow map first: the floor reads it.)
+    if (surfaceReady() && academyGL) academyGL.prepare(f, { site, width, height, eye: vistas.get(site)?.eye })
+    if (surfaceReady() && cityFloorGL) cityFloorGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, shadow: academyGL?.bindShadow })
+    // Its academy on the floor (a mesh, with the depth buffer).
+    if (surfaceReady() && academyGL) academyGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye })
     // The tower last: the nearest thing to the observer and solid, so it covers everything behind it.
     if (surfaceReady() && shrineGL) shrineGL.draw(f, { site, width, height })
   }
