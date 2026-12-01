@@ -52,7 +52,8 @@ export const ALSOS_TOWER = {
 }
 
 // Each site's tower, if it has one.
-export const TOWERS = { pole: TOWER, alsos: ALSOS_TOWER }
+// Theoria Hypsiste (rim) stands on its summit, so it takes the Telesterion's tower as is (user, 2026-11-30).
+export const TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER }
 export const towerFor = key => TOWERS[key] ?? null
 
 // The tower's centre (east, north) relative to the eye.

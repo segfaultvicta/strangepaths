@@ -62,7 +62,9 @@ export function makeTerrainSampler(key, maps){
   const zenith=[cos(latitude)*cos(longitude),cos(latitude)*sin(longitude),sin(latitude)];
   const eastward=[-sin(longitude),cos(longitude),0];
   const northward=[-sin(latitude)*cos(longitude),-sin(latitude)*sin(longitude),cos(latitude)];
-  return (east,north)=>{
+  let summitTop=null;   // the summit's own height (km), for a site with a summit massif (style.summit)
+  let rangeTop=null;    // the real range's crest height where the summit's ridge meets it
+  const sampler=(east,north)=>{
     const range=Math.hypot(east,north);
     const distanceScale=1+style.compression*smooth(style.start,style.end,range);
     const azimuthRadius=range*distanceScale/moonRadius;
@@ -78,6 +80,22 @@ export function makeTerrainSampler(key, maps){
     const u=x-Math.floor(x), v=y-Math.floor(y);
     let regionalHeight=mix(mix(maps.elevation[row+col],maps.elevation[row+next],u),
       mix(maps.elevation[lower+col],maps.elevation[lower+next],u),v)/1000;
+    // The farthest map blurred (style.farRelief.blur: up to that many map texels, from `blurFrom` to `blurTo` km of
+    // view): compressed far ground turns every small bump of the map into a spire.
+    const far=style.farRelief;
+    if(far?.blur){
+      const radius=far.blur*smooth(far.blurFrom,far.blurTo,range);
+      if(radius>.05){
+        const at=(px,py)=>{
+          const c=wrap(Math.floor(px),maps.width), c1=(c+1)%maps.width;
+          const qy=clamp(py,0,maps.height-1), r0=Math.floor(qy)*maps.width, r1=Math.min(maps.height-1,Math.floor(qy)+1)*maps.width;
+          const fu=px-Math.floor(px), fv=qy-Math.floor(qy);
+          return mix(mix(maps.elevation[r0+c],maps.elevation[r0+c1],fu),mix(maps.elevation[r1+c],maps.elevation[r1+c1],fu),fv)/1000;
+        };
+        regionalHeight=(2*regionalHeight+at(x+radius,y)+at(x-radius,y)+at(x,y+radius)+at(x,y-radius)
+          +at(x+radius*.7,y+radius*.7)+at(x-radius*.7,y-radius*.7))/8;
+      }
+    }
     let polarWeight=0, polarColour=null;
     if(polar && y<POLAR_BLEND[1]){
       const r0=Math.min(POLAR_ROWS-1,Math.floor(y)), r1=Math.min(POLAR_ROWS-1,r0+1), f=y-Math.floor(y);
@@ -85,7 +103,10 @@ export function makeTerrainSampler(key, maps){
       regionalHeight=mix(regionalHeight,mix(polar[r0].height,polar[r1].height,f)/1000,polarWeight);
       polarColour=[0,1,2].map(channel=>mix(polar[r0].colour[channel],polar[r1].colour[channel],f));
     }
-    let uplift=style.exaggeration*Math.max(0,regionalHeight-style.base)
+    // The far relief calmed (style.farRelief.scale of the exaggeration by `to` km of view, from `from`): compressed
+    // 20-odd-fold sideways but not in height, five-fold exaggerated slopes became near-vertical needles.
+    const exaggeration=style.exaggeration*(far?.scale!==undefined?mix(1,far.scale,smooth(far.from,far.to,range)):1);
+    let uplift=exaggeration*Math.max(0,regionalHeight-style.base)
       *smooth(style.base,style.base+2.4,regionalHeight);
     // Far highlands raised into mountains (the Alsos diorama, sites.js).
     if(style.mountains && regionalHeight>style.mountains.from){
@@ -226,9 +247,139 @@ export function makeTerrainSampler(key, maps){
       const shoulder=.078*(1-exp(-range/.5))*(1-smooth(3,12,range));
       relief=relief*smooth(.012,.11,range)-shoulder;
     }
-    return {height:(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief),snowLift,row,lower,col,next,u,v,
+    // A summit massif under the observer (Theoria Hypsiste, as it is seen from the Alsos): the ground falls away
+    // steeply on every side from a sharp top, and a few bold arêtes run down from it like spokes (ridged noise around
+    // the summit, their bearings wandering as they descend), with snowy faces and couloirs between. Snow lies within
+    // `snowDepth` km of the top, its edge ragged; bare rock below.
+    let rock=0;
+    if(style.summit){
+      // A summit massif under the observer (Theoria Hypsiste): the ground falls steeply from a sharp top (`cliff` km
+      // within a few hundred metres, then `fall` km more with an e-folding distance of `scale`) and stays low; one major
+      // sharp ridge runs from the top along `ridge.bearing`, toward the rest of the range, which continues along it as
+      // a chain of peaks slowly falling away into the distance; a few faint spurs elsewhere. (Many strong radial
+      // arêtes read as a puckered dimple, not a mountain.) Snow lies within `snowDepth` km of the top, ragged.
+      const {fall,scale,cliff,spurs,outTo}=style.summit;
+      const out=Math.max(0,range-.008);
+      // Faded out by `outTo` km, so the far range keeps its full height.
+      const drop=(fall*(1-exp(-out/scale))+cliff*(1-exp(-out/.3)))*(1-smooth(outTo*.5,outTo,range));
+      // Faint spurs: rounded humps by bearing (see the Alsos-side Theoria: by bearing, barely by distance, or the
+      // noise's lattice shows as rows of pyramids; rounded, or the vista's distance steps saw them into teeth).
+      const bearing=Math.atan2(east,north)+.5*(noise(range*.12+3,7)-.5);
+      const n=noise(Math.cos(bearing)*2+range*.04+5,Math.sin(bearing)*2-8);
+      const spur=(1-(2*n-1)**2)**3;
+      let ground=-drop*(1-spurs*spur*smooth(.05,.6,range))+drop*.05*(noise(east/.9+9,north/.9-4)-.5);
+      relief+=ground;
+      rock=1;
+      if(summitTop!==null && style.snow)
+        // The snowline falls with distance as the crest does (from the summit's height toward the range's, by the
+        // crest's join), so the far range keeps snow on its own upper slopes rather than lying wholly below a line
+        // set from the summit.
+        snowLift=summitTop-style.summit.snowDepth+.25*(noise(east/1.7-6,north/1.7+2)-.5)*2-style.snow.line
+          -(rangeTop!==null&&style.summit.ridge?(summitTop-rangeTop)*smooth(0,style.summit.ridge.join,range):0);
+    }
+    let height=(style.reliefScale??groundReliefScale)*Math.max(0,regionalHeight+uplift+relief);
+    // Theoria's crest (style.summit.ridge), in final heights (this site's relief is exaggerated about five-fold and
+    // scaled, so shaping before that was dwarfed by the map's own bulk): one ridge from the summit along `bearing`,
+    // its crest running from the summit's height down to the real range's (rangeTop) by `join` km, with peaks and
+    // saddles along it, flanks steep and widening, handing over to the range past the join.
+    const ridge=style.summit?.ridge;
+    let crestWeight=0;   // how much of this point is the crest (the summit's rock detail stays off it)
+    let bare=0;          // wind-scoured rock (0–1) that sheds snow: the crest line and the tops of the rock towers
+    if(ridge && rangeTop!==null){
+      const b=ridge.bearing*rad;
+      const along=east*sin(b)+north*cos(b), across=east*cos(b)-north*sin(b);
+      if(along>-.3){
+        const wobble=across-ridge.wander*(noise(along/9+3,4)-.5)*Math.min(1,Math.max(0,along)/6);
+        const width=ridge.width*(.8+along/8);
+        // Buttresses and gullies down the flanks (ribs across the crest) break up its edges; the flanks are steep and
+        // nearly straight (a tent's concave curve looked plastic).
+        const rib=noise(along/.3+8,Math.abs(wobble)/1.5-3);
+        const reachOut=1.6*width*(.7+.6*rib);
+        // Faded in across the line through the summit (switched on there, it stood as a wall beside the summit).
+        const flank=Math.max(0,1-Math.hypot(wobble,width*.1)/reachOut)**1.4*(1-smooth(ridge.join,ridge.join*1.5,along))
+          *smooth(-.3,1,along);
+        const f=smooth(0,ridge.join,along);
+        const fall=summitTop-rangeTop;
+        const peaks=1-(2*noise(along/3.4+7,-2)-1)**2;
+        // Crags: a finer, rougher octave along and across the crest (smooth noise, not ridged: knife edges come out
+        // sawtoothed on the vista's distance steps), strongest on the crest and fading down its flanks.
+        const crags=.6*(noise(along/1.1-4,wobble/.7+9)-.5)+.4*(noise(along/.45+2,wobble/.3-6)-.5);
+        // Near the summit (all you see of the crest from the gallery): gendarmes and notches along it, a few hundred
+        // metres apart, and fine rough rock, in absolute km (not scaled to the whole fall), fading out past about
+        // 10 km where the vista's grid coarsens.
+        const near=1-smooth(6,14,along);
+        const towers=(1-(2*noise(along/.55+4,1.3)-1)**2)**3;
+        const rough=noise(along/.18+3,wobble/.18-5)-.5;
+        // The crest's line falls from the top (`drop` km over its first couple of km, then on down to the range); its detail
+        // rises at most most of the way back toward the top (capping it at the top flattened it into a table).
+        const base=summitTop-fall*Math.pow(Math.max(f,0),.8)-ridge.drop*(1-exp(-Math.max(along,0)/1.2));
+        const detail=fall*smooth(.5,4,along)*(1-f*.5)*(ridge.peaks*(peaks-.5)+ridge.crags*crags)
+          +near*smooth(.03,.25,along)*(ridge.towers*(towers-.35)+ridge.rough*rough-ridge.towers*.15*along/6);
+        const crest=base+Math.min(detail,.75*(summitTop-base));
+        // The crest replaces the ground along its line (rather than only rising above it: near the summit the dome
+        // was higher than the crest, so the crest's detail was hidden inside it).
+        // The crest stands proud: the ground beside it falls away (up to `prominence` km, more with distance from
+        // the crest, fading in over its first km and out toward the join).
+        const beside=smooth(0,3*width,Math.abs(wobble))*smooth(0,1.5,along)*(1-smooth(ridge.join*.5,ridge.join,along));
+        height-=(ridge.prominence??0)*beside;
+        height=mix(height,crest,flank);
+        crestWeight=flank;
+      }
+    }
+    // Craggy rock over the whole summit area (the dome falling away under the gallery read as smooth plastic): three
+    // rounded octaves from about 600 m down to 100 m, in absolute km, held at zero at the top so the pillar stays
+    // highest, fading out past about 10 km where the vista's grid coarsens.
+    if(style.summit?.crag){
+      const near=(1-smooth(5,12,range))*smooth(.02,.3,range);
+      // Close to the pillar (where the vista's grid is fine: its distance steps are about 5% of the distance) the rock
+      // turns sharp and toothy: each octave goes from rounded (1 − (2n − 1)²) to ridged (1 − |2n − 1|) within about
+      // 3 km, and a fine spiky octave is added within about 1.5 km.
+      const sharp=1-smooth(1,4,range);
+      const octave=n=>mix(1-(2*n-1)**2,1-Math.abs(2*n-1),sharp)-.6;
+      const crag=.55*octave(noise(east/.6+3,north/.6-7))+.3*octave(noise(east/.25-9,north/.25+2))+.15*octave(noise(east/.1+5,north/.1+8))
+        +.05*(1-smooth(.8,1.6,range))*octave(noise(east/.04-2,north/.04+6));
+      const offCrest=1-crestWeight;
+      height+=near*style.summit.crag*crag*offCrest;
+      // Depth on the broad mass under the gallery (rather than one smooth dome): it comes down in shoulders and
+      // benches (the fall below the top terraced: flatter ledges, steeper risers, `steps` km apart), with big rock
+      // towers standing on it (`towers` km tall, a couple of km apart) and buttress ribs down it between gullies.
+      const {steps,towers:towerHeight}=style.summit;
+      if(steps && summitTop!==null){
+        const below=Math.max(0,summitTop-height)/steps;
+        // Phased so the top is a riser, not a ledge (a ledge there was a flat table at the summit).
+        const terraced=below+.32*Math.sin(tau*below)/tau*2;
+        height=mix(height,summitTop-terraced*steps,offCrest);
+      }
+      if(towerHeight){
+        const n=noise(east/1.9+13,north/1.9-21);
+        const tower=Math.max(0,1-(2*n-1)**2)**5;
+        bare=Math.max(bare,smooth(.25,.7,tower)*near*offCrest);
+        const ribAround=Math.atan2(east,north);
+        const rib=1-(2*noise(Math.cos(ribAround)*3.2+range*.05-6,Math.sin(ribAround)*3.2+range*.04+2)-1)**2;
+        // Each rises at most most of the way back up toward the top from where it stands, so nothing reaches the
+        // summit (capping heights there instead flattened them into a plateau).
+        const room=summitTop!==null?Math.max(0,summitTop-height):towerHeight;
+        const lift=towerHeight*tower+towerHeight*.4*(rib-.5);
+        height+=near*smooth(.4,1.5,range)*Math.min(lift,.75*room)*offCrest;
+      }
+    }
+    bare=Math.max(bare,crestWeight*.85);
+    return {height,snowLift,rock,bare,row,lower,col,next,u,v,
       water:regionalHeight<=0,tint,canopy,polarWeight,polarColour,valley};
   };
+  if(style.summit){
+    summitTop=sampler(0,0).height;
+    const ridge=style.summit.ridge;
+    if(ridge){
+      // The real range's crest height where Theoria's ridge meets it: the highest ground near the ridge's line there.
+      const b=ridge.bearing*rad;
+      let top=0;
+      for(let along=ridge.join*.8;along<=ridge.join*1.6;along+=ridge.join*.05)
+        for(let across=-3;across<=3;across+=1) top=Math.max(top,sampler(along*sin(b)+across*cos(b),along*cos(b)-across*sin(b)).height);
+      rangeTop=top;
+    }
+  }
+  return sampler;
 }
 
 // Handoff lines 906-967, parameterised on maps. The surfaceVistas cache (line 905) is not ported.
@@ -272,10 +423,15 @@ export function buildSurfaceVista(key, maps){
     const nearStone=stone && !surface.water ? .42*(1-smooth(.06,1.2,distance)):0;
     // Snow on the high ground, thinner on steep slopes (bluish white: blue in the shade).
     const line=snow?snow.line+(surface.snowLift??0):0;
-    const snowCover=snow && !surface.water ? smooth(line,line+(snow.full-snow.line),surface.height)*smooth(.55,.85,normal[2]):0;
+    // Snow settles on the gentler ground (the site's `snow.slope` range of the normal's upright part, default .55–.85);
+    // wind-scoured rock (the summit's crest and rock towers, surface.bare) sheds most of it.
+    // The rule eases far out, where compression makes every slope steep (`snow.farEase` off both ends by `snow.farAt` km).
+    const ease=(snow?.farEase??0)*smooth(snow?.farAt?.[0]??0,snow?.farAt?.[1]??1,distance);
+    const [flatFrom,flatTo]=(snow?.slope??[.55,.85]).map(v=>v-ease);
+    const snowCover=snow && !surface.water ? smooth(line,line+(snow.full-snow.line),surface.height)*smooth(flatFrom,flatTo,normal[2])*(1-(surface.bare??0)):0;
     // Bare rock above the treeline (the Alsos mountains), grey-brown in place of the map's green.
     const treeline=surfaceTerrainStyles[key].forest?.treeline;
-    const rockCover=treeline && !surface.water ? smooth(treeline,treeline+.6,surface.height)*(1-surface.canopy) : 0;
+    const rockCover=surface.water ? 0 : Math.max(treeline ? smooth(treeline,treeline+.6,surface.height)*(1-surface.canopy) : 0, surface.rock??0);
     const {row,lower,col,next,u,v}=surface;
     const colour=[0,1,2].map(channel=>{
       const upper=mix(maps.colors[(row+col)*4+channel],maps.colors[(row+next)*4+channel],u);
@@ -370,4 +526,56 @@ export function terrainShade(maps) {
     }
   }
   return shade;
+}
+
+// The far ground past the edge of a site's view (style.farRing; 2026-11-30, Theoria Hypsiste): from a very high eye,
+// the band between the dipped horizon and the circle where the vista stops (maxDistance) looks past the end of the
+// terrain, which the shader used to fill with a flat sea colour. Instead it is painted from the map: a small strip
+// indexed by bearing (u, from north, clockwise) and by v from that circle (0) to the horizon (1), each texel the map's
+// colour on the great circle from the observer at a world distance running from `from` to `to` km (v² between), with
+// the land in a bearing sector tinted (`tint`: dry ferric highlands). Returns { width, height, data (RGBA8), capZ },
+// capZ the view ray's upward component at that circle; null where the site has none.
+export function buildFarRing(key, maps, { width = 2048, height = 96 } = {}) {
+  const style = surfaceTerrainStyles[key]
+  const ring = style?.farRing
+  if (!ring) return null
+  const sampler = makeTerrainSampler(key, maps)
+  const eye = sampler(0, 0).height + eyeAboveGroundKm(key)
+  const reach = style.maxDistance ?? 545
+  const curvature = style.curvature ?? 1
+  const slope = (0 - eye - curvature * reach * reach / (2 * moonRadius)) / reach
+  const capZ = slope / Math.hypot(1, slope)
+  const { lat, lon } = sites[key]
+  const p1 = lat * rad, l1 = lon * rad
+  const data = new Uint8Array(width * height * 4)
+  for (let j = 0; j < height; j++) {
+    const v = (j + .5) / height
+    const d = (ring.from + (ring.to - ring.from) * v * v) / moonRadius
+    for (let i = 0; i < width; i++) {
+      const bearing = (i + .5) / width * 360
+      // Turned `rotate`° clockwise: what lies at bearing B on the map is drawn at B + rotate.
+      const b = (bearing - (ring.rotate ?? 0)) * rad
+      const p2 = Math.asin(sin(p1) * cos(d) + cos(p1) * sin(d) * cos(b))
+      const l2 = l1 + Math.atan2(sin(b) * sin(d) * cos(p1), cos(d) - sin(p1) * sin(p2))
+      const latitude = p2 / rad, longitude = l2 / rad
+      // Read between the map's texels (nearest, each came out as a hard block about 28 km across).
+      const x = wrap(longitude / 360 + .5, 1) * maps.width - .5
+      const y = clamp((.5 - latitude / 180) * maps.height - .5, 0, maps.height - 1)
+      const c0 = wrap(Math.floor(x), maps.width), c1 = (c0 + 1) % maps.width
+      const r0 = Math.floor(y) * maps.width, r1 = Math.min(maps.height - 1, Math.floor(y) + 1) * maps.width
+      const fu = x - Math.floor(x), fv = y - Math.floor(y)
+      const blend = (values, stride, c) => mix(mix(values[(r0 + c0) * stride + c], values[(r0 + c1) * stride + c], fu),
+        mix(values[(r1 + c0) * stride + c], values[(r1 + c1) * stride + c], fu), fv)
+      const water = blend(maps.elevation, 1, 0) <= 0
+      let colour = [0, 1, 2].map(c => blend(maps.colors, 4, c))
+      if (ring.tint && !water) {
+        const { from: b0, to: b1, edge, colour: rust, amount } = ring.tint
+        const inside = smooth(b0 - edge, b0, bearing) * (1 - smooth(b1, b1 + edge, bearing))
+        colour = colour.map((c, k) => mix(c, rust[k], inside * amount))
+      }
+      const o = (j * width + i) * 4
+      data[o] = colour[0]; data[o + 1] = colour[1]; data[o + 2] = colour[2]; data[o + 3] = water ? 255 : 0
+    }
+  }
+  return { width, height, data, capZ }
 }

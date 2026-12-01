@@ -6706,7 +6706,35 @@ void main() {
       snow: { line: 2.4, full: 2.55 },
       forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
     },
-    rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
+    rim: {
+      compression: 22,
+      start: 8,
+      end: 40,
+      base: 1.2,
+      exaggeration: 4.9,
+      roughness: 1,
+      stone: null,
+      maxDistance: 160,
+      curvature: -2,
+      mountains: { from: 2, lift: 1.5, near: 20, far: 45, ridges: 0.35 },
+      farRelief: { from: 25, to: 80, scale: 0.5, blur: 2.5, blurFrom: 60, blurTo: 130 },
+      clouds: { below: 50, amplitude: 3, size: 9, towers: 0, gaps: 0.36, haze: [8, 0.25, 0.7] },
+      plume: { bearing: 96, height: 10, base: 0.8, top: 3, lean: 2.5 },
+      farRing: { from: 3500, to: 6500, rotate: 15, tint: { from: 60, to: 140, edge: 20, colour: [158, 86, 50], amount: 0.7 } },
+      summit: {
+        fall: 1.5,
+        scale: 3,
+        cliff: 0.25,
+        spurs: 0.3,
+        outTo: 30,
+        crag: 0.25,
+        steps: 0.6,
+        towers: 0.35,
+        snowDepth: 4,
+        ridge: { bearing: 60, join: 38, peaks: 0.3, crags: 0.12, towers: 0.4, rough: 0.08, width: 0.85, wander: 2.5, prominence: 0.6, drop: 0.7 }
+      },
+      snow: { line: 0, full: 0.15, slope: [0.62, 0.85], farEase: 0.45, farAt: [15, 50] }
+    },
     far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
   };
   var siteOrder = ["near", "pole", "rim", "far", "alsos"];
@@ -6741,7 +6769,7 @@ void main() {
     plinthApothemKm: 3e-3,
     plinthHeightKm: 18e-4
   });
-  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER };
+  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER };
   var towerFor = (key) => {
     var _a2;
     return (_a2 = TOWERS[key]) != null ? _a2 : null;
@@ -6822,8 +6850,10 @@ void main() {
     const zenith = [cos2(latitude) * cos2(longitude), cos2(latitude) * sin2(longitude), sin2(latitude)];
     const eastward = [-sin2(longitude), cos2(longitude), 0];
     const northward = [-sin2(latitude) * cos2(longitude), -sin2(latitude) * sin2(longitude), cos2(latitude)];
-    return (east, north) => {
-      var _a2;
+    let summitTop = null;
+    let rangeTop = null;
+    const sampler = (east, north) => {
+      var _a2, _b2, _c2, _d;
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
@@ -6838,6 +6868,19 @@ void main() {
       const row = Math.floor(y) * maps.width, lower = Math.min(maps.height - 1, Math.floor(y) + 1) * maps.width;
       const u = x - Math.floor(x), v = y - Math.floor(y);
       let regionalHeight = mix(mix(maps.elevation[row + col], maps.elevation[row + next], u), mix(maps.elevation[lower + col], maps.elevation[lower + next], u), v) / 1e3;
+      const far = style.farRelief;
+      if (far == null ? void 0 : far.blur) {
+        const radius = far.blur * smooth(far.blurFrom, far.blurTo, range2);
+        if (radius > 0.05) {
+          const at = (px, py) => {
+            const c = wrap(Math.floor(px), maps.width), c1 = (c + 1) % maps.width;
+            const qy = clamp2(py, 0, maps.height - 1), r0 = Math.floor(qy) * maps.width, r1 = Math.min(maps.height - 1, Math.floor(qy) + 1) * maps.width;
+            const fu = px - Math.floor(px), fv = qy - Math.floor(qy);
+            return mix(mix(maps.elevation[r0 + c], maps.elevation[r0 + c1], fu), mix(maps.elevation[r1 + c], maps.elevation[r1 + c1], fu), fv) / 1e3;
+          };
+          regionalHeight = (2 * regionalHeight + at(x + radius, y) + at(x - radius, y) + at(x, y + radius) + at(x, y - radius) + at(x + radius * 0.7, y + radius * 0.7) + at(x - radius * 0.7, y - radius * 0.7)) / 8;
+        }
+      }
       let polarWeight = 0, polarColour = null;
       if (polar && y < POLAR_BLEND[1]) {
         const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f2 = y - Math.floor(y);
@@ -6845,9 +6888,10 @@ void main() {
         regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f2) / 1e3, polarWeight);
         polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f2));
       }
-      let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range2)) : 1);
+      let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       if (style.mountains && regionalHeight > style.mountains.from) {
-        const { from, lift, near, far, ridges = 0 } = style.mountains;
+        const { from, lift, near, far: far2, ridges = 0 } = style.mountains;
         let shape = 1;
         if (ridges) {
           const broad = 1 - Math.abs(2 * noise(east / 3.1 + 71, north / 3.1 - 29) - 1);
@@ -6859,7 +6903,7 @@ void main() {
           const off = Math.abs(((Math.atan2(east, north) / rad2 - style.theoria.bearing) % 360 + 540) % 360 - 180);
           toward = mix(style.theoria.crestLow, 1, 1 - smooth(0, style.theoria.crestSpan, off));
         }
-        uplift += lift * (regionalHeight - from) * smooth(near, far, range2) * shape * toward;
+        uplift += lift * (regionalHeight - from) * smooth(near, far2, range2) * shape * toward;
       }
       let snowLift = 0;
       if (style.theoria) {
@@ -6883,13 +6927,13 @@ void main() {
         const across = north * 0.84 - east * 0.54;
         const rolling = noise(along * 0.52 + 16, across * 0.96 + 4);
         const hollows = noise(along * 2.3 + rolling * 0.65 + 9, across * 0.93 - 13);
-        const rock = noise(along * 17 + 4, across * 10.3 + hollows * 1.3 - 2);
+        const rock2 = noise(along * 17 + 4, across * 10.3 + hollows * 1.3 - 2);
         const crevices = noise(along * 94 - 6, across * 76 + 8);
         const close = 1 - smooth(0.035, 0.18, range2);
         const broken = noise(along * 290 + 7, across * 205 + crevices * 0.8);
         const grit = noise(along * 860 + 3, across * 710 - 4);
-        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range2)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
-        tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
+        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock2 - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range2)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
+        tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock2 - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
         if (key === "pole" && style.hummocks !== false) {
           relief += detailWeight * 7e-3 * smooth(0.38, 0.74, rolling * 0.43 + hollows * 0.57);
         }
@@ -6958,9 +7002,79 @@ void main() {
         const shoulder = 0.078 * (1 - exp(-range2 / 0.5)) * (1 - smooth(3, 12, range2));
         relief = relief * smooth(0.012, 0.11, range2) - shoulder;
       }
+      let rock = 0;
+      if (style.summit) {
+        const { fall, scale, cliff, spurs, outTo } = style.summit;
+        const out = Math.max(0, range2 - 8e-3);
+        const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range2));
+        const bearing = Math.atan2(east, north) + 0.5 * (noise(range2 * 0.12 + 3, 7) - 0.5);
+        const n = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
+        const spur = (1 - (2 * n - 1) ** 2) ** 3;
+        let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range2)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
+        relief += ground;
+        rock = 1;
+        if (summitTop !== null && style.snow)
+          snowLift = summitTop - style.summit.snowDepth + 0.25 * (noise(east / 1.7 - 6, north / 1.7 + 2) - 0.5) * 2 - style.snow.line - (rangeTop !== null && style.summit.ridge ? (summitTop - rangeTop) * smooth(0, style.summit.ridge.join, range2) : 0);
+      }
+      let height = ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief);
+      const ridge = (_b2 = style.summit) == null ? void 0 : _b2.ridge;
+      let crestWeight = 0;
+      let bare = 0;
+      if (ridge && rangeTop !== null) {
+        const b = ridge.bearing * rad2;
+        const along = east * sin2(b) + north * cos2(b), across = east * cos2(b) - north * sin2(b);
+        if (along > -0.3) {
+          const wobble = across - ridge.wander * (noise(along / 9 + 3, 4) - 0.5) * Math.min(1, Math.max(0, along) / 6);
+          const width = ridge.width * (0.8 + along / 8);
+          const rib = noise(along / 0.3 + 8, Math.abs(wobble) / 1.5 - 3);
+          const reachOut = 1.6 * width * (0.7 + 0.6 * rib);
+          const flank = Math.max(0, 1 - Math.hypot(wobble, width * 0.1) / reachOut) ** 1.4 * (1 - smooth(ridge.join, ridge.join * 1.5, along)) * smooth(-0.3, 1, along);
+          const f2 = smooth(0, ridge.join, along);
+          const fall = summitTop - rangeTop;
+          const peaks = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
+          const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
+          const near = 1 - smooth(6, 14, along);
+          const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
+          const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
+          const base2 = summitTop - fall * Math.pow(Math.max(f2, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f2 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const crest = base2 + Math.min(detail, 0.75 * (summitTop - base2));
+          const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
+          height -= ((_c2 = ridge.prominence) != null ? _c2 : 0) * beside;
+          height = mix(height, crest, flank);
+          crestWeight = flank;
+        }
+      }
+      if ((_d = style.summit) == null ? void 0 : _d.crag) {
+        const near = (1 - smooth(5, 12, range2)) * smooth(0.02, 0.3, range2);
+        const sharp = 1 - smooth(1, 4, range2);
+        const octave = (n) => mix(1 - (2 * n - 1) ** 2, 1 - Math.abs(2 * n - 1), sharp) - 0.6;
+        const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range2)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
+        const offCrest = 1 - crestWeight;
+        height += near * style.summit.crag * crag * offCrest;
+        const { steps, towers: towerHeight } = style.summit;
+        if (steps && summitTop !== null) {
+          const below = Math.max(0, summitTop - height) / steps;
+          const terraced = below + 0.32 * Math.sin(tau * below) / tau * 2;
+          height = mix(height, summitTop - terraced * steps, offCrest);
+        }
+        if (towerHeight) {
+          const n = noise(east / 1.9 + 13, north / 1.9 - 21);
+          const tower = Math.max(0, 1 - (2 * n - 1) ** 2) ** 5;
+          bare = Math.max(bare, smooth(0.25, 0.7, tower) * near * offCrest);
+          const ribAround = Math.atan2(east, north);
+          const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range2 * 0.05 - 6, Math.sin(ribAround) * 3.2 + range2 * 0.04 + 2) - 1) ** 2;
+          const room = summitTop !== null ? Math.max(0, summitTop - height) : towerHeight;
+          const lift = towerHeight * tower + towerHeight * 0.4 * (rib - 0.5);
+          height += near * smooth(0.4, 1.5, range2) * Math.min(lift, 0.75 * room) * offCrest;
+        }
+      }
+      bare = Math.max(bare, crestWeight * 0.85);
       return {
-        height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        height,
         snowLift,
+        rock,
+        bare,
         row,
         lower,
         col,
@@ -6975,6 +7089,19 @@ void main() {
         valley
       };
     };
+    if (style.summit) {
+      summitTop = sampler(0, 0).height;
+      const ridge = style.summit.ridge;
+      if (ridge) {
+        const b = ridge.bearing * rad2;
+        let top = 0;
+        for (let along = ridge.join * 0.8; along <= ridge.join * 1.6; along += ridge.join * 0.05)
+          for (let across = -3; across <= 3; across += 1)
+            top = Math.max(top, sampler(along * sin2(b) + across * cos2(b), along * cos2(b) - across * sin2(b)).height);
+        rangeTop = top;
+      }
+    }
+    return sampler;
   }
   var VISTA_ROW_BEND = 0.15;
   var vistaBendNorm = Math.asinh(1 / VISTA_ROW_BEND);
@@ -7006,6 +7133,52 @@ void main() {
       }
     }
     return shade;
+  }
+  function buildFarRing(key, maps, { width = 2048, height = 96 } = {}) {
+    var _a2, _b2, _c2;
+    const style = surfaceTerrainStyles[key];
+    const ring = style == null ? void 0 : style.farRing;
+    if (!ring)
+      return null;
+    const sampler = makeTerrainSampler(key, maps);
+    const eye = sampler(0, 0).height + eyeAboveGroundKm(key);
+    const reach = (_a2 = style.maxDistance) != null ? _a2 : 545;
+    const curvature = (_b2 = style.curvature) != null ? _b2 : 1;
+    const slope = (0 - eye - curvature * reach * reach / (2 * moonRadius)) / reach;
+    const capZ = slope / Math.hypot(1, slope);
+    const { lat, lon } = sites[key];
+    const p1 = lat * rad2, l1 = lon * rad2;
+    const data = new Uint8Array(width * height * 4);
+    for (let j = 0; j < height; j++) {
+      const v = (j + 0.5) / height;
+      const d = (ring.from + (ring.to - ring.from) * v * v) / moonRadius;
+      for (let i = 0; i < width; i++) {
+        const bearing = (i + 0.5) / width * 360;
+        const b = (bearing - ((_c2 = ring.rotate) != null ? _c2 : 0)) * rad2;
+        const p2 = Math.asin(sin2(p1) * cos2(d) + cos2(p1) * sin2(d) * cos2(b));
+        const l2 = l1 + Math.atan2(sin2(b) * sin2(d) * cos2(p1), cos2(d) - sin2(p1) * sin2(p2));
+        const latitude = p2 / rad2, longitude = l2 / rad2;
+        const x = wrap(longitude / 360 + 0.5, 1) * maps.width - 0.5;
+        const y = clamp2((0.5 - latitude / 180) * maps.height - 0.5, 0, maps.height - 1);
+        const c0 = wrap(Math.floor(x), maps.width), c1 = (c0 + 1) % maps.width;
+        const r0 = Math.floor(y) * maps.width, r1 = Math.min(maps.height - 1, Math.floor(y) + 1) * maps.width;
+        const fu = x - Math.floor(x), fv = y - Math.floor(y);
+        const blend = (values, stride, c) => mix(mix(values[(r0 + c0) * stride + c], values[(r0 + c1) * stride + c], fu), mix(values[(r1 + c0) * stride + c], values[(r1 + c1) * stride + c], fu), fv);
+        const water = blend(maps.elevation, 1, 0) <= 0;
+        let colour = [0, 1, 2].map((c) => blend(maps.colors, 4, c));
+        if (ring.tint && !water) {
+          const { from: b0, to: b1, edge, colour: rust, amount } = ring.tint;
+          const inside = smooth(b0 - edge, b0, bearing) * (1 - smooth(b1, b1 + edge, bearing));
+          colour = colour.map((c, k) => mix(c, rust[k], inside * amount));
+        }
+        const o = (j * width + i) * 4;
+        data[o] = colour[0];
+        data[o + 1] = colour[1];
+        data[o + 2] = colour[2];
+        data[o + 3] = water ? 255 : 0;
+      }
+    }
+    return { width, height, data, capZ };
   }
 
   // js/oikoumene/sim/forest.js
@@ -7058,6 +7231,8 @@ void main() {
   var CANOPY_FAR_HALF = 6144;
   var CANOPY_BAKE_TOP = 64;
   var ALSOS_HAZE = 0.05;
+  var RIM_CLOUDS = surfaceTerrainStyles.rim.clouds;
+  var RIM_PLUME = surfaceTerrainStyles.rim.plume;
   var VALLEY_MIST_TOP = 0.025;
   var VALLEY_MIST_FULL = -0.035;
   var STORM_WALL = [1, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.5, 0.45, 0.45];
@@ -7115,7 +7290,7 @@ ivec2 vistaTexel(vec3 r) {
   var vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var _a, _b;
+  var _a, _b, _c;
   var fragmentSource = `#version 300 es
 precision highp float;
 precision highp int;
@@ -7138,7 +7313,8 @@ uniform vec3 uPrime, uEast, uNorth;
 uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
 uniform float uSize, uGiantLimit, uExactLimb;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
-uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon;
+uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
+uniform sampler2D uFarRing;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista;
 uniform ivec2 uVistaSize;
@@ -8061,6 +8237,263 @@ vec3 footprint(vec3 n, vec3 foot) {
   return AURORA_COLOR * uAuroraI * 1.6 * (glow + splash) + vec3(1.) * uAuroraI * .25 * uFootFlash * exp(-pow(angle / .025, 2.));
 }
 
+#ifdef CLOUDS
+// Theoria's sea of clouds (2026-11-30, docs/design-plans/2026-11-30-theoria-hypsiste.md): a lumpy deck below km under
+// the eye, curving up with distance as the diorama's ground does, its top billowing up to amplitude km (puffs about
+// size km across, domain-warped, with sparse towering billows up to towers km more). The ray is marched through
+// the billows' height down to the deck's base; a billow it meets is lit from its own slope (bright sunlit tops, blue
+// shadowed troughs, warm at a low sun); where it slips through a gap to the base, the ground below shows faintly
+// through. Terrain standing above the deck (the range's peaks, the summit's bulk) hides it.
+const float DECK_BELOW = ${RIM_CLOUDS.below.toFixed(2)};
+const float DECK_AMPLITUDE = ${RIM_CLOUDS.amplitude.toFixed(2)};
+const float DECK_SIZE = ${RIM_CLOUDS.size.toFixed(2)};
+const float DECK_TOWERS = ${RIM_CLOUDS.towers.toFixed(2)};
+const float DECK_GAPS = ${RIM_CLOUDS.gaps.toFixed(2)};
+const vec3 DECK_HAZE = vec3(${RIM_CLOUDS.haze.map((v) => v.toFixed(2)).join(", ")});
+const float DECK_BOWL = ${(-((_a = surfaceTerrainStyles.rim.curvature) != null ? _a : 1) / (2 * 6371)).toExponential(6)};
+// Where the ray (rise per km across) meets the surface z0 + DECK_BOWL\xB7d\xB2 (km across; the stable root).
+float deckCross(float rise, float z0) {
+  return -2. * z0 / (sqrt(max(rise * rise - 4. * DECK_BOWL * z0, 0.)) - rise);
+}
+// The cloud masses (no billows: swelling and towering heaps read as odd humps): sheets of fairly even thickness
+// (DECK_AMPLITUDE), thinning only at their feathered edges, with holes and channels between (tens of km). The whole
+// pattern drifts as a mass, slowly bending as it goes (its domain warp drifting too), so fields of cloud move, part
+// and merge. Coordinates moving with the masses (deckFlow), for the surface texture to ride along.
+vec2 deckFlow(vec2 p) {
+  float t = uChurnSeconds;
+  return p / DECK_SIZE + vec2(t * .03, -t * .017);
+}
+float deckHeight(vec2 p, float footprint) {
+  float t = uChurnSeconds;
+  vec2 q = deckFlow(p);
+  vec2 c = q / 3.6;
+  c += (vec2(noise(c * 1.3 + 2.4 + t * .004), noise(c * 1.3 - 8.1 - t * .003)) - .5) * .9;
+  float edge = noise(q * .9 + 4.2) * .6 + noise(q * 2.1 - 1.3) * .4 * (1. - smoothstep(.3, 1., footprint / DECK_SIZE * 2.1));
+  float cover = smoothstep(DECK_GAPS - .08, DECK_GAPS + .3, noise(c + 5.5) * .8 + edge * .2);
+  // Bumpy, cumulus-like tops (rounded lumps a few km across, riding with the masses, never swelling in place), so
+  // the light finds sunlit flanks and shadowed hollows on them.
+  vec2 b = q * 1.5;
+  b += (vec2(noise(b * .5 + 6.1), noise(b * .5 - 2.8)) - .5) * 1.1;
+  // Rounded lumps only (a finer octave made the tops crunchy).
+  float lumps = noise(b) * .8 + noise(b * 1.9 + 3.) * .2 * (1. - smoothstep(.3, 1., footprint / DECK_SIZE * 3.));
+  float round_ = smoothstep(.2, .85, lumps);
+  return cover * DECK_AMPLITUDE * (.55 + .6 * round_ * round_ * (3. - 2. * round_));
+}
+// The sheets' surface texture (0\u20131), moving with them: soft wisps and streaks at a few scales, for the light only.
+float deckTexture(vec2 p, float footprint) {
+  vec2 q = deckFlow(p) * 2.6;
+  vec2 warp = vec2(noise(q * .6 + 1.7), noise(q * .6 - 3.9)) - .5;
+  q += warp * 1.2;
+  float fade = 1. - smoothstep(.3, 1., footprint / DECK_SIZE * 6.);
+  // Broad, soft wisps only (the finest layer read as grit).
+  return noise(q * .7) * .7 + noise(q * vec2(1.6, .9) + 5.) * .3 * fade;
+}
+// The density (0\u20131) at p, above km over the deck's base: cloud fills the column up to the clouds' height, its top
+// thinning out softly over about a kilometre (no hard surface: hard tops read as salt piles).
+float deckDensity(vec2 p, float above, float footprint) {
+  // None at all where the sheets are absent (a thin film at the base there showed in the gaps as grainy haze).
+  float h = deckHeight(p, footprint);
+  return smoothstep(-2., .5, h - above) * smoothstep(-.5, .3, above) * smoothstep(0., 1.2, h);
+}
+// The deck as a soft slab: the ray samples the density at points through it (each pixel's points offset a little, so
+// the steps don't terrace), building up opacity; each sample is lit by how much cloud lies toward the sun; light that
+// gets through the whole slab meets a thin fog floor. Returns (colour, opacity).
+// Theoria's own shadow (2026-11-30, low-sun effects step 1): whether sunlight reaching the point (horizontal km from
+// the eye; height km relative to the eye) passes through the summit's mass, modelled as the measured profile (about
+// 1.3 km down at 1 km out, 5 km at 10 km, then plunging) plus the crest along 60\xB0, falling slowly. 0\u20131, softened.
+// At a low sun it lays a long, pointed shadow across the cloud sea away from the sun.
+float massifTop(vec2 at) {
+  float d = length(at);
+  float top = -1.3 * pow(max(d, .01), .55) - 70. * smoothstep(9., 30., d);
+  float along = dot(at, vec2(.866, .5)), across = dot(at, vec2(-.5, .866));
+  if (along > 0.) top = max(top, -(1.3 * pow(max(along, .01), .55) + .12 * along) - pow(abs(across) / (1.5 + along * .08), 2.) * 6.);
+  return top;
+}
+float theoriaShadow(vec2 at, float z) {
+  vec2 sunFlat = uSun.xy;
+  float flatLength = length(sunFlat);
+  if (flatLength < 1e-3 || uSun.z > .5) return 0.;
+  vec2 toward = sunFlat / flatLength;
+  float rise = uSun.z / flatLength;
+  // Along the sunward line, densely around where it passes closest to the summit (spread over the whole line, the
+  // samples stepped over the narrow summit cone, so the shadow's tip, which must reach the glory at the point opposite
+  // the sun, was missing), and out along it for the crest.
+  float closest = max(dot(-at, toward), 0.);
+  float shade = 0.;
+  for (int k = 0; k < 11 * uOne; k++) {
+    float offset = float(k - 5);
+    float sAt = max(closest + sign(offset) * offset * offset * 1.2, 0.);
+    vec2 q = at + toward * sAt;
+    shade = max(shade, smoothstep(-.4, .6, massifTop(q) - (z + rise * sAt)));
+  }
+  return shade;
+}
+
+// The glory (2026-11-30, low-sun effects step 2): looking straight down-sun onto the cloud sea, the pillar's shadow at
+// the point opposite the sun, ringed by small rainbow halos (blue inside, red outside, repeating fainter outward).
+// The real shadow would be a speck at this distance; it is drawn about a degree tall, as a Brocken spectre seems far
+// larger than life: a column with the wider gallery on top, standing on the point (the eye's own shadow, at the
+// gallery) and reaching down toward the shadow of the tower's foot. Returns (light to add, how much to darken).
+vec4 glory(vec3 r) {
+  vec3 anti = -uSun;
+  float sunUp = smoothstep(-.02, .06, uSun.z);
+  float angle = acos(clamp(dot(r, anti), -1., 1.)) * 57.29578;   // degrees from the point opposite the sun
+  if (angle > 9. || sunUp <= 0.) return vec4(0.);
+  // The rings: three orders, hue running blue to red outward within each.
+  vec3 rings = vec3(0.);
+  for (int k = 0; k < 3 * uOne; k++) {
+    float radius = 1.6 + float(k) * 1.55, width = .55 + float(k) * .12;
+    float x = (angle - radius) / width;   // \u22121 inside edge, +1 outside
+    float band = exp(-x * x * 2.2);
+    vec3 hue = clamp(vec3(.5 + 1.2 * x, 1. - abs(x) * 1.3, .5 - 1.2 * x), 0., 1.);
+    rings += hue * band * (.42 / (1. + float(k) * .9));
+  }
+  rings += vec3(1., .97, .9) * .22 * exp(-angle * angle / .9);   // a bright core around the shadow
+  // The pillar's shadow, in the view's own up and across around the point.
+  vec3 upAxis = normalize(vec3(0., 0., 1.) - anti * anti.z);
+  vec3 acrossAxis = normalize(cross(anti, upAxis));
+  float u = dot(r - anti, acrossAxis) * 57.29578, v = dot(r - anti, upAxis) * 57.29578;
+  float gallery = step(abs(u), .42) * step(-.16, v) * step(v, .1);
+  float column = step(abs(u), .16) * step(-1.3, v) * step(v, 0.);
+  float plinth = step(abs(u), .26) * step(-1.42, v) * step(v, -1.28);
+  float figure = max(gallery, max(column, plinth));
+  return vec4(rings * sunUp, figure * .75 * sunUp);
+}
+
+// Low-sun effects step 4, the terminator crossing the clouds: the sun's height as seen from a point of the deck (km
+// from the eye): lower than from the summit (the deck lies far below it), and lower still the further it lies away
+// from the sun, so as the sun sinks the line between day and night sweeps across the cloud sea toward the summit.
+float deckSun(vec2 at) {
+  vec2 sunFlat = uSun.xy;
+  float flatLength = max(length(sunFlat), 1e-3);
+  return uSun.z + dot(at, sunFlat / flatLength) * .0011 - .035;
+}
+// The colour of sunlight at a given sun height: white high up, gold, then crimson at the very last, then none.
+vec3 lowLight(float sunZ) {
+  vec3 colour = mix(vec3(1., .36, .22), vec3(1., .72, .46), smoothstep(.0, .07, sunZ));
+  colour = mix(colour, vec3(1., .98, .94), smoothstep(.07, .3, sunZ));
+  return colour * smoothstep(-.012, .02, sunZ);
+}
+
+vec4 cloudDeck(vec3 r, float hitKm) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  float top = deckCross(rise, -DECK_BELOW + DECK_AMPLITUDE + DECK_TOWERS);
+  float base = deckCross(rise, -DECK_BELOW);
+  if (top >= hitKm || top < 0.) return vec4(0.);
+  float end = min(base, hitKm);
+  float footprint = top * uPixel / max(-r.z / length(r), .05);
+  float lowSun = 1. - smoothstep(.04, .35, uSun.z);
+  float sunUp = smoothstep(-.06, .04, uSun.z);
+  vec3 sunLight = mix(vec3(1., .98, .94), vec3(1., .7, .46), lowSun) * sunUp;
+  vec3 shade = mix(vec3(.4, .48, .6), vec3(.36, .34, .48), lowSun) * (.07 + .9 * uDay);
+  vec3 toSun = normalize(vec3(uSun.xy, max(uSun.z, .05)));
+  // A fixed random offset per pixel (changing it every frame fizzed like static; an interleaved pattern hatched).
+  float jitter = forestHash(gl_FragCoord.xy * 1.37 + 11.);
+  vec3 colour = vec3(0.);
+  float through = 1.;
+  const float STEPS = 16.;
+  float stride = (end - top) / STEPS;
+  // The slab's thickness along the ray, in km, sets how dense each step is.
+  float sigma = .5;
+  for (int k = 0; k < 16 * uOne; k++) {
+    float d = top + (float(k) + jitter) * stride;
+    vec2 p = along * d;
+    float above = rise * d - (-DECK_BELOW + DECK_BOWL * d * d);
+    float density = deckDensity(p, above, footprint);
+    if (density < .01) continue;
+    float alpha = 1. - exp(-density * sigma * min(stride, 6.));
+    // Light: how much cloud lies a couple of km toward the sun; tops and sunlit flanks glow, the insides go blue.
+    // Looking further toward the sun, gently: light wraps around the lumps (short, strong, it gave every lump a crisp
+    // shadow).
+    float toward = deckDensity(p + toSun.xy * 3.5, above + toSun.z * 3.5, footprint);
+    float lit = exp(-toward * 1.6) * (.6 + .55 * smoothstep(0., DECK_AMPLITUDE, above));
+    // The surface texture: brighter wisps and darker streaks on the tops, riding with the sheets.
+    lit *= .72 + .56 * deckTexture(p, footprint);
+    // The sunlight where this sample is (deckSun), so the terminator crosses the deck.
+    vec3 here = lowLight(deckSun(p)) * (1.15 - .15 * lowSun);
+    vec3 sample_ = shade + here * lit * (.25 + .95 * uDay + .45 * lowSun * sunUp) * (1. - .85 * theoriaShadow(p, rise * d));
+    colour += through * alpha * sample_;
+    through *= 1. - alpha;
+    if (through < .03) break;
+  }
+  // A milky haze below the clouds (DECK_HAZE: how far under the deck's base, and its opacity's range), over the gaps
+  // as well as under the sheets, its opacity drifting between thin and thick in broad, slow patches.
+  // Anything the ray reaches under the deck's base gets it, even ground standing up between the base and the haze
+  // (a lowland hill showed there unveiled, streaked by its compressed slopes).
+  float hazeAt = min(deckCross(rise, -DECK_BELOW - DECK_HAZE.x), hitKm);
+  if (base < hitKm || hazeAt < hitKm) {
+    vec2 q = along * hazeAt / (DECK_SIZE * 5.) + vec2(uChurnSeconds * .014, uChurnSeconds * .009);
+    float swell = noise(q + 3.3) * .65 + noise(q * 2.2 - vec2(uChurnSeconds * .022, 0.) - 1.7) * .35;
+    float milk = mix(DECK_HAZE.y, DECK_HAZE.z, smoothstep(.25, .75, swell));
+    float hazeShadow = theoriaShadow(along * hazeAt, rise * hazeAt);
+    colour += through * milk * mix(shade * 1.15, lowLight(deckSun(along * hazeAt) - .01) * .7 * (1. - .8 * hazeShadow) + shade * .4, .55);
+    through *= 1. - milk;
+  }
+  float coverage = 1. - through;
+  if (coverage < .002) return vec4(0.);
+  float haze = 1. - exp(-top * .004);
+  return vec4(mix(colour / coverage, uSkyColor + uLowColor * .4, haze * .85), coverage);
+}
+
+// The Teratourgeion's plume (2026-11-30): its real summit is about 7,900 km away at bearing 96\xB0, far below the horizon,
+// so the column is placed by hand on that bearing, rising from behind the horizon: in the view's own angles (bearing,
+// and elevation above the dipped horizon), widening as it rises, leaning downwind and spreading at its top into a
+// flattened smear; dark ash churning upward on wall-clock time, its sunward side lit, glowing dull orange at its base
+// by night. Returns (colour, opacity).
+const vec4 PLUME = vec4(${RIM_PLUME.bearing.toFixed(2)}, ${RIM_PLUME.height.toFixed(2)}, ${RIM_PLUME.base.toFixed(2)}, ${RIM_PLUME.top.toFixed(2)});
+const float PLUME_LEAN = ${RIM_PLUME.lean.toFixed(2)};
+vec4 plume(vec3 r) {
+  float deg = 57.29578;
+  float bearing = atan(r.x, r.y) * deg;
+  float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+  float height = PLUME.y;
+  if (up < -.5 || up > height * 1.5) return vec4(0.);
+  float h = clamp(up / height, 0., 1.5);
+  // The column's centre leans downwind with height; its width grows, then the top spreads into a smear.
+  float centre = PLUME.x + PLUME_LEAN * pow(h, 1.6);
+  float across = bearing - centre;
+  across -= 360. * floor((across + 180.) / 360.);
+  float spread = smoothstep(.55, 1.05, h);
+  // The top spreads into a broad smear, further downwind than up-wind.
+  float width = mix(PLUME.z, PLUME.w, smoothstep(0., .8, h)) + PLUME.w * 3.2 * spread * (.75 + .25 * sign(across));
+  float t = uChurnSeconds;
+  // Churning ash rising: noise across the column and up it, scrolled upward.
+  // In plain degrees across, not scaled by the width (stretched with it, the spreading top came out combed into
+  // streaks): the puffs keep their roundness as the plume opens out.
+  vec2 q = vec2(across * 1.5, up * 1.1 - t * .12);
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.5;
+  float churn = noise(q) * .5 + noise(q * 2.3 + 5.) * .3 + noise(q * 4.7 - 2.) * .2;
+  // Billowing edges: the column's width wanders with the churn.
+  float profile = exp(-pow(across / max(width * (.75 + .5 * churn), .05), 2.) * 1.6);
+  float vertical = smoothstep(-.5, .1, up) * (1. - smoothstep(1.05, 1.45, h));
+  // The top smear thins out into a flattened sheet.
+  float smear = mix(1., smoothstep(.0, .3, 1.4 - h) * .8, spread);
+  float density = clamp(profile * vertical * smear * (.55 + .9 * churn), 0., 1.);
+  float alpha = smoothstep(.08, .6, density);
+  if (alpha < .002) return vec4(0.);
+  // Lit on its sunward side.
+  float sunBearing = atan(uSun.x, uSun.y) * deg;
+  float toward = sunBearing - centre;
+  toward -= 360. * floor((toward + 180.) / 360.);
+  float side = clamp(across / max(width, .05), -1., 1.) * sign(toward);
+  // Its upper parts stay in sunlight after the sun has set here (they stand far higher), lit red from below.
+  float plumeSun = uSun.z + .05 * h;
+  float sunUp = smoothstep(-.012, .03, plumeSun);
+  vec3 ash = vec3(.2, .17, .15) * (.25 + .75 * uDay);
+  vec3 tint = mix(vec3(1., .42, .22), vec3(1., .87, .74), smoothstep(.0, .12, plumeSun));
+  vec3 lit = vec3(.62, .54, .46) * tint * sunUp * (.3 + .7 * smoothstep(-.6, .8, side)) * (.6 + .4 * churn);
+  vec3 colour = ash + lit * (.55 + .45 * uDay);
+  // A dull orange glow at its base by night.
+  float night = 1. - smoothstep(0., .3, uDay);
+  colour += night * vec3(.9, .35, .1) * exp(-max(up, 0.) / (height * .12)) * (.5 + .5 * churn) * profile;
+  // Haze toward the horizon, where it rises from.
+  colour = mix(colour, uSkyColor + uLowColor * .6, .35 * exp(-max(up, 0.) / (height * .25)));
+  return vec4(colour, alpha * .92);
+}
+#endif
+
 ${PROJECTION_GLSL}
 
 void main() {
@@ -8088,7 +8521,8 @@ void main() {
     float diffuse = max(0., dot(h.normal, uSun));
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
-    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay);
+    // Thinner air at Theoria: less haze over its terrain.
+    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : 1.);
     vec3 lit = groundColour * light;
     if (uForest) {
       // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
@@ -8102,6 +8536,13 @@ void main() {
     // The moss and lichen glow by night, under the haze and mist.
     if (uForest) lit += forestGlow;
 #endif
+    // Alpenglow (low-sun effects step 4): Theoria's summit keeps the last light after the clouds below have gone into
+    // shadow, its snow and rock glowing rose on the faces toward the sunset.
+    if (uRim) {
+      float glow = smoothstep(-.06, -.005, uSun.z) * (1. - smoothstep(.02, .09, uSun.z)) * (1. - smoothstep(6., 20., h.depth));
+      vec3 sunward = normalize(vec3(uSun.xy, .35));
+      lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
+    }
     vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
@@ -8112,7 +8553,7 @@ void main() {
       // Thinner air up high: the haze thins over the high peaks (km above the pillar's foot, the diorama's bowl taken
       // out), so Theoria and the high crests keep their rock, snow and shading at a distance.
       float altitude = r.z / max(length(r.xy), 1e-4) * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_a = surfaceTerrainStyles.alsos.curvature) != null ? _a : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_b = surfaceTerrainStyles.alsos.curvature) != null ? _b : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       aerialGain *= mix(1., .35, smoothstep(1., 7., altitude));
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
@@ -8121,7 +8562,7 @@ void main() {
       // curve taken back out (sim/sites.js curvature) so far valleys pool too.
       float across = max(length(r.xy), 1e-4);
       float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_b = surfaceTerrainStyles.alsos.curvature) != null ? _b : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_c = surfaceTerrainStyles.alsos.curvature) != null ? _c : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       vec2 where = r.xy / across * h.depth;
       // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
       // the ground's contours.
@@ -8171,13 +8612,36 @@ void main() {
         * (1. - smoothstep(3., 18., h.depth));
       col += glow * vec3(.055, .22, .19);
     }
+#ifdef CLOUDS
+    if (uRim) {
+      vec4 deck = cloudDeck(r, h.depth);
+      col = mix(col, deck.rgb, deck.a);
+      vec4 halo = glory(r) * deck.a;
+      col = col * (1. - halo.a) + halo.rgb;
+    }
+#endif
     fragColor = vec4(vig * col, 1.);
     return;
   }
 
-  // B. Distant sea below the rim's dipped horizon (handoff 1205\u20131209).
+  // B. Distant sea below the rim's dipped horizon (handoff 1205\u20131209). Where the site has a far ring
+  // (sim/terrain.js buildFarRing: uFarRingZ the ray's upward component at the vista's edge, below \u22121.5 for none), the
+  // ground past that edge is painted from the map instead: land and sea by bearing and distance, fading into the haze
+  // toward the horizon.
   if (uRim && r.z < uSeaHorizon) {
-    fragColor = vec4(vig * (uSkyColor + uLowColor * vec3(.28, .36, .43)), 1.);
+    vec3 far = uSkyColor + uLowColor * vec3(.28, .36, .43);
+    if (uFarRingZ > -1.5) {
+      float v = clamp((r.z - uFarRingZ) / max(uSeaHorizon - uFarRingZ, 1e-4), 0., 1.);
+      vec4 ground = textureLod(uFarRing, vec2(fract(atan(r.x, r.y) / TAU), v), 0.);
+      vec3 land = ground.rgb * (.14 + .62 * uDay + .2 * uDay * max(uSun.z, 0.));
+      // The sea: darker, with a sheen toward the sun.
+      land = mix(land, ground.rgb * (.1 + .45 * uDay), ground.a);
+      far = mix(land, far, mix(.3, .9, v * v));
+    }
+#ifdef CLOUDS
+    { vec4 deck = cloudDeck(r, 1e9); far = mix(far, deck.rgb, deck.a); vec4 halo = glory(r) * deck.a; far = far * (1. - halo.a) + halo.rgb; }
+#endif
+    fragColor = vec4(vig * far, 1.);
     return;
   }
 
@@ -8186,6 +8650,38 @@ void main() {
   float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
   float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
   vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
+  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
+  // along the horizon, where the view crosses the most air.
+  if (uRim) {
+    float overhead = smoothstep(.04, .7, r.z);
+    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
+    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
+    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
+    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
+    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
+    // sun has set).
+    vec2 antiFlat = -uSun.xy;
+    float antiLength = length(antiFlat);
+    if (antiLength > 1e-3 && uSun.z < .16) {
+      float deg = 57.29578;
+      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+      float facing = dot(normalize(r.xy), antiFlat / antiLength);
+      float opposite = smoothstep(-.35, .75, facing);
+      float sinking = smoothstep(.16, .02, uSun.z);
+      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
+      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
+      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
+      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
+      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
+      sky += vec3(.5, .26, .36) * .42 * belt * strength;
+      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
+      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
+      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
+      float half_ = max(antiUp - up, 0.) * .45;
+      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
+      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
+    }
+  }
   sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
 
   if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
@@ -8205,10 +8701,17 @@ void main() {
     }
     float distanceFromEdge = abs(sqrt(miss) / uSize - 1.);
     float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
-    fragColor = vec4(vig * (surface + halo * vec3(.61, .24, .88)), alpha);
+    vec3 seen = surface + halo * vec3(.61, .24, .88);
+#ifdef CLOUDS
+    if (uRim) { vec4 smoke = plume(r); seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
+#endif
+    fragColor = vec4(vig * seen, alpha);
     return;
   }
 
+#ifdef CLOUDS
+  if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
+#endif
   fragColor = vec4(vig * sky, 0.);
 }`;
   var UNIFORM_NAMES = [
@@ -8241,6 +8744,8 @@ void main() {
     "uFarSkylight",
     "uFloralNight",
     "uSeaHorizon",
+    "uFarRingZ",
+    "uFarRing",
     "uSkyColor",
     "uLowColor",
     "uRim",
@@ -8271,7 +8776,7 @@ void main() {
     "uFootFlash",
     "uPanini"
   ];
-  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9 };
+  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10 };
   var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
   var canopyBakeSource = `#version 300 es
 precision highp float;
@@ -8382,22 +8887,26 @@ void main() {
       return { prog: built, U: locations };
     };
     const base = locate(program(gl, vertexSource, fragmentSource));
-    const forestSource = fragmentSource.replace("#version 300 es\n", "#version 300 es\n#define FOREST 1\n");
-    let forest = null;
-    function forestVariant() {
-      if (!forest)
-        forest = { pending: startProgram(gl, vertexSource, forestSource), started: performance.now() };
-      if (forest.pending && programReady(gl, forest.pending)) {
-        const started = forest.started;
+    const variants = {};
+    function variant(name, define2) {
+      let entry = variants[name];
+      if (!entry) {
+        const source = fragmentSource.replace("#version 300 es\n", `#version 300 es
+#define ${define2} 1
+`);
+        entry = variants[name] = { pending: startProgram(gl, vertexSource, source), started: performance.now() };
+      }
+      if (entry.pending && programReady(gl, entry.pending)) {
+        const started = entry.started;
         try {
-          forest = locate(finishProgram(gl, forest.pending));
-          console.info(`[observatory] forest shader ready: ${Math.round(performance.now() - started)} ms after it was started`);
+          variants[name] = entry = locate(finishProgram(gl, entry.pending));
+          console.info(`[observatory] ${name} shader ready: ${Math.round(performance.now() - started)} ms after it was started`);
         } catch (error) {
           console.error(error);
-          forest = { failed: true };
+          variants[name] = entry = { failed: true };
         }
       }
-      return forest.prog ? forest : null;
+      return entry.prog ? entry : null;
     }
     let { prog, U } = base;
     const vao = fullscreenTriangle(gl);
@@ -8416,6 +8925,7 @@ void main() {
     let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] };
     let cloudSize = [1, 1, 1, 1];
     let giantGround2 = new Float32Array(12).fill(-1e4);
+    let farRing = null;
     const canopyBake = { program: null, textures: null, framebuffer: null, done: false };
     function bakeCanopy() {
       canopyBake.done = true;
@@ -8480,6 +8990,14 @@ void main() {
       vistaState() {
         return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale };
       },
+      setFarRing(ring) {
+        if (farRing)
+          release([farRing.texture]);
+        farRing = ring ? {
+          capZ: ring.capZ,
+          texture: texture(gl, { width: ring.width, height: ring.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: ring.data, wrapS: gl.REPEAT })
+        } : null;
+      },
       setGiantGround(heights) {
         giantGround2 = Float32Array.from({ length: 12 }, (_, i) => {
           var _a2;
@@ -8495,10 +9013,10 @@ void main() {
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
       draw(frame, weather, { time, width, height, aurora }) {
-        var _a2, _b2, _c, _d, _e, _f, _g;
+        var _a2, _b2, _c2, _d, _e, _f, _g, _h;
         if (frame.forest && !canopyBake.done)
           bakeCanopy();
-        ({ prog, U } = frame.forest && forestVariant() || base);
+        ({ prog, U } = frame.forest && variant("forest", "FOREST") || frame.rim && variant("clouds", "CLOUDS") || base);
         gl.useProgram(prog);
         gl.bindVertexArray(vao);
         gl.enable(gl.BLEND);
@@ -8536,6 +9054,7 @@ void main() {
         gl.uniform3fv(U.uSkyColor, frame.skyColor);
         gl.uniform3fv(U.uLowColor, frame.lowColor);
         gl.uniform1i(U.uRim, frame.rim ? 1 : 0);
+        gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2);
         gl.uniform1i(U.uPolar, frame.polar ? 1 : 0);
         gl.uniform1i(U.uForest, frame.forest ? 1 : 0);
         gl.uniform4fv(U.uGiantGround, giantGround2);
@@ -8546,11 +9065,11 @@ void main() {
         const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork);
         gl.uniform1fv(U.uFork, forks);
         const layers = new Float32Array(90);
-        (_b2 = weather.lightningLayers) == null ? void 0 : _b2.forEach((row, variant) => row.forEach((value, k) => {
-          layers[(variant * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
+        (_b2 = weather.lightningLayers) == null ? void 0 : _b2.forEach((row, variant2) => row.forEach((value, k) => {
+          layers[(variant2 * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
         }));
         gl.uniform3fv(U.uLayers, layers);
-        const bolt = flattenLightning((_c = weather.lightningBolt) != null ? _c : [[], [], []]);
+        const bolt = flattenLightning((_c2 = weather.lightningBolt) != null ? _c2 : [[], [], []]);
         const boltSeed = flattenLightning((_d = weather.lightningBoltSeed) != null ? _d : [[], [], []]);
         gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]));
         gl.uniform1f(U.uBolting, Math.max(...bolt));
@@ -8560,7 +9079,7 @@ void main() {
         gl.uniform1f(U.uFootFlash, (_f = aurora.footFlash) != null ? _f : 0);
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
         const bakedCanopy = (_g = canopyBake.textures) != null ? _g : [vistaTextures[0], vistaTextures[0]];
-        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy];
+        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_h = farRing == null ? void 0 : farRing.texture) != null ? _h : vistaTextures[1]];
         bound.forEach((tex, unit2) => {
           gl.activeTexture(gl.TEXTURE0 + unit2);
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -8569,7 +9088,7 @@ void main() {
         gl.bindVertexArray(null);
       },
       destroy() {
-        release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow]);
+        release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow, ...farRing ? [farRing.texture] : []]);
         if (canopyBake.textures)
           release(canopyBake.textures);
         if (canopyBake.framebuffer)
@@ -8578,10 +9097,12 @@ void main() {
           gl.deleteProgram(canopyBake.program);
         gl.deleteVertexArray(vao);
         gl.deleteProgram(base.prog);
-        if (forest == null ? void 0 : forest.prog)
-          gl.deleteProgram(forest.prog);
-        else if (forest == null ? void 0 : forest.pending)
-          gl.deleteProgram(forest.pending.prog);
+        for (const entry of Object.values(variants)) {
+          if (entry.prog)
+            gl.deleteProgram(entry.prog);
+          else if (entry.pending)
+            gl.deleteProgram(entry.pending.prog);
+        }
       }
     };
   }
@@ -8861,7 +9382,7 @@ void main() {
       gl.uniform1i(U.uVistaDepth, 0);
       return {
         draw(u) {
-          var _a2, _b2, _c, _d, _e, _f;
+          var _a2, _b2, _c2, _d, _e, _f;
           if (!(u.intensity >= INTENSITY_FLOOR))
             return;
           const vista = vistaDepth();
@@ -8880,7 +9401,7 @@ void main() {
           gl.uniform1f(U.uSeaHorizon, u.seaHorizon);
           gl.uniform1f(U.uIntensity, u.intensity);
           gl.uniform1f(U.uSeconds, (_b2 = u.seconds) != null ? _b2 : 0);
-          gl.uniform1f(U.uSurge, (_c = u.surge) != null ? _c : 0);
+          gl.uniform1f(U.uSurge, (_c2 = u.surge) != null ? _c2 : 0);
           gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d = u.seconds) != null ? _d : 0, (_e = u.surge) != null ? _e : 0));
           gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
           gl.uniform3fv(U.uGiant, u.giant);
@@ -9792,7 +10313,7 @@ void main() {
           count = meadow.flowers.length;
         },
         draw(u) {
-          var _a2, _b2, _c, _d, _e, _f, _g;
+          var _a2, _b2, _c2, _d, _e, _f, _g;
           const glowing = u.floralNight > NIGHT_FLOOR || ((_b2 = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b2 : 0) > 1e-3;
           const budding = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || budding))
@@ -9806,7 +10327,7 @@ void main() {
           gl.uniform3fv(U.uUp, u.up);
           gl.uniform1f(U.uPlane, u.plane);
           gl.uniform1f(U.uAspect, u.aspect);
-          gl.uniform1f(U.uPanini, (_c = u.panini) != null ? _c : 0);
+          gl.uniform1f(U.uPanini, (_c2 = u.panini) != null ? _c2 : 0);
           gl.uniform1f(U.uPixel, u.pixel);
           gl.uniform1f(U.uNight, u.floralNight);
           gl.uniform1f(U.uSeconds, u.seconds);
@@ -10104,7 +10625,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
       const prism = ({ apothem, bottom, top, bevel = 0 }) => [apothem, bottom, top, bevel];
       return {
         draw(frame, { site, width, height }) {
-          var _a2, _b2, _c;
+          var _a2, _b2, _c2;
           const tower = towerFor(site);
           if (!tower)
             return;
@@ -10128,7 +10649,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.uniform3fv(U.uForward, frame.forward);
           gl.uniform3fv(U.uRight, frame.right);
           gl.uniform3fv(U.uUp, frame.up);
-          gl.uniform1f(U.uPanini, (_c = frame.panini) != null ? _c : 0);
+          gl.uniform1f(U.uPanini, (_c2 = frame.panini) != null ? _c2 : 0);
           gl.uniform3fv(U.uSun, frame.sun);
           gl.uniform1f(U.uDay, frame.day);
           gl.uniform1f(U.uFarSkylight, frame.farSkylight);
@@ -11092,7 +11613,12 @@ void main() {
     return clamp2(dy, -WHEEL_LIMIT, WHEEL_LIMIT);
   }
   var pinchFov = (startFov, startDistance, distance2) => clampFov(startFov * startDistance / distance2);
-  var VIEW_OVERRIDES = { alsos: { azimuth: 265, elevation: 4 } };
+  var VIEW_OVERRIDES = {
+    near: { azimuth: 300, elevation: 55 },
+    pole: { azimuth: 181, elevation: 11 },
+    alsos: { azimuth: 265, elevation: 4 },
+    rim: { azimuth: 253, elevation: -3 }
+  };
   function siteDefaults(siteKey) {
     var _a2;
     const site = sites[siteKey];
@@ -12106,7 +12632,7 @@ void main() {
         canvas2.setAttribute("aria-label", staticLabel);
     });
     function render({ time, reading, frame, siteKey, tube = null, aurora = 0 }, ratio) {
-      var _a2, _b2, _c, _d;
+      var _a2, _b2, _c2, _d;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
       if (!cssWidth || !cssHeight)
         return false;
@@ -12168,7 +12694,7 @@ void main() {
           button.style.top = `${center[1] - radius * vertical}px`;
         }
       }
-      const selected = (_c = spotData.find(({ button }) => button.dataset.site === siteKey)) == null ? void 0 : _c.button;
+      const selected = (_c2 = spotData.find(({ button }) => button.dataset.site === siteKey)) == null ? void 0 : _c2.button;
       const centreState = surfaceLight(basis.view[0], basis.view[1], basis.view[2], sun, giant, solar.radius, sineRadius);
       const stateText = canvas2.dataset.labelStates.split("|")[centreState];
       const siteName = selected ? (_d = selected.getAttribute("aria-label")) != null ? _d : "" : "";
@@ -12222,14 +12748,14 @@ void main() {
       });
     }
     function draw(args) {
-      var _a2, _b2, _c, _d;
+      var _a2, _b2, _c2, _d;
       if (destroyed || !gpu || !visible)
         return;
       last = args;
       const ratio = currentRatio();
       const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
       const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
-      const now = (_d = args.now) != null ? _d : (_c = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c : 0;
+      const now = (_d = args.now) != null ? _d : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
       if (glowing) {
         if (!dirty && now - renderedAt < auroraInterval)
           return;
@@ -12890,7 +13416,7 @@ void main() {
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c, _d, _e, _f;
+    var _a2, _b2, _c2, _d, _e, _f;
     const cleanups = [];
     let destroyed = false;
     const listen = (element, type, fn, options) => {
@@ -12933,7 +13459,7 @@ void main() {
     const resizer = new ResizeObserver(resize);
     resizer.observe(root);
     cleanups.push(() => resizer.disconnect());
-    const player = (_c = root.ownerDocument) == null ? void 0 : _c.getElementById("music-player");
+    const player = (_c2 = root.ownerDocument) == null ? void 0 : _c2.getElementById("music-player");
     if (player) {
       const fitAbovePlayer = () => {
         root.style.bottom = `${player.offsetHeight}px`;
@@ -13181,6 +13707,8 @@ void main() {
         sceneGL = scene;
         if (maps)
           scene.setGiantGround(giantGround(maps));
+        if (maps)
+          scene.setFarRing(buildFarRing("rim", maps));
         auroraGL = ribbons;
         flowersGL = flowers;
         shrineGL = shrine;

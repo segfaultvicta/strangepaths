@@ -34,7 +34,39 @@ export const surfaceTerrainStyles={
     theoria:{bearing:112,range:82,radius:14,height:14,crestLow:.45,crestSpan:70},snow:{line:2.4,full:2.55},
     // Step 4: forest over all the land below the treeline (km), thinning out over `fade` km above it.
     forest:{treeline:1.7,fade:.4,tops:{height:.024,from:.25,full:.7}}},
-  rim:{compression:2.35,start:22,end:91,base:1.2,exaggeration:4.9,roughness:1.0,stone:null},
+  // Theoria Hypsiste's summit (2026-11-30; sim/terrain.js, the summit block): the ground falls `cliff` km near the
+  // top and `fall` km more over about `scale` km (before the relief scale, 1.62), faded out by `outTo` km so the far
+  // range keeps its height, with faint `spurs` (0–1) and craggy rock of
+  // about `crag` km over the summit area, which comes down in benches `steps` km apart, with rock towers of `towers` km. One crest runs along `ridge.bearing`° (the real range lies
+  // north-east), from the summit's height down to the range's by `ridge.join` km of view, peaks and saddles of about
+  // `ridge.peaks` of that fall and finer crags of `ridge.crags`; near the top, gendarmes of `ridge.towers`
+  // km and rough rock of `ridge.rough` km; flanks `ridge.width` km wide near the top and widening, wandering `ridge.wander` km, the ground beside it
+  // falling away up to `ridge.prominence` km so it stands proud.
+  // Snow within `snowDepth` km of the top.
+  // The far view as a diorama, as at the Alsos (2026-11-30): the real range lies north-east to east-north-east,
+  // from 700 km out to past 3,500 km (peaks 4–7 km), so distance is compressed 22-fold from 8 to 40 km of view
+  // (about 1,000 km of world at 45 km, 3,500 km at 150), the view stops at 160 km, the ground curves gently up (a
+  // bowl) so the range rises into sight, and the highlands are lifted further (mountains, as at the Alsos).
+  // (Before: compression 2.35 from 22 to 91 km, view to 545 km.)
+  rim:{compression:22,start:8,end:40,base:1.2,exaggeration:4.9,roughness:1.0,stone:null,maxDistance:160,curvature:-2,
+    mountains:{from:2,lift:1.5,near:20,far:45,ridges:.35},
+    // The far relief calmed: the exaggeration falls to `scale` of itself from `from` to `to` km of view, and the map is
+    // blurred by up to `blur` texels from `blurFrom` to `blurTo` km (closer spires kept).
+    farRelief:{from:25,to:80,scale:.5,blur:2.5,blurFrom:60,blurTo:130},
+    // The far ground past the view's edge, painted from the map (sim/terrain.js buildFarRing): world distances from
+    // `from` to `to` km between that edge and the horizon, the whole turned `rotate`° clockwise; land between bearings `tint.from` and `tint.to` (edges
+    // `tint.edge`°) tinted toward `tint.colour` by `tint.amount`: dry ferric highlands to the east.
+    // The sea of clouds (gl/surface.js cloudDeck): its base `below` km under the eye, sheets `amplitude` km thick,
+    // puffs about `size` km across, sparse towering billows up to `towers` km more;
+    // `gaps` (0–1) how much of the sky is open (holes and channels between the sheets); `haze`: a milky layer
+    // [km under the deck's base, thinnest opacity, thickest opacity], drifting between them.
+    clouds:{below:50,amplitude:3,size:9,towers:0,gaps:.36,haze:[8,.25,.7]},
+    // The Teratourgeion's plume (gl/surface.js plume): on `bearing`°, rising `height`° above the horizon, `base`° wide at
+    // its foot and `top`° near its top, leaning `lean`° downwind, its top spreading into a smear.
+    plume:{bearing:96,height:10,base:.8,top:3,lean:2.5},
+    farRing:{from:3500,to:6500,rotate:15,tint:{from:60,to:140,edge:20,colour:[158,86,50],amount:.7}},
+    summit:{fall:1.5,scale:3,cliff:.25,spurs:.3,outTo:30,crag:.25,steps:.6,towers:.35,snowDepth:4,
+      ridge:{bearing:60,join:38,peaks:.3,crags:.12,towers:.4,rough:.08,width:.85,wander:2.5,prominence:.6,drop:.7}},snow:{line:0,full:.15,slope:[.62,.85],farEase:.45,farAt:[15,50]}},
   far:{compression:7.4,start:6,end:24,base:2.1,exaggeration:6.0,roughness:1.5,stone:[132,94,85]}
 };
 

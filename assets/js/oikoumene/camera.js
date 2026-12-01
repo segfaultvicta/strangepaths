@@ -69,7 +69,15 @@ export const pinchFov = (startFov, startDistance, distance) =>
 // Site defaults in radians, from the site table (handoff lines 497–498).
 // Default views that depart from the handoff's site table (which the reference fixture checks, so it stays as it was).
 // The Alsos looks west, straight at Drakon rising over the forest (2026-11-30; the handoff faced 72°).
-const VIEW_OVERRIDES = { alsos: { azimuth: 265, elevation: 4 } }
+// Every site that can see the giant faces it by default (user, 2026-11-30). Its centre, measured from each site
+// (it barely moves): Synydron 300° nearly overhead (80° up), Telesterion 181° at the horizon, Alsos 265° 15° down,
+// Theoria 253° 34° down (only its top shows over the dipped horizon). Teratourgeion can't see it (66° down).
+const VIEW_OVERRIDES = {
+  near: { azimuth: 300, elevation: 55 },
+  pole: { azimuth: 181, elevation: 11 },
+  alsos: { azimuth: 265, elevation: 4 },
+  rim: { azimuth: 253, elevation: -3 },
+}
 
 export function siteDefaults(siteKey) {
   const site = sites[siteKey]

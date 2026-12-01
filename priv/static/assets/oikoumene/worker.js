@@ -288,7 +288,35 @@
       snow: { line: 2.4, full: 2.55 },
       forest: { treeline: 1.7, fade: 0.4, tops: { height: 0.024, from: 0.25, full: 0.7 } }
     },
-    rim: { compression: 2.35, start: 22, end: 91, base: 1.2, exaggeration: 4.9, roughness: 1, stone: null },
+    rim: {
+      compression: 22,
+      start: 8,
+      end: 40,
+      base: 1.2,
+      exaggeration: 4.9,
+      roughness: 1,
+      stone: null,
+      maxDistance: 160,
+      curvature: -2,
+      mountains: { from: 2, lift: 1.5, near: 20, far: 45, ridges: 0.35 },
+      farRelief: { from: 25, to: 80, scale: 0.5, blur: 2.5, blurFrom: 60, blurTo: 130 },
+      clouds: { below: 50, amplitude: 3, size: 9, towers: 0, gaps: 0.36, haze: [8, 0.25, 0.7] },
+      plume: { bearing: 96, height: 10, base: 0.8, top: 3, lean: 2.5 },
+      farRing: { from: 3500, to: 6500, rotate: 15, tint: { from: 60, to: 140, edge: 20, colour: [158, 86, 50], amount: 0.7 } },
+      summit: {
+        fall: 1.5,
+        scale: 3,
+        cliff: 0.25,
+        spurs: 0.3,
+        outTo: 30,
+        crag: 0.25,
+        steps: 0.6,
+        towers: 0.35,
+        snowDepth: 4,
+        ridge: { bearing: 60, join: 38, peaks: 0.3, crags: 0.12, towers: 0.4, rough: 0.08, width: 0.85, wander: 2.5, prominence: 0.6, drop: 0.7 }
+      },
+      snow: { line: 0, full: 0.15, slope: [0.62, 0.85], farEase: 0.45, farAt: [15, 50] }
+    },
     far: { compression: 7.4, start: 6, end: 24, base: 2.1, exaggeration: 6, roughness: 1.5, stone: [132, 94, 85] }
   };
 
@@ -321,7 +349,7 @@
     plinthApothemKm: 3e-3,
     plinthHeightKm: 18e-4
   });
-  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER };
+  var TOWERS = { pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER };
   var towerFor = (key) => {
     var _a2;
     return (_a2 = TOWERS[key]) != null ? _a2 : null;
@@ -361,8 +389,10 @@
     const zenith = [cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude)];
     const eastward = [-sin(longitude), cos(longitude), 0];
     const northward = [-sin(latitude) * cos(longitude), -sin(latitude) * sin(longitude), cos(latitude)];
-    return (east, north) => {
-      var _a2;
+    let summitTop = null;
+    let rangeTop = null;
+    const sampler = (east, north) => {
+      var _a2, _b2, _c, _d;
       const range = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range);
       const azimuthRadius = range * distanceScale / moonRadius;
@@ -377,6 +407,19 @@
       const row = Math.floor(y) * maps2.width, lower = Math.min(maps2.height - 1, Math.floor(y) + 1) * maps2.width;
       const u = x - Math.floor(x), v = y - Math.floor(y);
       let regionalHeight = mix(mix(maps2.elevation[row + col], maps2.elevation[row + next], u), mix(maps2.elevation[lower + col], maps2.elevation[lower + next], u), v) / 1e3;
+      const far = style.farRelief;
+      if (far == null ? void 0 : far.blur) {
+        const radius = far.blur * smooth(far.blurFrom, far.blurTo, range);
+        if (radius > 0.05) {
+          const at = (px, py) => {
+            const c = wrap(Math.floor(px), maps2.width), c1 = (c + 1) % maps2.width;
+            const qy = clamp(py, 0, maps2.height - 1), r0 = Math.floor(qy) * maps2.width, r1 = Math.min(maps2.height - 1, Math.floor(qy) + 1) * maps2.width;
+            const fu = px - Math.floor(px), fv = qy - Math.floor(qy);
+            return mix(mix(maps2.elevation[r0 + c], maps2.elevation[r0 + c1], fu), mix(maps2.elevation[r1 + c], maps2.elevation[r1 + c1], fu), fv) / 1e3;
+          };
+          regionalHeight = (2 * regionalHeight + at(x + radius, y) + at(x - radius, y) + at(x, y + radius) + at(x, y - radius) + at(x + radius * 0.7, y + radius * 0.7) + at(x - radius * 0.7, y - radius * 0.7)) / 8;
+        }
+      }
       let polarWeight = 0, polarColour = null;
       if (polar && y < POLAR_BLEND[1]) {
         const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f = y - Math.floor(y);
@@ -384,9 +427,10 @@
         regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f) / 1e3, polarWeight);
         polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f));
       }
-      let uplift = style.exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
+      const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range)) : 1);
+      let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       if (style.mountains && regionalHeight > style.mountains.from) {
-        const { from, lift, near, far, ridges = 0 } = style.mountains;
+        const { from, lift, near, far: far2, ridges = 0 } = style.mountains;
         let shape = 1;
         if (ridges) {
           const broad = 1 - Math.abs(2 * noise(east / 3.1 + 71, north / 3.1 - 29) - 1);
@@ -398,7 +442,7 @@
           const off = Math.abs(((Math.atan2(east, north) / rad - style.theoria.bearing) % 360 + 540) % 360 - 180);
           toward = mix(style.theoria.crestLow, 1, 1 - smooth(0, style.theoria.crestSpan, off));
         }
-        uplift += lift * (regionalHeight - from) * smooth(near, far, range) * shape * toward;
+        uplift += lift * (regionalHeight - from) * smooth(near, far2, range) * shape * toward;
       }
       let snowLift = 0;
       if (style.theoria) {
@@ -422,13 +466,13 @@
         const across = north * 0.84 - east * 0.54;
         const rolling = noise(along * 0.52 + 16, across * 0.96 + 4);
         const hollows = noise(along * 2.3 + rolling * 0.65 + 9, across * 0.93 - 13);
-        const rock = noise(along * 17 + 4, across * 10.3 + hollows * 1.3 - 2);
+        const rock2 = noise(along * 17 + 4, across * 10.3 + hollows * 1.3 - 2);
         const crevices = noise(along * 94 - 6, across * 76 + 8);
         const close = 1 - smooth(0.035, 0.18, range);
         const broken = noise(along * 290 + 7, across * 205 + crevices * 0.8);
         const grit = noise(along * 860 + 3, across * 710 - 4);
-        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
-        tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
+        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock2 - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
+        tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock2 - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
         if (key === "pole" && style.hummocks !== false) {
           relief += detailWeight * 7e-3 * smooth(0.38, 0.74, rolling * 0.43 + hollows * 0.57);
         }
@@ -497,9 +541,79 @@
         const shoulder = 0.078 * (1 - exp(-range / 0.5)) * (1 - smooth(3, 12, range));
         relief = relief * smooth(0.012, 0.11, range) - shoulder;
       }
+      let rock = 0;
+      if (style.summit) {
+        const { fall, scale, cliff, spurs, outTo } = style.summit;
+        const out = Math.max(0, range - 8e-3);
+        const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range));
+        const bearing = Math.atan2(east, north) + 0.5 * (noise(range * 0.12 + 3, 7) - 0.5);
+        const n = noise(Math.cos(bearing) * 2 + range * 0.04 + 5, Math.sin(bearing) * 2 - 8);
+        const spur = (1 - (2 * n - 1) ** 2) ** 3;
+        let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
+        relief += ground;
+        rock = 1;
+        if (summitTop !== null && style.snow)
+          snowLift = summitTop - style.summit.snowDepth + 0.25 * (noise(east / 1.7 - 6, north / 1.7 + 2) - 0.5) * 2 - style.snow.line - (rangeTop !== null && style.summit.ridge ? (summitTop - rangeTop) * smooth(0, style.summit.ridge.join, range) : 0);
+      }
+      let height = ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief);
+      const ridge = (_b2 = style.summit) == null ? void 0 : _b2.ridge;
+      let crestWeight = 0;
+      let bare = 0;
+      if (ridge && rangeTop !== null) {
+        const b = ridge.bearing * rad;
+        const along = east * sin(b) + north * cos(b), across = east * cos(b) - north * sin(b);
+        if (along > -0.3) {
+          const wobble = across - ridge.wander * (noise(along / 9 + 3, 4) - 0.5) * Math.min(1, Math.max(0, along) / 6);
+          const width = ridge.width * (0.8 + along / 8);
+          const rib = noise(along / 0.3 + 8, Math.abs(wobble) / 1.5 - 3);
+          const reachOut = 1.6 * width * (0.7 + 0.6 * rib);
+          const flank = Math.max(0, 1 - Math.hypot(wobble, width * 0.1) / reachOut) ** 1.4 * (1 - smooth(ridge.join, ridge.join * 1.5, along)) * smooth(-0.3, 1, along);
+          const f = smooth(0, ridge.join, along);
+          const fall = summitTop - rangeTop;
+          const peaks = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
+          const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
+          const near = 1 - smooth(6, 14, along);
+          const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
+          const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
+          const base2 = summitTop - fall * Math.pow(Math.max(f, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const crest = base2 + Math.min(detail, 0.75 * (summitTop - base2));
+          const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
+          height -= ((_c = ridge.prominence) != null ? _c : 0) * beside;
+          height = mix(height, crest, flank);
+          crestWeight = flank;
+        }
+      }
+      if ((_d = style.summit) == null ? void 0 : _d.crag) {
+        const near = (1 - smooth(5, 12, range)) * smooth(0.02, 0.3, range);
+        const sharp = 1 - smooth(1, 4, range);
+        const octave = (n) => mix(1 - (2 * n - 1) ** 2, 1 - Math.abs(2 * n - 1), sharp) - 0.6;
+        const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
+        const offCrest = 1 - crestWeight;
+        height += near * style.summit.crag * crag * offCrest;
+        const { steps, towers: towerHeight } = style.summit;
+        if (steps && summitTop !== null) {
+          const below = Math.max(0, summitTop - height) / steps;
+          const terraced = below + 0.32 * Math.sin(tau * below) / tau * 2;
+          height = mix(height, summitTop - terraced * steps, offCrest);
+        }
+        if (towerHeight) {
+          const n = noise(east / 1.9 + 13, north / 1.9 - 21);
+          const tower = Math.max(0, 1 - (2 * n - 1) ** 2) ** 5;
+          bare = Math.max(bare, smooth(0.25, 0.7, tower) * near * offCrest);
+          const ribAround = Math.atan2(east, north);
+          const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range * 0.05 - 6, Math.sin(ribAround) * 3.2 + range * 0.04 + 2) - 1) ** 2;
+          const room = summitTop !== null ? Math.max(0, summitTop - height) : towerHeight;
+          const lift = towerHeight * tower + towerHeight * 0.4 * (rib - 0.5);
+          height += near * smooth(0.4, 1.5, range) * Math.min(lift, 0.75 * room) * offCrest;
+        }
+      }
+      bare = Math.max(bare, crestWeight * 0.85);
       return {
-        height: ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief),
+        height,
         snowLift,
+        rock,
+        bare,
         row,
         lower,
         col,
@@ -514,6 +628,19 @@
         valley
       };
     };
+    if (style.summit) {
+      summitTop = sampler(0, 0).height;
+      const ridge = style.summit.ridge;
+      if (ridge) {
+        const b = ridge.bearing * rad;
+        let top = 0;
+        for (let along = ridge.join * 0.8; along <= ridge.join * 1.6; along += ridge.join * 0.05)
+          for (let across = -3; across <= 3; across += 1)
+            top = Math.max(top, sampler(along * sin(b) + across * cos(b), along * cos(b) - across * sin(b)).height);
+        rangeTop = top;
+      }
+    }
+    return sampler;
   }
   var VISTA_ROW_BEND = 0.15;
   var vistaBendNorm = Math.asinh(1 / VISTA_ROW_BEND);
@@ -539,7 +666,7 @@
     for (let distance2 = 24e-5; distance2 < reach; distance2 *= 1.053)
       distances.push(distance2);
     const look = (distance2, surface, eastward, northward) => {
-      var _a3, _b3;
+      var _a3, _b3, _c, _d, _e, _f, _g, _h, _i, _j;
       const east = distance2 * eastward, north = distance2 * northward;
       const step = clamp(distance2 * 0.01, 38e-5, 0.58);
       const eastSlope = (sampleTerrain(east + step, north).height - sampleTerrain(east - step, north).height) / (2 * step);
@@ -547,9 +674,11 @@
       const normal = surface.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
       const nearStone = stone && !surface.water ? 0.42 * (1 - smooth(0.06, 1.2, distance2)) : 0;
       const line = snow ? snow.line + ((_a3 = surface.snowLift) != null ? _a3 : 0) : 0;
-      const snowCover = snow && !surface.water ? smooth(line, line + (snow.full - snow.line), surface.height) * smooth(0.55, 0.85, normal[2]) : 0;
-      const treeline = (_b3 = surfaceTerrainStyles[key].forest) == null ? void 0 : _b3.treeline;
-      const rockCover = treeline && !surface.water ? smooth(treeline, treeline + 0.6, surface.height) * (1 - surface.canopy) : 0;
+      const ease = ((_b3 = snow == null ? void 0 : snow.farEase) != null ? _b3 : 0) * smooth((_d = (_c = snow == null ? void 0 : snow.farAt) == null ? void 0 : _c[0]) != null ? _d : 0, (_f = (_e = snow == null ? void 0 : snow.farAt) == null ? void 0 : _e[1]) != null ? _f : 1, distance2);
+      const [flatFrom, flatTo] = ((_g = snow == null ? void 0 : snow.slope) != null ? _g : [0.55, 0.85]).map((v2) => v2 - ease);
+      const snowCover = snow && !surface.water ? smooth(line, line + (snow.full - snow.line), surface.height) * smooth(flatFrom, flatTo, normal[2]) * (1 - ((_h = surface.bare) != null ? _h : 0)) : 0;
+      const treeline = (_i = surfaceTerrainStyles[key].forest) == null ? void 0 : _i.treeline;
+      const rockCover = surface.water ? 0 : Math.max(treeline ? smooth(treeline, treeline + 0.6, surface.height) * (1 - surface.canopy) : 0, (_j = surface.rock) != null ? _j : 0);
       const { row, lower, col, next, u, v } = surface;
       const colour = [0, 1, 2].map((channel) => {
         const upper = mix(maps2.colors[(row + col) * 4 + channel], maps2.colors[(row + next) * 4 + channel], u);

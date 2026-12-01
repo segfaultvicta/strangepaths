@@ -78,9 +78,10 @@ test("the gallery floor's top outer edges are bevelled, visibly from the centre 
   assert.deepEqual(inner.normal, [0, 0, 1]);
 });
 
-test("the Alsos has its own pillar, its gallery well above the canopy; other sites stand on the ground", async () => {
+test("the Alsos has its own pillar, its gallery well above the canopy; Theoria has the Telesterion's; other sites stand on the ground", async () => {
   const { ALSOS_TOWER, hasShrine } = await import("../../js/oikoumene/sim/shrine.js");
-  assert.ok(hasShrine("alsos") && hasShrine("pole") && !hasShrine("near") && !hasShrine("rim") && !hasShrine("far"));
+  assert.ok(hasShrine("alsos") && hasShrine("pole") && hasShrine("rim") && !hasShrine("near") && !hasShrine("far"));
+  assert.ok(Math.abs(eyeAboveGroundKm("rim") - eyeAboveGroundKm("pole")) < 1e-12);
   assert.ok(Math.abs(eyeAboveGroundKm("alsos") - (ALSOS_TOWER.floorKm + EYE_KM)) < 1e-12);
   assert.ok(ALSOS_TOWER.floorKm > .05, "above old-growth crowns");
 });

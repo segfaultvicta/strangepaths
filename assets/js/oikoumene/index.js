@@ -29,7 +29,7 @@ import { rad, clamp } from "./sim/maths.js"
 import { newYearTotality, cycle, locationFor, moonFrame, skyAt } from "./sim/core.js"
 import { orbitGeometry } from "./sim/orbit-geometry.js"
 import { sites } from "./sim/sites.js"
-import { decodeHeightmapRG, siteLocation, observerHeightKm, mapWidth, mapHeight } from "./sim/terrain.js"
+import { decodeHeightmapRG, siteLocation, observerHeightKm, mapWidth, mapHeight, buildFarRing } from "./sim/terrain.js"
 import { createWeather, cloudFromImages } from "./sim/weather.js"
 import { surfaceFrame } from "./sim/surface-frame.js"
 import { createOverlay } from "./overlay.js"
@@ -399,6 +399,8 @@ export function createOikoumene(root) {
       sceneGL = scene
       // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
       if (maps) scene.setGiantGround(giantGround(maps))
+      // Theoria's far ground past the edge of its view, painted from the map (sim/terrain.js buildFarRing).
+      if (maps) scene.setFarRing(buildFarRing("rim", maps))
       auroraGL = ribbons
       flowersGL = flowers
       shrineGL = shrine

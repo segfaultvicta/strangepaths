@@ -85,6 +85,9 @@ export const CANOPY_BAKE_TOP = 64
 // pillar's foot (from VALLEY_MIST_TOP down to VALLEY_MIST_FULL km below it), stronger at a distance, wispy, drifting
 // on wall-clock time, thicker and warm-lit when the sun is low.
 export const ALSOS_HAZE = .05
+// Theoria's cloud deck (sim/sites.js, the rim style's clouds).
+const RIM_CLOUDS = surfaceTerrainStyles.rim.clouds
+const RIM_PLUME = surfaceTerrainStyles.rim.plume
 export const VALLEY_MIST_TOP = .025
 export const VALLEY_MIST_FULL = -.035
 export const STORM_WALL = [1, .55, .45, .55, .45, .55, .45, .5, .45, .45]
@@ -176,7 +179,8 @@ uniform vec3 uPrime, uEast, uNorth;
 uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
 uniform float uSize, uGiantLimit, uExactLimb;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
-uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon;
+uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
+uniform sampler2D uFarRing;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista;
 uniform ivec2 uVistaSize;
@@ -1099,6 +1103,263 @@ vec3 footprint(vec3 n, vec3 foot) {
   return AURORA_COLOR * uAuroraI * 1.6 * (glow + splash) + vec3(1.) * uAuroraI * .25 * uFootFlash * exp(-pow(angle / .025, 2.));
 }
 
+#ifdef CLOUDS
+// Theoria's sea of clouds (2026-11-30, docs/design-plans/2026-11-30-theoria-hypsiste.md): a lumpy deck below km under
+// the eye, curving up with distance as the diorama's ground does, its top billowing up to amplitude km (puffs about
+// size km across, domain-warped, with sparse towering billows up to towers km more). The ray is marched through
+// the billows' height down to the deck's base; a billow it meets is lit from its own slope (bright sunlit tops, blue
+// shadowed troughs, warm at a low sun); where it slips through a gap to the base, the ground below shows faintly
+// through. Terrain standing above the deck (the range's peaks, the summit's bulk) hides it.
+const float DECK_BELOW = ${RIM_CLOUDS.below.toFixed(2)};
+const float DECK_AMPLITUDE = ${RIM_CLOUDS.amplitude.toFixed(2)};
+const float DECK_SIZE = ${RIM_CLOUDS.size.toFixed(2)};
+const float DECK_TOWERS = ${RIM_CLOUDS.towers.toFixed(2)};
+const float DECK_GAPS = ${RIM_CLOUDS.gaps.toFixed(2)};
+const vec3 DECK_HAZE = vec3(${RIM_CLOUDS.haze.map(v => v.toFixed(2)).join(", ")});
+const float DECK_BOWL = ${(-(surfaceTerrainStyles.rim.curvature ?? 1) / (2 * 6371)).toExponential(6)};
+// Where the ray (rise per km across) meets the surface z0 + DECK_BOWL·d² (km across; the stable root).
+float deckCross(float rise, float z0) {
+  return -2. * z0 / (sqrt(max(rise * rise - 4. * DECK_BOWL * z0, 0.)) - rise);
+}
+// The cloud masses (no billows: swelling and towering heaps read as odd humps): sheets of fairly even thickness
+// (DECK_AMPLITUDE), thinning only at their feathered edges, with holes and channels between (tens of km). The whole
+// pattern drifts as a mass, slowly bending as it goes (its domain warp drifting too), so fields of cloud move, part
+// and merge. Coordinates moving with the masses (deckFlow), for the surface texture to ride along.
+vec2 deckFlow(vec2 p) {
+  float t = uChurnSeconds;
+  return p / DECK_SIZE + vec2(t * .03, -t * .017);
+}
+float deckHeight(vec2 p, float footprint) {
+  float t = uChurnSeconds;
+  vec2 q = deckFlow(p);
+  vec2 c = q / 3.6;
+  c += (vec2(noise(c * 1.3 + 2.4 + t * .004), noise(c * 1.3 - 8.1 - t * .003)) - .5) * .9;
+  float edge = noise(q * .9 + 4.2) * .6 + noise(q * 2.1 - 1.3) * .4 * (1. - smoothstep(.3, 1., footprint / DECK_SIZE * 2.1));
+  float cover = smoothstep(DECK_GAPS - .08, DECK_GAPS + .3, noise(c + 5.5) * .8 + edge * .2);
+  // Bumpy, cumulus-like tops (rounded lumps a few km across, riding with the masses, never swelling in place), so
+  // the light finds sunlit flanks and shadowed hollows on them.
+  vec2 b = q * 1.5;
+  b += (vec2(noise(b * .5 + 6.1), noise(b * .5 - 2.8)) - .5) * 1.1;
+  // Rounded lumps only (a finer octave made the tops crunchy).
+  float lumps = noise(b) * .8 + noise(b * 1.9 + 3.) * .2 * (1. - smoothstep(.3, 1., footprint / DECK_SIZE * 3.));
+  float round_ = smoothstep(.2, .85, lumps);
+  return cover * DECK_AMPLITUDE * (.55 + .6 * round_ * round_ * (3. - 2. * round_));
+}
+// The sheets' surface texture (0–1), moving with them: soft wisps and streaks at a few scales, for the light only.
+float deckTexture(vec2 p, float footprint) {
+  vec2 q = deckFlow(p) * 2.6;
+  vec2 warp = vec2(noise(q * .6 + 1.7), noise(q * .6 - 3.9)) - .5;
+  q += warp * 1.2;
+  float fade = 1. - smoothstep(.3, 1., footprint / DECK_SIZE * 6.);
+  // Broad, soft wisps only (the finest layer read as grit).
+  return noise(q * .7) * .7 + noise(q * vec2(1.6, .9) + 5.) * .3 * fade;
+}
+// The density (0–1) at p, above km over the deck's base: cloud fills the column up to the clouds' height, its top
+// thinning out softly over about a kilometre (no hard surface: hard tops read as salt piles).
+float deckDensity(vec2 p, float above, float footprint) {
+  // None at all where the sheets are absent (a thin film at the base there showed in the gaps as grainy haze).
+  float h = deckHeight(p, footprint);
+  return smoothstep(-2., .5, h - above) * smoothstep(-.5, .3, above) * smoothstep(0., 1.2, h);
+}
+// The deck as a soft slab: the ray samples the density at points through it (each pixel's points offset a little, so
+// the steps don't terrace), building up opacity; each sample is lit by how much cloud lies toward the sun; light that
+// gets through the whole slab meets a thin fog floor. Returns (colour, opacity).
+// Theoria's own shadow (2026-11-30, low-sun effects step 1): whether sunlight reaching the point (horizontal km from
+// the eye; height km relative to the eye) passes through the summit's mass, modelled as the measured profile (about
+// 1.3 km down at 1 km out, 5 km at 10 km, then plunging) plus the crest along 60°, falling slowly. 0–1, softened.
+// At a low sun it lays a long, pointed shadow across the cloud sea away from the sun.
+float massifTop(vec2 at) {
+  float d = length(at);
+  float top = -1.3 * pow(max(d, .01), .55) - 70. * smoothstep(9., 30., d);
+  float along = dot(at, vec2(.866, .5)), across = dot(at, vec2(-.5, .866));
+  if (along > 0.) top = max(top, -(1.3 * pow(max(along, .01), .55) + .12 * along) - pow(abs(across) / (1.5 + along * .08), 2.) * 6.);
+  return top;
+}
+float theoriaShadow(vec2 at, float z) {
+  vec2 sunFlat = uSun.xy;
+  float flatLength = length(sunFlat);
+  if (flatLength < 1e-3 || uSun.z > .5) return 0.;
+  vec2 toward = sunFlat / flatLength;
+  float rise = uSun.z / flatLength;
+  // Along the sunward line, densely around where it passes closest to the summit (spread over the whole line, the
+  // samples stepped over the narrow summit cone, so the shadow's tip, which must reach the glory at the point opposite
+  // the sun, was missing), and out along it for the crest.
+  float closest = max(dot(-at, toward), 0.);
+  float shade = 0.;
+  for (int k = 0; k < 11 * uOne; k++) {
+    float offset = float(k - 5);
+    float sAt = max(closest + sign(offset) * offset * offset * 1.2, 0.);
+    vec2 q = at + toward * sAt;
+    shade = max(shade, smoothstep(-.4, .6, massifTop(q) - (z + rise * sAt)));
+  }
+  return shade;
+}
+
+// The glory (2026-11-30, low-sun effects step 2): looking straight down-sun onto the cloud sea, the pillar's shadow at
+// the point opposite the sun, ringed by small rainbow halos (blue inside, red outside, repeating fainter outward).
+// The real shadow would be a speck at this distance; it is drawn about a degree tall, as a Brocken spectre seems far
+// larger than life: a column with the wider gallery on top, standing on the point (the eye's own shadow, at the
+// gallery) and reaching down toward the shadow of the tower's foot. Returns (light to add, how much to darken).
+vec4 glory(vec3 r) {
+  vec3 anti = -uSun;
+  float sunUp = smoothstep(-.02, .06, uSun.z);
+  float angle = acos(clamp(dot(r, anti), -1., 1.)) * 57.29578;   // degrees from the point opposite the sun
+  if (angle > 9. || sunUp <= 0.) return vec4(0.);
+  // The rings: three orders, hue running blue to red outward within each.
+  vec3 rings = vec3(0.);
+  for (int k = 0; k < 3 * uOne; k++) {
+    float radius = 1.6 + float(k) * 1.55, width = .55 + float(k) * .12;
+    float x = (angle - radius) / width;   // −1 inside edge, +1 outside
+    float band = exp(-x * x * 2.2);
+    vec3 hue = clamp(vec3(.5 + 1.2 * x, 1. - abs(x) * 1.3, .5 - 1.2 * x), 0., 1.);
+    rings += hue * band * (.42 / (1. + float(k) * .9));
+  }
+  rings += vec3(1., .97, .9) * .22 * exp(-angle * angle / .9);   // a bright core around the shadow
+  // The pillar's shadow, in the view's own up and across around the point.
+  vec3 upAxis = normalize(vec3(0., 0., 1.) - anti * anti.z);
+  vec3 acrossAxis = normalize(cross(anti, upAxis));
+  float u = dot(r - anti, acrossAxis) * 57.29578, v = dot(r - anti, upAxis) * 57.29578;
+  float gallery = step(abs(u), .42) * step(-.16, v) * step(v, .1);
+  float column = step(abs(u), .16) * step(-1.3, v) * step(v, 0.);
+  float plinth = step(abs(u), .26) * step(-1.42, v) * step(v, -1.28);
+  float figure = max(gallery, max(column, plinth));
+  return vec4(rings * sunUp, figure * .75 * sunUp);
+}
+
+// Low-sun effects step 4, the terminator crossing the clouds: the sun's height as seen from a point of the deck (km
+// from the eye): lower than from the summit (the deck lies far below it), and lower still the further it lies away
+// from the sun, so as the sun sinks the line between day and night sweeps across the cloud sea toward the summit.
+float deckSun(vec2 at) {
+  vec2 sunFlat = uSun.xy;
+  float flatLength = max(length(sunFlat), 1e-3);
+  return uSun.z + dot(at, sunFlat / flatLength) * .0011 - .035;
+}
+// The colour of sunlight at a given sun height: white high up, gold, then crimson at the very last, then none.
+vec3 lowLight(float sunZ) {
+  vec3 colour = mix(vec3(1., .36, .22), vec3(1., .72, .46), smoothstep(.0, .07, sunZ));
+  colour = mix(colour, vec3(1., .98, .94), smoothstep(.07, .3, sunZ));
+  return colour * smoothstep(-.012, .02, sunZ);
+}
+
+vec4 cloudDeck(vec3 r, float hitKm) {
+  float horizontal = max(length(r.xy), 1e-4);
+  vec2 along = r.xy / horizontal;
+  float rise = r.z / horizontal;
+  float top = deckCross(rise, -DECK_BELOW + DECK_AMPLITUDE + DECK_TOWERS);
+  float base = deckCross(rise, -DECK_BELOW);
+  if (top >= hitKm || top < 0.) return vec4(0.);
+  float end = min(base, hitKm);
+  float footprint = top * uPixel / max(-r.z / length(r), .05);
+  float lowSun = 1. - smoothstep(.04, .35, uSun.z);
+  float sunUp = smoothstep(-.06, .04, uSun.z);
+  vec3 sunLight = mix(vec3(1., .98, .94), vec3(1., .7, .46), lowSun) * sunUp;
+  vec3 shade = mix(vec3(.4, .48, .6), vec3(.36, .34, .48), lowSun) * (.07 + .9 * uDay);
+  vec3 toSun = normalize(vec3(uSun.xy, max(uSun.z, .05)));
+  // A fixed random offset per pixel (changing it every frame fizzed like static; an interleaved pattern hatched).
+  float jitter = forestHash(gl_FragCoord.xy * 1.37 + 11.);
+  vec3 colour = vec3(0.);
+  float through = 1.;
+  const float STEPS = 16.;
+  float stride = (end - top) / STEPS;
+  // The slab's thickness along the ray, in km, sets how dense each step is.
+  float sigma = .5;
+  for (int k = 0; k < 16 * uOne; k++) {
+    float d = top + (float(k) + jitter) * stride;
+    vec2 p = along * d;
+    float above = rise * d - (-DECK_BELOW + DECK_BOWL * d * d);
+    float density = deckDensity(p, above, footprint);
+    if (density < .01) continue;
+    float alpha = 1. - exp(-density * sigma * min(stride, 6.));
+    // Light: how much cloud lies a couple of km toward the sun; tops and sunlit flanks glow, the insides go blue.
+    // Looking further toward the sun, gently: light wraps around the lumps (short, strong, it gave every lump a crisp
+    // shadow).
+    float toward = deckDensity(p + toSun.xy * 3.5, above + toSun.z * 3.5, footprint);
+    float lit = exp(-toward * 1.6) * (.6 + .55 * smoothstep(0., DECK_AMPLITUDE, above));
+    // The surface texture: brighter wisps and darker streaks on the tops, riding with the sheets.
+    lit *= .72 + .56 * deckTexture(p, footprint);
+    // The sunlight where this sample is (deckSun), so the terminator crosses the deck.
+    vec3 here = lowLight(deckSun(p)) * (1.15 - .15 * lowSun);
+    vec3 sample_ = shade + here * lit * (.25 + .95 * uDay + .45 * lowSun * sunUp) * (1. - .85 * theoriaShadow(p, rise * d));
+    colour += through * alpha * sample_;
+    through *= 1. - alpha;
+    if (through < .03) break;
+  }
+  // A milky haze below the clouds (DECK_HAZE: how far under the deck's base, and its opacity's range), over the gaps
+  // as well as under the sheets, its opacity drifting between thin and thick in broad, slow patches.
+  // Anything the ray reaches under the deck's base gets it, even ground standing up between the base and the haze
+  // (a lowland hill showed there unveiled, streaked by its compressed slopes).
+  float hazeAt = min(deckCross(rise, -DECK_BELOW - DECK_HAZE.x), hitKm);
+  if (base < hitKm || hazeAt < hitKm) {
+    vec2 q = along * hazeAt / (DECK_SIZE * 5.) + vec2(uChurnSeconds * .014, uChurnSeconds * .009);
+    float swell = noise(q + 3.3) * .65 + noise(q * 2.2 - vec2(uChurnSeconds * .022, 0.) - 1.7) * .35;
+    float milk = mix(DECK_HAZE.y, DECK_HAZE.z, smoothstep(.25, .75, swell));
+    float hazeShadow = theoriaShadow(along * hazeAt, rise * hazeAt);
+    colour += through * milk * mix(shade * 1.15, lowLight(deckSun(along * hazeAt) - .01) * .7 * (1. - .8 * hazeShadow) + shade * .4, .55);
+    through *= 1. - milk;
+  }
+  float coverage = 1. - through;
+  if (coverage < .002) return vec4(0.);
+  float haze = 1. - exp(-top * .004);
+  return vec4(mix(colour / coverage, uSkyColor + uLowColor * .4, haze * .85), coverage);
+}
+
+// The Teratourgeion's plume (2026-11-30): its real summit is about 7,900 km away at bearing 96°, far below the horizon,
+// so the column is placed by hand on that bearing, rising from behind the horizon: in the view's own angles (bearing,
+// and elevation above the dipped horizon), widening as it rises, leaning downwind and spreading at its top into a
+// flattened smear; dark ash churning upward on wall-clock time, its sunward side lit, glowing dull orange at its base
+// by night. Returns (colour, opacity).
+const vec4 PLUME = vec4(${RIM_PLUME.bearing.toFixed(2)}, ${RIM_PLUME.height.toFixed(2)}, ${RIM_PLUME.base.toFixed(2)}, ${RIM_PLUME.top.toFixed(2)});
+const float PLUME_LEAN = ${RIM_PLUME.lean.toFixed(2)};
+vec4 plume(vec3 r) {
+  float deg = 57.29578;
+  float bearing = atan(r.x, r.y) * deg;
+  float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+  float height = PLUME.y;
+  if (up < -.5 || up > height * 1.5) return vec4(0.);
+  float h = clamp(up / height, 0., 1.5);
+  // The column's centre leans downwind with height; its width grows, then the top spreads into a smear.
+  float centre = PLUME.x + PLUME_LEAN * pow(h, 1.6);
+  float across = bearing - centre;
+  across -= 360. * floor((across + 180.) / 360.);
+  float spread = smoothstep(.55, 1.05, h);
+  // The top spreads into a broad smear, further downwind than up-wind.
+  float width = mix(PLUME.z, PLUME.w, smoothstep(0., .8, h)) + PLUME.w * 3.2 * spread * (.75 + .25 * sign(across));
+  float t = uChurnSeconds;
+  // Churning ash rising: noise across the column and up it, scrolled upward.
+  // In plain degrees across, not scaled by the width (stretched with it, the spreading top came out combed into
+  // streaks): the puffs keep their roundness as the plume opens out.
+  vec2 q = vec2(across * 1.5, up * 1.1 - t * .12);
+  q += (vec2(noise(q * .6 + 3.), noise(q * .6 - 7.)) - .5) * 1.5;
+  float churn = noise(q) * .5 + noise(q * 2.3 + 5.) * .3 + noise(q * 4.7 - 2.) * .2;
+  // Billowing edges: the column's width wanders with the churn.
+  float profile = exp(-pow(across / max(width * (.75 + .5 * churn), .05), 2.) * 1.6);
+  float vertical = smoothstep(-.5, .1, up) * (1. - smoothstep(1.05, 1.45, h));
+  // The top smear thins out into a flattened sheet.
+  float smear = mix(1., smoothstep(.0, .3, 1.4 - h) * .8, spread);
+  float density = clamp(profile * vertical * smear * (.55 + .9 * churn), 0., 1.);
+  float alpha = smoothstep(.08, .6, density);
+  if (alpha < .002) return vec4(0.);
+  // Lit on its sunward side.
+  float sunBearing = atan(uSun.x, uSun.y) * deg;
+  float toward = sunBearing - centre;
+  toward -= 360. * floor((toward + 180.) / 360.);
+  float side = clamp(across / max(width, .05), -1., 1.) * sign(toward);
+  // Its upper parts stay in sunlight after the sun has set here (they stand far higher), lit red from below.
+  float plumeSun = uSun.z + .05 * h;
+  float sunUp = smoothstep(-.012, .03, plumeSun);
+  vec3 ash = vec3(.2, .17, .15) * (.25 + .75 * uDay);
+  vec3 tint = mix(vec3(1., .42, .22), vec3(1., .87, .74), smoothstep(.0, .12, plumeSun));
+  vec3 lit = vec3(.62, .54, .46) * tint * sunUp * (.3 + .7 * smoothstep(-.6, .8, side)) * (.6 + .4 * churn);
+  vec3 colour = ash + lit * (.55 + .45 * uDay);
+  // A dull orange glow at its base by night.
+  float night = 1. - smoothstep(0., .3, uDay);
+  colour += night * vec3(.9, .35, .1) * exp(-max(up, 0.) / (height * .12)) * (.5 + .5 * churn) * profile;
+  // Haze toward the horizon, where it rises from.
+  colour = mix(colour, uSkyColor + uLowColor * .6, .35 * exp(-max(up, 0.) / (height * .25)));
+  return vec4(colour, alpha * .92);
+}
+#endif
+
 ${PROJECTION_GLSL}
 
 void main() {
@@ -1126,7 +1387,8 @@ void main() {
     float diffuse = max(0., dot(h.normal, uSun));
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
-    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay);
+    // Thinner air at Theoria: less haze over its terrain.
+    float haze = (1. - exp(-h.depth * .009)) * (.24 + .32 * uDay) * (uRim ? .55 : 1.);
     vec3 lit = groundColour * light;
     if (uForest) {
       // The Alsos by night (step 7): instead of the flat grey ambient, a dim, cool light from the sky overhead, so crown
@@ -1140,6 +1402,13 @@ void main() {
     // The moss and lichen glow by night, under the haze and mist.
     if (uForest) lit += forestGlow;
 #endif
+    // Alpenglow (low-sun effects step 4): Theoria's summit keeps the last light after the clouds below have gone into
+    // shadow, its snow and rock glowing rose on the faces toward the sunset.
+    if (uRim) {
+      float glow = smoothstep(-.06, -.005, uSun.z) * (1. - smoothstep(.02, .09, uSun.z)) * (1. - smoothstep(6., 20., h.depth));
+      vec3 sunward = normalize(vec3(uSun.xy, .35));
+      lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
+    }
     vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
@@ -1209,13 +1478,36 @@ void main() {
         * (1. - smoothstep(3., 18., h.depth));
       col += glow * vec3(.055, .22, .19);
     }
+#ifdef CLOUDS
+    if (uRim) {
+      vec4 deck = cloudDeck(r, h.depth);
+      col = mix(col, deck.rgb, deck.a);
+      vec4 halo = glory(r) * deck.a;
+      col = col * (1. - halo.a) + halo.rgb;
+    }
+#endif
     fragColor = vec4(vig * col, 1.);
     return;
   }
 
-  // B. Distant sea below the rim's dipped horizon (handoff 1205–1209).
+  // B. Distant sea below the rim's dipped horizon (handoff 1205–1209). Where the site has a far ring
+  // (sim/terrain.js buildFarRing: uFarRingZ the ray's upward component at the vista's edge, below −1.5 for none), the
+  // ground past that edge is painted from the map instead: land and sea by bearing and distance, fading into the haze
+  // toward the horizon.
   if (uRim && r.z < uSeaHorizon) {
-    fragColor = vec4(vig * (uSkyColor + uLowColor * vec3(.28, .36, .43)), 1.);
+    vec3 far = uSkyColor + uLowColor * vec3(.28, .36, .43);
+    if (uFarRingZ > -1.5) {
+      float v = clamp((r.z - uFarRingZ) / max(uSeaHorizon - uFarRingZ, 1e-4), 0., 1.);
+      vec4 ground = textureLod(uFarRing, vec2(fract(atan(r.x, r.y) / TAU), v), 0.);
+      vec3 land = ground.rgb * (.14 + .62 * uDay + .2 * uDay * max(uSun.z, 0.));
+      // The sea: darker, with a sheen toward the sun.
+      land = mix(land, ground.rgb * (.1 + .45 * uDay), ground.a);
+      far = mix(land, far, mix(.3, .9, v * v));
+    }
+#ifdef CLOUDS
+    { vec4 deck = cloudDeck(r, 1e9); far = mix(far, deck.rgb, deck.a); vec4 halo = glory(r) * deck.a; far = far * (1. - halo.a) + halo.rgb; }
+#endif
+    fragColor = vec4(vig * far, 1.);
     return;
   }
 
@@ -1224,6 +1516,38 @@ void main() {
   float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
   float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
   vec3 sky = uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38);
+  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
+  // along the horizon, where the view crosses the most air.
+  if (uRim) {
+    float overhead = smoothstep(.04, .7, r.z);
+    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
+    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
+    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
+    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
+    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
+    // sun has set).
+    vec2 antiFlat = -uSun.xy;
+    float antiLength = length(antiFlat);
+    if (antiLength > 1e-3 && uSun.z < .16) {
+      float deg = 57.29578;
+      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+      float facing = dot(normalize(r.xy), antiFlat / antiLength);
+      float opposite = smoothstep(-.35, .75, facing);
+      float sinking = smoothstep(.16, .02, uSun.z);
+      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
+      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
+      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
+      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
+      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
+      sky += vec3(.5, .26, .36) * .42 * belt * strength;
+      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
+      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
+      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
+      float half_ = max(antiUp - up, 0.) * .45;
+      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
+      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
+    }
+  }
   sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
 
   if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
@@ -1243,10 +1567,17 @@ void main() {
     }
     float distanceFromEdge = abs(sqrt(miss) / uSize - 1.);
     float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
-    fragColor = vec4(vig * (surface + halo * vec3(.61, .24, .88)), alpha);
+    vec3 seen = surface + halo * vec3(.61, .24, .88);
+#ifdef CLOUDS
+    if (uRim) { vec4 smoke = plume(r); seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
+#endif
+    fragColor = vec4(vig * seen, alpha);
     return;
   }
 
+#ifdef CLOUDS
+  if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
+#endif
   fragColor = vec4(vig * sky, 0.);
 }`
 
@@ -1254,11 +1585,11 @@ const UNIFORM_NAMES = [
   "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uGiant", "uPrime", "uEast", "uNorth",
   "uCloudRotation", "uWeatherPhase", "uChurnSeconds", "uCloudSize", "uLightningSize", "uSize", "uGiantLimit", "uExactLimb", "uSunLimit", "uSinLimit",
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
-  "uSeaHorizon", "uSkyColor", "uLowColor", "uRim", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
+  "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
   "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
 ]
-const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9 }
+const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10 }
 
 const placeholder = gl => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST })
 
@@ -1377,18 +1708,24 @@ export function createSurface(gl) {
     return { prog: built, U: locations }
   }
   const base = locate(program(gl, vertexSource, fragmentSource))
-  const forestSource = fragmentSource.replace("#version 300 es\n", "#version 300 es\n#define FOREST 1\n")
-  let forest = null   // { pending } while compiling, then { prog, U }, or { failed: true }
-  function forestVariant() {
-    if (!forest) forest = { pending: startProgram(gl, vertexSource, forestSource), started: performance.now() }
-    if (forest.pending && programReady(gl, forest.pending)) {
-      const started = forest.started
-      try {
-        forest = locate(finishProgram(gl, forest.pending))
-        console.info(`[observatory] forest shader ready: ${Math.round(performance.now() - started)} ms after it was started`)
-      } catch (error) { console.error(error); forest = { failed: true } }
+  // Variants of the scene program, each with one site's heavy code compiled in (#define), built in the background the
+  // first time that site is drawn: FOREST (the Alsos's canopy), CLOUDS (Theoria's cloud deck). The base program draws
+  // until a variant is ready, or if it fails.
+  const variants = {}   // name: { pending } while compiling, then { prog, U }, or { failed: true }
+  function variant(name, define) {
+    let entry = variants[name]
+    if (!entry) {
+      const source = fragmentSource.replace("#version 300 es\n", `#version 300 es\n#define ${define} 1\n`)
+      entry = variants[name] = { pending: startProgram(gl, vertexSource, source), started: performance.now() }
     }
-    return forest.prog ? forest : null
+    if (entry.pending && programReady(gl, entry.pending)) {
+      const started = entry.started
+      try {
+        variants[name] = entry = locate(finishProgram(gl, entry.pending))
+        console.info(`[observatory] ${name} shader ready: ${Math.round(performance.now() - started)} ms after it was started`)
+      } catch (error) { console.error(error); variants[name] = entry = { failed: true } }
+    }
+    return entry.prog ? entry : null
   }
   let { prog, U } = base
   const vao = fullscreenTriangle(gl)
@@ -1403,6 +1740,7 @@ export function createSurface(gl) {
   let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] }
   let cloudSize = [1, 1, 1, 1]
   let giantGround = new Float32Array(12).fill(-1e4)
+  let farRing = null   // { capZ, texture }: the far ground past the vista's edge (setFarRing)
   // The baked canopy: two textures, rendered the first time the forest is drawn.
   const canopyBake = { program: null, textures: null, framebuffer: null, done: false }
   function bakeCanopy() {
@@ -1468,6 +1806,14 @@ export function createSurface(gl) {
       return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale }
     },
     // The near giants' ground heights relative to the eye (m; sim/forest.js giantGround), for the Alsos.
+    // The far ground past the vista's edge (sim/terrain.js buildFarRing), or null.
+    setFarRing(ring) {
+      if (farRing) release([farRing.texture])
+      farRing = ring ? {
+        capZ: ring.capZ,
+        texture: texture(gl, { width: ring.width, height: ring.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: ring.data, wrapS: gl.REPEAT }),
+      } : null
+    },
     setGiantGround(heights) {
       giantGround = Float32Array.from({ length: 12 }, (_, i) => heights[i] ?? -1e4)
     },
@@ -1482,7 +1828,7 @@ export function createSurface(gl) {
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
     draw(frame, weather, { time, width, height, aurora }) {
       if (frame.forest && !canopyBake.done) bakeCanopy()
-        ; ({ prog, U } = (frame.forest && forestVariant()) || base)
+        ; ({ prog, U } = (frame.forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || base)
       gl.useProgram(prog)
       gl.bindVertexArray(vao)
       gl.enable(gl.BLEND)
@@ -1522,6 +1868,7 @@ export function createSurface(gl) {
       gl.uniform3fv(U.uSkyColor, frame.skyColor)
       gl.uniform3fv(U.uLowColor, frame.lowColor)
       gl.uniform1i(U.uRim, frame.rim ? 1 : 0)
+      gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2)
       gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
       gl.uniform1i(U.uForest, frame.forest ? 1 : 0)
       gl.uniform4fv(U.uGiantGround, giantGround)
@@ -1547,7 +1894,7 @@ export function createSurface(gl) {
 
       updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow })
       const bakedCanopy = canopyBake.textures ?? [vistaTextures[0], vistaTextures[0]]
-      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy]
+      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, farRing?.texture ?? vistaTextures[1]]
       bound.forEach((tex, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -1556,14 +1903,16 @@ export function createSurface(gl) {
       gl.bindVertexArray(null)
     },
     destroy() {
-      release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow])
+      release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow, ...(farRing ? [farRing.texture] : [])])
       if (canopyBake.textures) release(canopyBake.textures)
       if (canopyBake.framebuffer) gl.deleteFramebuffer(canopyBake.framebuffer)
       if (canopyBake.program) gl.deleteProgram(canopyBake.program)
       gl.deleteVertexArray(vao)
       gl.deleteProgram(base.prog)
-      if (forest?.prog) gl.deleteProgram(forest.prog)
-      else if (forest?.pending) gl.deleteProgram(forest.pending.prog)
+      for (const entry of Object.values(variants)) {
+        if (entry.prog) gl.deleteProgram(entry.prog)
+        else if (entry.pending) gl.deleteProgram(entry.pending.prog)
+      }
     },
   }
 }
