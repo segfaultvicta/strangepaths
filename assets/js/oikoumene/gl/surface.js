@@ -11,6 +11,20 @@ import { VISTA_ROW_BEND, volcanoProfile } from "../sim/terrain.js"
 import { NEAR_GIANTS } from "../sim/forest.js"
 import { ALSOS_TOWER, TOWER, EYE_KM } from "../sim/shrine.js"
 import { surfaceTerrainStyles } from "../sim/sites.js"
+import { giantRadius, moonRadius } from "../sim/core.js"
+
+// Backscatter on the giant's sunlit clouds about the observer's antisolar point (2026-12-09; the user wanted the
+// moon's shadow, the Brocken spectre and the heiligenschein "as appropriate for the vistas that would experience
+// them"). The heiligenschein: the clouds brighten by up to HEILIGENSCHEIN toward that point, over about
+// HEILIGENSCHEIN_WIDTH degrees. The glory: rings GLORY_SPACING degrees apart for red, green and blue (spacing scales
+// with wavelength, so blue rings lie innermost and red outermost), fading over GLORY_FADE degrees and gone by
+// GLORY_REACH, GLORY_STRENGTH strong. (The giant's droplet sizes are a lore choice; these suit droplets of about
+// 10–20 µm, like Earth's cloud tops.)
+// Exaggerated past the physical at the user's request (2026-12-09: "even beyond the point at which it would be
+// -strictly- physically visible"): stronger and wider. (A ghost of it inside the moon's shadow was tried and dropped:
+// "it hangs TOO MUCH of a lampshade on it". It shows on sunlit cloud only.)
+const HEILIGENSCHEIN = .8, HEILIGENSCHEIN_WIDTH = 1.4
+const GLORY_SPACING = [2.35, 2.0, 1.65], GLORY_FADE = 3.2, GLORY_REACH = 11, GLORY_STRENGTH = .8
 
 // Churning storms (tier 2, wall-clock): each storm turns about its eye, fastest at the core and still at its edge, in
 // the sense its spiral winds. STORM_SPIN is the eye's angular speed (rad/s) for a storm STORM_SPIN_WIDTH wide; wider
@@ -204,6 +218,10 @@ uniform vec3 uSun, uGiant;
 uniform vec3 uPrime, uEast, uNorth;
 uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
 uniform float uSize, uGiantLimit, uExactLimb;
+// The moon's shadow on the giant (2026-12-09; docs/design-plans/2026-11-28-oikoumene-observatory.md, Later Ideas): the
+// moon's centre below the observer (its z, in units of the distance to the giant's centre), the moon's radius in those
+// units, and the tangent of the sun's angular radius. Packed in one vector: the fragment uniforms are near the limit.
+uniform vec4 uMoonShadow;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
@@ -558,6 +576,30 @@ float bolts(vec2 at, float pixelTexels) {
 }
 
 // texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
+// How much of the sun's disc a point of the giant's surface (unit normal n) sees past the moon: 1 in the open, 0 in
+// the umbra, between in the penumbra. The point and the moon's centre in units of the distance to the giant's centre.
+float moonSunlight(vec3 n) {
+  vec3 point = uGiant + n * uSize;
+  vec3 away = -uSun;
+  vec3 v = point - vec3(0., 0., uMoonShadow.x);
+  float along = dot(v, away);
+  if (along <= 0.) return 1.;
+  float off = length(v - away * along);
+  float umbra = uMoonShadow.y - along * uMoonShadow.z, penumbra = uMoonShadow.y + along * uMoonShadow.z;
+  return smoothstep(umbra, penumbra, off);
+}
+// The heiligenschein and the glory about the observer's antisolar point (r the view ray; lit the cloud's sunlight past
+// the moon: both show on sunlit cloud only). Glory rings scale with wavelength (blue rings nearest, red outermost),
+// fading outward over several degrees.
+vec3 backscatter(vec3 rgb, vec3 r, float lit) {
+  float theta = acos(clamp(-dot(r, uSun), -1., 1.)) * ${(180 / Math.PI).toFixed(4)};
+  if (theta > ${GLORY_REACH.toFixed(1)} || lit <= 0.) return rgb;
+  float surge = 1. + ${HEILIGENSCHEIN.toFixed(3)} * exp(-theta / ${HEILIGENSCHEIN_WIDTH.toFixed(3)}) * min(1., lit * 2.);
+  vec3 spacing = vec3(${GLORY_SPACING.map(v => v.toFixed(3)).join(", ")});
+  vec3 rings = .5 + .5 * cos(6.2832 * theta / spacing);
+  float envelope = exp(-theta / ${GLORY_FADE.toFixed(3)}) * smoothstep(${GLORY_REACH.toFixed(1)}, ${(GLORY_REACH * .6).toFixed(1)}, theta);
+  return rgb * surge + rings * envelope * ${GLORY_STRENGTH.toFixed(3)} * min(1., lit * 2.) * .7;
+}
 vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
@@ -658,6 +700,9 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   // The flat sphere's sunlight, tilted by the relief and shifted by the height: tall tops reach past the terminator,
   // deep lanes fall short of it.
   float lit = max(0., dot(bumped, uSun) + TERMINATOR_REACH * (2. * height - 1.));
+  // The moon's own shadow on the clouds: an umbra about 8° across from here, a soft penumbra round it.
+  float moonLit = moonSunlight(n);
+  lit *= moonLit;
 
   // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
   if (lit > 0. && sunUp < .3) {
@@ -680,7 +725,7 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
     // Fade the shadows in toward the terminator, so the day side is untouched.
     lit *= 1. - SHADOW_DARKNESS * shade * (1. - smoothstep(.15, .3, sunUp));
   }
-  float sunlit = max(0., sunUp);
+  float sunlit = max(0., sunUp) * moonLit;
   // Low light on the tops near the terminator turns warm.
   float grazing = (1. - smoothstep(0., .22, sunUp + TERMINATOR_REACH)) * smoothstep(0., .02, lit);
   vec3 lighting = AMBIENT + (1.025 - AMBIENT) * pow(lit, .69) * mix(vec3(1.), GRAZING_WARMTH, grazing);
@@ -690,6 +735,10 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   rgb.r = mix(rgb.r, .63, edge);
   rgb.g = mix(rgb.g, .32, edge);
   rgb.b = mix(rgb.b, .81, edge);
+  // Round the point opposite the sun from the observer (on sunlit cloud only): the heiligenschein, a brightening of
+  // the clouds toward it, and the glory, coloured rings about it. At night that point lies inside the moon's shadow,
+  // so they show only when it is near the shadow's rim (evening and morning): a Brocken spectre on the giant.
+  rgb = backscatter(rgb, r, lit);
 
   // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
   // blended, so it never jumps), the eddies and the drift.
@@ -2210,7 +2259,7 @@ const UNIFORM_NAMES = [
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
   "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uFarSite", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
-  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
+  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
 ]
 const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10 }
 
@@ -2476,6 +2525,12 @@ export function createSurface(gl) {
       // Kept small for float precision; the churn repeats every CHURN_PERIOD, so wrapping at a multiple is seamless.
       gl.uniform1f(U.uChurnSeconds, weather.seconds % (CHURN_PERIOD * 100))
       gl.uniform1f(U.uSize, frame.size)
+      // The moon's shadow: lengths in units of the distance to the giant's centre (giantRadius / size).
+      {
+        const range = giantRadius / frame.size
+        const sunRadius = frame.reading?.solar?.radius ?? .265 * Math.PI / 180
+        gl.uniform4f(U.uMoonShadow, -moonRadius / range, moonRadius / range, Math.tan(sunRadius), 0)
+      }
       gl.uniform1f(U.uGiantLimit, frame.giantLimit)
       gl.uniform1f(U.uExactLimb, frame.exactLimb)
       gl.uniform1f(U.uSunLimit, frame.sunLimit)

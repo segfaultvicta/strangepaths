@@ -1,12 +1,30 @@
 // Offline bake for the Oikoumene observatory. Usage: npm run bake:oikoumene --prefix assets -- --seed N
+// Synydron's city textures alone (a few seconds): npm run bake:oikoumene --prefix assets -- --only city
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { bakeCity } from "./lib/city-bake.mjs"
 import { readPNG, writePNG } from "./lib/png.mjs"
 import { heightmapToRG } from "./lib/maps-bake.mjs"
 import { bakeSky, poleDistance } from "./lib/sky-bake.mjs"
 import { bakeClouds } from "./lib/clouds-bake.mjs"
 
-const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>"
+const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city)"
+const repo = new URL("../../", import.meta.url)
+const repoPath = p => fileURLToPath(new URL(p, repo))
+const outDir = repoPath("priv/static/images/oikoumene/")
+
+// Synydron's city textures: its floor and its gnosis network (sim/city.js), which the page would otherwise build in
+// the worker on every visit (about 7 s).
+const cityOnly = process.argv.includes("--only") && process.argv[process.argv.indexOf("--only") + 1] === "city"
+{
+  const started = Date.now()
+  mkdirSync(outDir, { recursive: true })
+  const city = bakeCity()
+  for (const [name, image] of Object.entries(city.images)) writeFileSync(outDir + name, writePNG(image))
+  writeFileSync(outDir + "city-textures.json", JSON.stringify(city.meta, null, 2) + "\n")
+  console.log(`city textures ${city.meta.size}² (${((Date.now() - started) / 1000).toFixed(1)} s)`)
+}
+if (cityOnly) process.exit(0)
 
 const seedIndex = process.argv.indexOf("--seed")
 const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
@@ -15,10 +33,6 @@ if (seedText === undefined || !/^-?\d+$/.test(seedText)) {
   process.exit(1)
 }
 const seed = Number(seedText)
-
-const repo = new URL("../../", import.meta.url)
-const repoPath = p => fileURLToPath(new URL(p, repo))
-const outDir = repoPath("priv/static/images/oikoumene/")
 
 const catalogue = JSON.parse(readFileSync(repoPath("priv/static/images/observatory/sky-catalogue.json"), "utf8"))
 const { sky, background } = bakeSky(catalogue, { seed })

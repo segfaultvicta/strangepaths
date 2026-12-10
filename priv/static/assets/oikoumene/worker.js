@@ -1297,6 +1297,8 @@
     })
   ];
   var sigilPools = [[0, 0, 0.3], [...seedCentres[0], 0.34], [...seedCentres[3], 0.34]];
+  var PUPIL_FRACTION = 0.13;
+  var IRIS_FRACTION = 0.32;
   var lensParts = sigilLenses.map(([cu, cv, a, len, wid, iris]) => ({ cu, cv, ca: Math.cos(a), sa: Math.sin(a), half: len / 2, wid, iris, reach2: (len / 2 + 0.02) ** 2 }));
   var hyp = (a, b) => Math.sqrt(a * a + b * b);
   var inBand = (v, a, b, edge) => smooth(a - edge, a + edge, v) * (1 - smooth(b - edge, b + edge, v));
@@ -1336,11 +1338,11 @@
       blend(c, KERB, inBand(inside2, -6e-3, 4e-3, edge));
       blend(c, GARDEN, inBand(inside2, 0, 1, edge), 0.85 + 0.3 * noise(x / 0.03 + L.cu * 9, y / 0.03 - L.cv * 9));
       if (L.iris) {
-        const d = hyp(du, dv), ir = L.wid * 0.32;
+        const d = hyp(du, dv), ir = L.wid * IRIS_FRACTION;
         if (d < ir + 0.01) {
           blend(c, RIVER_WATER, inBand(-d, -ir, 1, edge));
           blend(c, GOLD, inBand(d, ir - 6e-3, ir + 4e-3, edge));
-          blend(c, PUPIL, inBand(-d, -L.wid * 0.13, 1, edge));
+          blend(c, PUPIL, inBand(-d, -L.wid * PUPIL_FRACTION, 1, edge));
         }
       }
     }
@@ -1438,9 +1440,830 @@
     }
     return { size, data };
   }
+  var NET_SAMPLES = 1440;
+  var SLUICE_REACH = 0.45;
+  var netCircles = [
+    { c: [0, 0], r: SEED_R, w: 0.022, off: 0.013, half: 32e-4 },
+    ...seedCentres.map((c) => ({ c, r: SEED_R, w: 0.022, off: 0.013, half: 32e-4 })),
+    { c: [0, 0], r: 2 * SEED_R, w: 0.024, off: 0.019, half: 26e-4 },
+    { c: [0, 0], r: OUTER_R, w: 0.018, off: 0.0105, half: 28e-4 }
+  ];
+  var SLUICE = { w: 0.014, off: 68e-4, half: 22e-4 };
+  var irisPools = lensParts.filter((L) => L.iris).map((L) => ({ c: [L.cu, L.cv], r: L.wid * IRIS_FRACTION }));
+  var SPIRE_SEEDS = [1, 2, 4, 5];
+  var CONFLUENCE_ANGLES = [0, 120, 180, 300];
+  var SPIRE_FOOT = 0.075;
+  var SPILL_START = 0.075;
+  var SPILL_LENGTH = 0.34;
+  var SPILL_COUNT = 72;
+  var SILVER_PLAZA = 0.2;
+  var SILVER_LINE = 34e-4;
+  function shortestPaths(count, adjacency, start) {
+    const best = new Float64Array(count).fill(Infinity);
+    const heap = [];
+    const push = (d, n) => {
+      heap.push([d, n]);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = i - 1 >> 1;
+        if (heap[p][0] <= heap[i][0])
+          break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (; ; ) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0])
+            m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0])
+            m = r;
+          if (m === i)
+            break;
+          [heap[m], heap[i]] = [heap[i], heap[m]];
+          i = m;
+        }
+      }
+      return top;
+    };
+    for (const [n, d] of start)
+      if (d < best[n]) {
+        best[n] = d;
+        push(d, n);
+      }
+    while (heap.length) {
+      const [d, n] = pop();
+      if (d > best[n])
+        continue;
+      const edges = adjacency[n];
+      for (let e = 0; e < edges.length; e += 2) {
+        const to = edges[e], nd = d + edges[e + 1];
+        if (nd < best[to]) {
+          best[to] = nd;
+          push(nd, to);
+        }
+      }
+    }
+    return best;
+  }
+  function gnosisNetwork() {
+    const N = NET_SAMPLES, count = netCircles.length * N;
+    const adjacency = Array.from({ length: count }, () => []);
+    const link = (a, b, cost2) => {
+      adjacency[a].push(b, cost2);
+      adjacency[b].push(a, cost2);
+    };
+    const nodeAt = (k, x, y) => {
+      const { c } = netCircles[k];
+      const f = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
+      return k * N + (Math.round(f) % N + N) % N;
+    };
+    netCircles.forEach(({ r }, k) => {
+      for (let j = 0; j < N; j++)
+        link(k * N + j, k * N + (j + 1) % N, 2 * Math.PI * r / N);
+    });
+    for (let k = 0; k < netCircles.length; k++)
+      for (let l = k + 1; l < netCircles.length; l++) {
+        const A = netCircles[k], B = netCircles[l];
+        const dx = B.c[0] - A.c[0], dy = B.c[1] - A.c[1], d = hyp(dx, dy);
+        if (d < 1e-9)
+          continue;
+        const ux = dx / d, uy = dy / d;
+        const points = [];
+        if (Math.abs(d - (A.r + B.r)) < 1e-6 || Math.abs(d - Math.abs(A.r - B.r)) < 1e-6) {
+          for (const sgn of [1, -1]) {
+            const x = A.c[0] + sgn * A.r * ux, y = A.c[1] + sgn * A.r * uy;
+            if (Math.abs(hyp(x - B.c[0], y - B.c[1]) - B.r) < 1e-6)
+              points.push([x, y]);
+          }
+        } else if (d < A.r + B.r && d > Math.abs(A.r - B.r)) {
+          const along = (d * d + A.r * A.r - B.r * B.r) / (2 * d), h = Math.sqrt(Math.max(0, A.r * A.r - along * along));
+          const mx = A.c[0] + along * ux, my = A.c[1] + along * uy;
+          points.push([mx - h * uy, my + h * ux], [mx + h * uy, my - h * ux]);
+        }
+        for (const [x, y] of points)
+          link(nodeAt(k, x, y), nodeAt(l, x, y), 0);
+      }
+    const start = /* @__PURE__ */ new Map();
+    const seed = (n, d) => {
+      if (!(start.get(n) <= d))
+        start.set(n, d);
+    };
+    const sluices = [];
+    for (const pool of irisPools) {
+      netCircles.forEach((C, k) => {
+        const dx = pool.c[0] - C.c[0], dy = pool.c[1] - C.c[1], d = hyp(dx, dy);
+        const gap = Math.abs(d - C.r);
+        if (gap < pool.r) {
+          const along = (d * d + C.r * C.r - pool.r * pool.r) / (2 * d), h = Math.sqrt(Math.max(0, C.r * C.r - along * along));
+          const ux = dx / d, uy = dy / d, mx = C.c[0] + along * ux, my = C.c[1] + along * uy;
+          seed(nodeAt(k, mx - h * uy, my + h * ux), 0);
+          seed(nodeAt(k, mx + h * uy, my - h * ux), 0);
+        } else if (gap < SLUICE_REACH) {
+          const px = C.c[0] + C.r * dx / d, py = C.c[1] + C.r * dy / d;
+          const ex = px - pool.c[0], ey = py - pool.c[1], el = hyp(ex, ey);
+          const dir = [ex / el, ey / el], len = el - pool.r;
+          const sx = pool.c[0] + dir[0] * pool.r, sy = pool.c[1] + dir[1] * pool.r;
+          const crosses = netCircles.some((O, m) => {
+            if (m === k)
+              return false;
+            const side = (t) => hyp(sx + dir[0] * len * t - O.c[0], sy + dir[1] * len * t - O.c[1]) - O.r;
+            let last = side(0);
+            for (let q = 1; q <= 32; q++) {
+              const now = side(q / 32);
+              if (now * last < 0)
+                return true;
+              last = now;
+            }
+            return false;
+          });
+          if (crosses)
+            return;
+          sluices.push({ s: [pool.c[0] + dir[0] * pool.r, pool.c[1] + dir[1] * pool.r], dir, len });
+          seed(nodeAt(k, px, py), len);
+        }
+      });
+    }
+    const cost = shortestPaths(count, adjacency, start);
+    let maxCost = 0;
+    for (const v of cost)
+      if (v < Infinity && v > maxCost)
+        maxCost = v;
+    const confluences = CONFLUENCE_ANGLES.map((a) => {
+      const x = SEED_R * Math.sqrt(3) * Math.cos(a * deg), y = SEED_R * Math.sqrt(3) * Math.sin(a * deg);
+      let arrive = Infinity;
+      netCircles.forEach((C, k) => {
+        if (Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < 1e-6)
+          arrive = Math.min(arrive, cost[nodeAt(k, x, y)]);
+      });
+      return { x, y, arrive };
+    });
+    const spires = SPIRE_SEEDS.map((i) => {
+      const [x, y] = seedCentres[i], l = hyp(x, y), dir = [x / l, y / l];
+      const pool = irisPools.find((P) => Math.abs(P.c[0] - x / 2) < 1e-9 && Math.abs(P.c[1] - y / 2) < 1e-9);
+      const s0 = l / 2 + pool.r;
+      return { x, y, sluice: { s: [dir[0] * s0, dir[1] * s0], dir, len: l - SPIRE_FOOT - s0 } };
+    });
+    return { circles: netCircles, sluices, cost, maxCost, confluences, spires };
+  }
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var silverCache = null;
+  function silverNetwork(key = "near") {
+    if (silverCache)
+      return silverCache;
+    const { radius } = cityCircle(key);
+    const inner = radius - RING_IN - RING_WIDTH / 2 - 0.015;
+    const S = ROSETTE_SPACING, hexR = S / Math.sqrt(3);
+    const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S];
+    const confluences = CONFLUENCE_ANGLES.map((a) => [SEED_R * Math.sqrt(3) * Math.cos(a * deg), SEED_R * Math.sqrt(3) * Math.sin(a * deg)]);
+    const ids = /* @__PURE__ */ new Map(), xs = [], ys = [];
+    const nodeId = (x, y) => {
+      const k = Math.round(x * 2e3) + "," + Math.round(y * 2e3);
+      let id = ids.get(k);
+      if (id === void 0) {
+        id = xs.length;
+        ids.set(k, id);
+        xs.push(x);
+        ys.push(y);
+      }
+      return id;
+    };
+    const edgeKeys = /* @__PURE__ */ new Set(), edges = [];
+    const n = Math.ceil(radius / (S * 0.8)) + 2;
+    for (let i = -n; i <= n; i++)
+      for (let j = -n; j <= n; j++) {
+        const px = i * a1[0] + j * a2[0], py = i * a1[1] + j * a2[1];
+        if (hyp(px, py) > inner + hexR)
+          continue;
+        for (let k = 0; k < 6; k++) {
+          const ax = px + hexR * Math.cos(k * 60 * deg), ay = py + hexR * Math.sin(k * 60 * deg);
+          const bx = px + hexR * Math.cos((k + 1) * 60 * deg), by = py + hexR * Math.sin((k + 1) * 60 * deg);
+          if (hyp(ax, ay) > inner || hyp(bx, by) > inner)
+            continue;
+          const mx = (ax + bx) / 2, my = (ay + by) / 2;
+          if (confluences.some(([cx, cy]) => hyp(mx - cx, my - cy) < SILVER_PLAZA))
+            continue;
+          const a = nodeId(ax, ay), b = nodeId(bx, by);
+          const key2 = a < b ? a + ":" + b : b + ":" + a;
+          if (edgeKeys.has(key2))
+            continue;
+          edgeKeys.add(key2);
+          edges.push([a, b]);
+        }
+      }
+    const count = xs.length;
+    const adjacency = Array.from({ length: count }, () => []);
+    for (const [a, b] of edges) {
+      const l = hyp(xs[a] - xs[b], ys[a] - ys[b]);
+      adjacency[a].push(b, l);
+      adjacency[b].push(a, l);
+    }
+    const onAvenue = (x, y) => netCircles.some((C) => Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < C.w + 6e-3);
+    const start = /* @__PURE__ */ new Map();
+    const seed = (id, d) => {
+      if (!(start.get(id) <= d))
+        start.set(id, d);
+    };
+    const spill = [];
+    confluences.forEach(([cx, cy], index) => {
+      const random = seededRandom(9137 + index * 7919);
+      const near = edges.filter(([a, b]) => hyp((xs[a] + xs[b]) / 2 - cx, (ys[a] + ys[b]) / 2 - cy) < SPILL_START + SPILL_LENGTH + 0.2);
+      const catchAt = (x, y) => {
+        for (const [a, b] of near) {
+          const dx = xs[b] - xs[a], dy = ys[b] - ys[a], l2 = dx * dx + dy * dy;
+          const t = clamp(((x - xs[a]) * dx + (y - ys[a]) * dy) / l2, 0, 1);
+          if (hyp(x - xs[a] - t * dx, y - ys[a] - t * dy) < 5e-3)
+            return [a, b, t];
+        }
+        return null;
+      };
+      const step = 4e-3;
+      const grow = (x, y, heading, along, limit, width, depth) => {
+        let turn = (random() - 0.5) * 0.5;
+        while (along < limit) {
+          turn = turn * 0.85 + (random() - 0.5) * 0.35;
+          heading += turn;
+          const out = Math.atan2(y - cy, x - cx);
+          let off = Math.atan2(Math.sin(heading - out), Math.cos(heading - out));
+          if (Math.abs(off) > 1.2)
+            heading = out + Math.sign(off) * 1.2;
+          const nx = x + step * Math.cos(heading), ny = y + step * Math.sin(heading);
+          if (onAvenue(nx, ny) || hyp(nx, ny) > inner)
+            return;
+          const w = width * (1 - 0.55 * (along - SPILL_START) / SPILL_LENGTH);
+          spill.push([x, y, nx, ny, along, along + step, w]);
+          x = nx;
+          y = ny;
+          along += step;
+          const caught = catchAt(x, y);
+          if (caught) {
+            const [a, b, t] = caught, l = Math.sqrt((xs[b] - xs[a]) ** 2 + (ys[b] - ys[a]) ** 2);
+            seed(a, along + t * l);
+            seed(b, along + (1 - t) * l);
+            return;
+          }
+          if (depth < 2 && random() < 0.06)
+            grow(x, y, heading + (random() < 0.5 ? -1 : 1) * (0.5 + 0.4 * random()), along, along + (limit - along) * (0.45 + 0.35 * random()), w * 0.7, depth + 1);
+        }
+      };
+      for (let k = 0; k < SPILL_COUNT; k++) {
+        const a = (k + random() * 0.7) / SPILL_COUNT * 2 * Math.PI;
+        const x = cx + SPILL_START * Math.cos(a), y = cy + SPILL_START * Math.sin(a);
+        if (onAvenue(x, y))
+          continue;
+        grow(x, y, a, SPILL_START, SPILL_START + SPILL_LENGTH * (0.6 + 0.4 * random()), 36e-4, 0);
+      }
+    });
+    const cost = shortestPaths(count, adjacency, start);
+    let maxCost = 0;
+    for (const s0 of spill)
+      maxCost = Math.max(maxCost, s0[5]);
+    for (const v of cost)
+      if (v < Infinity)
+        maxCost = Math.max(maxCost, v);
+    const nodes = new Float64Array(count * 2);
+    for (let k = 0; k < count; k++) {
+      nodes[2 * k] = xs[k];
+      nodes[2 * k + 1] = ys[k];
+    }
+    silverCache = { nodes, edges, cost, spill, maxCost };
+    return silverCache;
+  }
+  var SPIRE_CODE = 5e4;
+  var SPIRE_SPAN = 3e3;
+  function cityGnosisTexture(key = "near", size = 2048) {
+    const style = surfaceTerrainStyles[key];
+    const { east, north, radius } = cityCircle(key);
+    const river = style.river;
+    const half = river ? river.width / 2 : 0;
+    const segments = river ? riverSegments(river, { east, north, radius }) : [];
+    const { circles, sluices, cost, maxCost, spires } = gnosisNetwork();
+    const scale = maxCost + SLUICE_REACH;
+    const N = NET_SAMPLES;
+    const masks = new Uint8Array(size * size * 4);
+    const distance2 = new Uint8Array(size * size * 4);
+    const texel = 2 * radius / size, edge = texel * 0.75;
+    const REACH = 0.12;
+    const netCode = (d) => Math.min(SPIRE_CODE - 1, Math.round(d / scale * (SPIRE_CODE - 1)));
+    const canalAt = (a, off, h) => 1 - smooth(h - edge, h + edge, Math.abs(a - off));
+    const glowAt = (a, w) => 1 - smooth(w * 0.5, w * 1.5, a);
+    for (let j = 0; j < size; j++) {
+      const v = -radius + (j + 0.5) * texel;
+      for (let i = 0; i < size; i++) {
+        const u = -radius + (i + 0.5) * texel;
+        const o = j * size + i;
+        let canal = 0, glow = 0, nearest = REACH, code = 65535;
+        for (let k = 0; k < circles.length; k++) {
+          const C = circles[k];
+          const du = u - C.c[0], dv = v - C.c[1];
+          const a = Math.abs(hyp(du, dv) - C.r);
+          if (a > REACH)
+            continue;
+          canal = Math.max(canal, canalAt(a, C.off, C.half));
+          glow = Math.max(glow, glowAt(a, C.w));
+          if (a < nearest) {
+            const f = (Math.atan2(dv, du) / (2 * Math.PI) * N % N + N) % N;
+            const j0 = Math.floor(f) % N, j1 = (j0 + 1) % N, t = f - Math.floor(f);
+            const c0 = cost[k * N + j0], c1 = cost[k * N + j1];
+            if (c0 < Infinity && c1 < Infinity) {
+              nearest = a;
+              code = netCode(c0 + (c1 - c0) * t);
+            }
+          }
+        }
+        for (let k = 0; k < sluices.length; k++) {
+          const S = sluices[k];
+          const ru = u - S.s[0], rv = v - S.s[1];
+          const t = ru * S.dir[0] + rv * S.dir[1];
+          if (t < -REACH || t > S.len + REACH)
+            continue;
+          const n = Math.abs(ru * S.dir[1] - rv * S.dir[0]);
+          if (n > REACH)
+            continue;
+          const inLength = smooth(-edge, edge, t) * (1 - smooth(S.len - edge, S.len + edge, t));
+          canal = Math.max(canal, canalAt(n, SLUICE.off, SLUICE.half) * inLength);
+          glow = Math.max(glow, glowAt(n, SLUICE.w) * inLength);
+          const off = Math.hypot(n, Math.max(0, -t, t - S.len));
+          if (off < nearest) {
+            nearest = off;
+            code = netCode(clamp(t, 0, S.len));
+          }
+        }
+        for (let k = 0; k < spires.length; k++) {
+          const S = spires[k].sluice;
+          const ru = u - S.s[0], rv = v - S.s[1];
+          const t = ru * S.dir[0] + rv * S.dir[1];
+          if (t < -REACH || t > S.len + REACH)
+            continue;
+          const n = Math.abs(ru * S.dir[1] - rv * S.dir[0]);
+          if (n > REACH)
+            continue;
+          const inLength = smooth(-edge, edge, t) * (1 - smooth(S.len - edge, S.len + edge, t));
+          canal = Math.max(canal, canalAt(n, SLUICE.off, SLUICE.half) * inLength);
+          glow = Math.max(glow, glowAt(n, SLUICE.w) * inLength);
+          const off = Math.hypot(n, Math.max(0, -t, t - S.len));
+          if (off < nearest) {
+            nearest = off;
+            code = SPIRE_CODE + k * SPIRE_SPAN + Math.round(clamp(t / S.len, 0, 1) * (SPIRE_SPAN - 1));
+          }
+        }
+        if (canal > 0 || glow > 0) {
+          let keep = 1;
+          for (const P of irisPools)
+            keep *= smooth(P.r - edge, P.r + 4e-3, hyp(u - P.c[0], v - P.c[1]));
+          for (const [cu, cv, pr] of sigilPools)
+            keep *= smooth(pr + 0.01, pr + 0.02, hyp(u - cu, v - cv));
+          if (river && keep > 0)
+            keep *= smooth(half + 6e-3, half + 0.014, riverDistance(segments, u + east, v + north));
+          canal *= keep;
+          glow *= keep;
+        }
+        masks[o * 4] = Math.round(255 * canal);
+        masks[o * 4 + 1] = Math.round(255 * glow);
+        const q = code;
+        distance2[o * 4] = q >> 8;
+        distance2[o * 4 + 1] = q & 255;
+        distance2[o * 4 + 2] = 255;
+        distance2[o * 4 + 3] = 255;
+      }
+    }
+    const silver = silverNetwork(key);
+    const silverScale = silver.maxCost + 0.05;
+    const silverBest = new Float32Array(size * size).fill(Infinity);
+    const landmarkPlazas = [...SPIRE_SEEDS.map((i) => [...seedCentres[i], 0.12]), [...seedCentres[0], 0.45], [...seedCentres[3], 0.45]];
+    const silverShows = (u, v) => {
+      for (const C of netCircles)
+        if (Math.abs(hyp(u - C.c[0], v - C.c[1]) - C.r) < C.w + 4e-3)
+          return 0;
+      for (const L of lensParts) {
+        const du = u - L.cu, dv = v - L.cv;
+        if (du * du + dv * dv > L.reach2)
+          continue;
+        const t = (du * L.ca + dv * L.sa) / L.half;
+        if (t >= 1.02 || t <= -1.02)
+          continue;
+        if ((1 - t * t) * L.wid / 2 - Math.abs(-du * L.sa + dv * L.ca) > -4e-3)
+          return 0;
+      }
+      for (const [cu, cv, pr] of [...sigilPools, ...landmarkPlazas])
+        if (hyp(u - cu, v - cv) < pr + 0.01)
+          return 0;
+      if (river && riverDistance(segments, u + east, v + north) < half + 0.016)
+        return 0;
+      return 1;
+    };
+    const stamp = (ax, ay, bx, by, la, lb, w, check) => {
+      const reach = w / 2 + 2.5 * texel;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + radius) / texel)), i1 = Math.min(size - 1, Math.ceil((Math.max(ax, bx) + reach + radius) / texel));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, by) - reach + radius) / texel)), j1 = Math.min(size - 1, Math.ceil((Math.max(ay, by) + reach + radius) / texel));
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const u = -radius + (i + 0.5) * texel, v = -radius + (j + 0.5) * texel;
+          const t = clamp(((u - ax) * dx + (v - ay) * dy) / l2, 0, 1);
+          const d = hyp(u - ax - t * dx, v - ay - t * dy);
+          if (d > reach)
+            continue;
+          const o = j * size + i;
+          const strength = Math.round(255 * (1 - smooth(w / 2 - edge, w / 2 + edge, d)) * (check ? silverShows(u, v) : 1));
+          if (strength > masks[o * 4 + 2])
+            masks[o * 4 + 2] = strength;
+          if (d < silverBest[o]) {
+            silverBest[o] = d;
+            const q = Math.min(65534, Math.round((la + (lb - la) * t) / silverScale * 65534));
+            distance2[o * 4 + 2] = q >> 8;
+            distance2[o * 4 + 3] = q & 255;
+          }
+        }
+    };
+    for (const [ax, ay, bx, by, la, lb, w] of silver.spill)
+      stamp(ax, ay, bx, by, la, lb, w, false);
+    const { nodes, edges, cost: arrive } = silver;
+    for (const [a, b] of edges) {
+      if (!(arrive[a] < Infinity && arrive[b] < Infinity))
+        continue;
+      const ax = nodes[2 * a], ay = nodes[2 * a + 1], bx = nodes[2 * b], by = nodes[2 * b + 1];
+      const l = hyp(bx - ax, by - ay), meet = clamp((arrive[b] - arrive[a] + l) / 2, 0, l);
+      const mx = ax + (bx - ax) * meet / l, my = ay + (by - ay) * meet / l;
+      stamp(ax, ay, mx, my, arrive[a], arrive[a] + meet, SILVER_LINE, true);
+      stamp(mx, my, bx, by, arrive[b] + (l - meet), arrive[b], SILVER_LINE, true);
+    }
+    return { size, masks, distance: distance2, scale, maxCost, silverScale };
+  }
+  var ROSETTE_SPACING = 0.26;
+  function assembleCityTextures({ floor, masks, canals, silver }, meta, key = "near") {
+    const size = meta.size, n = size * size;
+    const { east, north, radius } = cityCircle(key);
+    const texel = 2 * radius / size;
+    const data = new Uint8Array(n * 4), maskData = new Uint8Array(n * 4), distance2 = new Uint8Array(n * 4);
+    for (let j = 0; j < size; j++) {
+      const y = north - radius + (j + 0.5) * texel;
+      for (let i = 0; i < size; i++) {
+        const x = east - radius + (i + 0.5) * texel;
+        const o = (j * size + i) * 4;
+        const r = hyp(x - east, y - north);
+        const inside2 = 1 - smooth(radius - texel, radius, r);
+        data[o] = floor[o];
+        data[o + 1] = floor[o + 1];
+        data[o + 2] = floor[o + 2];
+        data[o + 3] = Math.round(255 * inside2);
+        maskData[o] = masks[o];
+        maskData[o + 1] = masks[o + 1];
+        maskData[o + 2] = masks[o + 2];
+        distance2[o] = canals[o];
+        distance2[o + 1] = canals[o + 1];
+        distance2[o + 2] = silver[o];
+        distance2[o + 3] = silver[o + 1];
+      }
+    }
+    return {
+      texture: { size, data },
+      gnosis: { size, masks: maskData, distance: distance2, scale: meta.scale, maxCost: meta.maxCost, silverScale: meta.silverScale }
+    };
+  }
+
+  // js/oikoumene/sim/filigree.js
+  var deg2 = Math.PI / 180;
+  var seedCentres2 = [0, 1, 2, 3, 4, 5].map((i) => [SEED_R * Math.cos((30 + 60 * i) * deg2), SEED_R * Math.sin((30 + 60 * i) * deg2)]);
+  var FILIGREE_CIRCLES = [[0, 0, SEED_R], ...seedCentres2.map(([x, y]) => [x, y, SEED_R]), [0, 0, 2 * SEED_R], [0, 0, OUTER_R]];
+  var FILIGREE_CROWNS = SPIRE_SEEDS.map((i) => seedCentres2[i]);
+  var FILIGREE_VORTICES = [seedCentres2[0], seedCentres2[3]];
+  var FILIGREE = {
+    target: 30,
+    perPulse: 5,
+    interval: 10,
+    speed: 0.2,
+    fade: 18,
+    lastCallFade: 4,
+    spread: 1,
+    range: 30,
+    wander: 1,
+    loop: 1,
+    tempo: 0.1,
+    cycles: 2,
+    ratio: 1,
+    glyph: [0, 0.21, 0],
+    rail: 1,
+    hunger: 0.25,
+    orbit: 0.3,
+    wanderlust: 0.7,
+    youth: 5,
+    dawn: 0.45,
+    layers: 4,
+    ringSize: 1.16,
+    seals: true
+  };
+  var WELL = 0.4;
+  var EDGE_BAND = 3;
+  var DAWN_ACCEL = 1.2;
+  var STEP = 8e-3;
+  var EAT = 0.06;
+  var CROWN_Z = 0.8;
+  var LAYER_Z = 0.25;
+  var DESCENT = 2;
+  var FILIGREE_TOLERANCE = 8e-4;
+  var FILIGREE_MAX_POINTS = 8192;
+  function seededRandom2(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function filigreeNight(seed) {
+    const r = seededRandom2(Math.imul(seed, 2654435761));
+    const table = new Float32Array(4096).map(() => r());
+    const h = (i, j) => table[(i * 73856093 ^ j * 19349663) & 4095];
+    const noise2 = (x, y) => {
+      const i = Math.floor(x), j = Math.floor(y);
+      let u = x - i, v = y - j;
+      u = u * u * (3 - 2 * u);
+      v = v * v * (3 - 2 * v);
+      return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
+    };
+    const spin = FILIGREE_CIRCLES.map(() => r() < 0.5 ? -1 : 1);
+    const turning = r() < 0.5 ? -1 : 1;
+    return { seed, noise: noise2, spin, turning, nx: r() * 100, ny: r() * 100 };
+  }
+  function simplifyIndices(points, stride, tol) {
+    const n = points.length / stride;
+    const keep = new Uint8Array(n);
+    keep[0] = 1;
+    keep[n - 1] = 1;
+    const stack = [[0, n - 1]];
+    while (stack.length) {
+      const [i0, i1] = stack.pop();
+      if (i1 <= i0 + 1)
+        continue;
+      const ax = points[i0 * stride], ay = points[i0 * stride + 1], dx = points[i1 * stride] - ax, dy = points[i1 * stride + 1] - ay;
+      const l = Math.hypot(dx, dy);
+      let worst = -1, wi = -1;
+      for (let i = i0 + 1; i < i1; i++) {
+        const ex = points[i * stride] - ax, ey = points[i * stride + 1] - ay;
+        const d = l > 1e-9 ? Math.abs(ex * dy - ey * dx) / l : Math.hypot(ex, ey);
+        if (d > worst) {
+          worst = d;
+          wi = i;
+        }
+      }
+      if (worst > tol) {
+        keep[wi] = 1;
+        stack.push([i0, wi], [wi, i1]);
+      }
+    }
+    const out = [];
+    for (let i = 0; i < n; i++)
+      if (keep[i])
+        out.push(i);
+    return out;
+  }
+  function traceStrand(night, { crown, pulse, index, summonAt = Infinity, speed, settings = FILIGREE, raw = false }) {
+    const P = settings;
+    speed = speed != null ? speed : P.speed;
+    const { noise: noise2, spin, turning, nx, ny } = night;
+    const circles = FILIGREE_CIRCLES, vortices = FILIGREE_VORTICES;
+    const band = 0.45 - 0.33 * P.rail, stiff = 2 + 14 * P.rail;
+    const field = (x2, y2, vortex, drift) => {
+      let vx = 0, vy = 0;
+      for (const [cx, cy] of vortices) {
+        const dx = x2 - cx, dy = y2 - cy, d = Math.hypot(dx, dy) || 1e-6, s = vortex * 3 / (d + 0.25);
+        vx += s * (-dx / d * 0.9 - dy / d * 1.3);
+        vy += s * (-dy / d * 0.9 + dx / d * 1.3);
+      }
+      const e = 0.02, sc = 1.1, n = (a, b) => noise2(a * sc + nx + drift, b * sc + ny - drift * 0.6);
+      vx += P.wander * (n(x2, y2 + e) - n(x2, y2 - e)) / (2 * e * sc);
+      vy -= P.wander * (n(x2 + e, y2) - n(x2 - e, y2)) / (2 * e * sc);
+      const rr = Math.hypot(x2, y2);
+      if (rr > 3.6) {
+        vx -= x2 / rr * (rr - 3.6) * 20;
+        vy -= y2 / rr * (rr - 3.6) * 20;
+      }
+      if (P.orbit > 0 && rr > 1e-6) {
+        const o = P.orbit * 0.9 * Math.min(1, rr / 3) * turning;
+        vx += -y2 / rr * o;
+        vy += x2 / rr * o;
+      }
+      return [vx, vy];
+    };
+    const railAt = (k, x2, y2) => {
+      const [cx, cy, cr] = circles[k], dx = x2 - cx, dy = y2 - cy, d = Math.hypot(dx, dy) || 1e-6, off = d - cr;
+      return { off, tx: -dy / d * spin[k], ty: dx / d * spin[k], nx: -dx / d * off * stiff, ny: -dy / d * off * stiff };
+    };
+    const ease = (t) => t * t * (3 - 2 * t);
+    const lerp3 = (a, t) => {
+      t = Math.min(1, Math.max(0, t));
+      return t < 0.5 ? a[0] + (a[1] - a[0]) * ease(t * 2) : a[1] + (a[2] - a[1]) * ease(t * 2 - 1);
+    };
+    const r = seededRandom2(night.seed * 7919 + crown * 104729 + pulse * 1299709 + index * 15485863 >>> 0);
+    const [sx, sy] = FILIGREE_CROWNS[crown];
+    const out = r() * 2 * Math.PI;
+    const launch = out + (r() - 0.5) * 2 * 2.6 * P.spread;
+    let x = sx + 0.16 * Math.cos(out), y = sy + 0.16 * Math.sin(out), along = 0;
+    const L = P.range * (0.6 + 0.8 * r()), coast = 0.2 + 1.4 * P.spread * r();
+    const base = 2 * Math.PI / (0.08 + 0.5 * (1 - P.tempo) * (0.5 + r()));
+    const cyc = [];
+    for (let c = 0; c < P.cycles; c++) {
+      const ratio = c === 0 ? 1 : (r() < 0.5 ? -1 : 1) * (1 + r() * 4.5 * P.ratio + (1 - P.ratio) * c);
+      cyc.push({ rho: (0.04 + 0.42 * r()) * P.loop / (1 + c * 0.8), om: base * ratio, ph: r() * 6.3 });
+    }
+    const subs = Math.max(1, Math.ceil(cyc.reduce((t, c) => t + Math.abs(c.om), 0) * STEP / 0.06));
+    const pts = [];
+    const height = (s, wellZ) => Math.min(LAYER_Z + (CROWN_Z - LAYER_Z) * Math.exp(-s / DESCENT * 3), wellZ);
+    const emit = (bx, by, s, damp, t, wellZ) => {
+      let ox = 0, oy = 0;
+      for (const c of cyc) {
+        ox += c.rho * Math.cos(c.om * s + c.ph);
+        oy += c.rho * Math.sin(c.om * s + c.ph);
+      }
+      pts.push(bx + ox * damp, by + oy * damp, height(s, wellZ), t);
+    };
+    let end = null, rail = -1, crossedAt = null, caught = -1, summoned = false, time = 0, summonedAt = null;
+    let hx = Math.cos(launch), hy = Math.sin(launch), px = x, py = y, pdamp = 1, pwell = Infinity;
+    emit(x, y, 0, 1, 0, Infinity);
+    for (let step = 0; step < 12e3; step++) {
+      const tau2 = along / L, late = Math.max(0, tau2 - 1);
+      const glyph = lerp3(P.glyph, tau2) * (1 - Math.min(1, late * 2)), vortex = P.hunger * (along / 10) ** 2;
+      let [fx, fy] = field(x, y, vortex, along * 0.12);
+      if (P.wanderlust > 0) {
+        const youth = Math.max(0, 1 - along / P.youth), young = youth * youth * (3 - 2 * youth);
+        const rr = Math.hypot(x, y) || 1e-6, pull = P.wanderlust * young * 3 * Math.max(-1, Math.min(1, (EDGE_BAND - rr) / 0.8));
+        fx += x / rr * pull;
+        fy += y / rr * pull;
+      }
+      if (rail < 0) {
+        let best = -1, bo = band;
+        for (let m = 0; m < circles.length; m++) {
+          const R2 = railAt(m, x, y);
+          if (Math.abs(R2.off) < bo && R2.tx * hx + R2.ty * hy > 0.2) {
+            bo = Math.abs(R2.off);
+            best = m;
+          }
+        }
+        if (best >= 0 && r() < glyph * 0.06) {
+          rail = best;
+          crossedAt = [x, y];
+        }
+      } else {
+        const R1 = railAt(rail, x, y);
+        if (Math.abs(R1.off) > band * 1.6 || R1.tx * hx + R1.ty * hy < 0 || r() < Math.max(0, 0.5 - glyph) * 0.04)
+          rail = -1;
+        else {
+          const g3 = glyph * 3;
+          fx += g3 * (R1.tx + R1.nx);
+          fy += g3 * (R1.ty + R1.ny);
+          if (!crossedAt || Math.hypot(x - crossedAt[0], y - crossedAt[1]) > 0.15)
+            for (let m = 0; m < circles.length; m++) {
+              if (m === rail)
+                continue;
+              const R2 = railAt(m, x, y);
+              if (Math.abs(R2.off) < 0.012) {
+                crossedAt = [x, y];
+                if (R2.tx * hx + R2.ty * hy > 0.3 && r() < 0.5)
+                  rail = m;
+              }
+            }
+        }
+      }
+      if (rail < 0) {
+        const hr = Math.hypot(x, y) || 1e-6;
+        if (hr < 0.7) {
+          const push = (0.7 - hr) * 4;
+          fx += x / hr * push;
+          fy += y / hr * push;
+        }
+      }
+      if (caught < 0)
+        vortices.forEach(([cx, cy], i) => {
+          if (Math.hypot(x - cx, y - cy) < WELL)
+            caught = i;
+        });
+      if (caught < 0 && time >= summonAt) {
+        summonedAt = time;
+        summoned = true;
+        let best = Infinity;
+        vortices.forEach(([cx, cy], i) => {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d < best) {
+            best = d;
+            caught = i;
+          }
+        });
+      }
+      let take = Math.min(1, along / coast) * 0.22;
+      if (caught >= 0) {
+        rail = -1;
+        const [cx, cy] = vortices[caught], dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1e-6;
+        const inward = summoned && d > WELL ? 0.55 + 0.4 * P.dawn : 0.55, around = Math.sqrt(1 - inward * inward);
+        fx = dx / d * inward + dy / d * around;
+        fy = dy / d * inward - dx / d * around;
+        take = summoned && d > WELL ? 0.06 + 0.3 * P.dawn : 0.35;
+      }
+      const fl = Math.hypot(fx, fy) || 1;
+      hx = hx * (1 - take) + fx / fl * take;
+      hy = hy * (1 - take) + fy / fl * take;
+      const hl = Math.hypot(hx, hy);
+      hx /= hl;
+      hy /= hl;
+      px = x;
+      py = y;
+      x += hx * STEP;
+      y += hy * STEP;
+      let vd = Infinity, vi = 0;
+      vortices.forEach(([cx, cy], i) => {
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < vd) {
+          vd = d;
+          vi = i;
+        }
+      });
+      const damp = Math.min(1, vd / 0.7);
+      const wellZ = caught >= 0 ? LAYER_Z * Math.max(0, (vd - EAT) / (WELL - EAT)) : Infinity;
+      const boost = summonedAt === null ? 1 : 1 + DAWN_ACCEL * P.dawn * (time - summonedAt);
+      const dt = STEP / (speed * boost);
+      for (let q = 1; q <= subs; q++) {
+        const f = q / subs;
+        const wz = pwell === Infinity || wellZ === Infinity ? wellZ : pwell + (wellZ - pwell) * f;
+        emit(px + (x - px) * f, py + (y - py) * f, along + STEP * f, pdamp + (damp - pdamp) * f, time + dt * f, wz);
+      }
+      time += dt;
+      along += STEP;
+      pdamp = damp;
+      pwell = wellZ;
+      if (vd < EAT && (caught >= 0 || tau2 > 0.35)) {
+        end = vi;
+        break;
+      }
+      if (tau2 > 2.5)
+        break;
+    }
+    const all = new Float32Array(pts);
+    let tol = FILIGREE_TOLERANCE, keep = simplifyIndices(all, 4, tol);
+    while (keep.length > FILIGREE_MAX_POINTS) {
+      tol *= 2;
+      keep = simplifyIndices(all, 4, tol);
+    }
+    const points = new Float32Array(keep.length * 4);
+    keep.forEach((k, j) => points.set(all.subarray(k * 4, k * 4 + 4), j * 4));
+    const result = { points, end, hue: r(), travel: all[all.length - 1] };
+    if (raw)
+      result.raw = all;
+    return result;
+  }
 
   // js/oikoumene/worker.js
   var maps = null;
+  async function pngPixels(url) {
+    const response = await fetch(url);
+    if (!response.ok)
+      throw new Error(`${url}: ${response.status}`);
+    const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    bitmap.close();
+    return data;
+  }
+  async function bakedCity(baked) {
+    if (!baked || typeof OffscreenCanvas === "undefined")
+      return null;
+    try {
+      const [meta, floor, masks, canals, silver] = await Promise.all([
+        fetch(baked.meta).then((r) => {
+          if (!r.ok)
+            throw new Error(`${baked.meta}: ${r.status}`);
+          return r.json();
+        }),
+        pngPixels(baked.floor),
+        pngPixels(baked.masks),
+        pngPixels(baked.canals),
+        pngPixels(baked.silver)
+      ]);
+      return assembleCityTextures({ floor, masks, canals, silver }, meta);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
+  var filigreeNightCache = null;
   var waiting = [];
   var _a, _b;
   var vistaCache = createVistaCache({ workerUrl: (_b = (_a = self.location) == null ? void 0 : _a.href) != null ? _b : "" });
@@ -1460,7 +2283,8 @@
     else
       waiting.push(key);
   };
-  self.onmessage = ({ data }) => {
+  self.onmessage = async ({ data }) => {
+    var _a2;
     if (data.type === "maps") {
       maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors };
       while (waiting.length)
@@ -1471,8 +2295,16 @@
       const mask = buildTreeline();
       self.postMessage({ type: "treeline", mask }, [mask.data.buffer]);
     } else if (data.type === "cityFloor") {
-      const texture = cityFloorTexture();
-      self.postMessage({ type: "cityFloor", texture }, [texture.data.buffer]);
+      const city = await bakedCity(data.baked);
+      const texture = city ? city.texture : cityFloorTexture();
+      self.postMessage({ type: "cityFloor", texture, source: city ? "baked" : "built" }, [texture.data.buffer]);
+      const gnosis = city ? city.gnosis : cityGnosisTexture();
+      self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer]);
+    } else if (data.type === "filigree") {
+      if (!filigreeNightCache || filigreeNightCache.seed !== data.seed)
+        filigreeNightCache = filigreeNight(data.seed);
+      const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_a2 = data.summonAt) != null ? _a2 : Infinity, speed: data.speed });
+      self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer]);
     } else if (data.type === "events") {
       const where = locationFor(data.lat, data.lon, data.height);
       self.postMessage({ type: "events", site: data.site, year: data.year, events: eclipseEvents(data.year, where) });

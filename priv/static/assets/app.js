@@ -2002,11 +2002,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       dom_default.putPrivate(inputEl, "files", []);
     }
     static untrackFile(inputEl, file) {
-      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f2) => !Object.is(f2, file)));
+      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f5) => !Object.is(f5, file)));
     }
     static trackFiles(inputEl, files) {
       if (inputEl.getAttribute("multiple") !== null) {
-        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f2) => Object.is(f2, file)));
+        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f5) => Object.is(f5, file)));
         dom_default.putPrivate(inputEl, "files", this.activeFiles(inputEl).concat(newFiles));
         inputEl.value = null;
       } else {
@@ -2018,14 +2018,14 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return Array.from(fileInputs).filter((el) => el.files && this.activeFiles(el).length > 0);
     }
     static activeFiles(input) {
-      return (dom_default.private(input, "files") || []).filter((f2) => UploadEntry.isActive(input, f2));
+      return (dom_default.private(input, "files") || []).filter((f5) => UploadEntry.isActive(input, f5));
     }
     static inputsAwaitingPreflight(formEl) {
       let fileInputs = dom_default.findUploadInputs(formEl);
       return Array.from(fileInputs).filter((input) => this.filesAwaitingPreflight(input).length > 0);
     }
     static filesAwaitingPreflight(input) {
-      return this.activeFiles(input).filter((f2) => !UploadEntry.isPreflighted(input, f2));
+      return this.activeFiles(input).filter((f5) => !UploadEntry.isPreflighted(input, f5));
     }
     constructor(inputEl, view, onComplete) {
       this.view = view;
@@ -4758,7 +4758,7 @@ within:
         if (!dom_default.isUploadInput(uploadTarget)) {
           return;
         }
-        let files = Array.from(e.detail.files || []).filter((f2) => f2 instanceof File || f2 instanceof Blob);
+        let files = Array.from(e.detail.files || []).filter((f5) => f5 instanceof File || f5 instanceof Blob);
         LiveUploader.trackFiles(uploadTarget, files);
         uploadTarget.dispatchEvent(new Event("input", { bubbles: true }));
       });
@@ -5143,7 +5143,7 @@ within:
     measure();
     const state = __spreadValues({ backgroundBrightness: 4 / 3, constellationBrightness: 2, nebulaBrightness: 4, lines: true }, INITIAL);
     let DATA = null, byId = null, starCount = 0;
-    function program2(v, f2) {
+    function program2(v, f5) {
       function shader(type, src) {
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
@@ -5154,7 +5154,7 @@ within:
       }
       const p = gl.createProgram();
       gl.attachShader(p, shader(gl.VERTEX_SHADER, v));
-      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f2));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f5));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS))
         throw Error(gl.getProgramInfoLog(p));
@@ -5190,8 +5190,8 @@ within:
             }
         };
         const unit2 = (v) => {
-          const n = Math.hypot(...v);
-          return v.map((x) => x / n);
+          const n2 = Math.hypot(...v);
+          return v.map((x) => x / n2);
         };
         const A = unit2(byId.get(a).direction), B = unit2(byId.get(b).direction);
         const theta = Math.acos(clamp(dot(A, B), -1, 1));
@@ -5210,9 +5210,9 @@ within:
           const middle = point2((lo + hi) / 2);
           if (dot(middle, forward) < threshold - eps || middle[1] < -eps)
             continue;
-          const n = Math.max(1, Math.ceil((hi - lo) / rad(0.5)));
-          for (let i = 0; i < n; i++)
-            out.push(...point2(lo + (hi - lo) * i / n), ...point2(lo + (hi - lo) * (i + 1) / n));
+          const n2 = Math.max(1, Math.ceil((hi - lo) / rad(0.5)));
+          for (let i = 0; i < n2; i++)
+            out.push(...point2(lo + (hi - lo) * i / n2), ...point2(lo + (hi - lo) * (i + 1) / n2));
         }
       }
       return out;
@@ -5276,9 +5276,9 @@ within:
         if (moving) {
           const axis = cross(moving, anchor), sin7 = Math.hypot(...axis), cos7 = clamp(dot(moving, anchor), -1, 1);
           if (sin7 > 1e-10) {
-            const n = axis.map((v) => v / sin7), rotate = (v) => {
-              const nv = cross(n, v), d = dot(n, v);
-              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n[i] * d * (1 - cos7));
+            const n2 = axis.map((v) => v / sin7), rotate = (v) => {
+              const nv = cross(n2, v), d = dot(n2, v);
+              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n2[i] * d * (1 - cos7));
             }, F = rotate(old.F), R = rotate(old.R);
             state.alt = Math.asin(clamp(F[1], -1, 1)) * 180 / Math.PI;
             if (Math.hypot(F[0], F[2]) > 1e-8)
@@ -5289,7 +5289,7 @@ within:
         }
       }
       if (anchor && state.fieldOfView < oldFov) {
-        const weight = (f2) => Math.pow(clamp((f2 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
+        const weight = (f5) => Math.pow(clamp((f5 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
         state.roll *= before > 1e-10 ? after / before : 0;
       }
       constrainView();
@@ -5338,8 +5338,8 @@ within:
           zoomTween = null;
         }
       } else {
-        const f2 = state.fieldOfView;
-        next = f2 + (fovGoal - f2) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
+        const f5 = state.fieldOfView;
+        next = f5 + (fovGoal - f5) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
         if (Math.abs(fovGoal - next) < 0.01) {
           next = fovGoal;
           fovGoal = null;
@@ -5443,9 +5443,9 @@ within:
     }
     function doubleClickZoom(x, y) {
       refreshZoomGesture(x, y, true);
-      const f2 = state.fieldOfView;
-      fovGoal = clamp(f2 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f2 / 2, 20, 180);
-      zoomTween = { t0: performance.now(), from: f2 };
+      const f5 = state.fieldOfView;
+      fovGoal = clamp(f5 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f5 / 2, 20, 180);
+      zoomTween = { t0: performance.now(), from: f5 };
       startLoop();
     }
     function drawZoomTarget() {
@@ -5541,10 +5541,10 @@ within:
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
         uniforms(stars2);
         gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer);
-        for (const [n, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]])
-          attr(stars2, n, s, 48, o);
-        for (const n of ["backgroundBrightness", "constellationBrightness"])
-          gl.uniform1f(gl.getUniformLocation(stars2, n), state[n]);
+        for (const [n2, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]])
+          attr(stars2, n2, s, 48, o);
+        for (const n2 of ["backgroundBrightness", "constellationBrightness"])
+          gl.uniform1f(gl.getUniformLocation(stars2, n2), state[n2]);
         gl.uniform1f(gl.getUniformLocation(stars2, "scale"), d * Math.min(W, H) / 900 * 0.72 * Math.sqrt(180 / state.fieldOfView));
         gl.uniform2f(gl.getUniformLocation(stars2, "viewport"), canvas2.width, canvas2.height);
         gl.activeTexture(gl.TEXTURE1);
@@ -5799,7 +5799,7 @@ within:
     const x = clamp2((value - a) / (b - a), 0, 1);
     return x * x * (3 - 2 * x);
   };
-  var mix = (a, b, f2) => a + (b - a) * f2;
+  var mix = (a, b, f5) => a + (b - a) * f5;
   var hash = (x, y) => {
     let value = Math.imul(x, 374761393) + Math.imul(y, 668265263);
     value = Math.imul(value ^ value >>> 13, 1274126177);
@@ -6013,14 +6013,14 @@ within:
     }
     return shader;
   }
-  function program(gl, vertexSource12, fragmentSource12) {
+  function program(gl, vertexSource14, fragmentSource14) {
     var _a2;
     const shaders = [];
     let prog = null;
     const started = typeof performance !== "undefined" ? performance.now() : 0;
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource12));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource12));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource14));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource14));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6029,7 +6029,7 @@ within:
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
       if (typeof performance !== "undefined" && typeof console !== "undefined") {
-        const label = ((_a2 = fragmentSource12.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource12.length} characters`])[1];
+        const label = ((_a2 = fragmentSource14.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource14.length} characters`])[1];
         console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`);
       }
       return prog;
@@ -6042,11 +6042,11 @@ within:
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource12, fragmentSource12) {
+  function startProgram(gl, vertexSource14, fragmentSource14) {
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource12], [gl.FRAGMENT_SHADER, fragmentSource12]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource14], [gl.FRAGMENT_SHADER, fragmentSource14]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -6967,10 +6967,10 @@ void main() {
       }
       let polarWeight = 0, polarColour = null;
       if (polar && y < POLAR_BLEND[1]) {
-        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f2 = y - Math.floor(y);
+        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f5 = y - Math.floor(y);
         polarWeight = 1 - smooth(POLAR_BLEND[0], POLAR_BLEND[1], y);
-        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f2) / 1e3, polarWeight);
-        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f2));
+        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f5) / 1e3, polarWeight);
+        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f5));
       }
       const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range2)) : 1);
       let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
@@ -7092,8 +7092,8 @@ void main() {
         const out = Math.max(0, range2 - 8e-3);
         const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range2));
         const bearing = Math.atan2(east, north) + 0.5 * (noise(range2 * 0.12 + 3, 7) - 0.5);
-        const n = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
-        const spur = (1 - (2 * n - 1) ** 2) ** 3;
+        const n2 = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
+        const spur = (1 - (2 * n2 - 1) ** 2) ** 3;
         let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range2)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
         relief += ground;
         rock = 1;
@@ -7113,15 +7113,15 @@ void main() {
           const rib = noise(along / 0.3 + 8, Math.abs(wobble) / 1.5 - 3);
           const reachOut = 1.6 * width * (0.7 + 0.6 * rib);
           const flank = Math.max(0, 1 - Math.hypot(wobble, width * 0.1) / reachOut) ** 1.4 * (1 - smooth(ridge.join, ridge.join * 1.5, along)) * smooth(-0.3, 1, along);
-          const f2 = smooth(0, ridge.join, along);
+          const f5 = smooth(0, ridge.join, along);
           const fall = summitTop - rangeTop;
           const peaks = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
           const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
           const near = 1 - smooth(6, 14, along);
           const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
           const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
-          const base2 = summitTop - fall * Math.pow(Math.max(f2, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
-          const detail = fall * smooth(0.5, 4, along) * (1 - f2 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const base2 = summitTop - fall * Math.pow(Math.max(f5, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f5 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
           const crest = base2 + Math.min(detail, 0.75 * (summitTop - base2));
           const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
           height -= ((_c2 = ridge.prominence) != null ? _c2 : 0) * beside;
@@ -7132,7 +7132,7 @@ void main() {
       if ((_d = style.summit) == null ? void 0 : _d.crag) {
         const near = (1 - smooth(5, 12, range2)) * smooth(0.02, 0.3, range2);
         const sharp = 1 - smooth(1, 4, range2);
-        const octave = (n) => mix(1 - (2 * n - 1) ** 2, 1 - Math.abs(2 * n - 1), sharp) - 0.6;
+        const octave = (n2) => mix(1 - (2 * n2 - 1) ** 2, 1 - Math.abs(2 * n2 - 1), sharp) - 0.6;
         const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range2)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
         const offCrest = 1 - crestWeight;
         height += near * style.summit.crag * crag * offCrest;
@@ -7143,8 +7143,8 @@ void main() {
           height = mix(height, summitTop - terraced * steps, offCrest);
         }
         if (towerHeight) {
-          const n = noise(east / 1.9 + 13, north / 1.9 - 21);
-          const tower = Math.max(0, 1 - (2 * n - 1) ** 2) ** 5;
+          const n2 = noise(east / 1.9 + 13, north / 1.9 - 21);
+          const tower = Math.max(0, 1 - (2 * n2 - 1) ** 2) ** 5;
           bare = Math.max(bare, smooth(0.25, 0.7, tower) * near * offCrest);
           const ribAround = Math.atan2(east, north);
           const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range2 * 0.05 - 6, Math.sin(ribAround) * 3.2 + range2 * 0.04 + 2) - 1) ** 2;
@@ -7487,6 +7487,12 @@ void main() {
   }
 
   // js/oikoumene/gl/surface.js
+  var HEILIGENSCHEIN = 0.8;
+  var HEILIGENSCHEIN_WIDTH = 1.4;
+  var GLORY_SPACING = [2.35, 2, 1.65];
+  var GLORY_FADE = 3.2;
+  var GLORY_REACH = 11;
+  var GLORY_STRENGTH = 0.8;
   var STORM_SPIN = 0.03;
   var STORM_SPIN_WIDTH = 0.15;
   var CHURN_PERIOD = 30;
@@ -7626,6 +7632,10 @@ uniform vec3 uSun, uGiant;
 uniform vec3 uPrime, uEast, uNorth;
 uniform float uCloudRotation, uWeatherPhase, uChurnSeconds;
 uniform float uSize, uGiantLimit, uExactLimb;
+// The moon's shadow on the giant (2026-12-09; docs/design-plans/2026-11-28-oikoumene-observatory.md, Later Ideas): the
+// moon's centre below the observer (its z, in units of the distance to the giant's centre), the moon's radius in those
+// units, and the tangent of the sun's angular radius. Packed in one vector: the fragment uniforms are near the limit.
+uniform vec4 uMoonShadow;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
@@ -7780,7 +7790,7 @@ float pnoise(vec2 p, int period) {
 const float EDDY_CELLS = ${EDDY_CELLS.toFixed(1)};
 const float EDDY_TEXELS = ${EDDY_TEXELS.toFixed(2)};
 const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
-const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f2) => f2.toFixed(3)).join(", ")});
+const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f5) => f5.toFixed(3)).join(", ")});
 const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
 const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
 const float RELIEF = ${RELIEF.toFixed(3)};
@@ -7980,6 +7990,30 @@ float bolts(vec2 at, float pixelTexels) {
 }
 
 // texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
+// How much of the sun's disc a point of the giant's surface (unit normal n) sees past the moon: 1 in the open, 0 in
+// the umbra, between in the penumbra. The point and the moon's centre in units of the distance to the giant's centre.
+float moonSunlight(vec3 n) {
+  vec3 point = uGiant + n * uSize;
+  vec3 away = -uSun;
+  vec3 v = point - vec3(0., 0., uMoonShadow.x);
+  float along = dot(v, away);
+  if (along <= 0.) return 1.;
+  float off = length(v - away * along);
+  float umbra = uMoonShadow.y - along * uMoonShadow.z, penumbra = uMoonShadow.y + along * uMoonShadow.z;
+  return smoothstep(umbra, penumbra, off);
+}
+// The heiligenschein and the glory about the observer's antisolar point (r the view ray; lit the cloud's sunlight past
+// the moon: both show on sunlit cloud only). Glory rings scale with wavelength (blue rings nearest, red outermost),
+// fading outward over several degrees.
+vec3 backscatter(vec3 rgb, vec3 r, float lit) {
+  float theta = acos(clamp(-dot(r, uSun), -1., 1.)) * ${(180 / Math.PI).toFixed(4)};
+  if (theta > ${GLORY_REACH.toFixed(1)} || lit <= 0.) return rgb;
+  float surge = 1. + ${HEILIGENSCHEIN.toFixed(3)} * exp(-theta / ${HEILIGENSCHEIN_WIDTH.toFixed(3)}) * min(1., lit * 2.);
+  vec3 spacing = vec3(${GLORY_SPACING.map((v) => v.toFixed(3)).join(", ")});
+  vec3 rings = .5 + .5 * cos(6.2832 * theta / spacing);
+  float envelope = exp(-theta / ${GLORY_FADE.toFixed(3)}) * smoothstep(${GLORY_REACH.toFixed(1)}, ${(GLORY_REACH * 0.6).toFixed(1)}, theta);
+  return rgb * surge + rings * envelope * ${GLORY_STRENGTH.toFixed(3)} * min(1., lit * 2.) * .7;
+}
 vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
@@ -8080,6 +8114,9 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   // The flat sphere's sunlight, tilted by the relief and shifted by the height: tall tops reach past the terminator,
   // deep lanes fall short of it.
   float lit = max(0., dot(bumped, uSun) + TERMINATOR_REACH * (2. * height - 1.));
+  // The moon's own shadow on the clouds: an umbra about 8\xB0 across from here, a soft penumbra round it.
+  float moonLit = moonSunlight(n);
+  lit *= moonLit;
 
   // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
   if (lit > 0. && sunUp < .3) {
@@ -8102,7 +8139,7 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
     // Fade the shadows in toward the terminator, so the day side is untouched.
     lit *= 1. - SHADOW_DARKNESS * shade * (1. - smoothstep(.15, .3, sunUp));
   }
-  float sunlit = max(0., sunUp);
+  float sunlit = max(0., sunUp) * moonLit;
   // Low light on the tops near the terminator turns warm.
   float grazing = (1. - smoothstep(0., .22, sunUp + TERMINATOR_REACH)) * smoothstep(0., .02, lit);
   vec3 lighting = AMBIENT + (1.025 - AMBIENT) * pow(lit, .69) * mix(vec3(1.), GRAZING_WARMTH, grazing);
@@ -8112,6 +8149,10 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   rgb.r = mix(rgb.r, .63, edge);
   rgb.g = mix(rgb.g, .32, edge);
   rgb.b = mix(rgb.b, .81, edge);
+  // Round the point opposite the sun from the observer (on sunlit cloud only): the heiligenschein, a brightening of
+  // the clouds toward it, and the glory, coloured rings about it. At night that point lies inside the moon's shadow,
+  // so they show only when it is near the shadow's rim (evening and morning): a Brocken spectre on the giant.
+  rgb = backscatter(rgb, r, lit);
 
   // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
   // blended, so it never jumps), the eddies and the drift.
@@ -9686,6 +9727,7 @@ void main() {
     "uFlashing",
     "uGiantGround",
     "uOne",
+    "uMoonShadow",
     "uCanopyNear",
     "uCanopyFar",
     "uBolt",
@@ -9932,7 +9974,7 @@ void main() {
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
       draw(frame, weather, { time, width, height, aurora }) {
-        var _a2, _b2, _c2, _d, _e, _f, _g, _h;
+        var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k;
         if (frame.forest && !canopyBake.done)
           bakeCanopy();
         ({ prog, U } = frame.forest && variant("forest", "FOREST") || frame.rim && variant("clouds", "CLOUDS") || frame.far && variant("city", "CITY") || base);
@@ -9958,6 +10000,11 @@ void main() {
         gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau));
         gl.uniform1f(U.uChurnSeconds, weather.seconds % (CHURN_PERIOD * 100));
         gl.uniform1f(U.uSize, frame.size);
+        {
+          const range2 = giantRadius / frame.size;
+          const sunRadius2 = (_d = (_c2 = (_b2 = frame.reading) == null ? void 0 : _b2.solar) == null ? void 0 : _c2.radius) != null ? _d : 0.265 * Math.PI / 180;
+          gl.uniform4f(U.uMoonShadow, -moonRadius / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
+        }
         gl.uniform1f(U.uGiantLimit, frame.giantLimit);
         gl.uniform1f(U.uExactLimb, frame.exactLimb);
         gl.uniform1f(U.uSunLimit, frame.sunLimit);
@@ -9985,21 +10032,21 @@ void main() {
         const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork);
         gl.uniform1fv(U.uFork, forks);
         const layers = new Float32Array(90);
-        (_b2 = weather.lightningLayers) == null ? void 0 : _b2.forEach((row, variant2) => row.forEach((value, k) => {
+        (_e = weather.lightningLayers) == null ? void 0 : _e.forEach((row, variant2) => row.forEach((value, k) => {
           layers[(variant2 * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
         }));
         gl.uniform3fv(U.uLayers, layers);
-        const bolt = flattenLightning((_c2 = weather.lightningBolt) != null ? _c2 : [[], [], []]);
-        const boltSeed = flattenLightning((_d = weather.lightningBoltSeed) != null ? _d : [[], [], []]);
+        const bolt = flattenLightning((_f = weather.lightningBolt) != null ? _f : [[], [], []]);
+        const boltSeed = flattenLightning((_g = weather.lightningBoltSeed) != null ? _g : [[], [], []]);
         gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]));
         gl.uniform1f(U.uBolting, Math.max(...bolt));
-        gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...((_e = weather.lightningBolt) != null ? _e : []).flatMap((row) => [...row])));
+        gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...((_h = weather.lightningBolt) != null ? _h : []).flatMap((row) => [...row])));
         gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()));
         gl.uniform1f(U.uAuroraI, aurora.intensity);
-        gl.uniform1f(U.uFootFlash, (_f = aurora.footFlash) != null ? _f : 0);
+        gl.uniform1f(U.uFootFlash, (_i = aurora.footFlash) != null ? _i : 0);
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
-        const bakedCanopy = (_g = canopyBake.textures) != null ? _g : [vistaTextures[0], vistaTextures[0]];
-        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_h = farRing == null ? void 0 : farRing.texture) != null ? _h : vistaTextures[1]];
+        const bakedCanopy = (_j = canopyBake.textures) != null ? _j : [vistaTextures[0], vistaTextures[0]];
+        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_k = farRing == null ? void 0 : farRing.texture) != null ? _k : vistaTextures[1]];
         bound.forEach((tex, unit2) => {
           gl.activeTexture(gl.TEXTURE0 + unit2);
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -10046,8 +10093,8 @@ void main() {
     return location2.local(relative.map((value, i) => value - offset * location2.zenith[i]));
   }
   var PULSES = 8;
-  var pulseHash = (n) => {
-    const x = Math.sin(n * 127.1) * 43758.5453;
+  var pulseHash = (n2) => {
+    const x = Math.sin(n2 * 127.1) * 43758.5453;
     return x - Math.floor(x);
   };
   function tubePulses(seconds, surge2) {
@@ -10574,7 +10621,7 @@ void main() {
     {
       const others = flowers.slice();
       const placed = [];
-      const clear = (east, north) => others.every(({ position: [e, n] }) => Math.hypot(e - east, n - north) >= SINGULAR_CLEAR_KM) && placed.every(([e, n]) => Math.hypot(e - east, n - north) >= SINGULAR_SPACING_KM);
+      const clear = (east, north) => others.every(({ position: [e, n2] }) => Math.hypot(e - east, n2 - north) >= SINGULAR_CLEAR_KM) && placed.every(([e, n2]) => Math.hypot(e - east, n2 - north) >= SINGULAR_SPACING_KM);
       const place = (east, north, size, phase) => {
         const under = ground(east, north);
         if (under.water || underShrine(east, north))
@@ -10608,10 +10655,10 @@ void main() {
       for (const [east, north, order] of candidates) {
         if (placed.length > SINGULAR_MORE)
           break;
-        const e = east + (hash(Math.floor(order * 1e6), 1503) - 0.5) * step, n = north + (hash(Math.floor(order * 1e6), 1505) - 0.5) * step;
-        if (!clear(e, n))
+        const e = east + (hash(Math.floor(order * 1e6), 1503) - 0.5) * step, n2 = north + (hash(Math.floor(order * 1e6), 1505) - 0.5) * step;
+        if (!clear(e, n2))
           continue;
-        place(e, n, 4e-3 + 3e-3 * hash(Math.floor(order * 1e6), 1507), tau * order);
+        place(e, n2, 4e-3 + 3e-3 * hash(Math.floor(order * 1e6), 1507), tau * order);
       }
     }
     const reach2 = POOL_RADIUS_KM * POOL_RADIUS_KM;
@@ -11701,8 +11748,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var SPARK_BELOW = 0.015;
   var LONG_NIGHT_MIDDLE = newYearTotality + 230.5;
   var longNightIndex = (time) => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear) || 0;
-  var birthMask = BIRTH.reduce((mask, n) => mask | 1 << n, 0);
-  var surviveMask = SURVIVE.reduce((mask, n) => mask | 1 << n, 0);
+  var birthMask = BIRTH.reduce((mask, n2) => mask | 1 << n2, 0);
+  var surviveMask = SURVIVE.reduce((mask, n2) => mask | 1 << n2, 0);
   function stepLife(cells, mask, width, height) {
     const next = new Uint8Array(cells.length);
     for (let y = 0; y < height; y++) {
@@ -11710,7 +11757,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         const i = y * width + x;
         if (!mask[i])
           continue;
-        let n = 0;
+        let n2 = 0;
         for (let dy = -1; dy <= 1; dy++) {
           const yy = y + dy;
           if (yy < 0 || yy >= height)
@@ -11718,10 +11765,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           for (let dx = -1; dx <= 1; dx++) {
             const xx = x + dx;
             if ((dx || dy) && xx >= 0 && xx < width)
-              n += cells[yy * width + xx];
+              n2 += cells[yy * width + xx];
           }
         }
-        next[i] = cells[i] ? surviveMask >> n & 1 : birthMask >> n & 1;
+        next[i] = cells[i] ? surviveMask >> n2 & 1 : birthMask >> n2 & 1;
       }
     }
     return next;
@@ -11768,10 +11815,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     return patches;
   }
   function sprinkle(cells, patch, seed, density, disc2 = null) {
-    const n = patch.cells;
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const i = y * n + x;
+    const n2 = patch.cells;
+    for (let y = 0; y < n2; y++) {
+      for (let x = 0; x < n2; x++) {
+        const i = y * n2 + x;
         if (!patch.mask[i])
           continue;
         if (disc2 && Math.hypot(x - disc2.x, y - disc2.y) > disc2.r)
@@ -12162,23 +12209,23 @@ void main() {
     }
   }
   function blur(map) {
-    const n = LIGHT_MAP_SIZE, tmp = new Float32Array(map.length);
+    const n2 = LIGHT_MAP_SIZE, tmp = new Float32Array(map.length);
     for (let pass = 0; pass < BLUR_PASSES; pass++) {
       for (const [src, dst, horizontal] of [[map, tmp, true], [tmp, map, false]]) {
-        for (let y = 0; y < n; y++) {
-          for (let x = 0; x < n; x++) {
+        for (let y = 0; y < n2; y++) {
+          for (let x = 0; x < n2; x++) {
             let r = 0, g = 0, b = 0, count = 0;
             for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
               const xx = horizontal ? x + k : x, yy = horizontal ? y : y + k;
-              if (xx < 0 || yy < 0 || xx >= n || yy >= n)
+              if (xx < 0 || yy < 0 || xx >= n2 || yy >= n2)
                 continue;
-              const i = (yy * n + xx) * 3;
+              const i = (yy * n2 + xx) * 3;
               r += src[i];
               g += src[i + 1];
               b += src[i + 2];
               count++;
             }
-            const o = (y * n + x) * 3;
+            const o = (y * n2 + x) * 3;
             dst[o] = r / count;
             dst[o + 1] = g / count;
             dst[o + 2] = b / count;
@@ -12395,6 +12442,681 @@ void main() {
     }
   }
 
+  // js/oikoumene/sim/white-tower.js
+  var WHITE_TOWER = {
+    bearing: 0,
+    distance: 6.3,
+    height: 2350,
+    baseR: 183,
+    tiers: 4,
+    setback: 0.8,
+    taper: 0.04,
+    flute: 2,
+    fins: 8,
+    finReach: 0.06,
+    finTop: 0.82,
+    talons: 9,
+    curl: 0.37,
+    talonW: 1.25,
+    crystal: 116,
+    crystalE: 1.55,
+    seed: 32,
+    haze: 42.5,
+    spires: 16,
+    spireScale: 1.39,
+    citySeed: 27,
+    windows: 0.76,
+    flood: 1.3,
+    ribs: 3,
+    fire: 2.1,
+    skyglow: 1.05
+  };
+  var DRAKON_LIGHT_COLOR = [0.735, 0.449, 1];
+  var DRAKON_LIGHT_GAIN = 0.6;
+  function discAboveHorizon(elevation, radius) {
+    const h = Math.max(-1, Math.min(1, Math.sin(elevation) / Math.sin(radius)));
+    return (Math.PI - Math.acos(h) + h * Math.sqrt(1 - h * h)) / Math.PI;
+  }
+  function drakonLight({ giant, radius, phase }) {
+    const elevation = Math.asin(Math.max(-1, Math.min(1, giant[2])));
+    const above = discAboveHorizon(elevation, radius);
+    const flat = Math.hypot(giant[0], giant[1]) || 1;
+    const rise = Math.max(elevation, 0) + Math.min(radius, radius * 0.45 + Math.max(-elevation, 0) * 0.5);
+    const direction = [giant[0] / flat * Math.cos(rise), giant[1] / flat * Math.cos(rise), Math.sin(rise)];
+    return { strength: phase * above, direction };
+  }
+  var SPIRE_SPREAD = 22;
+  var SPIRE_NEAR = 0.78;
+  var SPIRE_FAR = 1.28;
+  var SPIRE_TALLEST = 0.36;
+  function crownOf(t = WHITE_TOWER) {
+    const rTop = t.baseR * t.setback ** (t.tiers - 1) * (1 - t.taper);
+    const centre = t.height + rTop * 0.1 + t.crystal * t.crystalE * 0.55;
+    return { rTop, centre, top: centre + t.crystal * t.crystalE * 1.6 };
+  }
+  function footBelowEye(t = WHITE_TOWER, key = "pole") {
+    const d = t.distance;
+    return eyeAboveGroundKm(key) * 1e3 + d * d / (2 * moonRadius) * 1e3;
+  }
+  function towerBounds(t = WHITE_TOWER, key = "pole") {
+    const eye = footBelowEye(t, key), D = t.distance * 1e3, rad4 = Math.PI / 180;
+    const { top } = crownOf(t);
+    const reach = Math.max(t.baseR * (1.1 + t.finReach), t.crystal * 1.6) * 1.2;
+    const spireTop = t.spires > 0 ? t.height * t.spireScale * SPIRE_TALLEST * 1.05 : 0;
+    const high = Math.max(Math.atan2(top - eye, D - reach), Math.atan2(spireTop - eye, D * SPIRE_NEAR));
+    const side = t.spires > 0 ? SPIRE_SPREAD * rad4 + Math.atan2(t.height * t.spireScale * SPIRE_TALLEST * 0.1, D * SPIRE_NEAR) : 0;
+    return {
+      azimuth: Math.max(Math.atan2(reach, D - reach), side) + 1 * rad4,
+      low: Math.atan2(-eye, D * SPIRE_NEAR) - 1 * rad4,
+      high: high + 1 * rad4
+    };
+  }
+
+  // js/oikoumene/gl/white-tower.js
+  var vertexSource7 = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var n = (value) => Number(value).toFixed(5);
+  var vec34 = (values) => `vec3(${values.map(n).join(", ")})`;
+  function cityGlowGlsl(t = WHITE_TOWER) {
+    return `
+const float SKYGLOW = ${n(t.skyglow)};
+vec3 cityGlow(float az, float el, float lights) {
+  float k = exp(-max(el, 0.) / .1) * exp(-az * az / (2. * .32 * .32));
+  float wide = exp(-max(el, 0.) / .35) * exp(-az * az / (2. * .9 * .9));
+  return lights * SKYGLOW * (vec3(1., .58, .22) * .4 * k + vec3(.6, .35, .2) * .04 * wide);
+}
+// The sketch's tone curve (exposure, then gamma): its light values become display values.
+vec3 toDisplay(vec3 x) { return pow(1. - exp(-max(x, 0.) * 1.25), vec3(1. / 2.2)); }
+// Light added over a dark night sky (the sketch's, in linear light): what it adds on screen.
+const vec3 NIGHT_SKY = vec3(.02, .024, .04);
+vec3 addedOverSky(vec3 x) { return toDisplay(NIGHT_SKY + x) - toDisplay(NIGHT_SKY); }
+// The halo's slow flicker (one value for the whole halo, so both passes agree at the tower's edge).
+float haloFlicker(float s) { return .85 + .15 * sin(s * 2.3) * sin(s * 1.7 + 1.); }`;
+  }
+  function fragmentSource7(t) {
+    return `#version 300 es
+// White Tower
+precision highp float;
+precision highp int;
+out vec4 fragColor;
+uniform vec2 uResolution;
+uniform float uPixel, uDay, uEye;
+uniform vec3 uForward, uRight, uUp, uSun, uSkyColor, uLowColor;
+// The tower's bearing as (sin, cos), and the patch of sky to march: (azimuth half-width, lowest, highest), radians.
+uniform vec2 uBearing;
+uniform vec3 uBounds;
+// Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
+uniform int uOne;
+// The night: wall-clock seconds (wrapped) for flicker and pulses, and how far the lights are up (0\u20131).
+uniform float uSeconds, uLights;
+// Drakon: its light's strength (0\u20131) and direction (local frame), its centre's direction and the sine of its radius.
+uniform float uDrakon, uGiantSize;
+uniform vec3 uDrakonDir, uGiant;
+
+const float uDist = ${n(t.distance * 1e3)};
+const float uHeight = ${n(t.height)}, uBaseR = ${n(t.baseR)}, uTiers = ${n(t.tiers)}, uSetback = ${n(t.setback)};
+const float uTaper = ${n(t.taper)}, uFlute = ${n(t.flute)};
+const float uFins = ${n(t.fins)}, uFinReach = ${n(t.finReach)}, uFinTop = ${n(t.finTop)};
+const float uTalons = ${n(t.talons)}, uCurl = ${n(t.curl)}, uTalonW = ${n(t.talonW)};
+const float uCrystal = ${n(t.crystal)}, uCrystalE = ${n(t.crystalE)}, uSeed = ${n(t.seed)};
+const float uHaze = ${n(t.haze)};
+const float uSpires = ${n(t.spires)}, uSpireScale = ${n(t.spireScale)}, uCitySeed = ${n(t.citySeed)};
+const float SPIRE_SPREAD = ${n(SPIRE_SPREAD)}, SPIRE_NEAR = ${n(SPIRE_NEAR)}, SPIRE_FAR = ${n(SPIRE_FAR)}, SPIRE_TALLEST = ${n(SPIRE_TALLEST)};
+const vec3 MARBLE = ${vec34(MARBLE_COLOR)};
+const float WINDOWS = ${n(t.windows)}, FLOOD = ${n(t.flood)}, RIBS = ${n(t.ribs)}, FIRE = ${n(t.fire)};
+const vec3 DRAKON_COLOR = ${vec34(DRAKON_LIGHT_COLOR)};
+const float DRAKON_GAIN = ${n(DRAKON_LIGHT_GAIN)};
+const float PI = 3.14159265;
+
+${PROJECTION_GLSL}
+${cityGlowGlsl(t)}
+
+// The sketch's hashes, unchanged, so the seeds give the sketch's crystal and city (see sim/white-tower.js).
+float hash1(float x){ return fract(sin(x) * 43758.5453123); }
+float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise3(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// ---- Set up once per marched pixel ----
+int gN; float tierY[7]; float tierR[6];
+float gRTop, gRc, gE, gFinTop, gTop, gPixA;
+vec3 gC;
+vec3 cN[16]; float cO[16];
+vec3 sDir[3]; float sLen[3], sRad[3];
+vec3 spPos[16]; float spH[16], spR[16];
+vec3 gSun, gDrakonDir, gGiant;
+
+void setup(){
+  gN = int(uTiers + .5);
+  float q = .8, S = (1. - pow(q, float(gN))) / (1. - q), y = 0.;
+  for (int i = 0; i < 6 * uOne; i++) {
+    tierY[i] = y; tierR[i] = uBaseR * pow(uSetback, float(i));
+    if (i < gN) y += uHeight * pow(q, float(i)) / S;
+  }
+  tierY[6] = y;
+  gRTop = uBaseR * pow(uSetback, float(gN - 1)) * (1. - uTaper);
+  gRc = uCrystal; gE = uCrystalE;
+  gC = vec3(0., uHeight + gRTop * .1 + gRc * gE * .55, 0.);
+  gTop = gC.y + gRc * gE * 1.6;
+  gFinTop = uFinTop * uHeight;
+  for (int k = 0; k < 16 * uOne; k++) {
+    float fy = 1. - 2. * (float(k) + .5) / 16.;
+    float rr = sqrt(1. - fy * fy), ph = float(k) * 2.39996 + uSeed * 1.7;
+    vec3 nn = vec3(cos(ph) * rr, fy, sin(ph) * rr);
+    nn += .55 * (vec3(hash1(uSeed * 13. + float(k)), hash1(uSeed * 7. + float(k) * 3.1), hash1(uSeed * 5. + float(k) * 1.7)) - .5);
+    cN[k] = normalize(nn);
+    cO[k] = gRc * (.78 + .32 * hash1(uSeed * 3.3 + float(k) * 9.1));
+  }
+  for (int s = 0; s < 3 * uOne; s++) {
+    float fs = float(s) + uSeed * 4.;
+    sDir[s] = normalize(vec3((hash1(fs * 2.1) - .5) * 1.6, .7 + .7 * hash1(fs * 3.7), (hash1(fs * 5.3) - .5) * 1.6));
+    sLen[s] = gRc * gE * (.75 + .5 * hash1(fs * 7.9));
+    sRad[s] = gRc * (.14 + .1 * hash1(fs * 1.3));
+  }
+  for (int j = 0; j < 16 * uOne; j++) {
+    float fj = float(j) + uCitySeed * 17.;
+    float az = (hash1(fj * 1.1) - .5) * 2. * radians(SPIRE_SPREAD);
+    float d = uDist * (SPIRE_NEAR + (SPIRE_FAR - SPIRE_NEAR) * hash1(fj * 2.3));
+    spPos[j] = vec3(sin(az) * d, 0., cos(az) * d);
+    spH[j] = uHeight * uSpireScale * (.14 + (SPIRE_TALLEST - .14) * hash1(fj * 3.9));
+    spR[j] = spH[j] * (.06 + .04 * hash1(fj * 5.1));
+  }
+}
+
+// ---- Shapes ----
+float sdOct(vec2 p, float r){
+  const vec3 k = vec3(-0.9238795325, 0.3826834323, 0.4142135623);
+  p = abs(p);
+  p -= 2. * min(dot(vec2(k.x, k.y), p), 0.) * vec2(k.x, k.y);
+  p -= 2. * min(dot(vec2(-k.x, k.y), p), 0.) * vec2(-k.x, k.y);
+  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+  return length(p) * sign(p.y);
+}
+float prism(vec3 p, float r, float y0, float y1){
+  vec2 w = vec2(sdOct(p.xz, r), max(y0 - p.y, p.y - y1));
+  return min(max(w.x, w.y), 0.) + length(max(w, 0.));
+}
+float sdBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2){
+  vec3 ba = b - a; float l2 = dot(ba, ba); float rr = r1 - r2; float a2 = l2 - rr * rr; float il2 = 1. / l2;
+  vec3 pa = p - a; float y = dot(pa, ba); float z = y - l2; vec3 xv = pa * l2 - ba * y; float x2 = dot(xv, xv);
+  float y2 = y * y * l2; float z2 = z * z * l2; float k = sign(rr) * rr * rr * x2;
+  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+}
+float tierAt(float y, out int idx, out float t){
+  idx = 0;
+  for (int i = 0; i < 6 * uOne; i++) if (i < gN && y >= tierY[i]) idx = i;
+  float h = tierY[idx + 1] - tierY[idx];
+  t = clamp((y - tierY[idx]) / h, 0., 1.);
+  return tierR[idx] * (1. - uTaper * t);
+}
+float faceU(vec2 xz, out float fa){ float a = atan(xz.y, xz.x); fa = floor(a / (PI / 4.) + .5) * (PI / 4.); return -sin(fa) * xz.x + cos(fa) * xz.y; }
+
+float shaft(vec3 p){
+  float d = 1e9;
+  for (int i = 0; i < 6 * uOne; i++) {
+    if (i >= gN) break;
+    float ya = tierY[i], yb = tierY[i + 1], h = yb - ya, r = tierR[i];
+    float t = clamp((p.y - ya) / h, 0., 1.);
+    d = min(d, prism(p, r * (1. - uTaper * t), ya, yb));
+    d = min(d, prism(p, r * (1. - uTaper * .97) + r * .03, yb - h * .045, yb - h * .02));
+    float rn = (i + 1 < gN) ? tierR[i + 1] : gRTop * 1.05;
+    d = min(d, prism(p, mix(r * (1. - uTaper), rn, .45), yb, yb + h * .05));
+  }
+  if (uFlute > 0. && d < uBaseR * .1) {
+    int idx; float tt; float r = tierAt(p.y, idx, tt);
+    float fa; float u = faceU(p.xz, fa);
+    float spacing = r * .16, fp = length(p - vec3(0., uEye, -uDist)) * gPixA;
+    float fade = 1. - smoothstep(.15, .45, fp / spacing);
+    d += uFlute * r * .012 * (.5 - .5 * cos(2. * PI * u / spacing)) * fade;
+  }
+  return d;
+}
+float fins(vec3 p){
+  if (uFins < 1.) return 1e9;
+  float sec = 2. * PI / uFins, off = uFins > 6. ? PI / 8. : 0.;
+  float a = atan(p.z, p.x) - off; a = mod(a + sec * .5, sec) - sec * .5;
+  float len = length(p.xz);
+  vec3 q = vec3(len * cos(a), p.y, len * sin(a));
+  float rRef = uBaseR * (uFins > 6. ? 1.0824 : 1.), w = uBaseR * .055, d = 1e9;
+  for (int s = 0; s < 4 * uOne; s++) {
+    float fs = float(s);
+    float top = gFinTop * (.55 + .15 * fs), reach = rRef + uBaseR * uFinReach * (1. - .25 * fs);
+    d = min(d, sdBox(q - vec3(reach * .5, top * .5, 0.), vec3(reach * .5, top * .5, w)));
+  }
+  return d;
+}
+float talons(vec3 p){
+  if (uTalons < 1.) return 1e9;
+  float sec = 2. * PI / uTalons;
+  float a = atan(p.z, p.x) - PI / 8.; a = mod(a + sec * .5, sec) - sec * .5;
+  float len = length(p.xz);
+  vec3 q = vec3(len * cos(a), p.y, len * sin(a) * 1.8);
+  float e = gRc * gE, cy = gC.y;
+  vec3 P0 = vec3(gRTop * .8, uHeight - gRTop * .1, 0.);
+  vec3 P1 = vec3(max(gRTop * 1.1, gRc * 1.12), cy - e * .62, 0.);
+  vec3 P2 = vec3(gRc * 1.02, cy + e * .12, 0.);
+  vec3 P3 = vec3(gRc * (.72 - .45 * uCurl), cy + e * (.68 + .3 * uCurl), 0.);
+  float t0 = max(gRTop, gRc * .5) * .16 * uTalonW;
+  float d = sdRoundCone(q, P0, P1, t0, t0 * .85);
+  d = min(d, sdRoundCone(q, P1, P2, t0 * .85, t0 * .55));
+  d = min(d, sdRoundCone(q, P2, P3, t0 * .55, t0 * .12));
+  return d / 1.8;
+}
+float crystalCore(vec3 p, out float m1, out float m2){
+  vec3 lp = p - gC;
+  float tilt = (hash1(uSeed * 11.) - .5) * .5;
+  lp.xy = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * lp.xy;
+  lp.y /= gE;
+  m1 = -1e9; m2 = -1e9;
+  for (int k = 0; k < 16 * uOne; k++) {
+    float v = dot(lp, cN[k]) - cO[k];
+    if (v > m1) { m2 = m1; m1 = v; } else if (v > m2) m2 = v;
+  }
+  return m1;
+}
+float shard(vec3 p, int s){
+  vec3 w = sDir[s], u = normalize(cross(w, vec3(0., 0., 1.))), v = cross(w, u);
+  vec3 lp = p - (gC + w * gRc * .35);
+  vec3 l = vec3(dot(lp, u), dot(lp, v), dot(lp, w));
+  float t = clamp(l.z / sLen[s], 0., 1.);
+  return max(sdOct(l.xy, sRad[s] * (1. - .9 * t)), max(-l.z, l.z - sLen[s])) * .7;
+}
+float crystal(vec3 p){
+  float m1, m2; float d = crystalCore(p, m1, m2);
+  for (int s = 0; s < 3 * uOne; s++) d = min(d, shard(p, s));
+  return d;
+}
+float spire(vec3 p, int j){
+  vec3 lp = p - spPos[j]; float h = spH[j], r = spR[j];
+  float d = prism(lp, r, 0., h * .45);
+  d = min(d, prism(lp, r * .74, h * .45, h * .66));
+  d = min(d, prism(lp, r * .52, h * .66, h * .8));
+  d = min(d, sdRoundCone(lp, vec3(0., h * .8, 0.), vec3(0., h, 0.), r * .34, r * .015));
+  return d;
+}
+// The tower alone (x distance, y material: 1 shaft and fins, 2 crystal, 3 talons). The crown is only evaluated near
+// it: its parts all lie within crownReach of the crystal's centre, so further than that the distance to it is at
+// least the distance to that sphere, which is already more than the shaft's.
+vec2 mapTower(vec3 tp){
+  float reach = uBaseR * (1.1 + uFinReach) + gRc * 1.6;
+  float bound = max(length(tp.xz) - reach * 1.2, max(-tp.y, tp.y - gTop));
+  if (bound > 20.) return vec2(bound, 0.);
+  vec2 res = vec2(min(shaft(tp), fins(tp)), 1.);
+  float crownReach = max(gRc * gE * 1.65, length(vec2(max(gRTop, gRc) * 1.4, gC.y - uHeight + gRTop * .2)));
+  float toCrown = length(tp - gC) - crownReach;
+  if (toCrown < res.x) {
+    float c = crystal(tp); if (c < res.x) res = vec2(c, 2.);
+    float t = talons(tp); if (t < res.x) res = vec2(t, 3.);
+  }
+  return res;
+}
+// x distance, y material (as mapTower, or 10 + j for spire j).
+vec2 map(vec3 p){
+  vec2 res = mapTower(p - vec3(0., 0., uDist));
+  for (int j = 0; j < 16 * uOne; j++) {
+    if (float(j) >= uSpires) break;
+    vec3 lp = p - spPos[j];
+    float b = max(length(lp.xz) - spR[j] * 1.6, max(-lp.y, lp.y - spH[j] * 1.05));
+    if (b > res.x) continue;
+    float d = b > 10. ? b : spire(p, j);
+    if (d < res.x) res = vec2(d, 10. + float(j));
+  }
+  return res;
+}
+vec3 normalAt(vec3 p, float e){
+  const vec2 k = vec2(1., -1.);
+  return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x);
+}
+// Soft shadows from the tower onto itself and the spires (the spires' own shadows are left out: they are small and
+// mostly behind the treeline), in steps that lengthen with the distance travelled.
+float sunShadow(vec3 p, vec3 nrm){
+  if (gSun.y < -.02) return 0.;
+  vec3 tp = p - vec3(0., 0., uDist) + nrm * 1.5;
+  float res = 1., t = 2.;
+  for (int i = 0; i < 28 * uOne; i++) {
+    float h = mapTower(tp + gSun * t).x;
+    res = min(res, 10. * h / t);
+    t += clamp(h, 2. + t * .02, 160.);
+    if (res < .01 || t > 2500.) break;
+  }
+  return clamp(res, 0., 1.);
+}
+
+// ---- Light ----
+// The low sun's colour, as the scene's terrain has it (gl/surface.js lowLight).
+vec3 lowLight(float sunZ) {
+  vec3 colour = mix(vec3(1., .36, .22), vec3(1., .72, .46), smoothstep(.0, .07, sunZ));
+  colour = mix(colour, vec3(1., .98, .94), smoothstep(.07, .3, sunZ));
+  return colour * smoothstep(-.012, .02, sunZ);
+}
+vec3 hazeColour(){ return uSkyColor + uLowColor * .35; }
+// The sky a glossy face reflects: the haze at the horizon to the sky's colour overhead.
+vec3 skyReflection(vec3 r){ return mix(hazeColour(), uSkyColor * .9, smoothstep(0., .5, r.y)); }
+vec3 crackMask(vec3 tp, out float mask){
+  float m1, m2; crystalCore(tp, m1, m2);
+  float edge = 1. - smoothstep(0., gRc * .035, m1 - m2);
+  vec3 q = tp / (gRc * .8) + (noise3(tp / (gRc * .3)) - .5) * .8;
+  vec3 i = floor(q), f = fract(q); float d1 = 9., d2 = 9.;
+  for (int z = -1; z <= 1 * uOne; z++) for (int y = -1; y <= 1 * uOne; y++) for (int x = -1; x <= 1 * uOne; x++) {
+    vec3 g = vec3(x, y, z), o = vec3(hash3(i + g), hash3(i + g + 17.), hash3(i + g + 31.));
+    float dd = length(g + o - f);
+    if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
+  }
+  float seam = 1. - smoothstep(0., .045, d2 - d1);
+  mask = max(edge * .9, seam * .75);
+  return vec3(1., .68, .26);
+}
+// The kintsugi fire: gold, flickering as it rises.
+vec3 fireColour(vec3 p){
+  float f = noise3(p * .05 + vec3(0., -uSeconds * .9, 0.)) * .6 + noise3(p * .13 + vec3(0., -uSeconds * 2.1, 0.)) * .4;
+  return vec3(1., .63, .2) * (.55 + .9 * f);
+}
+// Window slits on a face (u across, y up, metres), blurred to their mean where a cell is finer than a pixel.
+vec3 windows(vec2 uv, float cw, float rh, float fp, float seed){
+  vec2 c = floor(uv / vec2(cw, rh)), f = fract(uv / vec2(cw, rh));
+  float h = hash3(vec3(c, seed));
+  float lit = step(h, WINDOWS);
+  float slit = step(abs(f.x - .5), .2) * step(abs(f.y - .5), .36);
+  vec3 tone = mix(vec3(1., .74, .4), vec3(1., .93, .78), hash3(vec3(c, seed + 5.)));
+  float mean = WINDOWS * .4 * .72;
+  float k = smoothstep(.35, 1.1, fp / min(cw, rh));
+  return tone * mix(lit * slit * (.6 + .8 * hash3(vec3(c, seed + 9.))), mean, k);
+}
+// Drakon seen in a glossy face: its disc where the reflected ray meets it, lit on the sun's side, its limb darker.
+vec3 drakonReflected(vec3 r){
+  float c = dot(r, gGiant), s2 = uGiantSize * uGiantSize, gap = 1. - c * c;
+  if (c <= 0. || gap >= s2 || r.y < 0.) return vec3(0.);
+  vec3 hit = r * (c - sqrt(s2 - gap));
+  vec3 normal = (hit - gGiant) / uGiantSize;
+  float lit = smoothstep(-.05, .2, dot(normal, gSun));
+  float limb = .55 + .45 * max(dot(normal, -r), 0.);
+  float bands = .85 + .15 * sin(normal.y * 23. + sin(normal.y * 7.) * 2.);
+  return DRAKON_COLOR * .55 * lit * limb * bands;
+}
+// The halo of the crown's fire in the haze, along a view ray.
+vec3 halo(vec3 rd){
+  vec3 cw = vec3(0., gC.y - uEye, uDist);
+  float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = gRc / length(cw);
+  return vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+    * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
+}
+vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
+  vec3 tp = p - vec3(0., 0., uDist);
+  float fp = t * gPixA;
+  float sh = sunShadow(p, nrm);
+  vec3 sunColour = lowLight(gSun.y);
+  float diffuse = max(dot(nrm, gSun), 0.) * sh;
+  // The terrain's light model (gl/surface.js): a night floor (lowered as the lights come up, so they carry the night),
+  // skylight by day (more on faces turned up), the sun; and Drakon's lavender light on the faces turned to it.
+  float sky = .38 * uDay * (.65 + .35 * nrm.y);
+  vec3 light = vec3(.14 * (1. - .65 * uLights) + sky) + .46 * uDay * diffuse * sunColour * 1.6
+    + DRAKON_COLOR * DRAKON_GAIN * uDrakon * max(dot(nrm, gDrakonDir), 0.) * (1. - .8 * uDay);
+  if (mat > 1.5 && mat < 2.5) {
+    // Black crystal: glossy reflections of the sky and of Drakon, gold in the seams; by night the seams burn.
+    float mask; vec3 gold = crackMask(tp, mask);
+    vec3 r = reflect(rd, nrm);
+    float fresnel = .04 + .96 * pow(1. - max(dot(-rd, nrm), 0.), 5.);
+    float glint = pow(max(dot(r, gSun), 0.), 300.) * sh;
+    vec3 seen = skyReflection(r) * (1. - uLights * .7) + drakonReflected(r);
+    vec3 black = vec3(.012) * light + seen * fresnel * .3 + sunColour * glint * 4. * uDay;
+    vec3 goldLit = gold * light * .9 + sunColour * gold * pow(max(dot(r, gSun), 0.), 40.) * sh * uDay;
+    vec3 burning = fireColour(tp) * FIRE * 2.2 * uLights * mask + vec3(.5, .2, .05) * .04 * FIRE * uLights;
+    return mix(black, goldLit, mask) + toDisplay(burning);
+  }
+  float mottle = noise3(p * .02) * .5 + noise3(p * .07) * .5;
+  vec3 albedo = MARBLE * (.92 + .1 * mottle);
+  float glance = pow(max(dot(reflect(rd, nrm), gSun), 0.), 30.) * .15 * sh * uDay;
+  vec3 colour = albedo * light + sunColour * glance;
+  if (uLights <= 0.) return colour;
+  // The night's own light (the sketch's, linear): the crown's fire on nearby marble, then the lights by part.
+  vec3 L = gC - tp; float d2 = dot(L, L);
+  vec3 emit = albedo * fireColour(gC) * FIRE * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(nrm, normalize(L)), 0.) * .8 + .2);
+  if (mat < 1.5) {
+    int idx; float tt; float r = tierAt(tp.y, idx, tt);
+    float onShaft = 1. - smoothstep(fp * 1.5, fp * 4. + 1., abs(sdOct(tp.xz, r)));
+    float fa; float u = faceU(tp.xz, fa);
+    // Floodlights at each setback wash up the next tier; the fins are washed from their feet.
+    float th = tierY[idx + 1] - tierY[idx];
+    float wash = exp(-(tp.y - tierY[idx]) / (.3 * th)) * (1. - abs(nrm.y));
+    float finWash = (1. - onShaft) * exp(-tp.y / (.3 * gFinTop));
+    emit += albedo * vec3(1., .84, .6) * FLOOD * .55 * (wash * onShaft + finWash);
+    emit += windows(vec2(u, tp.y), r * .07, 11., fp, float(idx) * 7.) * onShaft * 1.6;
+    // Rib light up the shaft's corners and the fins' outer edges, with pulses climbing to the crown.
+    float pulse = pow(fract(tp.y / (uHeight * .16) - uSeconds * .1), 10.);
+    float corner = 1. - smoothstep(fp * .7, fp * 1.6 + .5, r * .4142 - abs(u));
+    float finEdge = (1. - onShaft) * smoothstep(.5, .9, abs(nrm.x * cos(fa) + nrm.z * sin(fa)));
+    emit += vec3(1., .78, .42) * RIBS * (corner * onShaft + finEdge * .6) * (.35 + 2.2 * pulse);
+  } else if (mat > 2.5 && mat < 3.5) {
+    // The talons' gilded edges.
+    emit += vec3(1., .7, .3) * RIBS * .15;
+  } else {
+    int j = int(mat - 10. + .5);
+    vec3 lp = p - spPos[j];
+    float fa; float u = faceU(lp.xz, fa);
+    emit += windows(vec2(u, lp.y), spR[j] * .2, 9., fp, float(j) * 3.1) * 1.4;
+    emit += albedo * vec3(1., .84, .6) * FLOOD * .4 * exp(-lp.y / (spH[j] * .25));
+    emit += vec3(1., .7, .3) * RIBS * 2. * smoothstep(spH[j] * .93, spH[j], lp.y);
+  }
+  return colour + toDisplay(emit * uLights);
+}
+
+// Where a ray from the eye passes through an upright cylinder (centre c on the ground, radius r, height h): the
+// stretch (near, far) along it, or an empty one (near > far).
+vec2 cylinderSpan(vec3 ro, vec3 rd, vec2 c, float r, float h){
+  vec2 o = ro.xz - c, d = rd.xz;
+  float a = dot(d, d), b = dot(o, d), k = dot(o, o) - r * r;
+  float disc = b * b - a * k;
+  if (disc < 0. || a < 1e-12) return vec2(1e9, -1e9);
+  float q = sqrt(disc);
+  vec2 span = vec2(-b - q, -b + q) / a;
+  // Clip to the cylinder's height (from a little below the ground, so the march still finds the very foot, up to h).
+  if (abs(rd.y) > 1e-6) {
+    float t0 = (-10. - ro.y) / rd.y, t1 = (h - ro.y) / rd.y;
+    span = vec2(max(span.x, min(t0, t1)), min(span.y, max(t0, t1)));
+  } else if (ro.y < -10. || ro.y > h) return vec2(1e9, -1e9);
+  return span;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
+  vec3 local = paniniRay(uv);
+  // Into the sketch's frame: across, up, toward the tower.
+  vec3 east = vec3(uBearing.y, -uBearing.x, 0.), toward = vec3(uBearing, 0.);
+  vec3 rd = normalize(vec3(dot(local, east), local.z, dot(local, toward)));
+  float az = atan(rd.x, rd.z), el = asin(clamp(rd.y, -1., 1.));
+  if (abs(az) > uBounds.x || el < uBounds.y || el > uBounds.z) discard;
+  gSun = vec3(dot(uSun, east), uSun.z, dot(uSun, toward));
+  gDrakonDir = vec3(dot(uDrakonDir, east), uDrakonDir.z, dot(uDrakonDir, toward));
+  gGiant = vec3(dot(uGiant, east), uGiant.z, dot(uGiant, toward));
+  gPixA = uPixel;
+  setup();
+  vec3 ro = vec3(0., uEye, 0.);
+  // March only where the ray passes through the tower's or a spire's bounding cylinder; skip the pixel if nowhere.
+  float reach = (uBaseR * (1.1 + uFinReach) + gRc * 1.6) * 1.2;
+  vec2 span = cylinderSpan(ro, rd, vec2(0., uDist), reach, gTop);
+  for (int j = 0; j < 16 * uOne; j++) {
+    if (float(j) >= uSpires) break;
+    vec2 s = cylinderSpan(ro, rd, spPos[j].xz, spR[j] * 1.6, spH[j] * 1.05);
+    if (s.x <= s.y) span = vec2(min(span.x, s.x), max(span.y, s.y));
+  }
+  if (span.x > span.y || span.y < 0.) discard;
+  float t = max(span.x - 5., 1.), tmax = span.y + 5.;
+  vec2 res = vec2(0.); bool hit = false;
+  for (int i = 0; i < 220 * uOne; i++) {
+    res = map(ro + rd * t);
+    if (res.x < t * gPixA * .4) { hit = true; break; }
+    t += res.x * .8;
+    if (t > tmax) break;
+  }
+  if (!hit) discard;
+  vec3 p = ro + rd * t;
+  vec3 nrm = normalAt(p, max(t * gPixA * .5, .05));
+  vec3 colour = shade(p, nrm, rd, res.y, t);
+  // Haze: thinner by night, and lit by the city's glow.
+  float fog = (1. - exp(-t / (uHaze * 1000.))) * (1. - .55 * uLights);
+  vec3 air = hazeColour() + addedOverSky(cityGlow(az, .02, uLights));
+  colour = mix(colour, air, fog);
+  fragColor = vec4(colour + addedOverSky(halo(rd)), 1.);
+}`;
+  }
+  var UNIFORM_NAMES7 = [
+    "uResolution",
+    "uPixel",
+    "uDay",
+    "uEye",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uSun",
+    "uSkyColor",
+    "uLowColor",
+    "uBearing",
+    "uBounds",
+    "uOne",
+    "uPanini",
+    "uSeconds",
+    "uLights",
+    "uDrakon",
+    "uDrakonDir",
+    "uGiant",
+    "uGiantSize"
+  ];
+  function glowSource(t) {
+    const crown = crownOf(t);
+    return `#version 300 es
+// White Tower glow
+precision highp float;
+out vec4 fragColor;
+uniform vec2 uResolution;
+uniform float uPixel, uEye, uLights, uSeconds;
+uniform vec3 uForward, uRight, uUp;
+uniform vec2 uBearing;
+${PROJECTION_GLSL}
+${cityGlowGlsl(t)}
+const float DIST = ${n(t.distance * 1e3)}, CROWN = ${n(crown.centre)}, CRYSTAL = ${n(t.crystal)}, FIRE = ${n(t.fire)};
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
+  vec3 local = paniniRay(uv);
+  vec3 east = vec3(uBearing.y, -uBearing.x, 0.), toward = vec3(uBearing, 0.);
+  vec3 rd = normalize(vec3(dot(local, east), local.z, dot(local, toward)));
+  float az = atan(rd.x, rd.z), el = asin(clamp(rd.y, -1., 1.));
+  vec3 cw = vec3(0., CROWN - uEye, DIST);
+  float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = CRYSTAL / length(cw);
+  vec3 halo = vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+    * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
+  vec3 glow = (cityGlow(az, el, uLights) + halo) * smoothstep(-.035, 0., el);
+  vec3 added = addedOverSky(glow);
+  if (max(added.r, max(added.g, added.b)) < .001) discard;
+  fragColor = vec4(added, 0.);
+}`;
+  }
+  var GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"];
+  var wrapSeconds = (seconds) => seconds % 1e3;
+  function createWhiteTower(gl, tower = WHITE_TOWER) {
+    const built = [];
+    try {
+      let ready = function() {
+        if (prog)
+          return true;
+        if (failed)
+          return false;
+        if (!pending) {
+          pending = startProgram(gl, vertexSource7, fragmentSource7(tower));
+          return false;
+        }
+        if (!programReady(gl, pending))
+          return false;
+        try {
+          prog = finishProgram(gl, pending);
+          U = Object.fromEntries(UNIFORM_NAMES7.map((name) => [name, gl.getUniformLocation(prog, name)]));
+        } catch (error) {
+          console.error(error);
+          failed = true;
+        }
+        pending = null;
+        return Boolean(prog);
+      }, view = function(L, frame, u) {
+        var _a2;
+        gl.uniform2f(L.uResolution, u.width, u.height);
+        gl.uniform1f(L.uPixel, frame.pixel);
+        gl.uniform1f(L.uEye, eye);
+        gl.uniform3fv(L.uForward, frame.forward);
+        gl.uniform3fv(L.uRight, frame.right);
+        gl.uniform3fv(L.uUp, frame.up);
+        gl.uniform1f(L.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform2f(L.uBearing, Math.sin(bearing), Math.cos(bearing));
+        gl.uniform1f(L.uLights, u.lights);
+        gl.uniform1f(L.uSeconds, wrapSeconds(u.seconds));
+      };
+      const vao = fullscreenTriangle(gl);
+      built.push(() => gl.deleteVertexArray(vao));
+      const glowProg = program(gl, vertexSource7, glowSource(tower));
+      built.push(() => gl.deleteProgram(glowProg));
+      const G = Object.fromEntries(GLOW_UNIFORMS.map((name) => [name, gl.getUniformLocation(glowProg, name)]));
+      const bounds = towerBounds(tower);
+      const eye = footBelowEye(tower);
+      const bearing = tower.bearing * Math.PI / 180;
+      let pending = null, prog = null, failed = false, U = null;
+      return {
+        draw(frame, u) {
+          if (u.site !== "pole" || !ready())
+            return;
+          gl.bindVertexArray(vao);
+          if (u.lights > 0) {
+            gl.useProgram(glowProg);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            view(G, frame, u);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          gl.useProgram(prog);
+          gl.disable(gl.BLEND);
+          view(U, frame, u);
+          gl.uniform1f(U.uDay, frame.day);
+          gl.uniform3fv(U.uSun, frame.sun);
+          gl.uniform3fv(U.uSkyColor, frame.skyColor);
+          gl.uniform3fv(U.uLowColor, frame.lowColor);
+          gl.uniform3f(U.uBounds, bounds.azimuth, bounds.low, bounds.high);
+          gl.uniform1i(U.uOne, 1);
+          const drakon = drakonLight(frame.reading);
+          gl.uniform1f(U.uDrakon, drakon.strength);
+          gl.uniform3fv(U.uDrakonDir, drakon.direction);
+          gl.uniform3fv(U.uGiant, frame.giant);
+          gl.uniform1f(U.uGiantSize, Math.sin(frame.reading.radius));
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindVertexArray(null);
+        },
+        destroy() {
+          if (pending) {
+            gl.deleteProgram(pending.prog);
+            for (const shader of pending.shaders)
+              gl.deleteShader(shader);
+          }
+          if (prog)
+            gl.deleteProgram(prog);
+          gl.deleteProgram(glowProg);
+          gl.deleteVertexArray(vao);
+        }
+      };
+    } catch (error) {
+      for (const release of built.reverse()) {
+        try {
+          release();
+        } catch (releaseError) {
+          console.error(releaseError);
+        }
+      }
+      throw error;
+    }
+  }
+
   // js/oikoumene/sim/treeline.js
   var MASK_WIDTH = 8192;
   var MASK_HEIGHT = 384;
@@ -12413,17 +13135,20 @@ void main() {
   var rankFoot = (rank) => Math.atan2(-EYE_M, rank.distance) * DEG;
 
   // js/oikoumene/gl/treeline.js
-  var vertexSource7 = `#version 300 es
+  var vertexSource8 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  function fragmentSource7(mask) {
+  function fragmentSource8(mask) {
     return `#version 300 es
 precision highp float;
 uniform vec2 uResolution;
 uniform float uPixel, uDay, uSeconds;
 uniform vec3 uForward, uRight, uUp, uSkyColor, uLowColor, uSun;
 uniform sampler2D uMask;
+// How far the White Tower's city lights are up (0\u20131): the treeline's crowns are rimmed against its glow.
+uniform float uCityLights;
 out vec4 fragColor;
+const float TOWER_BEARING = ${WHITE_TOWER.bearing.toFixed(3)};
 const float ELEVATION_MIN = ${mask.elevationMin.toFixed(3)};
 const float ELEVATION_SPAN = ${(mask.elevationMax - mask.elevationMin).toFixed(3)};
 const float DEG = 57.29577951308232;
@@ -12451,6 +13176,7 @@ float speckHash(vec2 p) {
 }
 
 ${PROJECTION_GLSL}
+${cityGlowGlsl()}
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
@@ -12507,6 +13233,16 @@ void main() {
   near = mix(near, groundHaze, foot.x * (.55 + .3 * uDay));
   middle = mix(middle, groundHaze, foot.y * (.6 + .3 * uDay));
   far = mix(far, groundHaze, foot.z * (.65 + .3 * uDay));
+  // The White Tower's city glowing behind the jungle (gl/white-tower.js): the crowns' top edges rimmed against it, most
+  // on the far rank, which also takes a little of it through the haze.
+  if (uCityLights > 0.) {
+    float rel = azimuth - TOWER_BEARING;
+    rel = rel > 180. ? rel - 360. : (rel < -180. ? rel + 360. : rel);
+    vec3 glow = addedOverSky(cityGlow(rel / DEG, elevation / DEG, uCityLights));
+    near += glow * rim.x * .5;
+    middle += glow * (rim.y * .8 + .06);
+    far += glow * (rim.z * 1.2 + .15);
+  }
   // Night: faint living specks on the near rank.
   vec2 cell = floor(vec2(azimuth, elevation) * 48.);
   float h = speckHash(cell);
@@ -12520,13 +13256,13 @@ void main() {
   fragColor = vec4(colour, coverage);
 }`;
   }
-  var UNIFORM_NAMES7 = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"];
+  var UNIFORM_NAMES8 = ["uCityLights", "uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"];
   function createTreeline(gl) {
     const mask = { width: MASK_WIDTH, height: MASK_HEIGHT, elevationMin: ELEVATION_MIN, elevationMax: ELEVATION_MAX };
     let ready = false;
     const built = [];
     try {
-      const prog = program(gl, vertexSource7, fragmentSource7(mask));
+      const prog = program(gl, vertexSource8, fragmentSource8(mask));
       built.push(() => gl.deleteProgram(prog));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
@@ -12540,7 +13276,7 @@ void main() {
         wrapS: gl.REPEAT
       });
       built.push(() => gl.deleteTexture(tex));
-      const U = Object.fromEntries(UNIFORM_NAMES7.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      const U = Object.fromEntries(UNIFORM_NAMES8.map((name) => [name, gl.getUniformLocation(prog, name)]));
       gl.useProgram(prog);
       gl.uniform1i(U.uMask, 0);
       return {
@@ -12551,7 +13287,7 @@ void main() {
           ready = true;
         },
         draw(frame, u) {
-          var _a2;
+          var _a2, _b2;
           if (u.site !== "pole" || !ready)
             return;
           gl.useProgram(prog);
@@ -12569,6 +13305,7 @@ void main() {
           gl.uniform3fv(U.uSkyColor, frame.skyColor);
           gl.uniform3fv(U.uLowColor, frame.lowColor);
           gl.uniform3fv(U.uSun, frame.sun);
+          gl.uniform1f(U.uCityLights, (_b2 = u.cityLights) != null ? _b2 : 0);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -12637,8 +13374,8 @@ void main() {
           const a = j / segments * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
           const r = r0 * (ends ? 1 : 1 + rough * (tuft(seed, i, j % segments) - 0.5));
           positions.push(x + r * s, y + r * c, ground + z);
-          const n = [s, c, -slope], len = Math.hypot(...n);
-          normals.push(n[0] / len, n[1] / len, n[2] / len);
+          const n2 = [s, c, -slope], len = Math.hypot(...n2);
+          normals.push(n2[0] / len, n2[1] / len, n2[2] / len);
           local.push(a * 4, z * 1e3, kind);
           shadow.push(0);
         }
@@ -12732,7 +13469,7 @@ void main() {
 
   // js/oikoumene/gl/park-trees.js
   var NEAR_KM3 = 3e-4;
-  var vertexSource8 = `#version 300 es
+  var vertexSource9 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uPlane, uAspect;
@@ -12758,7 +13495,7 @@ void main() {
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM3}, w);
 }`;
-  var fragmentSource8 = `#version 300 es
+  var fragmentSource9 = `#version 300 es
 precision highp float;
 uniform vec3 uSun;
 uniform float uDay;
@@ -12811,7 +13548,7 @@ void main() {
 }`;
   var UNIFORMS = ["uForward", "uRight", "uUp", "uSun", "uPlane", "uAspect", "uPanini", "uDay", "uPass"];
   function createParkTrees(gl) {
-    const prog = program(gl, vertexSource8, fragmentSource8);
+    const prog = program(gl, vertexSource9, fragmentSource9);
     const U = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const mesh = parkTreeMesh(-(TOWER.floorKm + EYE_KM));
     const vao = gl.createVertexArray();
@@ -12901,6 +13638,12 @@ void main() {
     })
   ];
   var sigilPools = [[0, 0, 0.3], [...seedCentres[0], 0.34], [...seedCentres[3], 0.34]];
+  var PUPIL_FRACTION = 0.13;
+  var IRIS_FRACTION = 0.32;
+  function cityLenses(key = "near") {
+    const { east, north } = cityCircle(key);
+    return sigilLenses.filter((lens) => lens[5]).map(([cu, cv, , , wid]) => [east + cu, north + cv, wid * PUPIL_FRACTION]);
+  }
   var lensParts = sigilLenses.map(([cu, cv, a, len, wid, iris]) => ({ cu, cv, ca: Math.cos(a), sa: Math.sin(a), half: len / 2, wid, iris, reach2: (len / 2 + 0.02) ** 2 }));
   var hyp = (a, b) => Math.sqrt(a * a + b * b);
   function riverDistance(segments, x, y) {
@@ -12925,6 +13668,348 @@ void main() {
     }
     return out;
   }
+  var NET_SAMPLES = 1440;
+  var SLUICE_REACH = 0.45;
+  var netCircles = [
+    { c: [0, 0], r: SEED_R, w: 0.022, off: 0.013, half: 32e-4 },
+    ...seedCentres.map((c) => ({ c, r: SEED_R, w: 0.022, off: 0.013, half: 32e-4 })),
+    { c: [0, 0], r: 2 * SEED_R, w: 0.024, off: 0.019, half: 26e-4 },
+    { c: [0, 0], r: OUTER_R, w: 0.018, off: 0.0105, half: 28e-4 }
+  ];
+  var irisPools = lensParts.filter((L) => L.iris).map((L) => ({ c: [L.cu, L.cv], r: L.wid * IRIS_FRACTION }));
+  var SPIRE_SEEDS = [1, 2, 4, 5];
+  var CONFLUENCE_ANGLES = [0, 120, 180, 300];
+  var GNOSIS_PART = { none: 0, confluenceGold: 1, confluencePier: 2, helix: 3, crown: 4, woken: 5, vortex: 6 };
+  var CONFLUENCE_TOP = 0.556;
+  var SPIRE_FOOT = 0.075;
+  var SPILL_START = 0.075;
+  var SPILL_LENGTH = 0.34;
+  var SPILL_COUNT = 72;
+  var SILVER_PLAZA = 0.2;
+  function shortestPaths(count, adjacency, start) {
+    const best = new Float64Array(count).fill(Infinity);
+    const heap = [];
+    const push = (d, n2) => {
+      heap.push([d, n2]);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = i - 1 >> 1;
+        if (heap[p][0] <= heap[i][0])
+          break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (; ; ) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0])
+            m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0])
+            m = r;
+          if (m === i)
+            break;
+          [heap[m], heap[i]] = [heap[i], heap[m]];
+          i = m;
+        }
+      }
+      return top;
+    };
+    for (const [n2, d] of start)
+      if (d < best[n2]) {
+        best[n2] = d;
+        push(d, n2);
+      }
+    while (heap.length) {
+      const [d, n2] = pop();
+      if (d > best[n2])
+        continue;
+      const edges = adjacency[n2];
+      for (let e = 0; e < edges.length; e += 2) {
+        const to = edges[e], nd = d + edges[e + 1];
+        if (nd < best[to]) {
+          best[to] = nd;
+          push(nd, to);
+        }
+      }
+    }
+    return best;
+  }
+  function gnosisNetwork() {
+    const N = NET_SAMPLES, count = netCircles.length * N;
+    const adjacency = Array.from({ length: count }, () => []);
+    const link = (a, b, cost2) => {
+      adjacency[a].push(b, cost2);
+      adjacency[b].push(a, cost2);
+    };
+    const nodeAt = (k, x, y) => {
+      const { c } = netCircles[k];
+      const f5 = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
+      return k * N + (Math.round(f5) % N + N) % N;
+    };
+    netCircles.forEach(({ r }, k) => {
+      for (let j = 0; j < N; j++)
+        link(k * N + j, k * N + (j + 1) % N, 2 * Math.PI * r / N);
+    });
+    for (let k = 0; k < netCircles.length; k++)
+      for (let l = k + 1; l < netCircles.length; l++) {
+        const A = netCircles[k], B = netCircles[l];
+        const dx = B.c[0] - A.c[0], dy = B.c[1] - A.c[1], d = hyp(dx, dy);
+        if (d < 1e-9)
+          continue;
+        const ux = dx / d, uy = dy / d;
+        const points = [];
+        if (Math.abs(d - (A.r + B.r)) < 1e-6 || Math.abs(d - Math.abs(A.r - B.r)) < 1e-6) {
+          for (const sgn of [1, -1]) {
+            const x = A.c[0] + sgn * A.r * ux, y = A.c[1] + sgn * A.r * uy;
+            if (Math.abs(hyp(x - B.c[0], y - B.c[1]) - B.r) < 1e-6)
+              points.push([x, y]);
+          }
+        } else if (d < A.r + B.r && d > Math.abs(A.r - B.r)) {
+          const along = (d * d + A.r * A.r - B.r * B.r) / (2 * d), h = Math.sqrt(Math.max(0, A.r * A.r - along * along));
+          const mx = A.c[0] + along * ux, my = A.c[1] + along * uy;
+          points.push([mx - h * uy, my + h * ux], [mx + h * uy, my - h * ux]);
+        }
+        for (const [x, y] of points)
+          link(nodeAt(k, x, y), nodeAt(l, x, y), 0);
+      }
+    const start = /* @__PURE__ */ new Map();
+    const seed = (n2, d) => {
+      if (!(start.get(n2) <= d))
+        start.set(n2, d);
+    };
+    const sluices = [];
+    for (const pool of irisPools) {
+      netCircles.forEach((C, k) => {
+        const dx = pool.c[0] - C.c[0], dy = pool.c[1] - C.c[1], d = hyp(dx, dy);
+        const gap = Math.abs(d - C.r);
+        if (gap < pool.r) {
+          const along = (d * d + C.r * C.r - pool.r * pool.r) / (2 * d), h = Math.sqrt(Math.max(0, C.r * C.r - along * along));
+          const ux = dx / d, uy = dy / d, mx = C.c[0] + along * ux, my = C.c[1] + along * uy;
+          seed(nodeAt(k, mx - h * uy, my + h * ux), 0);
+          seed(nodeAt(k, mx + h * uy, my - h * ux), 0);
+        } else if (gap < SLUICE_REACH) {
+          const px = C.c[0] + C.r * dx / d, py = C.c[1] + C.r * dy / d;
+          const ex = px - pool.c[0], ey = py - pool.c[1], el = hyp(ex, ey);
+          const dir = [ex / el, ey / el], len = el - pool.r;
+          const sx = pool.c[0] + dir[0] * pool.r, sy = pool.c[1] + dir[1] * pool.r;
+          const crosses = netCircles.some((O, m) => {
+            if (m === k)
+              return false;
+            const side = (t) => hyp(sx + dir[0] * len * t - O.c[0], sy + dir[1] * len * t - O.c[1]) - O.r;
+            let last = side(0);
+            for (let q = 1; q <= 32; q++) {
+              const now = side(q / 32);
+              if (now * last < 0)
+                return true;
+              last = now;
+            }
+            return false;
+          });
+          if (crosses)
+            return;
+          sluices.push({ s: [pool.c[0] + dir[0] * pool.r, pool.c[1] + dir[1] * pool.r], dir, len });
+          seed(nodeAt(k, px, py), len);
+        }
+      });
+    }
+    const cost = shortestPaths(count, adjacency, start);
+    let maxCost = 0;
+    for (const v of cost)
+      if (v < Infinity && v > maxCost)
+        maxCost = v;
+    const confluences = CONFLUENCE_ANGLES.map((a) => {
+      const x = SEED_R * Math.sqrt(3) * Math.cos(a * deg), y = SEED_R * Math.sqrt(3) * Math.sin(a * deg);
+      let arrive = Infinity;
+      netCircles.forEach((C, k) => {
+        if (Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < 1e-6)
+          arrive = Math.min(arrive, cost[nodeAt(k, x, y)]);
+      });
+      return { x, y, arrive };
+    });
+    const spires = SPIRE_SEEDS.map((i) => {
+      const [x, y] = seedCentres[i], l = hyp(x, y), dir = [x / l, y / l];
+      const pool = irisPools.find((P) => Math.abs(P.c[0] - x / 2) < 1e-9 && Math.abs(P.c[1] - y / 2) < 1e-9);
+      const s0 = l / 2 + pool.r;
+      return { x, y, sluice: { s: [dir[0] * s0, dir[1] * s0], dir, len: l - SPIRE_FOOT - s0 } };
+    });
+    return { circles: netCircles, sluices, cost, maxCost, confluences, spires };
+  }
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var silverCache = null;
+  function silverNetwork(key = "near") {
+    if (silverCache)
+      return silverCache;
+    const { radius } = cityCircle(key);
+    const inner = radius - RING_IN - RING_WIDTH / 2 - 0.015;
+    const S = ROSETTE_SPACING, hexR = S / Math.sqrt(3);
+    const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S];
+    const confluences = CONFLUENCE_ANGLES.map((a) => [SEED_R * Math.sqrt(3) * Math.cos(a * deg), SEED_R * Math.sqrt(3) * Math.sin(a * deg)]);
+    const ids = /* @__PURE__ */ new Map(), xs = [], ys = [];
+    const nodeId = (x, y) => {
+      const k = Math.round(x * 2e3) + "," + Math.round(y * 2e3);
+      let id = ids.get(k);
+      if (id === void 0) {
+        id = xs.length;
+        ids.set(k, id);
+        xs.push(x);
+        ys.push(y);
+      }
+      return id;
+    };
+    const edgeKeys = /* @__PURE__ */ new Set(), edges = [];
+    const n2 = Math.ceil(radius / (S * 0.8)) + 2;
+    for (let i = -n2; i <= n2; i++)
+      for (let j = -n2; j <= n2; j++) {
+        const px = i * a1[0] + j * a2[0], py = i * a1[1] + j * a2[1];
+        if (hyp(px, py) > inner + hexR)
+          continue;
+        for (let k = 0; k < 6; k++) {
+          const ax = px + hexR * Math.cos(k * 60 * deg), ay = py + hexR * Math.sin(k * 60 * deg);
+          const bx = px + hexR * Math.cos((k + 1) * 60 * deg), by = py + hexR * Math.sin((k + 1) * 60 * deg);
+          if (hyp(ax, ay) > inner || hyp(bx, by) > inner)
+            continue;
+          const mx = (ax + bx) / 2, my = (ay + by) / 2;
+          if (confluences.some(([cx, cy]) => hyp(mx - cx, my - cy) < SILVER_PLAZA))
+            continue;
+          const a = nodeId(ax, ay), b = nodeId(bx, by);
+          const key2 = a < b ? a + ":" + b : b + ":" + a;
+          if (edgeKeys.has(key2))
+            continue;
+          edgeKeys.add(key2);
+          edges.push([a, b]);
+        }
+      }
+    const count = xs.length;
+    const adjacency = Array.from({ length: count }, () => []);
+    for (const [a, b] of edges) {
+      const l = hyp(xs[a] - xs[b], ys[a] - ys[b]);
+      adjacency[a].push(b, l);
+      adjacency[b].push(a, l);
+    }
+    const onAvenue = (x, y) => netCircles.some((C) => Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < C.w + 6e-3);
+    const start = /* @__PURE__ */ new Map();
+    const seed = (id, d) => {
+      if (!(start.get(id) <= d))
+        start.set(id, d);
+    };
+    const spill = [];
+    confluences.forEach(([cx, cy], index) => {
+      const random = seededRandom(9137 + index * 7919);
+      const near = edges.filter(([a, b]) => hyp((xs[a] + xs[b]) / 2 - cx, (ys[a] + ys[b]) / 2 - cy) < SPILL_START + SPILL_LENGTH + 0.2);
+      const catchAt = (x, y) => {
+        for (const [a, b] of near) {
+          const dx = xs[b] - xs[a], dy = ys[b] - ys[a], l2 = dx * dx + dy * dy;
+          const t = clamp2(((x - xs[a]) * dx + (y - ys[a]) * dy) / l2, 0, 1);
+          if (hyp(x - xs[a] - t * dx, y - ys[a] - t * dy) < 5e-3)
+            return [a, b, t];
+        }
+        return null;
+      };
+      const step = 4e-3;
+      const grow = (x, y, heading, along, limit, width, depth) => {
+        let turn = (random() - 0.5) * 0.5;
+        while (along < limit) {
+          turn = turn * 0.85 + (random() - 0.5) * 0.35;
+          heading += turn;
+          const out = Math.atan2(y - cy, x - cx);
+          let off = Math.atan2(Math.sin(heading - out), Math.cos(heading - out));
+          if (Math.abs(off) > 1.2)
+            heading = out + Math.sign(off) * 1.2;
+          const nx = x + step * Math.cos(heading), ny = y + step * Math.sin(heading);
+          if (onAvenue(nx, ny) || hyp(nx, ny) > inner)
+            return;
+          const w = width * (1 - 0.55 * (along - SPILL_START) / SPILL_LENGTH);
+          spill.push([x, y, nx, ny, along, along + step, w]);
+          x = nx;
+          y = ny;
+          along += step;
+          const caught = catchAt(x, y);
+          if (caught) {
+            const [a, b, t] = caught, l = Math.sqrt((xs[b] - xs[a]) ** 2 + (ys[b] - ys[a]) ** 2);
+            seed(a, along + t * l);
+            seed(b, along + (1 - t) * l);
+            return;
+          }
+          if (depth < 2 && random() < 0.06)
+            grow(x, y, heading + (random() < 0.5 ? -1 : 1) * (0.5 + 0.4 * random()), along, along + (limit - along) * (0.45 + 0.35 * random()), w * 0.7, depth + 1);
+        }
+      };
+      for (let k = 0; k < SPILL_COUNT; k++) {
+        const a = (k + random() * 0.7) / SPILL_COUNT * 2 * Math.PI;
+        const x = cx + SPILL_START * Math.cos(a), y = cy + SPILL_START * Math.sin(a);
+        if (onAvenue(x, y))
+          continue;
+        grow(x, y, a, SPILL_START, SPILL_START + SPILL_LENGTH * (0.6 + 0.4 * random()), 36e-4, 0);
+      }
+    });
+    const cost = shortestPaths(count, adjacency, start);
+    let maxCost = 0;
+    for (const s0 of spill)
+      maxCost = Math.max(maxCost, s0[5]);
+    for (const v of cost)
+      if (v < Infinity)
+        maxCost = Math.max(maxCost, v);
+    const nodes = new Float64Array(count * 2);
+    for (let k = 0; k < count; k++) {
+      nodes[2 * k] = xs[k];
+      nodes[2 * k + 1] = ys[k];
+    }
+    silverCache = { nodes, edges, cost, spill, maxCost };
+    return silverCache;
+  }
+  var SILVER_CELL = 0.2;
+  var silverGrid = null;
+  function silverArrival(x, y) {
+    var _a2;
+    const { nodes, cost } = silverNetwork();
+    if (!silverGrid) {
+      silverGrid = /* @__PURE__ */ new Map();
+      for (let k = 0; k < cost.length; k++) {
+        if (!(cost[k] < Infinity))
+          continue;
+        const key = Math.floor(nodes[2 * k] / SILVER_CELL) + "," + Math.floor(nodes[2 * k + 1] / SILVER_CELL);
+        if (!silverGrid.has(key))
+          silverGrid.set(key, []);
+        silverGrid.get(key).push(k);
+      }
+    }
+    const ci = Math.floor(x / SILVER_CELL), cj = Math.floor(y / SILVER_CELL);
+    let best = Infinity, arrive = Infinity;
+    for (let ring = 0; ring < 40; ring++) {
+      for (let i = ci - ring; i <= ci + ring; i++)
+        for (let j = cj - ring; j <= cj + ring; j++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring)
+            continue;
+          for (const k of (_a2 = silverGrid.get(i + "," + j)) != null ? _a2 : []) {
+            const d = (nodes[2 * k] - x) ** 2 + (nodes[2 * k + 1] - y) ** 2;
+            if (d < best) {
+              best = d;
+              arrive = cost[k];
+            }
+          }
+        }
+      if (best < (ring * SILVER_CELL) ** 2)
+        break;
+    }
+    return arrive;
+  }
+  var SPIRE_CODE = 5e4;
+  var SPIRE_SPAN = 3e3;
   function cityFloorMesh(key = "near", levelZ = 0, rings = 48, segments = 256) {
     const { east, north, radius } = cityCircle(key);
     const positions = new Float32Array((1 + rings * segments) * 3);
@@ -12984,8 +14069,8 @@ void main() {
         if (du * du + dv * dv > (L.half + foot + 0.03) ** 2)
           continue;
         const t = clamp2((du * L.ca + dv * L.sa) / L.half, -1, 1);
-        const n2 = Math.abs(-du * L.sa + dv * L.ca);
-        if (n2 - (1 - t * t) * L.wid / 2 < foot + 0.02)
+        const n3 = Math.abs(-du * L.sa + dv * L.ca);
+        if (n3 - (1 - t * t) * L.wid / 2 < foot + 0.02)
           return false;
       }
       for (const [cu, cv, pr] of sigilPools)
@@ -13000,14 +14085,14 @@ void main() {
     };
     const S = ROSETTE_SPACING;
     const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S];
-    const n = Math.ceil(radius / (S * 0.8)) + 2;
+    const n2 = Math.ceil(radius / (S * 0.8)) + 2;
     const rand = (i, j, k) => {
       let h = i * 374761393 + j * 668265263 + k * 2246822519 >>> 0;
       h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
       return ((h ^ h >>> 16) >>> 0) / 4294967296;
     };
-    for (let i = -n; i <= n; i++)
-      for (let j = -n; j <= n; j++) {
+    for (let i = -n2; i <= n2; i++)
+      for (let j = -n2; j <= n2; j++) {
         const cx = i * a1[0] + j * a2[0], cy = i * a1[1] + j * a2[1];
         if (hyp(cx, cy) > radius)
           continue;
@@ -13045,6 +14130,7 @@ void main() {
     const top = 0.8;
     for (const i of [1, 2, 4, 5]) {
       const [cx, cy] = seedCentres[i];
+      const spire = SPIRE_SEEDS.indexOf(i);
       for (const strand of [0, 1, 2]) {
         const path = [];
         for (let k = 0; k <= 240; k++) {
@@ -13052,20 +14138,21 @@ void main() {
           const r = 0.066 - 0.036 * t + 0.03 * smooth(0.8, 1, t);
           path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, 0.02 + (top - 0.04) * t, 1 + 1.6 * smooth(0.78, 1, t) ** 1.5]);
         }
-        spirals.push({ path, width: 0.01, thickness: 0.014, flange: true });
+        spirals.push({ path, width: 0.01, thickness: 0.014, flange: true, gnosis: { type: GNOSIS_PART.helix, index: spire, along: path.map((_, k) => k / 240) } });
       }
       for (const [count, length, rise, lift, spread, offset] of [[12, 0.21, 0.1, 0, 0.11, 0], [8, 0.12, 0.09, 0.035, 0.17, 0.4]]) {
         for (let k = 0; k < count; k++) {
           const a0 = (k + offset) / count * 2 * Math.PI + i;
-          const path = [];
+          const path = [], alongs = [];
           for (let m = 0; m <= 60; m++) {
             const u = m / 60, along = u < 0.5 ? 2 * u : 2 - 2 * u, side = u < 0.5 ? -1 : 1;
             const a = a0 + side * spread * Math.sin(Math.PI * along);
             const r = 0.028 + length * along;
             const z = top - 0.01 + lift + rise * Math.sin(Math.PI * along * 0.8) - 0.04 * along * along;
             path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, z, 1]);
+            alongs.push(along);
           }
-          spirals.push({ path, width: 5e-3, thickness: 5e-3, flange: false });
+          spirals.push({ path, width: 5e-3, thickness: 5e-3, flange: false, gnosis: { type: GNOSIS_PART.crown, index: spire, along: alongs } });
         }
       }
     }
@@ -13078,25 +14165,27 @@ void main() {
           const r = 0.33 * (1 - t) ** 1.6 + 0.045 + 0.16 * smooth(0.82, 1, t) ** 2;
           path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, 0.45 * t ** 0.85]);
         }
-        spirals.push({ path, width: 0.022, thickness: 7e-3, flange: false });
+        spirals.push({ path, width: 0.022, thickness: 7e-3, flange: false, gnosis: { type: GNOSIS_PART.vortex, index: i === 0 ? 0 : 1, along: path.map((_, k) => k / 300) } });
       }
     }
     return spirals;
   }
   function academyMesh(key = "near") {
     const KIND2 = { spire: 0, obelisk: 1, core: 2, petal: 3, tower: 4, spiral: 5, confluence: 6 };
-    const positions = [], normals = [], kinds = [], indices = [];
+    const positions = [], normals = [], kinds = [], gnosis = [], indices = [];
+    let part = [GNOSIS_PART.none, 0, 0];
     const box = (cx, cy, a, len, dep, z0, z1, kind) => {
       const c = Math.cos(a), s = Math.sin(a);
       const corner = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
       const hl = len / 2, hd = dep / 2;
       const q = [corner(-hl, -hd), corner(hl, -hd), corner(hl, hd), corner(-hl, hd)];
-      const face = (pts, n) => {
+      const face = (pts, n2) => {
         const base = positions.length / 3;
         for (const p of pts) {
           positions.push(...p);
-          normals.push(...n);
+          normals.push(...n2);
           kinds.push(kind);
+          gnosis.push(part[0], part[1] < 0 ? Math.min(1, p[2] / CONFLUENCE_TOP) : part[1], part[2]);
         }
         indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
       };
@@ -13107,16 +14196,19 @@ void main() {
       }
       face(q.map(([x, y]) => [x, y, z1]), [0, 0, 1]);
     };
-    const quad = (a, b, c, d, n, kind) => {
+    const quad = (a, b, c, d, n2, kind, along = [0, 0]) => {
       const base = positions.length / 3;
-      for (const p of [a, b, c, d]) {
+      const at = [along[0], along[1], along[1], along[0]];
+      [a, b, c, d].forEach((p, k) => {
         positions.push(...p);
-        normals.push(...n);
+        normals.push(...n2);
         kinds.push(kind);
-      }
+        gnosis.push(part[0], at[k], part[2]);
+      });
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
-    for (const { path, width, thickness, flange } of academySpirals(key)) {
+    for (const { path, width, thickness, flange, gnosis: g } of academySpirals(key)) {
+      part = g ? [g.type, 0, g.index] : [GNOSIS_PART.none, 0, 0];
       const rings = path.map((p, k) => {
         var _a2;
         const q = path[Math.min(path.length - 1, k + 1)], o = path[Math.max(0, k - 1)];
@@ -13134,28 +14226,38 @@ void main() {
       for (let k = 0; k < rings.length - 1; k++) {
         const A = rings[k].corners, B = rings[k + 1].corners, { out, up } = rings[k];
         const neg = (v) => v.map((x) => -x);
-        quad(A[1], B[1], B[2], A[2], out, KIND2.spiral);
-        quad(A[3], B[3], B[0], A[0], neg(out), KIND2.spiral);
-        quad(A[2], B[2], B[3], A[3], up, KIND2.spiral);
-        quad(A[0], B[0], B[1], A[1], neg(up), KIND2.spiral);
+        const along = g ? [g.along[k], g.along[k + 1]] : [0, 0];
+        quad(A[1], B[1], B[2], A[2], out, KIND2.spiral, along);
+        quad(A[3], B[3], B[0], A[0], neg(out), KIND2.spiral, along);
+        quad(A[2], B[2], B[3], A[3], up, KIND2.spiral, along);
+        quad(A[0], B[0], B[1], A[1], neg(up), KIND2.spiral, along);
       }
     }
+    part = [GNOSIS_PART.none, 0, 0];
+    const centre = cityCircle(key);
     for (const p of academyParts(key)) {
+      part = ["core", "petal", "tower", "obelisk"].includes(p.kind) ? [GNOSIS_PART.woken, silverArrival(p.x - centre.east, p.y - centre.north), 0] : [GNOSIS_PART.none, 0, 0];
       if (p.kind === "confluence") {
+        const index = CONFLUENCE_ANGLES.findIndex((a) => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9);
+        const gold = [GNOSIS_PART.confluenceGold, -1, index], stone = [GNOSIS_PART.confluencePier, -1, index];
         const c = Math.cos(p.angle), s = Math.sin(p.angle);
         const at = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c];
         const GOLD_KIND = KIND2.confluence + 100;
         const h = p.length / 2, pier = 0.03, pierTop = 0.17;
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
           const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          part = stone;
           box(x, y, p.angle, pier, pier, 0, pierTop, KIND2.confluence);
+          part = gold;
           box(x, y, p.angle, pier * 1.3, pier * 1.3, pierTop, pierTop + 8e-3, GOLD_KIND);
           box(x, y, p.angle, 0.01, 0.01, pierTop + 8e-3, pierTop + 0.1, GOLD_KIND);
         }
         for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
           const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          part = stone;
           box(x, y, p.angle + a * deg, p.length - pier, 0.014, pierTop - 0.022, pierTop, KIND2.confluence);
         }
+        part = gold;
         const tiers = 6, base = pierTop + 0.01, rise = 0.036;
         let prev = null;
         for (let k = 0; k < tiers; k++) {
@@ -13190,7 +14292,70 @@ void main() {
         z = top;
       }
     }
-    return { positions: new Float32Array(positions), normals: new Float32Array(normals), kinds: new Float32Array(kinds), indices: new Uint32Array(indices) };
+    return { positions: new Float32Array(positions), normals: new Float32Array(normals), kinds: new Float32Array(kinds), gnosis: new Float32Array(gnosis), indices: new Uint32Array(indices) };
+  }
+
+  // js/oikoumene/gl/gnosis.js
+  var GNOSIS_DEEP = [0.2, 0.03, 0.5];
+  var GNOSIS = [0.55, 0.14, 1];
+  var GNOSIS_HOT = [0.88, 0.66, 1];
+  var SILVER = [0.8, 0.8, 0.95];
+  var GNOSIS_WAKE = [0.08, 0.4];
+  var GATHER_FLOOR = 0.5;
+  var sinDeg = (d) => Math.sin(d * Math.PI / 180);
+  var NET_START = sinDeg(-8);
+  var NET_END = sinDeg(-26);
+  var SPIRE_START = sinDeg(-26);
+  var SPIRE_END = sinDeg(-37);
+  var CONFLUENCE_RISE = 0.3;
+  var SILVER_AFTER = 0.6;
+  var SILVER_CREST = 0.05;
+  var WAKE_SPAN = 0.15;
+  var SPIRE_SLUICE = 0.2;
+  var SPIRE_CLIMB = 0.8;
+  var SPIRE_STAGGER = 0.06;
+  var NET_CREST = 0.04;
+  var f2 = (v) => v.toFixed(4);
+  var GNOSIS_GLSL = `
+vec3 gnosisColour(float level) {
+  vec3 c = mix(vec3(${GNOSIS_DEEP.map(f2).join(", ")}), vec3(${GNOSIS.map(f2).join(", ")}), smoothstep(0., .6, level));
+  return mix(c, vec3(${GNOSIS_HOT.map(f2).join(", ")}), smoothstep(.75, 1.3, level)) * level;
+}
+vec3 silverColour(float level) {
+  return mix(vec3(${GNOSIS.map(f2).join(", ")}) * .6, vec3(${SILVER.map(f2).join(", ")}), smoothstep(.1, .7, level)) * level;
+}
+// Light climbing a part (coordinate 0 at its start, 1 at its end) behind a front at \`front\` (0\u20131, past 1 once
+// done): filled below the front, a crest riding it.
+float climb(float coord, float front, float crest) {
+  float ahead = coord - front;
+  return (1. - smoothstep(-crest, 0., ahead)) + .9 * exp(-ahead * ahead / (crest * crest)) * step(.001, front);
+}`;
+  var clamp01 = (x) => Math.min(1, Math.max(0, x));
+  var smooth01 = (a, b, x) => {
+    const t = clamp01((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  };
+  var network = null;
+  function gnosisLayout() {
+    if (!network)
+      network = __spreadProps(__spreadValues({}, gnosisNetwork()), { silverMax: silverNetwork().maxCost });
+    return network;
+  }
+  function gnosisState(frame) {
+    var _a2, _b2;
+    const { maxCost, confluences, silverMax } = gnosisLayout();
+    const brightness = GATHER_FLOOR + (1 - GATHER_FLOOR) * ((_b2 = (_a2 = frame.reading) == null ? void 0 : _a2.phase) != null ? _b2 : 1);
+    const wake = smooth01(GNOSIS_WAKE[1], GNOSIS_WAKE[0], frame.day);
+    const sunZ = frame.sun[2];
+    const netSpan = maxCost + NET_CREST * 3;
+    const netFront = clamp01((NET_START - sunZ) / (NET_START - NET_END)) * netSpan;
+    const confluence = confluences.map((c) => clamp01((netFront - c.arrive) / CONFLUENCE_RISE));
+    const first = Math.min(...confluences.map((c) => c.arrive)) + CONFLUENCE_RISE * SILVER_AFTER;
+    const silverStart = NET_START + (NET_END - NET_START) * first / netSpan;
+    const silverFront = clamp01((silverStart - sunZ) / (silverStart - SPIRE_START)) * (silverMax + SILVER_CREST * 3 + WAKE_SPAN);
+    const late = clamp01((SPIRE_START - sunZ) / (SPIRE_START - SPIRE_END));
+    const spire = [0, 1, 2, 3].map((k) => clamp01((late - k * SPIRE_STAGGER) / (1 - 3 * SPIRE_STAGGER)));
+    return { brightness, wake, netFront, confluence, silverFront, spire };
   }
 
   // js/oikoumene/gl/academy.js
@@ -13228,15 +14393,18 @@ void main() {
 precision highp float;
 out vec4 fragColor;
 void main() { fragColor = vec4(1.); }`;
-  var vertexSource9 = `#version 300 es
+  var vertexSource10 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect, uLevelZ;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aKind;
+layout(location = 3) in vec3 aGnosis;
 out vec3 vPos;
 out vec3 vNormal;
+out vec3 vGnosis;
+out vec3 vWorld;
 flat out float vKind;
 ${PROJECTION_GLSL}
 ${PLACE_GLSL}
@@ -13246,18 +14414,78 @@ void main() {
   vPos = p;
   vNormal = aNormal;
   vKind = aKind;
+  vGnosis = aGnosis;
+  vWorld = aPos;
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM4.toFixed(4)}, w);
 }`;
-  var fragmentSource9 = `#version 300 es
+  var fragmentSource10 = `#version 300 es
 precision highp float;
 uniform vec3 uSun, uSkyColor, uLowColor;
 uniform float uDay, uFarSkylight;
+uniform float uGnosis, uWake, uSeconds, uSilverFront;
+uniform vec2 uVortexFlare;
+uniform vec4 uConfluence, uSpire;
 in vec3 vPos;
 in vec3 vNormal;
+in vec3 vGnosis;
+in vec3 vWorld;
 flat in float vKind;
 out vec4 fragColor;
 ${SHADOW_GLSL}
+${GNOSIS_GLSL}
+float windowHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+// Gnosis in the academy (gl/gnosis.js): vGnosis = (part, how far along its climb, which confluence or spire);
+// parts 1 a confluence's gold, 2 its piers, 3 a spire's helix, 4 its crown, 5 a building the silver wakes (its
+// "along" the silver's arrival in km; sim/city.js GNOSIS_PART). \`windows\`, \`lamps\`: the walls' and the roof's
+// warm glow, \`crowned\`: a rosette core's or tower's gold crown.
+vec3 gnosisLight(float windows, float lamps, bool crowned, bool roof) {
+  float part = floor(vGnosis.x + .5);
+  if (part < .5) return vec3(0.);
+  int index = int(vGnosis.z + .5);
+  float coord = vGnosis.y, level;
+  // (A vortex still eating at dawn keeps flaring: the filigree in flight always reaches it. Everything else sleeps
+  // with the gnosis.)
+  if (part < 5.5 && uWake <= 0.) return vec3(0.);
+  if (part > 5.5) {
+    // A vortex's gold ribbons, flaring purple as it eats the filigree, the light running down them to the water.
+    float flare = index == 0 ? uVortexFlare.x : uVortexFlare.y;
+    if (flare <= 0.) return vec3(0.);
+    float run = .6 + .4 * sin(6.2832 * (coord * 3. + uSeconds * .7));
+    return gnosisColour(flare * run * (.6 + .5 * (1. - coord))) * uGnosis;
+  }
+  if (part > 4.5) {
+    // Woken (2026-12-09; the user saw only a uniform grey, the sheen then on every stepped building's top): seen from
+    // above, its light is a warm glow on its roof and walls (individual lights were a pixel wide and twinkled);
+    // only the true crowns (rosette cores', towers') catch the silver.
+    float woken = smoothstep(coord, coord + ${WAKE_SPAN.toFixed(3)}, uSilverFront);
+    if (woken <= 0.) return vec3(0.);
+    vec3 warm = vec3(1., .7, .36);
+    vec3 light = crowned ? silverColour(.55) : roof ? warm * lamps : warm * windows * .85;
+    // A brief silver flush as it wakes.
+    float flush = (woken - .35) / .2;
+    light += silverColour(.5) * exp(-flush * flush) * .6;
+    return light * woken * uGnosis * smoothstep(.8, 1., uWake);
+  }
+  if (part < 2.5) {
+    // A confluence: the light rising from the crossing up the piers, through the gold tiers to the needle.
+    level = climb(coord, uConfluence[index] * 1.12, .05) * (.8 + .2 * sin(6.2832 * (coord * 4. - uSeconds * .3)));
+    if (part > 1.5) level *= .35;
+  } else {
+    float sp = uSpire[index];
+    if (part < 3.5) {
+      // The helix: climbing its flanges, streaming upward once lit.
+      float up = clamp((sp - ${SPIRE_SLUICE.toFixed(3)}) / ${(SPIRE_CLIMB - SPIRE_SLUICE).toFixed(3)}, 0., 1.);
+      level = climb(coord, up * 1.08, .04) * (.72 + .28 * sin(6.2832 * (coord * 9. - uSeconds * .35)));
+    } else {
+      // The crown: blooming outward along its petals from the heart, flaring as it opens.
+      float bloom = clamp((sp - ${SPIRE_CLIMB.toFixed(3)}) / ${(1 - SPIRE_CLIMB).toFixed(3)}, 0., 1.);
+      float flare = 1. + .6 * exp(-(bloom - .85) * (bloom - .85) / .015);
+      level = climb(coord, bloom * 1.15, .12) * flare * (.85 + .15 * sin(uSeconds * .7 + float(index)));
+    }
+  }
+  return gnosisColour(level) * uGnosis * smoothstep(.8, 1., uWake);
+}
 void main() {
   vec3 n = normalize(vNormal);
   // kind (0 spire, 1 obelisk, 2 rosette core, 3 petal, 4 tower, 5 gold spiral, 6 confluence) + 10\xB7tone + 100 on a crown (sim/city.js academyMesh).
@@ -13289,7 +14517,19 @@ void main() {
   float glint = pow(max(0., dot(reflect(-uSun, n), toEye)), golden > .5 ? 12. : 40.) * sunUp * uDay * shade;
   col += (golden > .5 ? gold * 1.2 : vec3(.5)) * glint * (golden > .5 ? .8 : (roof ? .25 : (kind < .5 ? .5 : .1)));
   if (kind < .5 && !roof) col += uSkyColor * .18 * uDay;
-  fragColor = vec4(mix(col, uSkyColor + uLowColor * .35, haze), 1.);
+  // Roof lights: a warm glow (the user: individual points were a pixel wide and twinkled; "the 'warm glow' DOES look
+  // good"), varied gently over about 40 m so the roofs aren't uniform: far too coarse to alias at any zoom.
+  vec2 lampCell = vWorld.xy / .04;
+  vec2 li = floor(lampCell), lf = fract(lampCell);
+  lf = lf * lf * (3. - 2. * lf);
+  float vary = mix(mix(windowHash(li), windowHash(li + vec2(1., 0.)), lf.x), mix(windowHash(li + vec2(0., 1.)), windowHash(li + vec2(1., 1.)), lf.x), lf.y);
+  float lamps = .053 * (.6 + .8 * vary);
+  // The walls glow likewise, above the ground storey (individual windows would be under a pixel from here).
+  float windows = .15 * (.6 + .8 * vary) * smoothstep(.003, .005, vWorld.z);
+  // The true crowns: a rosette core's or a tower's top step.
+  bool crowned = crown > .5 && (abs(kind - 2.) < .5 || abs(kind - 4.) < .5);
+  // Gnosis is light of its own: over the lit colour, dimmed (not tinted) by the haze.
+  fragColor = vec4(mix(col, uSkyColor + uLowColor * .35, haze) + gnosisLight(windows, lamps, crowned, roof) * (1. - haze * .6), 1.);
 }`;
   var UNIFORMS2 = [
     "uForward",
@@ -13304,6 +14544,13 @@ void main() {
     "uLowColor",
     "uDay",
     "uFarSkylight",
+    "uGnosis",
+    "uWake",
+    "uSeconds",
+    "uConfluence",
+    "uSpire",
+    "uSilverFront",
+    "uVortexFlare",
     ...SHADOW_UNIFORMS
   ];
   function lightFrame(sun, centre) {
@@ -13318,7 +14565,7 @@ void main() {
     return { centre, right, up, forward };
   }
   function createAcademy(gl, key = "near") {
-    const prog = program(gl, vertexSource9, fragmentSource9);
+    const prog = program(gl, vertexSource10, fragmentSource10);
     const U = Object.fromEntries(UNIFORMS2.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const shadowProg = program(gl, shadowVertexSource, shadowFragmentSource);
     const SU = Object.fromEntries(["uLevelZ", "uShadowCentre", "uShadowRight", "uShadowUp", "uShadowForward"].map((name) => [name, gl.getUniformLocation(shadowProg, name)]));
@@ -13340,27 +14587,33 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const circle = cityCircle(key);
     let light = null, lightKey = "", shadowOn = false;
-    const mesh = academyMesh(key);
     const vao = gl.createVertexArray();
     const buffers = [];
-    gl.bindVertexArray(vao);
-    const attribute = (location2, data, size) => {
-      const buffer = gl.createBuffer();
-      buffers.push(buffer);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(location2);
-      gl.vertexAttribPointer(location2, size, gl.FLOAT, false, 0, 0);
+    let count = 0;
+    const ensureMesh = () => {
+      if (count)
+        return;
+      const mesh = academyMesh(key);
+      gl.bindVertexArray(vao);
+      const attribute = (location2, data, size) => {
+        const buffer = gl.createBuffer();
+        buffers.push(buffer);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(location2);
+        gl.vertexAttribPointer(location2, size, gl.FLOAT, false, 0, 0);
+      };
+      attribute(0, mesh.positions, 3);
+      attribute(1, mesh.normals, 3);
+      attribute(2, mesh.kinds, 1);
+      attribute(3, mesh.gnosis, 3);
+      const indexBuffer = gl.createBuffer();
+      buffers.push(indexBuffer);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      count = mesh.indices.length;
     };
-    attribute(0, mesh.positions, 3);
-    attribute(1, mesh.normals, 3);
-    attribute(2, mesh.kinds, 1);
-    const indexBuffer = gl.createBuffer();
-    buffers.push(indexBuffer);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    const count = mesh.indices.length;
     const bindShadow = (glx, V, unit2) => {
       glx.activeTexture(glx.TEXTURE0 + unit2);
       glx.bindTexture(glx.TEXTURE_2D, shadowMap);
@@ -13378,6 +14631,7 @@ void main() {
       prepare(frame, { site, width, height, eye }) {
         if (site !== key || eye === void 0)
           return;
+        ensureMesh();
         shadowOn = frame.sun[2] > 0.02;
         if (!shadowOn)
           return;
@@ -13410,10 +14664,11 @@ void main() {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, width, height);
       },
-      draw(frame, { site, width, height, eye }) {
-        var _a2;
+      draw(frame, { site, width, height, eye, seconds = 0, drain = null }) {
+        var _a2, _b2;
         if (site !== key || eye === void 0)
           return;
+        ensureMesh();
         gl.useProgram(prog);
         bindShadow(gl, U, 1);
         gl.bindVertexArray(vao);
@@ -13429,6 +14684,14 @@ void main() {
         gl.uniform3fv(U.uLowColor, frame.lowColor);
         gl.uniform1f(U.uDay, frame.day);
         gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        const night = gnosisState(frame);
+        gl.uniform1f(U.uGnosis, night.brightness);
+        gl.uniform1f(U.uWake, night.wake);
+        gl.uniform1f(U.uSeconds, seconds % 3600);
+        gl.uniform4fv(U.uConfluence, night.confluence);
+        gl.uniform4fv(U.uSpire, night.spire);
+        gl.uniform1f(U.uSilverFront, night.silverFront);
+        gl.uniform2fv(U.uVortexFlare, (_b2 = drain == null ? void 0 : drain.flare) != null ? _b2 : [0, 0]);
         gl.clear(gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LESS);
@@ -13451,8 +14714,621 @@ void main() {
     };
   }
 
+  // js/oikoumene/sim/filigree.js
+  var deg2 = Math.PI / 180;
+  var seedCentres2 = [0, 1, 2, 3, 4, 5].map((i) => [SEED_R * Math.cos((30 + 60 * i) * deg2), SEED_R * Math.sin((30 + 60 * i) * deg2)]);
+  var FILIGREE_CIRCLES = [[0, 0, SEED_R], ...seedCentres2.map(([x, y]) => [x, y, SEED_R]), [0, 0, 2 * SEED_R], [0, 0, OUTER_R]];
+  var FILIGREE_CROWNS = SPIRE_SEEDS.map((i) => seedCentres2[i]);
+  var FILIGREE_VORTICES = [seedCentres2[0], seedCentres2[3]];
+  var FILIGREE = {
+    target: 30,
+    perPulse: 5,
+    interval: 10,
+    speed: 0.2,
+    fade: 18,
+    lastCallFade: 4,
+    spread: 1,
+    range: 30,
+    wander: 1,
+    loop: 1,
+    tempo: 0.1,
+    cycles: 2,
+    ratio: 1,
+    glyph: [0, 0.21, 0],
+    rail: 1,
+    hunger: 0.25,
+    orbit: 0.3,
+    wanderlust: 0.7,
+    youth: 5,
+    dawn: 0.45,
+    layers: 4,
+    ringSize: 1.16,
+    seals: true
+  };
+  var CROWN_Z = 0.8;
+  var FILIGREE_TOLERANCE = 8e-4;
+  var FILIGREE_MAX_POINTS = 8192;
+  var filigreeNightSeed = (time) => Math.floor(time - 0.5);
+  function seededRandom2(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function simplifyIndices(points, stride, tol) {
+    const n2 = points.length / stride;
+    const keep = new Uint8Array(n2);
+    keep[0] = 1;
+    keep[n2 - 1] = 1;
+    const stack = [[0, n2 - 1]];
+    while (stack.length) {
+      const [i0, i1] = stack.pop();
+      if (i1 <= i0 + 1)
+        continue;
+      const ax = points[i0 * stride], ay = points[i0 * stride + 1], dx = points[i1 * stride] - ax, dy = points[i1 * stride + 1] - ay;
+      const l = Math.hypot(dx, dy);
+      let worst = -1, wi = -1;
+      for (let i = i0 + 1; i < i1; i++) {
+        const ex = points[i * stride] - ax, ey = points[i * stride + 1] - ay;
+        const d = l > 1e-9 ? Math.abs(ex * dy - ey * dx) / l : Math.hypot(ex, ey);
+        if (d > worst) {
+          worst = d;
+          wi = i;
+        }
+      }
+      if (worst > tol) {
+        keep[wi] = 1;
+        stack.push([i0, wi], [wi, i1]);
+      }
+    }
+    const out = [];
+    for (let i = 0; i < n2; i++)
+      if (keep[i])
+        out.push(i);
+    return out;
+  }
+  function pulsePlan(inFlight, settings = FILIGREE, jitter = 0.5) {
+    const fill = inFlight / settings.target;
+    const count = Math.max(0, Math.min(settings.perPulse, Math.round(settings.perPulse * (1.15 - fill))));
+    const wait = settings.interval * (0.2 + 0.8 * Math.min(2.5, fill) ** 1.5) * (0.8 + 0.4 * jitter);
+    return { count, wait };
+  }
+  function bloomRings(seed, settings = FILIGREE) {
+    const r = seededRandom2(Math.imul(seed, 2246822519) ^ 1540483477);
+    const rings = [];
+    const ring = (crown, fn, z) => {
+      const pts = [];
+      const n2 = Math.ceil(2 * Math.PI / 4e-3);
+      for (let i = 0; i <= n2; i++) {
+        const [x, y] = fn(2 * Math.PI * i / n2);
+        pts.push(x, y, z, 0);
+      }
+      const all = new Float32Array(pts), keep = simplifyIndices(all, 4, FILIGREE_TOLERANCE);
+      const points = new Float32Array(keep.length * 4);
+      keep.forEach((k, j) => points.set(all.subarray(k * 4, k * 4 + 4), j * 4));
+      rings.push({ crown, points });
+    };
+    FILIGREE_CROWNS.forEach(([sx, sy], crown) => {
+      for (let l = 0; l < settings.layers; l++) {
+        const R1 = (0.12 + 0.5 * settings.ringSize) * (1 - 0.2 * l), k = [5, 6, 7, 8, 9, 11, 12, 13][Math.floor(r() * 8)];
+        const d = R1 * (0.25 + 0.5 * r()), sign = l % 2 ? 1 : -1, turn = r() * 2 * Math.PI, q = R1 / k * (k + sign);
+        const z = CROWN_Z + 0.012 * l;
+        ring(crown, (t) => {
+          const u = t + turn;
+          return [sx + q * Math.cos(u) - sign * d * Math.cos((k + sign) * u), sy + q * Math.sin(u) - d * Math.sin((k + sign) * u)];
+        }, z);
+        if (l === 0 && settings.seals)
+          for (const rr of [R1 * 1.08 + d, R1 * 1.13 + d])
+            ring(crown, (t) => [sx + rr * Math.cos(t), sy + rr * Math.sin(t)], z);
+      }
+    });
+    return rings;
+  }
+
+  // js/oikoumene/gl/filigree.js
+  var MAX_STRANDS = 96;
+  var MAX_RINGS = 32;
+  var WIDTH_KM = 5e-3;
+  var MIN_PX = 1.3;
+  var RING_WIDTH_KM = 8e-3;
+  var RING_REST = 0.6;
+  var RING_FLARE = 1.8;
+  var NEAR_KM5 = 1;
+  var TRACE_TIMEOUT = 5;
+  var DRAIN_S = 6;
+  var FLARE_FADE = 1.2;
+  var MAX_DROPS = 16;
+  var HEART_FADE = 8e-3;
+  var HEART_REST = 0.3;
+  var HEAD_PX = 9;
+  var AGE_STOPS = [[0, 275, 100, 62], [0.5, 222, 92, 66], [1, 228, 30, 86]];
+  var hslToRgb = (h, s, l) => {
+    s /= 100;
+    l /= 100;
+    const k = (n2) => (n2 + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n2) => l - a * Math.max(-1, Math.min(k(n2) - 3, Math.min(9 - k(n2), 1))));
+  };
+  var AGE_RGB = AGE_STOPS.map(([t, h, s, l]) => [t, ...hslToRgb(h, s, l)]);
+  var f3 = (v) => v.toFixed(4);
+  var vertexSource11 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uLevelZ;
+uniform vec2 uCentre, uResolution;
+uniform float uAge, uTravel, uFade, uWidthKm;
+// Since last call (s; negative before it): from then on every trail fades over uCallFade.
+uniform float uCallAge, uCallFade;
+// A bloom ring: scaled about its crown as the crown blooms (uBloom 0\u20131, which also fades it in), flaring with each
+// pulse (uBoost). Strands draw with uBloom 1, uBoost 1.
+uniform vec2 uBloomCentre;
+uniform float uBloom, uBoost;
+layout(location = 0) in vec4 aA;
+layout(location = 1) in vec4 aB;
+out float vAlpha;
+out float vSide;
+out float vLife;
+out float vPx;
+out float vDepth;
+${PROJECTION_GLSL}
+vec3 place(vec4 p) {
+  vec2 q = p.xy + uCentre;
+  return vec3(q, uLevelZ + p.z - dot(q, q) / ${(2 * moonRadius).toFixed(1)});
+}
+vec4 project(vec3 p) {
+  float w = paniniDepth(p);
+  return vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM5.toFixed(4)}, w);
+}
+void main() {
+  // The quad's corner: 0, 1 at A; 2, 3 at B; even on one side, odd on the other.
+  bool atB = gl_VertexID >= 2;
+  float side = (gl_VertexID & 1) == 0 ? -1. : 1.;
+  vec4 ra = vec4(uBloomCentre + (aA.xy - uBloomCentre) * uBloom, aA.zw), rb = vec4(uBloomCentre + (aB.xy - uBloomCentre) * uBloom, aB.zw);
+  vec3 pa = place(ra), pb = place(rb);
+  vec4 ca = project(pa), cb = project(pb);
+  if (ca.w <= ${NEAR_KM5.toFixed(4)} || cb.w <= ${NEAR_KM5.toFixed(4)}) {
+    gl_Position = vec4(2., 2., 2., 1.); vAlpha = 0.; vSide = 0.; vLife = 0.; vPx = 1.; vDepth = 0.; return;
+  }
+  vec2 sa = ca.xy / ca.w * uResolution * .5, sb = cb.xy / cb.w * uResolution * .5;
+  vec2 d = sb - sa;
+  float l = length(d);
+  vec2 n = l > 1e-4 ? vec2(-d.y, d.x) / l : vec2(0., 1.);
+  vec4 c = atB ? cb : ca;
+  // Its true width on screen, and the least it is drawn at (dimmed to match when thinner).
+  float px = uWidthKm / c.w * uResolution.y * .5 / uPlane;
+  float drawn = max(px, ${MIN_PX.toFixed(2)});
+  // Half-width with room for the soft halo (the core is the middle third).
+  float halfWidth = drawn * 1.5;
+  c.xy += n * side * halfWidth / (uResolution * .5) * c.w;
+  gl_Position = c;
+  // Fade by the time since the head passed this point; nothing ahead of the head.
+  float t = atB ? aB.w : aA.w;
+  float age = uAge - t;
+  vAlpha = age < 0. ? 0. : pow(max(0., 1. - age / uFade), 1.5) * min(1., px / ${MIN_PX.toFixed(2)}) * uBloom * uBoost;
+  // After last call: faded fast from when the call came, or from when the head passed, whichever is later.
+  if (uCallAge >= 0. && age >= 0.) vAlpha *= pow(max(0., 1. - min(age, uCallAge) / uCallFade), 1.5);
+  vSide = side;
+  vLife = t / max(uTravel, 1e-3);
+  vPx = drawn;
+  vDepth = length(atB ? pb : pa);
+}`;
+  var fragmentSource11 = `#version 300 es
+precision highp float;
+uniform float uGlow, uDay;
+in float vAlpha;
+in float vSide;
+in float vLife;
+in float vPx;
+in float vDepth;
+out vec4 fragColor;
+vec3 ageColour(float t) {
+  t = clamp(t, 0., 1.);
+  vec3 a = vec3(${AGE_RGB[0].slice(1).map(f3).join(", ")}), b = vec3(${AGE_RGB[1].slice(1).map(f3).join(", ")}), c = vec3(${AGE_RGB[2].slice(1).map(f3).join(", ")});
+  return t < .5 ? mix(a, b, t * 2.) : mix(b, c, t * 2. - 1.);
+}
+void main() {
+  if (vAlpha <= 0.) discard;
+  // Across the ribbon: a crisp core (a third of the width, its edges softened over a pixel) and a soft halo.
+  float v = abs(vSide) * 1.5;
+  float aa = .75 / vPx;
+  float core = 1. - smoothstep(.5 - aa, .5 + aa, v);
+  float halo = exp(-v * v * 4.) * .3;
+  float haze = (1. - exp(-vDepth * .009)) * (.24 + .32 * uDay);
+  fragColor = vec4(ageColour(vLife) * (core + halo) * vAlpha * uGlow * (1. - haze * .6), 1.);
+}`;
+  var UNIFORMS3 = [
+    "uForward",
+    "uRight",
+    "uUp",
+    "uPlane",
+    "uAspect",
+    "uPanini",
+    "uLevelZ",
+    "uCentre",
+    "uResolution",
+    "uAge",
+    "uTravel",
+    "uFade",
+    "uGlow",
+    "uDay",
+    "uBloomCentre",
+    "uBloom",
+    "uBoost",
+    "uCallAge",
+    "uCallFade",
+    "uWidthKm"
+  ];
+  var headVertexSource = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uLevelZ;
+uniform vec2 uCentre, uResolution;
+layout(location = 0) in vec4 aHead;
+out vec2 vCorner;
+out float vLife;
+out float vDepth;
+out float vFlicker;
+${PROJECTION_GLSL}
+void main() {
+  vec2 q = aHead.xy + uCentre;
+  vec3 p = vec3(q, uLevelZ + aHead.z - dot(q, q) / ${(2 * moonRadius).toFixed(1)});
+  float w = paniniDepth(p);
+  if (w <= ${NEAR_KM5.toFixed(4)}) { gl_Position = vec4(2., 2., 2., 1.); vCorner = vec2(0.); vLife = 0.; vDepth = 0.; vFlicker = 0.; return; }
+  vCorner = vec2((gl_VertexID & 1) == 0 ? -1. : 1., gl_VertexID >= 2 ? 1. : -1.);
+  vec4 c = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM5.toFixed(4)}, w);
+  c.xy += vCorner * ${(HEAD_PX / 2).toFixed(1)} / (uResolution * .5) * c.w;
+  gl_Position = c;
+  // w packs the spark's id (whole part, for a steady flicker phase) and its life 0\u20131 (the fraction).
+  vLife = fract(aHead.w) / .999;
+  vDepth = length(p);
+  vFlicker = floor(aHead.w);
+}`;
+  var headFragmentSource = `#version 300 es
+precision highp float;
+uniform float uGlow, uDay, uSeconds;
+in vec2 vCorner;
+in float vLife;
+in float vDepth;
+in float vFlicker;
+out vec4 fragColor;
+vec3 ageColour(float t) {
+  t = clamp(t, 0., 1.);
+  vec3 a = vec3(${AGE_RGB[0].slice(1).map(f3).join(", ")}), b = vec3(${AGE_RGB[1].slice(1).map(f3).join(", ")}), c = vec3(${AGE_RGB[2].slice(1).map(f3).join(", ")});
+  return t < .5 ? mix(a, b, t * 2.) : mix(b, c, t * 2. - 1.);
+}
+void main() {
+  float r = length(vCorner);
+  if (r >= 1.) discard;
+  // A hot core and a soft glow, flickering a little, each head on its own phase.
+  float flicker = .82 + .18 * sin(uSeconds * 9. + vFlicker * 2.4) * sin(uSeconds * 5.3 + vFlicker * 1.7);
+  float light = (exp(-r * r * 14.) * 1.6 + exp(-r * r * 3.5) * .45) * flicker;
+  float haze = (1. - exp(-vDepth * .009)) * (.24 + .32 * uDay);
+  vec3 col = mix(ageColour(vLife), vec3(1.), .25 * exp(-r * r * 30.));
+  fragColor = vec4(col * light * uGlow * (1. - haze * .6), 1.);
+}`;
+  var HEAD_UNIFORMS = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uLevelZ", "uCentre", "uResolution", "uGlow", "uDay", "uSeconds"];
+  function createFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}) {
+    const prog = program(gl, vertexSource11, fragmentSource11);
+    const U = Object.fromEntries(UNIFORMS3.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const headProg = program(gl, headVertexSource, headFragmentSource);
+    const HU = Object.fromEntries(HEAD_UNIFORMS.map((name) => [name, gl.getUniformLocation(headProg, name)]));
+    const headBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, headBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_STRANDS * 16, gl.DYNAMIC_DRAW);
+    const headVao = gl.createVertexArray();
+    gl.bindVertexArray(headVao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.bindVertexArray(null);
+    const heads = new Float32Array(MAX_STRANDS * 4);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, (MAX_STRANDS + MAX_RINGS) * FILIGREE_MAX_POINTS * 16, gl.DYNAMIC_DRAW);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.enableVertexAttribArray(0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribDivisor(0, 1);
+    gl.vertexAttribDivisor(1, 1);
+    gl.bindVertexArray(null);
+    const circle = cityCircle(key);
+    const slots = new Array(MAX_STRANDS).fill(null);
+    const pending = /* @__PURE__ */ new Map();
+    let nextId = 1, seed = null, now = 0;
+    const nextPulse = [Infinity, Infinity, Infinity, Infinity];
+    const pulses = [0, 0, 0, 0];
+    let open = [false, false, false, false], lastCall = false;
+    let arrivals = [], heartCharge = 0, fed = false, lastCallAt = null, lastUpdate = null;
+    let rings = [];
+    const pulsedAt = [-Infinity, -Infinity, -Infinity, -Infinity];
+    const setRings = (s) => {
+      rings = bloomRings(s, settings).slice(0, MAX_RINGS).map(({ crown, points }, i) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferSubData(gl.ARRAY_BUFFER, (MAX_STRANDS + i) * FILIGREE_MAX_POINTS * 16, points);
+        return { crown, count: points.length / 4 };
+      });
+    };
+    const inFlight = () => slots.reduce((n2, s) => n2 + (s && now - s.born < s.travel ? 1 : 0), 0);
+    const ask = (spec, slot = null) => {
+      const id = nextId++;
+      pending.set(id, { spec, asked: now, slot });
+      trace(__spreadValues({ id, seed }, spec));
+    };
+    const clear = () => {
+      slots.fill(null);
+      pending.clear();
+      arrivals = [];
+      heartCharge = 0;
+      fed = false;
+      lastCallAt = null;
+    };
+    function receive({ id, points, travel, end }) {
+      const wait = pending.get(id);
+      if (!wait)
+        return;
+      pending.delete(id);
+      const count = points.length / 4;
+      let slot = wait.slot;
+      if (slot !== null && (!slots[slot] || slots[slot].id !== wait.spec.replaces))
+        return;
+      if (slot === null) {
+        slot = slots.indexOf(null);
+        if (slot < 0) {
+          let oldest = -Infinity;
+          slots.forEach((s, i) => {
+            const gone = now - s.born - s.travel;
+            if (gone > oldest) {
+              oldest = gone;
+              slot = i;
+            }
+          });
+        }
+        slots[slot] = __spreadValues({ id, born: now, travel, count, end }, wait.spec);
+      } else {
+        Object.assign(slots[slot], { travel, count, end, summoned: true });
+      }
+      slots[slot].points = points;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, slot * FILIGREE_MAX_POINTS * 16, points);
+    }
+    function update(frame, time) {
+      const s = filigreeNightSeed(time);
+      if (s !== seed) {
+        seed = s;
+        clear();
+        lastCall = false;
+        nextPulse.fill(Infinity);
+        pulses.fill(0);
+        setRings(s);
+      }
+      for (const [id, w] of pending)
+        if (now - w.asked > TRACE_TIMEOUT)
+          pending.delete(id);
+      const night = gnosisState(frame);
+      const wasOpen = open.some(Boolean);
+      open = night.spire.map((v) => v >= 0.999 && night.wake > 0);
+      if (open.some(Boolean)) {
+        if (lastCall) {
+          lastCall = false;
+          lastCallAt = null;
+          nextPulse.fill(Infinity);
+        }
+        let alive = inFlight() + [...pending.values()].filter((w) => w.slot === null).length;
+        open.forEach((isOpen, crown) => {
+          if (!isOpen) {
+            nextPulse[crown] = Infinity;
+            return;
+          }
+          if (nextPulse[crown] === Infinity)
+            nextPulse[crown] = now + crown * 0.3;
+          while (now >= nextPulse[crown]) {
+            const { count, wait } = pulsePlan(alive, settings, Math.random());
+            for (let index = 0; index < count; index++) {
+              ask({ crown, pulse: pulses[crown], index, speed: settings.speed });
+              alive++;
+            }
+            pulses[crown]++;
+            if (count)
+              pulsedAt[crown] = now;
+            nextPulse[crown] += wait;
+          }
+        });
+      } else if (wasOpen && !lastCall) {
+        lastCall = true;
+        lastCallAt = now;
+        slots.forEach((st, slot) => {
+          if (!st || st.summoned || now - st.born >= st.travel)
+            return;
+          ask({ crown: st.crown, pulse: st.pulse, index: st.index, speed: st.speed, summonAt: now - st.born + 0.5, replaces: st.id }, slot);
+        });
+      }
+      slots.forEach((st, i) => {
+        if (!st)
+          return;
+        if (!st.eaten && now - st.born >= st.travel && st.end !== null && st.end !== void 0) {
+          st.eaten = true;
+          arrivals.push({ vortex: st.end, at: st.born + st.travel });
+        }
+        const life = lastCallAt === null ? settings.fade : Math.min(settings.fade, Math.max(0, lastCallAt - st.born - st.travel) + settings.lastCallFade);
+        if (now - st.born > st.travel + life)
+          slots[i] = null;
+      });
+      const dt = lastUpdate === null ? 0 : Math.max(0, now - lastUpdate);
+      heartCharge *= Math.exp(-dt * HEART_FADE);
+      for (const a of arrivals) {
+        const reach = a.at + DRAIN_S;
+        if (reach <= now && reach > now - dt) {
+          heartCharge += 1;
+          fed = true;
+        }
+      }
+      lastUpdate = now;
+      arrivals = arrivals.filter((a) => now - a.at < DRAIN_S + 1 / FLARE_FADE * 6);
+    }
+    function drain() {
+      const drops = [], flare = [0, 0];
+      for (const a of arrivals) {
+        const age = now - a.at;
+        if (age < 0)
+          continue;
+        flare[a.vortex] += Math.exp(-age * FLARE_FADE);
+        if (age < DRAIN_S) {
+          const f5 = age / DRAIN_S;
+          drops.push({ vortex: a.vortex, f: f5 ** 1.4, strength: 1 - 0.3 * f5 });
+        }
+      }
+      const heart = Math.max(1 - Math.exp(-heartCharge * 0.6), fed ? HEART_REST : 0);
+      return { drops: drops.slice(-MAX_DROPS), flare: flare.map((v) => Math.min(1.5, v)), heart };
+    }
+    return {
+      receive,
+      drain,
+      draw(frame, { site, width, height, eye, seconds, time }) {
+        var _a2, _b2;
+        if (site !== key || eye === void 0) {
+          if (slots.some(Boolean) || pending.size)
+            clear();
+          return;
+        }
+        now = seconds;
+        update(frame, time);
+        const night = gnosisState(frame);
+        const glow = night.brightness;
+        const bloomOf = (crown) => {
+          const b = Math.max(0, Math.min(1, (night.spire[crown] - SPIRE_CLIMB) / (1 - SPIRE_CLIMB)));
+          return b * b * (3 - 2 * b);
+        };
+        if (glow <= 0 || !slots.some(Boolean) && ![0, 1, 2, 3].some((c) => bloomOf(c) > 0))
+          return;
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.uniform3fv(U.uForward, frame.forward);
+        gl.uniform3fv(U.uRight, frame.right);
+        gl.uniform3fv(U.uUp, frame.up);
+        gl.uniform1f(U.uPlane, frame.plane);
+        gl.uniform1f(U.uAspect, width / height);
+        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+        gl.uniform1f(U.uLevelZ, eye.level - eye.height);
+        gl.uniform2f(U.uCentre, circle.east, circle.north);
+        gl.uniform2f(U.uResolution, width, height);
+        gl.uniform1f(U.uFade, settings.fade);
+        gl.uniform1f(U.uGlow, glow);
+        gl.uniform1f(U.uDay, frame.day);
+        gl.uniform2f(U.uBloomCentre, 0, 0);
+        gl.uniform1f(U.uBloom, 1);
+        gl.uniform1f(U.uBoost, 1);
+        gl.uniform1f(U.uCallAge, lastCallAt === null ? -1 : now - lastCallAt);
+        gl.uniform1f(U.uCallFade, settings.lastCallFade);
+        gl.uniform1f(U.uWidthKm, WIDTH_KM);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        slots.forEach((st, slot) => {
+          if (!st || st.count < 2)
+            return;
+          const base = slot * FILIGREE_MAX_POINTS * 16;
+          gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, base);
+          gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, base + 16);
+          gl.uniform1f(U.uAge, now - st.born);
+          gl.uniform1f(U.uTravel, st.travel);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, st.count - 1);
+        });
+        gl.uniform1f(U.uAge, 0);
+        gl.uniform1f(U.uTravel, 1);
+        gl.uniform1f(U.uWidthKm, RING_WIDTH_KM);
+        rings.forEach(({ crown, count }, i) => {
+          const bloom = bloomOf(crown);
+          if (bloom <= 0 || count < 2)
+            return;
+          const base = (MAX_STRANDS + i) * FILIGREE_MAX_POINTS * 16;
+          gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, base);
+          gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, base + 16);
+          gl.uniform2fv(U.uBloomCentre, FILIGREE_CROWNS[crown]);
+          gl.uniform1f(U.uBloom, bloom);
+          gl.uniform1f(U.uBoost, RING_REST * (1 + RING_FLARE * Math.exp(-(now - pulsedAt[crown]) * 2)));
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count - 1);
+        });
+        let n2 = 0;
+        slots.forEach((st) => {
+          if (!st || !st.points)
+            return;
+          const age = now - st.born, pts = st.points, count = pts.length / 4;
+          if (age <= 0 || age >= st.travel)
+            return;
+          let lo = 0, hi = count - 1;
+          while (hi - lo > 1) {
+            const m = lo + hi >> 1;
+            if (pts[m * 4 + 3] <= age)
+              lo = m;
+            else
+              hi = m;
+          }
+          const t0 = pts[lo * 4 + 3], t1 = pts[hi * 4 + 3], k = Math.min(1, Math.max(0, (age - t0) / (t1 - t0 || 1)));
+          for (let c = 0; c < 3; c++)
+            heads[n2 * 4 + c] = pts[lo * 4 + c] + (pts[hi * 4 + c] - pts[lo * 4 + c]) * k;
+          heads[n2 * 4 + 3] = st.id % 997 + Math.min(1, age / st.travel) * 0.999;
+          n2++;
+        });
+        if (n2) {
+          gl.useProgram(headProg);
+          gl.bindVertexArray(headVao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, headBuffer);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads.subarray(0, n2 * 4));
+          gl.uniform3fv(HU.uForward, frame.forward);
+          gl.uniform3fv(HU.uRight, frame.right);
+          gl.uniform3fv(HU.uUp, frame.up);
+          gl.uniform1f(HU.uPlane, frame.plane);
+          gl.uniform1f(HU.uAspect, width / height);
+          gl.uniform1f(HU.uPanini, (_b2 = frame.panini) != null ? _b2 : 0);
+          gl.uniform1f(HU.uLevelZ, eye.level - eye.height);
+          gl.uniform2f(HU.uCentre, circle.east, circle.north);
+          gl.uniform2f(HU.uResolution, width, height);
+          gl.uniform1f(HU.uGlow, glow);
+          gl.uniform1f(HU.uDay, frame.day);
+          gl.uniform1f(HU.uSeconds, now % 3600);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n2);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.DEPTH_TEST);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindVertexArray(null);
+      },
+      destroy() {
+        gl.deleteBuffer(buffer);
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(prog);
+        gl.deleteBuffer(headBuffer);
+        gl.deleteVertexArray(headVao);
+        gl.deleteProgram(headProg);
+      }
+    };
+  }
+
   // js/oikoumene/gl/city-floor.js
-  var vertexSource10 = `#version 300 es
+  var BENDS = FILIGREE_VORTICES;
+  var LENSES = cityLenses();
+  var LENS_RIM_SLOPE = 0.95;
+  var LENS_MIRROR = 0.34;
+  var LENS_GIANT = [0.93, 0.8, 0.62];
+  var LENS_GIANT_NIGHT = 0.025;
+  var f4 = (v) => v.toFixed(4);
+  var IRIS_RATIO = IRIS_FRACTION / PUPIL_FRACTION;
+  var WELL_LENS = 0.3;
+  var WELL_POOL = 0.8;
+  var WELL_STAGGER = 0.2;
+  var RIPPLE_RINGS = 2.2;
+  var RIPPLE_SPEED = 0.16;
+  var LAP_REACH = 1.1;
+  var NET_PULSE = 0.42;
+  var NET_PULSE_SPEED = 0.022;
+  var vertexSource12 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect, uLevelZ;
@@ -13466,15 +15342,136 @@ void main() {
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w * .5, w);
 }`;
-  var fragmentSource10 = `#version 300 es
+  var fragmentSource12 = `#version 300 es
 precision highp float;
 uniform sampler2D uFloor;
 uniform vec3 uSun, uSkyColor, uLowColor;
 uniform vec2 uCentre;
 uniform float uRadius, uDay, uFarSkylight;
+uniform vec3 uGiant;
+uniform float uGiantSize;
+uniform int uOne;
+uniform vec3 uLenses[${LENSES.length}];
+uniform float uGnosis, uWake, uSeconds;
+uniform sampler2D uNetMask, uNetDistance;
+uniform float uNetOn, uNetScale, uNetFront;
+uniform vec4 uSpire;
+uniform float uSilverFront, uSilverScale;
+// The drain (gl/filigree.js): drops in the river's middle leg (xy where they are, z strength), the two bend pools and
+// the heart (eye frame), each vortex's flare and the heart's glow.
+uniform vec3 uDrops[${MAX_DROPS}];
+uniform vec2 uBendA, uBendB, uHeartAt, uVortexFlare;
+uniform float uHeart;
 in vec3 vPos;
 out vec4 fragColor;
 ${SHADOW_GLSL}
+// What a lens mirrors in direction R: the sky (paler low down, the ground's dark below the horizon), the giant lit by
+// the sun with its phase, and the sun's glint.
+// \`soft\`: the change in R's direction across a pixel (radians), to smooth the giant's limb.
+vec3 lensReflection(vec3 R, float soft) {
+  vec3 sky = mix(uSkyColor + uLowColor * .45, uSkyColor * .8, smoothstep(0., .55, R.z));
+  sky = mix(sky, uLowColor * .12 + vec3(.01), smoothstep(.02, -.08, R.z));
+  float gc = dot(R, uGiant);
+  float limb = sqrt(1. - uGiantSize * uGiantSize);
+  float w = uGiantSize * soft + 1e-4;
+  float onGiant = smoothstep(limb - w, limb + w, gc);
+  if (onGiant > 0.) {
+    // The point on the giant's sphere this ray meets, and its light.
+    vec3 q = (R - uGiant * gc) / uGiantSize;
+    float qq = min(1., dot(q, q));
+    vec3 N = q - uGiant * sqrt(1. - qq);
+    float lit = smoothstep(-.04, .18, dot(N, uSun));
+    // A hint of its bands, across its disc as the lens sees it.
+    float band = .9 + .1 * sin(q.z * 19.);
+    vec3 giant = vec3(${LENS_GIANT.map(f4).join(", ")}) * band * (${f4(LENS_GIANT_NIGHT)} + lit * (.75 + .25 * qq));
+    sky = mix(sky, giant, onGiant);
+  }
+  float sunUp = smoothstep(-.02, .03, uSun.z);
+  return sky + vec3(1., .96, .88) * sunUp * (pow(max(0., dot(R, uSun)), 900.) * 40. + pow(max(0., dot(R, uSun)), 60.) * .5);
+}
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise3(vec3 p) {
+  vec3 i = floor(p), u = fract(p);
+  u = u * u * (3. - 2. * u);
+  float a = mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), u.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), u.x), u.y);
+  float b = mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), u.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), u.x), u.y);
+  return mix(a, b, u.z);
+}
+// Noise round the circle at angle ang (r: its radius in noise cells, so the angular detail; no seam at \xB1\u03C0), along w.
+float ring(float ang, float r, float w) { return noise3(vec3(cos(ang) * r, sin(ang) * r, w)); }
+// Gnosis's colour for a level 0\u20131+: deep, then the bright purple, then hot at the top.
+${GNOSIS_GLSL}
+// The liquid in an iris pool: s the distance from the lens's centre in pupil radii, ang the angle round it,
+// fine how much of the ripples' detail the pixel can show, k the lens's own phase.
+float pool(float s, float ang, float fine, float k) {
+  float t = uSeconds;
+  // Wavering rings travelling outward from the lens, bent by a slow swirl.
+  float warp = ring(ang, 1.2, k + t * .05) * 1.4;
+  float rings = .5 + .5 * sin(6.2832 * (s * ${f4(RIPPLE_RINGS)} - t * ${f4(RIPPLE_SPEED * RIPPLE_RINGS)}) + warp * 3.);
+  float churn = ring(ang, 1.6, k + s * 2. - t * .3) * ring(ang + 1., 3.2, s * 3.5 - t * .45 - k);
+  float source = exp(-(s - 1.) * 1.1);
+  float meniscus = smoothstep(${f4(IRIS_RATIO)} - .55, ${f4(IRIS_RATIO)} - .04, s);
+  float breathe = .85 + .15 * sin(t * .5 + k * 1.7);
+  return breathe * (.42 + .55 * source + .4 * meniscus + fine * (.22 * rings + .5 * churn - .2));
+}
+// The lens at this point of the floor, if any: rgb its colour, a its cover (0 outside every lens); and the gnosis's
+// light here (\`glow\`), from the lens, its pool and the lapping past its rim. \`px\`: a pixel's footprint on the floor
+// (km), taken outside the loop (derivatives are undefined in non-uniform control flow).
+vec4 lens(vec3 p, float px, out vec3 glow) {
+  glow = vec3(0.);
+  vec4 surface = vec4(0.);
+  float reach = ${f4(IRIS_RATIO + LAP_REACH)};
+  for (int i = 0; i < ${LENSES.length} * uOne; i++) {
+    vec2 d = p.xy - uLenses[i].xy;
+    float a = uLenses[i].z;
+    float dist = length(d);
+    if (dist > a * reach) continue;
+    float s = dist / a, k = float(i) * 2.39;
+    float ang = atan(d.y, d.x);
+    float fine = 1. - smoothstep(.08, .3, px / a);
+    if (uWake > 0.) {
+      // This eye's own wake, and how far its light has welled out (pupil radii; ragged, a little ahead in places).
+      float w = clamp((uWake - fract(k * .618) * ${f4(WELL_STAGGER)}) / ${f4(1 - WELL_STAGGER)}, 0., 1.);
+      float front = w < ${f4(WELL_LENS)} ? w / ${f4(WELL_LENS)}
+        : 1. + (${f4(IRIS_RATIO)} - 1.) * smoothstep(0., 1., (w - ${f4(WELL_LENS)}) / ${f4(WELL_POOL - WELL_LENS)});
+      float rag = (ring(ang, 1.8, k + uSeconds * .08) - .5) * .35 * smoothstep(1., 1.3, front);
+      float ahead = s - front - rag;
+      float filled = 1. - smoothstep(-.12, .04, ahead);
+      // The crest: a bright swell riding the front, gone once the pool is full.
+      float crest = exp(-ahead * ahead / .02) * (1. - smoothstep(${f4(WELL_POOL - 0.05)}, ${f4(WELL_POOL + 0.1)}, w)) * step(.001, w);
+      float brimmed = smoothstep(${f4(WELL_POOL - 0.05)}, 1., w);
+      if (s < 1.) {
+        // The lens lit from within: brightest at its heart, slowly turning light inside the glass.
+        float swirl = ring(ang + uSeconds * .2, 1.2, k + s * 3. - uSeconds * .25);
+        glow += gnosisColour((.75 + .55 * (1. - s * s) + fine * .25 * (swirl - .5)) * filled + .5 * crest) * uGnosis;
+      } else if (s < ${f4(IRIS_RATIO)}) {
+        float edge = 1. - smoothstep(${f4(IRIS_RATIO)} - px / a, ${f4(IRIS_RATIO)}, s);
+        glow += gnosisColour(pool(s, ang, fine, k) * filled + .6 * crest) * uGnosis * edge;
+      } else {
+        // Lapping over the gold rim in slow tongues, and a soft light on the garden round it.
+        float lap = smoothstep(.5, .85, ring(ang, 2.2, uSeconds * .12 + k));
+        float past = s - ${f4(IRIS_RATIO)};
+        float tongue = lap * (1. - smoothstep(0., ${f4(LAP_REACH)} * (.4 + .6 * lap), past));
+        float halo = exp(-past * 3.2) * .3;
+        glow += gnosisColour((.55 * tongue + halo) * brimmed) * uGnosis;
+      }
+    }
+    if (s > 1.05) continue;
+    float cover = 1. - smoothstep(a - px, a, dist);
+    // The dome's normal: tilting outward linearly to LENS_RIM_SLOPE at the rim.
+    float tilt = min(s, 1.) * ${f4(LENS_RIM_SLOPE)};
+    vec3 n = vec3(d / max(dist, 1e-7) * sin(tilt), cos(tilt));
+    vec3 v = normalize(p);
+    vec3 R = reflect(v, n);
+    float cosine = max(0., -dot(v, n));
+    float mirror = ${f4(LENS_MIRROR)} + (1. - ${f4(LENS_MIRROR)}) * pow(1. - cosine, 5.);
+    // The glass itself: near black, a faint violet depth; its inner light shows less where it mirrors more.
+    vec3 body = vec3(.012, .008, .02);
+    glow *= mix(1., 1. - mirror, cover);
+    surface = vec4(body + lensReflection(R, 2. * ${f4(LENS_RIM_SLOPE)} * px / a) * mirror, cover);
+  }
+  return surface;
+}
 void main() {
   vec2 uv = (vPos.xy - uCentre) / (2. * uRadius) + .5;
   vec4 floorColour = texture(uFloor, uv);
@@ -13489,10 +15486,95 @@ void main() {
   // The academy's shadows fall on it (gl/academy.js).
   float light = .14 + .38 * uDay + .46 * uDay * max(0., uSun.z) * sunShadow(vPos, vec3(0., 0., 1.)) + skylight;
   float haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
-  vec3 col = mix(floorColour.rgb * light, uSkyColor + uLowColor * .35, haze);
+  vec3 lit = floorColour.rgb * light;
+  // The lenses carry their own light (a mirror's, not the floor's diffuse).
+  vec2 footprint = fwidth(vPos.xy);
+  vec3 glow;
+  vec4 l = lens(vPos, max(footprint.x, footprint.y), glow);
+  lit = mix(lit, l.rgb, l.a);
+  // The network: twin canals of liquid light along the sigil's circles, filling from the pools behind a crest.
+  if (uNetOn > 0. && uNetFront > 0.) {
+    vec4 m = texture(uNetMask, uv);
+    float network = uGnosis * smoothstep(${f4(WELL_POOL)}, 1., uWake);
+    if (m.r + m.g > .002) {
+      ivec2 size = textureSize(uNetDistance, 0);
+      vec2 q = texelFetch(uNetDistance, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).rg * 255.;
+      float code = q.x * 256. + q.y;
+      if (code > ${SPIRE_CODE - 0.5} && code < 65534.5) {
+        // A spire's sluice, from its eye to its foot: filled over the spire's first phase.
+        float k = floor((code - ${SPIRE_CODE}.) / ${SPIRE_SPAN}.);
+        float along = (code - ${SPIRE_CODE}. - k * ${SPIRE_SPAN}.) / ${SPIRE_SPAN - 1}.;
+        float sp = k < .5 ? uSpire.x : k < 1.5 ? uSpire.y : k < 2.5 ? uSpire.z : uSpire.w;
+        float level = climb(along, clamp(sp / ${f4(SPIRE_SLUICE)}, 0., 1.) * 1.1, .08);
+        level *= .7 + .3 * sin(6.2832 * (along * 3. - uSeconds * .2));
+        glow += (gnosisColour(level) * m.r + gnosisColour(level * .55) * m.g * .3) * network;
+      } else if (code < ${SPIRE_CODE}.) {
+        float D = code / ${SPIRE_CODE - 1}. * uNetScale;
+        float ahead = D - uNetFront;
+        float filled = 1. - smoothstep(-${f4(NET_CREST)}, 0., ahead);
+        float crest = exp(-ahead * ahead / ${f4(NET_CREST * NET_CREST)});
+        float pulse = .5 + .5 * sin(6.2832 * (D / ${f4(NET_PULSE)} - uSeconds * ${f4(NET_PULSE_SPEED / NET_PULSE)}));
+        float level = filled * (.62 + .38 * pulse) + .85 * crest;
+        glow += (gnosisColour(level) * m.r + gnosisColour(level * .55) * m.g * .3) * network;
+      }
+    }
+    if (m.b > .004 && uSilverFront > 0.) {
+      // The silver: the confluences' spill and the glyphwork round every rosette, behind its own front.
+      ivec2 size = textureSize(uNetDistance, 0);
+      vec2 q = texelFetch(uNetDistance, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).ba * 255.;
+      float code = q.x * 256. + q.y;
+      if (code < 65534.5) {
+        float S = code / 65534. * uSilverScale;
+        float ahead = S - uSilverFront;
+        float level = (1. - smoothstep(-${f4(SILVER_CREST)}, 0., ahead)) * (.7 + .3 * sin(6.2832 * (S / .3 - uSeconds * .08)))
+          + .9 * exp(-ahead * ahead / ${f4(SILVER_CREST * SILVER_CREST)});
+        glow += silverColour(level * .85) * m.b * network;
+      }
+    }
+  }
+  // The gnosis is light of its own: added over the floor, dimmed (not tinted) by the haze.
+  // The drain: drops of light running down the river's middle leg from the bend pools to the heart; the bend pools
+  // flaring as their vortices eat; the heart brightening with each drop that arrives.
+  // (Not gated by the wake: drops already in the river reach the heart, and the heart keeps a shimmer into the
+  // morning, dimmed by daylight; the filigree feeding them always finishes its course.)
+  {
+    float gate = uGnosis;
+    vec2 leg = uBendB - uBendA;
+    float legLength = length(leg);
+    vec2 dir = leg / legLength, rel = vPos.xy - uBendA;
+    float along = dot(rel, dir), across = abs(rel.x * dir.y - rel.y * dir.x);
+    if (across < .12 && along > -.4 && along < legLength + .4) {
+      float water = 1. - smoothstep(.07, .09, across);
+      float drops = 0.;
+      for (int i = 0; i < ${MAX_DROPS} * uOne; i++) {
+        if (uDrops[i].z <= 0.) continue;
+        vec2 d = vPos.xy - uDrops[i].xy;
+        // Drawn out along the leg, the width of the water across it.
+        float a = dot(d, dir), c = d.x * dir.y - d.y * dir.x;
+        drops += uDrops[i].z * exp(-a * a / .006 - c * c / .004);
+      }
+      glow += gnosisColour(min(1.4, drops * 1.2)) * water * gate;
+    }
+    for (int v = 0; v < 2 * uOne; v++) {
+      float flare = v == 0 ? uVortexFlare.x : uVortexFlare.y;
+      if (flare <= 0.) continue;
+      float d = length(vPos.xy - (v == 0 ? uBendA : uBendB));
+      float ripple = .75 + .25 * sin(d * 60. - uSeconds * 4.);
+      glow += gnosisColour(flare * .8 * ripple) * (1. - smoothstep(.3, .36, d)) * gate;
+    }
+    float dh = length(vPos.xy - uHeartAt);
+    if (uHeart > 0. && dh < .34) {
+      float ripple = .8 + .2 * sin(dh * 45. - uSeconds * 2.);
+      float shimmer = .85 + .15 * sin(uSeconds * 1.3 + dh * 20.);
+      // Daylight dims it to a shimmer.
+      float heart = uHeart * mix(1., .22, smoothstep(.05, .5, uDay)) * shimmer;
+      glow += gnosisColour((.35 + .9 * heart) * ripple) * heart * (1. - smoothstep(.26, .32, dh)) * gate;
+    }
+  }
+  vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze) + glow * (1. - haze * .6);
   fragColor = vec4(col * alpha, alpha);
 }`;
-  var UNIFORMS3 = [
+  var UNIFORMS4 = [
     "uForward",
     "uRight",
     "uUp",
@@ -13508,11 +15590,32 @@ void main() {
     "uRadius",
     "uDay",
     "uFarSkylight",
+    "uGiant",
+    "uGiantSize",
+    "uOne",
+    "uLenses",
+    "uGnosis",
+    "uWake",
+    "uSeconds",
+    "uNetMask",
+    "uNetDistance",
+    "uNetOn",
+    "uNetScale",
+    "uNetFront",
+    "uSpire",
+    "uSilverFront",
+    "uSilverScale",
+    "uDrops",
+    "uBendA",
+    "uBendB",
+    "uHeartAt",
+    "uVortexFlare",
+    "uHeart",
     ...SHADOW_UNIFORMS
   ];
   function createCityFloor(gl, key = "near") {
-    const prog = program(gl, vertexSource10, fragmentSource10);
-    const U = Object.fromEntries(UNIFORMS3.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const prog = program(gl, vertexSource12, fragmentSource12);
+    const U = Object.fromEntries(UNIFORMS4.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const mesh = cityFloorMesh(key);
     const circle = cityCircle(key);
     const vao = gl.createVertexArray();
@@ -13528,6 +15631,8 @@ void main() {
     gl.bindVertexArray(null);
     const count = mesh.indices.length;
     let tex = null;
+    let net = null;
+    const lensData = new Float32Array(LENSES.flat());
     return {
       setTexture({ size, data }) {
         if (tex)
@@ -13546,8 +15651,35 @@ void main() {
           gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
         gl.bindTexture(gl.TEXTURE_2D, null);
       },
-      draw(frame, { site, width, height, eye, shadow }) {
-        var _a2;
+      setGnosis({ size, masks, distance: distance2, scale, maxCost, silverScale }) {
+        if (net) {
+          gl.deleteTexture(net.mask);
+          gl.deleteTexture(net.distance);
+        }
+        const mask = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, mask);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, masks);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+        if (aniso)
+          gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        const dist = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, dist);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, distance2);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        net = { mask, distance: dist, scale, maxCost, silverScale };
+      },
+      draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
+        var _a2, _b2, _c2, _d;
         if (site !== key || !tex || eye === void 0)
           return;
         gl.useProgram(prog);
@@ -13573,6 +15705,40 @@ void main() {
         gl.uniform1f(U.uRadius, circle.radius);
         gl.uniform1f(U.uDay, frame.day);
         gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        gl.uniform3fv(U.uGiant, frame.giant);
+        gl.uniform1f(U.uGiantSize, frame.size);
+        gl.uniform1i(U.uOne, 1);
+        gl.uniform3fv(U.uLenses, lensData);
+        const night = gnosisState(frame);
+        gl.uniform1f(U.uGnosis, night.brightness);
+        gl.uniform1f(U.uWake, night.wake);
+        gl.uniform1f(U.uSeconds, seconds % 3600);
+        const dropData = new Float32Array(MAX_DROPS * 3);
+        ((_b2 = drain == null ? void 0 : drain.drops) != null ? _b2 : []).forEach(({ vortex, f: f5, strength }, i) => {
+          const [bx, by] = BENDS[vortex];
+          dropData.set([circle.east + bx * (1 - f5), circle.north + by * (1 - f5), strength], i * 3);
+        });
+        gl.uniform3fv(U.uDrops, dropData);
+        gl.uniform2f(U.uBendA, circle.east + BENDS[0][0], circle.north + BENDS[0][1]);
+        gl.uniform2f(U.uBendB, circle.east + BENDS[1][0], circle.north + BENDS[1][1]);
+        gl.uniform2f(U.uHeartAt, circle.east, circle.north);
+        gl.uniform2fv(U.uVortexFlare, (_c2 = drain == null ? void 0 : drain.flare) != null ? _c2 : [0, 0]);
+        gl.uniform1f(U.uHeart, (_d = drain == null ? void 0 : drain.heart) != null ? _d : 0);
+        gl.uniform1f(U.uNetOn, net ? 1 : 0);
+        if (net) {
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, net.mask);
+          gl.uniform1i(U.uNetMask, 2);
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, net.distance);
+          gl.uniform1i(U.uNetDistance, 3);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.uniform1f(U.uNetScale, net.scale);
+          gl.uniform1f(U.uNetFront, night.netFront);
+          gl.uniform4fv(U.uSpire, night.spire);
+          gl.uniform1f(U.uSilverFront, night.silverFront);
+          gl.uniform1f(U.uSilverScale, net.silverScale);
+        }
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
@@ -13581,6 +15747,10 @@ void main() {
       destroy() {
         if (tex)
           gl.deleteTexture(tex);
+        if (net) {
+          gl.deleteTexture(net.mask);
+          gl.deleteTexture(net.distance);
+        }
         gl.deleteBuffer(buffer);
         gl.deleteBuffer(indexBuffer);
         gl.deleteVertexArray(vao);
@@ -14357,11 +16527,11 @@ void main() {
   var resetView = { yaw: 0, pitch: 14 };
   var auroraFloor2 = 1e-3;
   var auroraInterval = 33;
-  var vertexSource11 = `#version 300 es
+  var vertexSource13 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource11(mapWidth2, mapHeight2) {
+  function fragmentSource13(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -14528,7 +16698,7 @@ void main() {
     "uAuroraI"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource11, fragmentSource11(maps.width, maps.height));
+    made.prog = program(gl, vertexSource13, fragmentSource13(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -15543,10 +17713,13 @@ void main() {
     let mossGL = null;
     let mistGL = null;
     let treelineGL = null;
+    let whiteTowerGL = null;
     let parkTreesGL = null;
     let cityFloorGL = null;
     let academyGL = null;
+    let filigreeGL = null;
     let cityFloorTexture = null;
+    let cityGnosis = null;
     let treelineMask = null;
     let lightMapAt = -Infinity;
     let frameNow = 0;
@@ -15695,6 +17868,9 @@ void main() {
         } else if (data.type === "cityFloor") {
           cityFloorTexture = data.texture;
           cityFloorGL == null ? void 0 : cityFloorGL.setTexture(cityFloorTexture);
+        } else if (data.type === "cityGnosis") {
+          cityGnosis = data.gnosis;
+          cityFloorGL == null ? void 0 : cityFloorGL.setGnosis(cityGnosis);
         }
         applySurface();
         if (cloud2 && vistas.has(site))
@@ -15704,7 +17880,15 @@ void main() {
       worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() });
       requestVista(site);
       worker.postMessage({ type: "treeline" });
-      worker.postMessage({ type: "cityFloor" });
+      requestCity();
+    }
+    let cityRequested = false;
+    function requestCity() {
+      if (cityRequested || site !== "near" || !vistaWorker)
+        return;
+      cityRequested = true;
+      const d = root.dataset;
+      vistaWorker.postMessage({ type: "cityFloor", baked: d.cityMeta ? { meta: d.cityMeta, floor: d.cityFloor, masks: d.cityMasks, canals: d.cityCanals, silver: d.citySilver } : null });
     }
     function startGL(sky, background, starAtlasImage) {
       if (!gl)
@@ -15727,12 +17911,16 @@ void main() {
         built.push(() => mist.destroy());
         const treeline = createTreeline(gl);
         built.push(() => treeline.destroy());
+        const whiteTower = createWhiteTower(gl);
+        built.push(() => whiteTower.destroy());
         const parkTrees = createParkTrees(gl);
         built.push(() => parkTrees.destroy());
         const cityFloor = createCityFloor(gl);
         built.push(() => cityFloor.destroy());
         const academy = createAcademy(gl);
         built.push(() => academy.destroy());
+        const filigree = createFiligree(gl, { trace: (spec) => eventsWorker == null ? void 0 : eventsWorker.postMessage(__spreadValues({ type: "filigree" }, spec)) });
+        built.push(() => filigree.destroy());
         stars2 = starLayer;
         sceneGL = scene;
         if (maps)
@@ -15745,11 +17933,15 @@ void main() {
         mossGL = moss;
         mistGL = mist;
         treelineGL = treeline;
+        whiteTowerGL = whiteTower;
         parkTreesGL = parkTrees;
         cityFloorGL = cityFloor;
         academyGL = academy;
+        filigreeGL = filigree;
         if (cityFloorTexture)
           cityFloorGL.setTexture(cityFloorTexture);
+        if (cityGnosis)
+          cityFloorGL.setGnosis(cityGnosis);
         if (treelineMask)
           treelineGL.setMask(treelineMask);
         applySurface();
@@ -15764,6 +17956,7 @@ void main() {
         mossGL = null;
         mistGL = null;
         treelineGL = null;
+        whiteTowerGL = null;
         parkTreesGL = null;
         cityFloorGL = null;
         academyGL = null;
@@ -15789,6 +17982,7 @@ void main() {
       timeBar.syncSite(key);
       diagramsDirty = true;
       requestVista(key);
+      requestCity();
       applySurface();
     }
     function sendEvents(siteKey, year) {
@@ -15816,7 +18010,13 @@ void main() {
       }
       cleanups.push(() => eventsWorker.terminate());
       eventsWorker.onmessage = ({ data }) => {
-        if (destroyed || data.type !== "events")
+        if (destroyed)
+          return;
+        if (data.type === "filigree") {
+          filigreeGL == null ? void 0 : filigreeGL.receive(data);
+          return;
+        }
+        if (data.type !== "events")
           return;
         timeBar.receiveEvents(data.site, data.year, data.events);
       };
@@ -15828,17 +18028,17 @@ void main() {
       for (const [siteKey, year] of queuedEvents.splice(0))
         sendEvents(siteKey, year);
     }
-    const localStarMatrix = (f2) => starMatrix((vector) => location2.local(f2.frame.toBody(celestialToOrbit(vector))));
+    const localStarMatrix = (f5) => starMatrix((vector) => location2.local(f5.frame.toBody(celestialToOrbit(vector))));
     const frameAt = (heightPx) => surfaceFrame({ time, siteKey: site, location: location2, camera: camera.state, heightPx });
     const overlayReady = () => Boolean(overlayRenderer && octx && maps);
-    function drawOverlay(f2) {
+    function drawOverlay(f5) {
       var _a3;
       if (!octx)
         return;
       octx.clearRect(0, 0, overlay.width, overlay.height);
-      if (!f2 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
+      if (!f5 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
         return;
-      const frame2 = overlay.height === surface.height ? f2 : frameAt(overlay.height);
+      const frame2 = overlay.height === surface.height ? f5 : frameAt(overlay.height);
       overlayRenderer.draw(octx, {
         f: frame2,
         vista: (_a3 = vistas.get(site)) != null ? _a3 : null,
@@ -15849,8 +18049,8 @@ void main() {
         height: overlay.height
       });
     }
-    function drawFrame(f2, starMatrix2) {
-      var _a3, _b3, _c3;
+    function drawFrame(f5, starMatrix2) {
+      var _a3, _b3, _c3, _d2;
       const width = surface.width, height = surface.height;
       const scale = dpr();
       gl.viewport(0, 0, width, height);
@@ -15858,30 +18058,30 @@ void main() {
       gl.clear(gl.COLOR_BUFFER_BIT);
       stars2.draw({
         starMatrix: starMatrix2,
-        forward: f2.forward,
-        right: f2.right,
-        up: f2.up,
-        plane: f2.plane,
+        forward: f5.forward,
+        right: f5.right,
+        up: f5.up,
+        plane: f5.plane,
         aspect: width / height,
-        seaHorizon: f2.seaHorizon,
-        visibility: f2.starVisibility,
+        seaHorizon: f5.seaHorizon,
+        visibility: f5.starVisibility,
         dpr: scale,
         viewport: [width, height],
         fieldOfViewDeg: camera.state.fieldOfView / rad2,
-        panini: f2.panini
+        panini: f5.panini
       });
-      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f2.frame, location: location2, day: f2.day });
+      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f5.frame, location: location2, day: f5.day });
       if (surfaceReady())
-        sceneGL.draw(f2, weather, { time, width, height, aurora });
+        sceneGL.draw(f5, weather, { time, width, height, aurora });
       if (surfaceReady()) {
         auroraGL.draw(__spreadProps(__spreadValues({}, aurora), {
-          forward: f2.forward,
-          right: f2.right,
-          up: f2.up,
-          plane: f2.plane,
+          forward: f5.forward,
+          right: f5.right,
+          up: f5.up,
+          plane: f5.plane,
           aspect: width / height,
-          seaHorizon: f2.seaHorizon,
-          panini: f2.panini
+          seaHorizon: f5.seaHorizon,
+          panini: f5.panini
         }));
       }
       const waves = site === "pole" ? activeWaves(weather.seconds) : [];
@@ -15889,20 +18089,20 @@ void main() {
       if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
         mossGL.draw({
           waves: wavesPacked,
-          panini: f2.panini,
+          panini: f5.panini,
           site,
-          night: mossNight(f2.floralNight),
-          day: f2.day,
+          night: mossNight(f5.floralNight),
+          day: f5.day,
           stepFrac: mossFrac,
-          forward: f2.forward,
-          right: f2.right,
-          up: f2.up,
-          plane: f2.plane,
+          forward: f5.forward,
+          right: f5.right,
+          up: f5.up,
+          plane: f5.plane,
           aspect: width / height
         });
       }
       const open = kindOpenness({
-        floralNight: f2.floralNight,
+        floralNight: f5.floralNight,
         nightProgress: longNightProgress(time),
         surgeOpen: surgeBloom(time),
         eclipseOpen: eclipseShown,
@@ -15910,17 +18110,17 @@ void main() {
       });
       const flowerFrame = {
         site,
-        floralNight: f2.floralNight,
+        floralNight: f5.floralNight,
         open,
         seconds: weather.seconds,
-        day: f2.day,
+        day: f5.day,
         waves: wavesPacked,
-        panini: f2.panini,
-        forward: f2.forward,
-        right: f2.right,
-        up: f2.up,
-        plane: f2.plane,
-        pixel: f2.pixel,
+        panini: f5.panini,
+        forward: f5.forward,
+        right: f5.right,
+        up: f5.up,
+        plane: f5.plane,
+        pixel: f5.pixel,
         aspect: width / height
       };
       const flowersOn = surfaceReady() && flowersGL && vistaOnGPU === site;
@@ -15934,25 +18134,30 @@ void main() {
             cellKm: patch.cellKm,
             alive: mossField.alive(p) / mossField.state[p].live
           })) : [];
-          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f2.floralNight), moss, waves }));
+          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f5.floralNight), moss, waves }));
           lightMapAt = frameNow;
         }
-        mistGL.draw(f2, { site, seconds: weather.seconds, width, height });
+        mistGL.draw(f5, { site, seconds: weather.seconds, width, height });
       }
+      if (surfaceReady() && whiteTowerGL)
+        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, seconds: weather.seconds });
       if (surfaceReady() && treelineGL)
-        treelineGL.draw(f2, { site, seconds: weather.seconds, width, height });
+        treelineGL.draw(f5, { site, seconds: weather.seconds, width, height, cityLights: f5.floralNight });
       if (flowersOn && open[KIND.SINGULAR] > 0)
         flowersGL.draw(__spreadProps(__spreadValues({}, flowerFrame), { onlyKind: KIND.SINGULAR }));
       if (surfaceReady() && parkTreesGL)
-        parkTreesGL.draw(f2, { site, width, height });
+        parkTreesGL.draw(f5, { site, width, height });
       if (surfaceReady() && academyGL)
-        academyGL.prepare(f2, { site, width, height, eye: (_a3 = vistas.get(site)) == null ? void 0 : _a3.eye });
+        academyGL.prepare(f5, { site, width, height, eye: (_a3 = vistas.get(site)) == null ? void 0 : _a3.eye });
+      const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null;
       if (surfaceReady() && cityFloorGL)
-        cityFloorGL.draw(f2, { site, width, height, eye: (_b3 = vistas.get(site)) == null ? void 0 : _b3.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow });
+        cityFloorGL.draw(f5, { site, width, height, eye: (_b3 = vistas.get(site)) == null ? void 0 : _b3.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain });
       if (surfaceReady() && academyGL)
-        academyGL.draw(f2, { site, width, height, eye: (_c3 = vistas.get(site)) == null ? void 0 : _c3.eye });
+        academyGL.draw(f5, { site, width, height, eye: (_c3 = vistas.get(site)) == null ? void 0 : _c3.eye, seconds: weather.seconds, drain });
+      if (surfaceReady() && filigreeGL)
+        filigreeGL.draw(f5, { site, width, height, eye: (_d2 = vistas.get(site)) == null ? void 0 : _d2.eye, seconds: weather.seconds, time });
       if (surfaceReady() && shrineGL)
-        shrineGL.draw(f2, { site, width, height });
+        shrineGL.draw(f5, { site, width, height });
     }
     const roundCamera = ({ yaw, pitch }) => ({ yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 });
     function snapshot() {
@@ -16041,10 +18246,10 @@ void main() {
       }
       camera.step(dt);
       const sized = surface.width > 0 && surface.height > 0;
-      const f2 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
-      if (f2 && glReady())
-        drawFrame(f2, localStarMatrix(f2));
-      drawOverlay(f2);
+      const f5 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
+      if (f5 && glReady())
+        drawFrame(f5, localStarMatrix(f5));
+      drawOverlay(f5);
       drawPanels(now);
     }
     raf = requestAnimationFrame(frame);
@@ -17409,13 +19614,13 @@ void main() {
       const hidden = document.hidden;
       if (cues.web && hidden && typeof window.Notification !== "undefined" && Notification.permission === "granted") {
         try {
-          const n = new Notification(notifTitle, { body: notifBody, tag: source, renotify: false, data: { url: p.url } });
-          n.onclick = (ev) => {
+          const n2 = new Notification(notifTitle, { body: notifBody, tag: source, renotify: false, data: { url: p.url } });
+          n2.onclick = (ev) => {
             ev.preventDefault();
             window.focus();
             if (p.url)
               window.location = p.url;
-            n.close();
+            n2.close();
           };
         } catch (_e) {
           this.toast(contextLine, headline, body, p.url, source);
@@ -18219,10 +20424,10 @@ void main() {
       };
       this.lineTippy = window.tippy ? window.tippy(document.createElement("div"), { trigger: "manual", placement: "top", offset: [0, 12], allowHTML: false }) : null;
       this._hoveredConnId = null;
-      const sampleBezier = (g, n = 20) => {
+      const sampleBezier = (g, n2 = 20) => {
         const pts = [];
-        for (let i = 0; i <= n; i++) {
-          const t = i / n, mt = 1 - t;
+        for (let i = 0; i <= n2; i++) {
+          const t = i / n2, mt = 1 - t;
           pts.push([
             mt * mt * mt * g.sx + 3 * mt * mt * t * g.c1x + 3 * mt * t * t * g.c2x + t * t * t * g.ex,
             mt * mt * mt * g.sy + 3 * mt * mt * t * g.c1y + 3 * mt * t * t * g.c2y + t * t * t * g.ey
@@ -18624,7 +20829,7 @@ void main() {
     const newR = clamp3(r + randomOffset());
     const newG = clamp3(g + randomOffset());
     const newB = clamp3(b + randomOffset());
-    const toHex = (n) => n.toString(16).padStart(2, "0");
+    const toHex = (n2) => n2.toString(16).padStart(2, "0");
     return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
   }
   Hooks2.RumorDetailPanel = {

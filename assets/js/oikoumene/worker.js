@@ -4,9 +4,38 @@ import { buildSurfaceVista } from "./sim/terrain.js"
 import { eclipseEvents, locationFor } from "./sim/core.js"
 import { buildTreeline } from "./sim/treeline.js"
 import { createVistaCache } from "./vista-cache.js"
-import { cityFloorTexture } from "./sim/city.js"
+import { cityFloorTexture, cityGnosisTexture, assembleCityTextures } from "./sim/city.js"
+import { traceStrand, filigreeNight } from "./sim/filigree.js"
 
 let maps = null
+
+// An opaque PNG's pixels (RGBA, decoded byte-exact: no colour conversion, and no alpha to premultiply).
+async function pngPixels(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url}: ${response.status}`)
+  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const context = canvas.getContext("2d", { willReadFrequently: true })
+  context.drawImage(bitmap, 0, 0)
+  const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+  bitmap.close()
+  return data
+}
+// Synydron's city textures from the offline bake (scripts/lib/city-bake.mjs), or null if they can't be had.
+async function bakedCity(baked) {
+  if (!baked || typeof OffscreenCanvas === "undefined") return null
+  try {
+    const [meta, floor, masks, canals, silver] = await Promise.all([
+      fetch(baked.meta).then(r => { if (!r.ok) throw new Error(`${baked.meta}: ${r.status}`); return r.json() }),
+      pngPixels(baked.floor), pngPixels(baked.masks), pngPixels(baked.canals), pngPixels(baked.silver),
+    ])
+    return assembleCityTextures({ floor, masks, canals, silver }, meta)
+  } catch (error) {
+    console.error(error)
+    return null
+  }
+}
+let filigreeNightCache = null
 const waiting = []
 // The vista cache lives here, in the worker (2026-11-30): on the main thread its lookups queued behind the shader
 // compile, which froze that thread for seconds, so the vista request reached the worker only after it. Here the cache
@@ -33,7 +62,7 @@ const requestVista = async key => {
   else waiting.push(key)
 }
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   if (data.type === "maps") {
     maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors }
     while (waiting.length) buildVista(waiting.shift())
@@ -44,9 +73,18 @@ self.onmessage = ({ data }) => {
     const mask = buildTreeline()
     self.postMessage({ type: "treeline", mask }, [mask.data.buffer])
   } else if (data.type === "cityFloor") {
-    // Synydron's city floor texture (sim/city.js; a second or so to bake, so off the main thread).
-    const texture = cityFloorTexture()
-    self.postMessage({ type: "cityFloor", texture }, [texture.data.buffer])
+    // Synydron's city floor texture and its gnosis network (sim/city.js): from the offline bake if it loads (a
+    // download), else built here (about 7 s: the floor first, so it shows without the network meanwhile).
+    const city = await bakedCity(data.baked)
+    const texture = city ? city.texture : cityFloorTexture()
+    self.postMessage({ type: "cityFloor", texture, source: city ? "baked" : "built" }, [texture.data.buffer])
+    const gnosis = city ? city.gnosis : cityGnosisTexture()
+    self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer])
+  } else if (data.type === "filigree") {
+    // A strand of Synydron's bloom filigree (sim/filigree.js), for gl/filigree.js. Tonight's choices are kept.
+    if (!filigreeNightCache || filigreeNightCache.seed !== data.seed) filigreeNightCache = filigreeNight(data.seed)
+    const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: data.summonAt ?? Infinity, speed: data.speed })
+    self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer])
   } else if (data.type === "events") {
     // Observer location is sent as numbers because functions cannot cross postMessage.
     const where = locationFor(data.lat, data.lon, data.height)

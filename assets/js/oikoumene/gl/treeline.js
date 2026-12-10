@@ -6,6 +6,8 @@
 // on the near rank; by day a dark green-grey, the ranks fading into the distance.
 import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture, fullscreenTriangle } from "./context.js"
+import { cityGlowGlsl } from "./white-tower.js"
+import { WHITE_TOWER } from "../sim/white-tower.js"
 import { MASK_WIDTH, MASK_HEIGHT, ELEVATION_MIN, ELEVATION_MAX, RANKS, rankFoot } from "../sim/treeline.js"
 
 const vertexSource = `#version 300 es
@@ -19,7 +21,10 @@ uniform vec2 uResolution;
 uniform float uPixel, uDay, uSeconds;
 uniform vec3 uForward, uRight, uUp, uSkyColor, uLowColor, uSun;
 uniform sampler2D uMask;
+// How far the White Tower's city lights are up (0–1): the treeline's crowns are rimmed against its glow.
+uniform float uCityLights;
 out vec4 fragColor;
+const float TOWER_BEARING = ${WHITE_TOWER.bearing.toFixed(3)};
 const float ELEVATION_MIN = ${mask.elevationMin.toFixed(3)};
 const float ELEVATION_SPAN = ${(mask.elevationMax - mask.elevationMin).toFixed(3)};
 const float DEG = 57.29577951308232;
@@ -47,6 +52,7 @@ float speckHash(vec2 p) {
 }
 
 ${PROJECTION_GLSL}
+${cityGlowGlsl()}
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
@@ -103,6 +109,16 @@ void main() {
   near = mix(near, groundHaze, foot.x * (.55 + .3 * uDay));
   middle = mix(middle, groundHaze, foot.y * (.6 + .3 * uDay));
   far = mix(far, groundHaze, foot.z * (.65 + .3 * uDay));
+  // The White Tower's city glowing behind the jungle (gl/white-tower.js): the crowns' top edges rimmed against it, most
+  // on the far rank, which also takes a little of it through the haze.
+  if (uCityLights > 0.) {
+    float rel = azimuth - TOWER_BEARING;
+    rel = rel > 180. ? rel - 360. : (rel < -180. ? rel + 360. : rel);
+    vec3 glow = addedOverSky(cityGlow(rel / DEG, elevation / DEG, uCityLights));
+    near += glow * rim.x * .5;
+    middle += glow * (rim.y * .8 + .06);
+    far += glow * (rim.z * 1.2 + .15);
+  }
   // Night: faint living specks on the near rank.
   vec2 cell = floor(vec2(azimuth, elevation) * 48.);
   float h = speckHash(cell);
@@ -117,7 +133,7 @@ void main() {
 }`
 }
 
-const UNIFORM_NAMES = ["uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"]
+const UNIFORM_NAMES = ["uCityLights", "uResolution", "uPixel", "uDay", "uSeconds", "uForward", "uRight", "uUp", "uSkyColor", "uLowColor", "uSun", "uMask", "uPanini"]
 
 // Returns { setMask(mask), draw(frame, { site, seconds, width, height }), destroy() }. Draws only at the pole, and only
 // once the mask (sim/treeline.js buildTreeline, built in the worker) has been set.
@@ -163,6 +179,7 @@ export function createTreeline(gl) {
         gl.uniform3fv(U.uSkyColor, frame.skyColor)
         gl.uniform3fv(U.uLowColor, frame.lowColor)
         gl.uniform3fv(U.uSun, frame.sun)
+        gl.uniform1f(U.uCityLights, u.cityLights ?? 0)
         gl.activeTexture(gl.TEXTURE0)
         gl.bindTexture(gl.TEXTURE_2D, tex)
         gl.drawArrays(gl.TRIANGLES, 0, 3)

@@ -37,6 +37,7 @@ npm test --prefix assets      # Node test runner (node:test) over assets/test/**
 
 # Oikoumene Observatory offline bake (writes priv/static/images/oikoumene/; commit the output)
 npm run bake:oikoumene --prefix assets -- --seed 1
+npm run bake:oikoumene --prefix assets -- --only city   # just Synydron's city textures
 
 # Assets
 mix assets.build              # Dev build (esbuild + sass + tailwind)
@@ -501,5 +502,5 @@ A hidden planetarium at `/observatory/oikoumene`: the night sky, a giant planet 
 
 ### Assets that must be committed
 
-- `priv/static/images/oikoumene/` — baked output (`oikoumene-sky.json`, `background-stars.bin`, `heightmap-rg.png`, `surface-colors.png`, `star-atlas.png`, `giant-clouds.png`, `giant-lightning.png`). Changing the cloud recipe in `assets/js/oikoumene/sim/weather.js` means re-running the bake (about a minute). Regenerate with the bake command; inputs are `priv/static/images/observatory/` (sky catalogue, star atlas) and `docs/reference/oikoumene/assets/` (heightmap, colour map), so the reference directory must be committed too.
+- `priv/static/images/oikoumene/` — baked output (`oikoumene-sky.json`, `background-stars.bin`, `heightmap-rg.png`, `surface-colors.png`, `star-atlas.png`, `giant-clouds.png`, `giant-lightning.png`). Changing the cloud recipe in `assets/js/oikoumene/sim/weather.js` means re-running the bake (about a minute). Synydron's city textures (`city-floor.png`, `city-gnosis-masks.png`, `city-gnosis-canals.png`, `city-gnosis-silver.png`, `city-textures.json`) are baked too (`npm run bake:oikoumene --prefix assets -- --only city`, about 10 s): re-run it after changing the city floor, the sigil, or the gnosis network in `assets/js/oikoumene/sim/city.js` (or the river's course); `assets/test/oikoumene/city-bake.test.mjs` fails while the bake is stale. The worker falls back to building them (about 7 s) if they fail to load. Regenerate with the bake command; inputs are `priv/static/images/observatory/` (sky catalogue, star atlas) and `docs/reference/oikoumene/assets/` (heightmap, colour map), so the reference directory must be committed too.
 - `priv/static/assets/oikoumene/worker.js` — built worker bundle, committed like `priv/static/assets/app.js`.

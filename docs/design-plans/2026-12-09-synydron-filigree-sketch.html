@@ -1,0 +1,516 @@
+<title>Synydron Filigree Sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a working sketch for one collaborator, night palette of the city itself
+   IDEA an engraver's proof plate: the spell-circle seen from straight above, re-drawn each "night"
+   PICTURE the city disc at night, glyph + silver lattice dim, the filigree layer bright over it
+   COLOUR near-black violet ground, gnosis purple, silver, faint warm stone
+   TYPE Hanken Grotesk throughout
+   LAYOUT laptop: plate left (as tall as the screen allows), controls right; phone: title, plate, controls */
+:root{color-scheme:dark;--bg:#0b0912;--panel:#14111f;--edge:#2a2440;--ink:#e9e6f2;--muted:#a49cbd;--purple:#9b4dff;--silver:#cfd0ee}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+.lede{color:var(--muted);margin:0 0 20px;max-width:68ch}
+.main{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) 320px}}
+.plate{position:relative;aspect-ratio:1;width:100%;max-height:min(86svh,900px);margin:0 auto;border-radius:6px;background:radial-gradient(circle at 50% 50%,#130f20 0,#0b0912 70%)}
+.plate canvas{position:absolute;inset:0;width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:14px 16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:500 15px "Hanken Grotesk",sans-serif;color:var(--ink);background:#241d3a;border:1px solid #3d3360;border-radius:6px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{background:#2f2650}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+button.primary{background:#5b2bb0;border-color:#7d4ee0}
+button.primary:hover{background:#6a35c8}
+.seed{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
+label span{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--purple);height:28px}
+select{font:15px "Hanken Grotesk",sans-serif;width:100%;background:#1b1629;color:var(--ink);border:1px solid #3d3360;border-radius:6px;padding:8px;min-height:40px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:4px}
+.checks label{margin:0;display:flex;gap:8px;align-items:center;color:var(--ink)}
+.note{font-size:14px;color:var(--muted);margin:0}
+.note b{color:var(--ink);font-weight:500}
+</style>
+
+<div class="band">
+  <h1>Filigree over Synydron</h1>
+  <p class="lede">The city from straight above at the night's peak. Each crown pulses; each pulse sends strands of purple filigree swooping along the glyph, leaving trails that fade, until the two vortices draw them in and drain them down the river into the heart. Each night re-rolls the flow.</p>
+  <div class="main">
+    <div class="plate" id="plate"><canvas id="cv" aria-label="Top-down sketch of the city glyph with filigree tracework"></canvas></div>
+    <div class="side">
+      <div class="panel">
+        <div class="row"><button class="primary" id="night">New night</button><span class="seed" id="seedLabel"></span><span class="seed" id="flightLabel"></span></div>
+      </div>
+      <div class="panel">
+        <label for="target">Strands in flight (target) <span id="targetV"></span></label><input type="range" id="target" min="4" max="80" value="30">
+        <label for="perPulse">Strands per pulse, at most <span id="perPulseV"></span></label><input type="range" id="perPulse" min="1" max="8" value="5">
+        <label for="interval">Pulse interval at the target <span id="intervalV"></span></label><input type="range" id="interval" min="2" max="30" value="10">
+        <label for="speed">Head speed <span id="speedV"></span></label><input type="range" id="speed" min="2" max="40" value="2">
+        <label for="fade">Trail lasts <span id="fadeV"></span></label><input type="range" id="fade" min="2" max="60" value="55">
+        <label for="spread">Launch divergence <span id="spreadV"></span></label><input type="range" id="spread" min="0" max="100" value="100">
+        <label for="range">How far each ranges <span id="rangeV"></span></label><input type="range" id="range" min="2" max="30" value="30">
+        <label for="wander">Turbulence <span id="wanderV"></span></label><input type="range" id="wander" min="0" max="100" value="100">
+      </div>
+      <div class="panel">
+        <label for="loop">Loop size <span id="loopV"></span></label><input type="range" id="loop" min="0" max="100" value="100">
+        <label for="tempo">Loop tempo <span id="tempoV"></span></label><input type="range" id="tempo" min="10" max="100" value="10">
+        <label for="cycles">Epicycles per strand <span id="cyclesV"></span></label><input type="range" id="cycles" min="1" max="3" value="2">
+        <label for="ratio">Ratio wildness <span id="ratioV"></span></label><input type="range" id="ratio" min="0" max="100" value="100">
+      </div>
+      <div class="panel">
+        <label for="glyphEarly">Glyph pull: early, middle, late <span id="glyphEarlyV"></span></label>
+        <div class="row"><input type="range" id="glyphEarly" min="0" max="100" value="0" style="flex:1"><input type="range" id="glyphMid" min="0" max="100" value="21" style="flex:1" aria-label="Glyph pull, middle"><input type="range" id="glyphLate" min="0" max="100" value="0" style="flex:1" aria-label="Glyph pull, late"></div>
+        <label for="wander2">Wanderlust while young <span id="wander2V"></span></label><input type="range" id="wander2" min="0" max="100" value="70">
+        <label for="youth">Youth lasts <span id="youthV"></span></label><input type="range" id="youth" min="1" max="30" value="5">
+        <label for="orbit">Orbit drift <span id="orbitV"></span></label><input type="range" id="orbit" min="0" max="100" value="30">
+        <label for="dawnPull">Dawn pull (last call) <span id="dawnPullV"></span></label><input type="range" id="dawnPull" min="0" max="100" value="45">
+        <label for="hunger">Hunger growth <span id="hungerV"></span></label><input type="range" id="hunger" min="0" max="250" value="250">
+        <label for="rail">Rail tightness <span id="railV"></span></label><input type="range" id="rail" min="0" max="100" value="100">
+      </div>
+      <div class="panel">
+        <label for="layers">Bloom ring layers <span id="layersV"></span></label><input type="range" id="layers" min="0" max="4" value="4">
+        <label for="ringSize">Bloom size <span id="ringSizeV"></span></label><input type="range" id="ringSize" min="10" max="250" value="116">
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="seals" checked> Seal borders round the blooms</label>
+      </div>
+      <div class="panel">
+        <div class="row"><button id="pause">Pause</button><button id="reset">Reset settings</button><button id="copy">Copy settings</button><button id="dawn">Dawn</button></div>
+        <p class="note" id="dawnNote" hidden style="margin-top:10px"></p>
+        <p class="note" id="copyNote" hidden style="margin-top:10px">Copied. If pasting doesn't work, select this line:</p>
+        <input id="copyLine" readonly hidden style="width:100%;margin-top:6px;font:13px ui-monospace,monospace;background:#1b1629;color:var(--ink);border:1px solid #3d3360;border-radius:6px;padding:8px" aria-label="Current settings">
+      </div>
+      <div class="panel">
+        <div class="checks">
+          <label><input type="checkbox" id="showGlyph" checked> Glyph</label>
+          <label><input type="checkbox" id="showSilver" checked> Silver lattice</label>
+          <label><input type="checkbox" id="showFili" checked> Filigree</label>
+          <label><input type="checkbox" id="showDrain" checked> Drain</label>
+          <label style="grid-column:1/-1"><input type="checkbox" id="showStage" checked> Colour by age (purple → blue → silver)</label>
+        </div>
+      </div>
+      <p class="note"><b>Early, middle, late</b> is each strand's own journey, from its crown to its capture. Head speed is in sketch time. <b>Flat sketch only.</b> In the city the filigree floats above the rooftops, falling from the crowns (800 m) to a layer about 250 m up, then down the vortices to the water. Geometry is the real city's; the flow is a stand-in.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const R = 4, SEED_R = 1.35, OUTER_R = 3, RIVER_W = .18
+const deg = Math.PI / 180
+const seedC = [0,1,2,3,4,5].map(i => [SEED_R*Math.cos((30+60*i)*deg), SEED_R*Math.sin((30+60*i)*deg)])
+const circles = [[0,0,SEED_R], ...seedC.map(c => [c[0],c[1],SEED_R]), [0,0,2*SEED_R], [0,0,OUTER_R]]
+const spires = [1,2,4,5].map(i => seedC[i])
+const vortices = [seedC[0], seedC[3]]
+const confl = [0,120,180,300].map(a => [SEED_R*Math.sqrt(3)*Math.cos(a*deg), SEED_R*Math.sqrt(3)*Math.sin(a*deg)])
+const river = [[0.994,5.396],[1.169,3.826],[1.169,0.675],[-1.169,-0.675],[-1.169,-3.825],[-1.3,-5.5]]
+// Eyes: [cx, cy, axis angle, length, width]
+const eyes = [
+  ...[0,1,2,3,4,5].map(i => { const a=(30+60*i)*deg; return [SEED_R/2*Math.cos(a), SEED_R/2*Math.sin(a), a, SEED_R*.98, SEED_R*.5, i!==0&&i!==3] }),
+  ...[0,2,3,5].map(i => { const a=60*i*deg, m=SEED_R*(1+Math.sqrt(3))/2; return [m*Math.cos(a), m*Math.sin(a), a, SEED_R*(Math.sqrt(3)-1)*.98, SEED_R*.36, true] }),
+  ...Array.from({length:12}, (_,i) => { const a=(15+30*i)*deg; return [OUTER_R*Math.cos(a), OUTER_R*Math.sin(a), a+Math.PI/2, .62, .26, true] }),
+]
+const $ = id => document.getElementById(id)
+const cv = $("cv"), plate = $("plate")
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+let seed = 27, rings = [], anim = null, P = null, trace = null, simplify = null
+// Live strands ({ pts, end, hue, born }), drops running down the river ({ v, born }), flares, the heart's glow.
+let strands = [], drops = [], flare = [0,0,0,0], vflare = [0,0], heart = 0, clock = 0, last = null, paused = false
+const pulseAt = [0,0,0,0]
+// A night opens with the crowns blooming in turn (BLOOM_STAGGER s apart, each opening over BLOOM_OPEN s); each starts
+// pulsing once its bloom is open.
+const BLOOM_STAGGER = 1.2, BLOOM_OPEN = 2.5
+const bloomOf = ci => { let t=Math.min(1,Math.max(0,(clock-ci*BLOOM_STAGGER)/BLOOM_OPEN))
+  // Once every spark is eaten after last call, the blooms close again in turn.
+  if (typeof clearedAt === "number") t = Math.min(t, Math.max(0, 1-(clock-clearedAt-ci*BLOOM_STAGGER*.5)/BLOOM_OPEN))
+  return t*t*(3-2*t) }
+
+function rng(s){ let a = s>>>0; return () => { a=(a+0x6d2b79f5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296 } }
+function params(){ const v=id=>+$(id).value; return { target:v("target"), perPulse:v("perPulse"), interval:v("interval"), speed:v("speed")/10, fade:v("fade"), spread:v("spread")/100, range:v("range"), wander:v("wander")/100, loop:v("loop")/100, tempo:v("tempo")/100, cycles:v("cycles"), ratio:v("ratio")/100, glyph:[v("glyphEarly")/100, v("glyphMid")/100, v("glyphLate")/100], hunger:v("hunger")/1000, orbit:v("orbit")/100, dawn:v("dawnPull")/100, wanderlust:v("wander2")/100, youth:v("youth"), rail:v("rail")/100, layers:v("layers"), ringSize:v("ringSize")/100 } }
+
+// Seeded value noise for the turbulence.
+function makeNoise(r){ const t = new Float32Array(4096).map(() => r()); const h=(i,j)=>t[((i*73856093)^(j*19349663))&4095]; return (x,y)=>{ const i=Math.floor(x), j=Math.floor(y); let u=x-i, v=y-j; u=u*u*(3-2*u); v=v*v*(3-2*v); return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v } }
+
+function build(){
+  P = params()
+  const r = rng(seed * 2654435761)
+  const noise = makeNoise(r)
+  // Tonight's chirality of each glyph circle, and the noise's offset.
+  const spin = circles.map(() => r() < .5 ? -1 : 1)
+  // Tonight's turning of the whole spell circle (the orbit drift's direction).
+  const turning = r() < .5 ? -1 : 1
+  const nx = r()*100, ny = r()*100
+  // Rail tightness narrows the band a circle captures and stiffens the pull back onto it.
+  const band = .45 - .33*P.rail, stiff = 2 + 14*P.rail
+  // The free field: the vortices' spiral, the turbulence, and the ring road's edge. (The glyph is not a field any
+  // more: summed, its circles' pulls made every crossing a sink, a little Lagrange point where strands stalled. A
+  // strand now rides one rail at a time; see trace.)
+  // `drift`: how far the turbulence has shifted under this strand (km), so its swirls can't hold a strand in a closed
+  // orbit for long.
+  const field = (x,y,vortex,drift=0) => {
+    let vx=0, vy=0
+    vortices.forEach(([cx,cy]) => {
+      const dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy)||1e-6, s=vortex*3/(d+.25)
+      vx += s*(-dx/d*.9 - dy/d*1.3); vy += s*(-dy/d*.9 + dx/d*1.3)
+    })
+    const e=.02, sc=1.1, n=(a,b)=>noise(a*sc+nx+drift,b*sc+ny-drift*.6)
+    vx += P.wander*(n(x,y+e)-n(x,y-e))/(2*e*sc); vy -= P.wander*(n(x+e,y)-n(x-e,y))/(2*e*sc)
+    const rr=Math.hypot(x,y); if (rr>3.6){ vx-=x/rr*(rr-3.6)*20; vy-=y/rr*(rr-3.6)*20 }
+    // Orbit drift: a gentle current round the city, stronger outward, so the whole circle turns slowly.
+    if (P.orbit > 0 && rr > 1e-6){ const o = P.orbit*.9*Math.min(1, rr/3)*turning; vx += -y/rr*o; vy += x/rr*o }
+    return [vx,vy]
+  }
+  // A rail's pull: along circle k in tonight's direction, and back onto its line.
+  const railAt = (k,x,y) => {
+    const [cx,cy,cr]=circles[k], dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy)||1e-6, off=d-cr
+    return { off, tx:-dy/d*spin[k], ty:dx/d*spin[k], nx:-dx/d*off*stiff, ny:-dy/d*off*stiff }
+  }
+  // Three stages over each strand's journey: early (its launch) → middle → late (its capture), eased between.
+  const ease=t=>t*t*(3-2*t)
+  const lerp=(a,t)=>{ t=Math.min(1,Math.max(0,t)); return t<.5 ? a[0]+(a[1]-a[0])*ease(t*2) : a[1]+(a[2]-a[1])*ease(t*2-1) }
+  // The vortices' gravity wells (km), and the edge country the young are drawn to (km from the centre).
+  const WELL = .4, EDGE_BAND = 3.0, DAWN_ACCEL = 1.2
+  // One strand from crown `ci`, its randomness from the night and its pulse number. Its points are [x, y, along km],
+  // the loops sampled finely enough to turn no more than about 3.5° a point.
+  // A strand's points are [x, y, t]: t the seconds since its birth when its head passes there (its head flies at
+  // `speed` km/s, until summoned). `summonAt` (s): from then on it is summoned to its nearest vortex (the night's last
+  // call), and speeds up as it falls, the faster the stronger the dawn pull.
+  trace = (ci, pulse, k, summonAt = Infinity, speed = P.speed) => {
+    const r = rng((seed*7919 + ci*104729 + pulse*1299709 + k*15485863)>>>0)
+    const [sx,sy] = spires[ci]
+    const out = r()*2*Math.PI
+    const a = out + (r()-.5)*2*2.6*P.spread
+    let x=sx+.16*Math.cos(out), y=sy+.16*Math.sin(out), along=0
+    const L = P.range*(.6+.8*r()), coast = .2 + 1.4*P.spread*r()
+    const base = 2*Math.PI/(.08 + .5*(1-P.tempo)*(.5+r()))
+    const cyc = []
+    for (let c=0; c<P.cycles; c++){
+      const ratio = c===0 ? 1 : (r()<.5?-1:1)*(1 + (r()*4.5)*P.ratio + (1-P.ratio)*c)
+      cyc.push({ rho:(.04+.42*r())*P.loop/(1+c*.8), om:base*ratio, ph:r()*6.3 })
+    }
+    const STEP=.008, spin8 = cyc.reduce((t,c)=>t+Math.abs(c.om),0)*STEP
+    const subs = Math.max(1, Math.ceil(spin8/.06))
+    const pts=[]; let end=null, rail=-1, crossedAt=null, rails=0, switches=0, caught=-1, summoned=false
+    let hx=Math.cos(a), hy=Math.sin(a), px=x, py=y, pdamp=1
+    const emit = (bx, by, s, damp, t) => { let ox=0, oy=0; for (const c of cyc){ ox+=c.rho*Math.cos(c.om*s+c.ph); oy+=c.rho*Math.sin(c.om*s+c.ph) } pts.push([bx+ox*damp, by+oy*damp, t]) }
+    let time = 0, summonedAt = null
+    emit(x, y, 0, 1, 0)
+    for (let step=0; step<8000; step++){
+      const tau = along/L, late = Math.max(0, tau-1)
+      // Hunger: the pull toward the vortices grows with the square of the km flown, without limit: gentle while young
+      // (time to roam and reach the glyph), ever harder with age. P.hunger is its value after 10 km.
+      const glyph = lerp(P.glyph,tau)*(1-Math.min(1,late*2)), vortex = P.hunger*(along/10)**2
+      let [fx,fy]=field(x,y,vortex,along*.12)
+      // Wanderlust: while young, a spark is drawn out to the edge country, a spring toward a band EDGE_BAND km from the
+      // centre (not a push into the ring road), fading over its youth as the hunger takes over.
+      if (P.wanderlust > 0){
+        const youth = Math.max(0, 1 - along/P.youth), young = youth*youth*(3-2*youth)
+        const rr = Math.hypot(x,y)||1e-6, pull = P.wanderlust*young*3*Math.max(-1, Math.min(1, (EDGE_BAND-rr)/.8))
+        fx += x/rr*pull; fy += y/rr*pull
+      }
+      if (rail < 0){
+        // Free: board the nearest rail if it runs onward, more readily the stronger the glyph's pull.
+        let best=-1, bo=band
+        circles.forEach((_,m) => { const R2=railAt(m,x,y); if (Math.abs(R2.off)<bo && R2.tx*hx+R2.ty*hy>.2){ bo=Math.abs(R2.off); best=m } })
+        if (best>=0 && r() < glyph*.06){ rail=best; rails++; crossedAt=[x,y] }
+      } else {
+        const R1=railAt(rail,x,y)
+        // Off it: drift away as the glyph's pull weakens, if pushed too far, or as soon as it is being pushed
+        // backward along it (a rider and a strong vortex pulling against each other made it crawl to and fro).
+        if (Math.abs(R1.off) > band*1.6 || R1.tx*hx+R1.ty*hy < 0 || r() < Math.max(0,.5-glyph)*.04) rail=-1
+        else {
+          const g3=glyph*3; fx+=g3*(R1.tx+R1.nx); fy+=g3*(R1.ty+R1.ny)
+          // At a crossing, perhaps take the other rail: only one that leads onward, never doubling back.
+          if (!crossedAt || Math.hypot(x-crossedAt[0],y-crossedAt[1])>.15) circles.forEach((_,m) => {
+            if (m===rail) return
+            const R2=railAt(m,x,y)
+            if (Math.abs(R2.off)<.012){ crossedAt=[x,y]; if (R2.tx*hx+R2.ty*hy>.3 && r()<.5){ rail=m; switches++ } }
+          })
+        }
+      }
+      // The heart lies midway between the vortices, where their pulls cancel (an L1 point): free strands are eased
+      // away from it (riders pass straight through on their rail).
+      if (rail < 0){ const hr=Math.hypot(x,y)||1e-6; if (hr < .7){ const push=(.7-hr)*4; fx+=x/hr*push; fy+=y/hr*push } }
+      // The gravity well: once a strand's path enters a vortex's well (about its gold structure's width), it is caught,
+      // whenever in its journey: off its rail, past the turbulence, it spirals in and is eaten.
+      if (caught < 0) vortices.forEach(([cx,cy],i) => { if (Math.hypot(x-cx,y-cy) < WELL) caught=i })
+      // Last call: summoned to the nearest vortex, turning gently toward it from wherever it is.
+      if (caught < 0 && time >= summonAt){ summonedAt = time; let best=Infinity; vortices.forEach(([cx,cy],i) => { const d=Math.hypot(x-cx,y-cy); if (d<best){ best=d; caught=i } }); summoned=true }
+      let take = Math.min(1, along/coast)*.22
+      if (caught >= 0){
+        rail=-1
+        const [cx,cy]=vortices[caught], dx=cx-x, dy=cy-y, d=Math.hypot(dx,dy)||1e-6
+        // Inward, swirling the vortex's way; a summoned spark heads more directly in, and turns harder, the stronger
+        // the dawn pull.
+        const inward = summoned && d > WELL ? .55 + .4*P.dawn : .55, around = Math.sqrt(1 - inward*inward)
+        fx = dx/d*inward + dy/d*around; fy = dy/d*inward - dx/d*around
+        take = summoned && d > WELL ? .06 + .3*P.dawn : .35
+      }
+      const fl=Math.hypot(fx,fy)||1
+      hx = hx*(1-take)+fx/fl*take; hy = hy*(1-take)+fy/fl*take
+      const hl=Math.hypot(hx,hy); hx/=hl; hy/=hl
+      px=x; py=y; x+=hx*STEP; y+=hy*STEP
+      let vd=Infinity, vi=0; vortices.forEach(([cx,cy],i)=>{ const d=Math.hypot(x-cx,y-cy); if(d<vd){vd=d; vi=i} })
+      const damp = Math.min(1, vd/.7)
+      // The base path is smooth at this step; the loops are sampled between its points.
+      // Time for this step: a summoned spark speeds up as it falls (DAWN_ACCEL × the dawn pull, per second).
+      const boost = summonedAt === null ? 1 : 1 + DAWN_ACCEL*P.dawn*(time - summonedAt)
+      const dt = STEP/(speed*boost)
+      for (let q=1; q<=subs; q++){ const f=q/subs; emit(px+(x-px)*f, py+(y-py)*f, along+STEP*f, pdamp+(damp-pdamp)*f, time+dt*f) }
+      time += dt
+      along+=STEP; pdamp=damp
+      if (vd < .06 && (caught >= 0 || tau > .35)){ end=vi; break }
+      if (tau > 2.5) break
+    }
+    return { pts, end, hue:r(), rails, switches, caught, L }
+  }
+  // Douglas–Peucker: the indices of `pts` needed to stay within `tol` (km) of the whole curve. Kept per strand, so the
+  // drawn vertices never shift from frame to frame.
+  simplify = (pts, tol) => {
+    const keep = new Uint8Array(pts.length); keep[0]=1; keep[pts.length-1]=1
+    const stack=[[0,pts.length-1]]
+    while (stack.length){
+      const [i0,i1]=stack.pop(); if (i1<=i0+1) continue
+      const [ax,ay]=pts[i0], [bx,by]=pts[i1], dx=bx-ax, dy=by-ay, l=Math.hypot(dx,dy)||1e-9
+      let worst=-1, wi=-1
+      for (let i=i0+1;i<i1;i++){ const d=Math.abs((pts[i][0]-ax)*dy-(pts[i][1]-ay)*dx)/l; if (d>worst){ worst=d; wi=i } }
+      if (worst>tol){ keep[wi]=1; stack.push([i0,wi],[wi,i1]) }
+    }
+    const out=[]; for (let i=0;i<pts.length;i++) if (keep[i]) out.push(i)
+    return out
+  }
+  strands = []; drops = []; flare = [0,0,0,0]; vflare = [0,0]; heart = 0
+  // Blooms: nested spirograph rings at each crown (alternately rolling outside and inside), with seal borders.
+  rings = []
+  spires.forEach(([sx,sy]) => {
+    for (let l=0; l<P.layers; l++){
+      const R1 = (.12 + .5*P.ringSize)*(1 - .2*l), k=[5,6,7,8,9,11,12,13][Math.floor(r()*8)], d=R1*(.25+.5*r()), sign = l%2 ? 1 : -1, turn=r()*6.3
+      const pts=[]
+      // Rolling a circle of radius R1/k outside (sign +1, an epitrochoid) or inside (−1, a hypotrochoid) one of R1.
+      for (let t=0; t<=2*Math.PI+.004; t+=.004){ const q=R1/k*(k+sign), u=t+turn
+        pts.push([sx+q*Math.cos(u)-sign*d*Math.cos((k+sign)*u), sy+q*Math.sin(u)-d*Math.sin((k+sign)*u)]) }
+      const path = new Path2D(); pts.forEach(([x,y],i) => i ? path.lineTo(x,y) : path.moveTo(x,y))
+      rings.push({path, seal: l===0 ? [R1*1.08+d, R1*1.13+d] : null, cx:sx, cy:sy})
+    }
+  })
+  $("seedLabel").textContent = "Night " + seed
+}
+
+// The static layers (the city, glyph, lattice, river, landmarks) are drawn once into an off-screen canvas and reused
+// every frame, until the size or a layer toggle changes.
+let staticKey = "", staticCv = null
+function drawStatic(g, W, H, S, X, Y){
+  const line = (pts, n=pts.length) => { g.beginPath(); for (let i=0;i<n;i++) i? g.lineTo(X(pts[i][0]),Y(pts[i][1])) : g.moveTo(X(pts[i][0]),Y(pts[i][1])); g.stroke() }
+  const circle = (x,y,r) => { g.beginPath(); g.arc(X(x),Y(y),r*S,0,2*Math.PI); g.stroke() }
+  // The city disc and ring road.
+  g.fillStyle="#161320"; g.beginPath(); g.arc(X(0),Y(0),R*S,0,7); g.fill()
+  g.strokeStyle="#2a2538"; g.lineWidth=Math.max(1,.16*S); circle(0,0,R-.11)
+  if ($("showSilver").checked){
+    g.strokeStyle="rgba(200,200,235,.16)"; g.lineWidth=.6
+    const s=.26, hr=s/Math.sqrt(3), a1=[s*Math.cos(30*deg),s*Math.sin(30*deg)]
+    for (let i=-20;i<=20;i++) for (let j=-20;j<=20;j++){ const px=i*a1[0], py=i*a1[1]+j*s; if (Math.hypot(px,py)>R-.25) continue
+      g.beginPath(); for (let k=0;k<=6;k++){ const x=px+hr*Math.cos(k*60*deg), y=py+hr*Math.sin(k*60*deg); k? g.lineTo(X(x),Y(y)) : g.moveTo(X(x),Y(y)) } g.stroke() }
+  }
+  // River.
+  g.strokeStyle="#1d3c48"; g.lineWidth=RIVER_W*S; g.lineCap="round"; g.save(); g.beginPath(); g.arc(X(0),Y(0),R*S,0,7); g.clip(); line(river); g.restore()
+  if ($("showGlyph").checked){
+    g.lineWidth=Math.max(1.2,.03*S); g.strokeStyle="rgba(155,77,255,.55)"
+    circles.forEach(([x,y,r],k) => { g.strokeStyle = k===7 ? "rgba(200,160,84,.6)" : "rgba(155,77,255,.5)"; circle(x,y,r) })
+    eyes.forEach(([cx,cy,a,len,wid,iris]) => {
+      g.save(); g.translate(X(cx),Y(cy)); g.rotate(-a); g.strokeStyle="rgba(120,150,100,.5)"; g.lineWidth=1
+      g.beginPath(); for (let t=-1;t<=1.001;t+=.05) g.lineTo(t*len/2*S, -(1-t*t)*wid/2*S); for (let t=1;t>=-1.001;t-=.05) g.lineTo(t*len/2*S, (1-t*t)*wid/2*S); g.stroke()
+      if (iris){ g.fillStyle="rgba(155,77,255,.7)"; g.beginPath(); g.arc(0,0,wid*.32*S,0,7); g.fill() }
+      g.restore()
+    })
+  }
+  // Landmarks.
+  g.fillStyle="#d9b25a"; spires.forEach(([x,y]) => { g.beginPath(); g.arc(X(x),Y(y),Math.max(3,.06*S),0,7); g.fill() })
+  g.fillStyle="#bba0ff"; confl.forEach(([x,y]) => g.fillRect(X(x)-3,Y(y)-3,6,6))
+  g.strokeStyle="#d9b25a"; g.lineWidth=1.5; vortices.forEach(([x,y]) => { for (let k=0;k<3;k++){ g.beginPath(); for (let t=0;t<=1;t+=.02){ const a=k*2.1+t*10, r=.34*(1-t)+.04; t? g.lineTo(X(x+r*Math.cos(a)),Y(y+r*Math.sin(a))) : g.moveTo(X(x+r*Math.cos(a)),Y(y+r*Math.sin(a))) } g.stroke() } })
+  g.strokeStyle="rgba(120,200,220,.8)"; g.lineWidth=1.5; circle(0,0,.3); vortices.forEach(([x,y]) => circle(x,y,.34))
+}
+function draw(){
+  const dpr = Math.min(2, devicePixelRatio||1), W = plate.clientWidth, H = plate.clientHeight
+  const cw = Math.round(W*dpr), ch = Math.round(H*dpr)
+  if (cv.width!==cw || cv.height!==ch){ cv.width=cw; cv.height=ch }
+  const S = Math.min(W,H)/(2*R*1.06), X = x => W/2 + x*S, Y = y => H/2 - y*S
+  const key = [cw, ch, $("showSilver").checked, $("showGlyph").checked].join()
+  if (key !== staticKey){
+    staticCv = document.createElement("canvas"); staticCv.width=cw; staticCv.height=ch
+    const sg = staticCv.getContext("2d"); sg.setTransform(dpr,0,0,dpr,0,0); drawStatic(sg, W, H, S, X, Y); staticKey = key
+  }
+  const g = cv.getContext("2d")
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation="source-over"; g.clearRect(0,0,cw,ch); g.drawImage(staticCv,0,0)
+  g.setTransform(dpr,0,0,dpr,0,0)
+  const circle = (x,y,r) => { g.beginPath(); g.arc(X(x),Y(y),r*S,0,2*Math.PI); g.stroke() }
+  // Filigree: a soft wide pass, then a fine bright one, additively.
+  const stageView = $("showStage").checked
+  // Hue, saturation, lightness stops over a spark's life (0 launch, 1 eaten).
+  const AGE = [[0, 275, 100, 62], [.5, 222, 92, 66], [1, 228, 30, 86]]
+  const ageColour = (t, al) => { t=Math.min(1,Math.max(0,t)); const k = t<.5 ? 0 : 1, f=(t-AGE[k][0])/(AGE[k+1][0]-AGE[k][0]), m=(i)=>AGE[k][i]+(AGE[k+1][i]-AGE[k][i])*f
+    return `hsla(${m(1).toFixed(0)},${m(2).toFixed(0)}%,${m(3).toFixed(0)}%,${al})` }
+  // Butt caps: where two fade chunks meet, their ends don't overlap into beads under the additive blend.
+  g.globalCompositeOperation="lighter"; g.lineCap="butt"; g.lineJoin="round"
+  if ($("showFili").checked){
+    for (const pass of [[3.2,.07],[.9,.6]]){
+      g.lineWidth=pass[0]
+      strands.forEach(st => {
+        // Each point's age is the time since the head passed it; a trail lasts P.fade seconds.
+        const elapsed = clock-st.born, life = P.fade*(pass[0]>1 ? .5 : 1)
+        const headAt = elapsed, tailAt = Math.max(0, elapsed-life)
+        const pts = st.pts
+        if (headAt <= 0 || tailAt >= pts[pts.length-1][2]) return
+        // The simplified vertices for this zoom (a quarter pixel), kept until the plate is resized.
+        if (st.keepS !== S){ st.keep = simplify(pts, .25/S); st.keepS = S }
+        const keep = st.keep
+        const lerpAt = s0 => { let lo=0, hi=pts.length-1; while (hi-lo>1){ const m=(lo+hi)>>1; if (pts[m][2]<=s0) lo=m; else hi=m }
+          const f=Math.min(1,Math.max(0,(s0-pts[lo][2])/((pts[hi][2]-pts[lo][2])||1))); return [pts[lo][0]+(pts[hi][0]-pts[lo][0])*f, pts[lo][1]+(pts[hi][1]-pts[lo][1])*f] }
+        // Fade chunks at fixed times along the strand (an eighth of a trail's life each), one stroke each.
+        const span = P.fade/8
+        let lo=0, hi=keep.length; while (lo<hi){ const m=(lo+hi)>>1; if (pts[keep[m]][2]<=tailAt) lo=m+1; else hi=m }
+        let start = lerpAt(tailAt), startAt = tailAt, k = lo
+        while (startAt < headAt){
+          const chunkEnd = Math.min(headAt, (Math.floor(startAt/span+1e-9)+1)*span)
+          const age = elapsed - (startAt+chunkEnd)/2, al = pass[1]*Math.max(0,1-age/life)**1.5
+          // Coloured by the spark's age when it flew this stretch, over its own whole life: vivid purple at launch,
+          // through blue, to silver as it is eaten.
+          g.strokeStyle = stageView ? ageColour((startAt+chunkEnd)/2/pts[pts.length-1][2], al) : `hsla(${268+st.hue*18},100%,${62+st.hue*12}%,${al})`
+          g.beginPath(); g.moveTo(X(start[0]),Y(start[1]))
+          while (k<keep.length && pts[keep[k]][2] < chunkEnd){ const p=pts[keep[k]]; g.lineTo(X(p[0]),Y(p[1])); k++ }
+          const e = chunkEnd>=pts[pts.length-1][2] ? pts[pts.length-1] : lerpAt(chunkEnd)
+          g.lineTo(X(e[0]),Y(e[1])); if (al>=.003) g.stroke()
+          start = e; startAt = chunkEnd
+          if (chunkEnd >= pts[pts.length-1][2]) break
+        }
+        // A bright head while it travels.
+        if (pass[0]<1 && headAt < pts[pts.length-1][2]){ const h=lerpAt(headAt); g.fillStyle="rgba(235,215,255,.9)"; g.beginPath(); g.arc(X(h[0]),Y(h[1]),2.2,0,7); g.fill() }
+      })
+      // The bloom rings, from paths cached in km and drawn through a km → pixel transform.
+      // Each crown's rings open outward from its spire as it blooms (scaled about the crown).
+      g.save()
+      rings.forEach((ring,i) => { const ci=Math.floor(i/Math.max(1,P.layers)), b=bloomOf(ci), boost=1+1.5*flare[ci]
+        if (b<=.001) return
+        g.setTransform(dpr*S*b,0,0,-dpr*S*b,dpr*(W/2+S*ring.cx*(1-b)),dpr*(H/2-S*ring.cy*(1-b))); g.lineWidth=pass[0]/(S*b)
+        g.strokeStyle=`hsla(282,100%,75%,${Math.min(1,pass[1]*boost*b)})`; g.stroke(ring.path) })
+      g.restore()
+      if ($("seals").checked) rings.forEach((ring,i) => { if (ring.seal){ const ci=Math.floor(i/Math.max(1,P.layers)), b=bloomOf(ci); if (b<=.001) return
+        g.strokeStyle=`hsla(282,100%,75%,${Math.min(1,pass[1]*(1+1.5*flare[ci])*b)})`; ring.seal.forEach(rr => circle(ring.cx, ring.cy, rr*b)) } })
+    }
+  }
+  if ($("showDrain").checked){
+    // Drops running from the vortices down the river's middle leg into the heart; the vortices flare as strands arrive.
+    drops.forEach(d => { const f=Math.min(1,(clock-d.born)/3), [x,y]=vortices[d.v]
+      g.fillStyle=`rgba(180,100,255,${.8*(1-f*.4)})`; g.beginPath(); g.arc(X(x*(1-f)),Y(y*(1-f)),Math.max(2.5,.045*S),0,7); g.fill() })
+    vortices.forEach(([x,y],i) => { if (vflare[i]>.01){ g.fillStyle=`rgba(190,120,255,${.45*vflare[i]})`; g.beginPath(); g.arc(X(x),Y(y),.4*S,0,7); g.fill() } })
+    g.fillStyle=`rgba(190,120,255,${Math.min(.75,.12+heart*.25)})`; g.beginPath(); g.arc(X(0),Y(0),.3*S,0,7); g.fill()
+  }
+  g.globalCompositeOperation="source-over"
+}
+
+// The pulses: each crown on its own phase; each pulse sends strands. Arrivals send drops down the river.
+// The crowns regulate the field: how many strands are in flight (heads still travelling) against the target sets
+// each pulse's size (all of P.perPulse on an empty field, none once well over the target) and the wait for the next
+// (a fifth of P.interval when empty, P.interval at the target, longer above it). Early in the night they flood the
+// city; as it fills they ease off; if the vortices thin the field, they speed up again.
+const inFlight = () => strands.reduce((n, st) => n + (clock-st.born < st.travel ? 1 : 0), 0)
+// New strands wait in a queue and are traced one a frame, so a big pulse never lands in a single frame. Last call
+// (dawn): the crowns stop, and each strand in flight is re-traced, identical up to just ahead of its head, then
+// summoned to its nearest vortex; the re-traces queue one a frame too.
+let births = [], summons = [], dawnAt = null
+const born = st => { st.travel = st.pts[st.pts.length-1][2]; return st }
+function step(dt){
+  clock += dt
+  let alive = inFlight() + births.length
+  if (dawnAt === null) spires.forEach((_,ci) => {
+    while (clock >= pulseAt[ci]){
+      const fill = alive/P.target
+      const count = Math.max(0, Math.min(P.perPulse, Math.round(P.perPulse*(1.15-fill))))
+      for (let k=0; k<count; k++){ births.push({ ci, pulse: Math.round(pulseAt[ci]*1000), k, born: pulseAt[ci] }); alive++ }
+      if (count) flare[ci] = 1
+      pulseAt[ci] += P.interval*(.2 + .8*Math.min(2.5, fill)**1.5)*(.8+.4*Math.random())
+    }
+  })
+  spires.forEach((_,ci) => { flare[ci] *= Math.exp(-dt*2) })
+  if (births.length){ const b = births.shift(); strands.push(born({ ...trace(b.ci, b.pulse, b.k, Infinity, P.speed), born: b.born, speed: P.speed, ci: b.ci, pulse: b.pulse, k: b.k })) }
+  else if (summons.length){
+    const st = summons.shift(), headAt = clock-st.born + .5
+    if (headAt < st.pts[st.pts.length-1][2]){
+      const again = trace(st.ci, st.pulse, st.k, headAt, st.speed)
+      // The path flown so far is unchanged: keep its simplified vertices as they are, and simplify only the rest, so
+      // nothing already drawn shifts.
+      if (st.keep && st.keepS){
+        let cut = 0; while (cut < st.keep.length && again.pts[st.keep[cut]] && again.pts[st.keep[cut]][2] <= headAt) cut++
+        const from = cut ? st.keep[cut-1] : 0
+        const rest = simplify(again.pts.slice(from), .25/st.keepS).map(j => j + from)
+        st.keep = [...st.keep.slice(0, cut), ...rest.filter(j => j > from)]
+      }
+      st.pts = again.pts; st.end = again.end; st.travel = st.pts[st.pts.length-1][2]
+    }
+  }
+  strands = strands.filter(st => {
+    const travel = st.travel
+    if (!st.arrived && clock-st.born >= travel && st.end!==null){ st.arrived=true; drops.push({ v:st.end, born:clock }); vflare[st.end]=1 }
+    return clock-st.born < travel + P.fade
+  })
+  drops = drops.filter(d => { if (clock-d.born >= 3 && !d.done){ d.done=true; heart+=1 } return clock-d.born < 3 })
+  vflare = vflare.map(v => v*Math.exp(-dt*1.5)); heart *= Math.exp(-dt*.25)
+  if (dawnAt !== null){
+    const left = inFlight() + summons.length
+    if (left === 0 && clearedAt === null) clearedAt = clock
+    $("dawnNote").textContent = clearedAt === null ? `Last call: ${left} still in flight (${(clock-dawnAt).toFixed(0)} s)` : `Every spark eaten, ${(clearedAt-dawnAt).toFixed(0)} s after last call.`
+  }
+}
+let clearedAt = null
+let shownFlight = -1
+function frame(now){
+  if (last===null) last=now
+  const dt=Math.min(.1,(now-last)/1000); last=now
+  if (!paused) step(dt)
+  const n = inFlight(); if (n !== shownFlight){ shownFlight = n; $("flightLabel").textContent = n + " in flight" }
+  draw(); anim=requestAnimationFrame(frame)
+}
+// Start a night as it starts in the city: empty, the crowns blooming in turn, each pulsing once open. (With reduced
+// motion there is no animation to watch, so it opens mid-flow instead, paused.)
+function startNight(){
+  build(); clock=0; births=[]; summons=[]; dawnAt=null; clearedAt=null; if ($("dawnNote")) $("dawnNote").hidden=true; spires.forEach((_,ci) => pulseAt[ci]=ci*BLOOM_STAGGER+BLOOM_OPEN)
+  if (reduce){ for (let t=0; t<Math.min(40, P.fade*2.5); t+=.1) step(.1); paused=true }
+}
+
+const pct=v=>v+"%"
+const labels={dawnPull:pct, orbit:pct, wander2:pct, youth:v=>v+" km", hunger:v=>"pull "+(v*9/1000).toFixed(2)+" at 30 km", target:v=>v, perPulse:v=>v, interval:v=>v+" s", speed:v=>(v/10).toFixed(1)+" km/s", fade:v=>v+" s", spread:pct, range:v=>v+" km", wander:pct, loop:pct, tempo:pct, cycles:v=>v, ratio:pct, rail:pct, layers:v=>v, ringSize:pct}
+const sync=()=>{ Object.keys(labels).forEach(k=>$(k+"V").textContent=labels[k]($(k).value)); $("glyphEarlyV").textContent=$("glyphEarly").value+" · "+$("glyphMid").value+" · "+$("glyphLate").value }
+// The settings persist in this browser (a convenience; the page works without it).
+const SETTINGS=[...Object.keys(labels),"glyphEarly","glyphMid","glyphLate"]
+const defaults=Object.fromEntries(SETTINGS.map(id=>[id,$(id).value]))
+const save=()=>{ try { localStorage.setItem("filigree-sketch", JSON.stringify({ ...Object.fromEntries(SETTINGS.map(id=>[id,$(id).value])), seed, seals:$("seals").checked })) } catch(e){} }
+try { const saved=JSON.parse(localStorage.getItem("filigree-sketch")||"null"); if (saved){ SETTINGS.forEach(id=>{ if (saved[id]!=null) $(id).value=saved[id] }); if (saved.seed) seed=saved.seed; if (saved.seals!=null) $("seals").checked=saved.seals } } catch(e){}
+// Changing the flow starts the night afresh; changing only the timing keeps it running.
+const TIMING=["target","perPulse","interval","speed","fade","layers","ringSize"]
+SETTINGS.forEach(id => $(id).addEventListener("input", () => { sync(); if (TIMING.includes(id)){ const keep=strands; build(); strands=keep } else startNight(); save() }))
+$("reset").addEventListener("click", () => { SETTINGS.forEach(id=>$(id).value=defaults[id]); sync(); startNight(); save() })
+;["showGlyph","showSilver","showFili","showDrain","seals","showStage"].forEach(id => $(id).addEventListener("change", save))
+$("night").addEventListener("click", () => { seed++; save(); startNight() })
+// One line of every setting, to paste into the conversation.
+$("copy").addEventListener("click", () => {
+  const line = "filigree " + SETTINGS.map(id => id + "=" + $(id).value).join(" ") + " seals=" + ($("seals").checked ? 1 : 0) + " night=" + seed
+  $("copyLine").value = line; $("copyLine").hidden = false; $("copyNote").hidden = false
+  const done = ok => { $("copyNote").textContent = ok ? "Copied. Paste it into the conversation; the line is here too:" : "Copy was blocked here; select this line and copy it:" }
+  try { navigator.clipboard.writeText(line).then(() => done(true), () => done(false)) } catch(e){ done(false) }
+  $("copyLine").select()
+})
+$("dawn").addEventListener("click", () => {
+  if (dawnAt !== null) return
+  dawnAt = clock; clearedAt = null; births = []
+  summons = strands.filter(st => clock-st.born < st.travel)
+  $("dawnNote").hidden = false
+})
+$("pause").addEventListener("click", () => { paused=!paused; $("pause").textContent = paused ? "Resume" : "Pause" })
+const ro = new ResizeObserver(() => draw()); ro.observe(plate)
+sync(); startNight(); if (paused) $("pause").textContent="Resume"; anim=requestAnimationFrame(frame)
+}
+</script>

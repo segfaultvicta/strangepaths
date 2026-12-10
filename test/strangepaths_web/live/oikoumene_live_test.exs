@@ -72,7 +72,8 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
           String.starts_with?(value, "/images/"),
           do: value
 
-    assert length(paths) == 7
+    # The sky, stars, atlas, maps, clouds and lightning (7), and Synydron's city textures (5: scripts/lib/city-bake.mjs).
+    assert length(paths) == 12
 
     for path <- paths do
       assert conn |> get(path) |> response(200)

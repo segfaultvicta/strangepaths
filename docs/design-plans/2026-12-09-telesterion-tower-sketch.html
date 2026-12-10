@@ -1,0 +1,657 @@
+<title>Telesterion Tower Sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poiret+One&family=Josefin+Sans:wght@300;400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: the view fills the screen; a narrow deco control rail floats on the right (a drawer at the bottom on phones). */
+:root {
+  --bg: #07080c;
+  --panel: rgba(12, 13, 19, .86);
+  --line: #3a3324;
+  --gold: #d7aa55;
+  --fg: #e9e4d8;
+  --muted: #8f8a7c;
+  --display: "Poiret One", "Josefin Sans", system-ui, sans-serif;
+  --body: "Josefin Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+.rail {
+  position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: 300px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding-block: 14px; padding-left: 16px; padding-right: 16px; display: flex; flex-direction: column; gap: 14px;
+}
+.rail[data-closed] { bottom: auto; overflow: hidden; }
+.rail[data-closed] > :not(header) { display: none; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 1.45rem; letter-spacing: .06em; margin: 0; color: var(--gold); text-wrap: balance; }
+button {
+  font: inherit; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--fg);
+  background: transparent; border: 1px solid var(--line); padding: 5px 9px; cursor: pointer;
+}
+button:hover, button:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
+.readout { font-family: var(--mono); font-size: .72rem; line-height: 1.55; color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--fg); font-weight: 400; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 7px; }
+legend { font-family: var(--display); font-size: 1rem; letter-spacing: .1em; color: var(--gold); padding-right: 8px; }
+label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: .82rem; }
+label span.v { font-family: var(--mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--gold); }
+textarea { width: 100%; box-sizing: border-box; min-height: 64px; font-family: var(--mono); font-size: .7rem; background: #0b0c11; color: var(--fg); border: 1px solid var(--line); resize: vertical; }
+.note { font-size: .75rem; color: var(--muted); line-height: 1.45; margin: 0; }
+@media (max-width: 640px) {
+  .rail { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto; max-height: 46vh; }
+}
+</style>
+
+<canvas id="view" aria-label="Sketch of the tower seen from the gallery"></canvas>
+<aside class="rail" id="rail">
+  <header><h1>The Tower</h1><button id="fold" aria-expanded="true">Hide</button></header>
+  <div class="readout" id="readout"></div>
+  <div class="row" id="presets"></div>
+  <div class="row"><button id="day">Day</button><button id="dusk">Dusk</button><button id="night">Night</button><button id="face">Face it</button></div>
+  <div id="controls"></div>
+  <fieldset><legend>Settings</legend>
+    <textarea id="settings" readonly aria-label="Current settings"></textarea>
+    <div class="row"><button id="copy">Copy settings</button></div>
+    <p class="note">Drag to look around, scroll to zoom. The treeline is a rough stand-in for the real one. Copy the settings and paste them back to me.</p>
+  </fieldset>
+</aside>
+
+<script>
+(() => {
+const EYE = 18
+// Controls: id, label, min, max, step, default, group, unit.
+const CONTROLS = [
+  ["fov", "Zoom (vertical view, °)", 20, 78, 1, 62, "View"],
+  ["pitch", "Look up (°)", -10, 45, .5, 8, "View"],
+  ["dist", "Distance (km)", 3, 20, .1, 7, "Placement"],
+  ["height", "Shaft height (m)", 500, 3000, 10, 1300, "Placement"],
+  ["baseR", "Base half-width (m)", 30, 250, 1, 95, "Shaft"],
+  ["tiers", "Setback tiers", 1, 6, 1, 5, "Shaft"],
+  ["setback", "Setback ratio", .55, .98, .01, .8, "Shaft"],
+  ["taper", "Taper within a tier", 0, .3, .01, .05, "Shaft"],
+  ["flute", "Fluting", 0, 2, .05, 1, "Shaft"],
+  ["fins", "Buttress fins (0, 4 or 8)", 0, 8, 4, 8, "Buttresses"],
+  ["finReach", "Fin reach", 0, 1.2, .01, .35, "Buttresses"],
+  ["finTop", "Fin height (of shaft)", .1, 1, .01, .45, "Buttresses"],
+  ["talons", "Talons", 0, 10, 1, 6, "Crown"],
+  ["curl", "Talon curl", 0, 1, .01, .5, "Crown"],
+  ["talonW", "Talon weight", .4, 2.5, .05, 1, "Crown"],
+  ["crystal", "Crystal size (m)", 20, 250, 1, 85, "Crown"],
+  ["crystalE", "Crystal height ratio", .8, 2.5, .05, 1.35, "Crown"],
+  ["seed", "Crystal seed", 0, 50, 1, 7, "Crown"],
+  ["night", "Day … night", 0, 1, .01, 0, "Light"],
+  ["sunAz", "Sun bearing from the tower (°)", -180, 180, 1, -60, "Light"],
+  ["sunEl", "Sun height (°)", -15, 30, .5, 12, "Light"],
+  ["haze", "Clear air (km)", 3, 80, .5, 45, "Light"],
+  ["windows", "Lit windows", 0, 1, .01, .55, "Night lights"],
+  ["flood", "Floodlights", 0, 3, .05, 1, "Night lights"],
+  ["ribs", "Rib light and pulses", 0, 3, .05, 1, "Night lights"],
+  ["fire", "Holy fire", 0, 4, .05, 1.5, "Night lights"],
+  ["skyglow", "City skyglow", 0, 3, .05, 1, "Night lights"],
+  ["drakon", "Light from behind you", 0, 2, .05, .6, "Night lights"],
+  ["spires", "Lesser spires", 0, 16, 1, 10, "City"],
+  ["spireScale", "Spire height", .3, 2, .01, 1, "City"],
+  ["citySeed", "City seed", 0, 50, 1, 3, "City"],
+]
+const PRESETS = {
+  "Setback stack": {},
+  "Buttressed needle": { height: 1500, baseR: 80, tiers: 3, setback: .7, taper: .12, fins: 4, finReach: .6, finTop: .7, crystal: 75, talons: 4, curl: .7 },
+  "Massive": { dist: 9, height: 1700, baseR: 140, tiers: 6, setback: .84, taper: .03, fins: 8, finReach: .25, finTop: .35, crystal: 120, talons: 8, talonW: 1.3 },
+}
+const state = {}
+CONTROLS.forEach(c => state[c[0]] = c[5])
+let yaw = 0, fovEase = state.fov
+
+// Build the controls.
+const box = document.getElementById("controls"), inputs = {}
+const groups = {}
+for (const [id, label, min, max, step, value, group] of CONTROLS) {
+  if (!groups[group]) { const f = document.createElement("fieldset"); f.innerHTML = `<legend>${group}</legend>`; box.append(f); groups[group] = f }
+  const l = document.createElement("label")
+  l.innerHTML = `<span>${label}</span><span class="v" id="v-${id}"></span><input type="range" id="c-${id}" min="${min}" max="${max}" step="${step}" value="${value}">`
+  groups[group].append(l)
+  const input = l.querySelector("input")
+  input.addEventListener("input", () => { state[id] = Number(input.value); sync() })
+  inputs[id] = input
+}
+const presetRow = document.getElementById("presets")
+for (const name of Object.keys(PRESETS)) {
+  const b = document.createElement("button"); b.textContent = name
+  b.addEventListener("click", () => { CONTROLS.forEach(c => { if (!["fov", "pitch", "night", "sunAz", "sunEl"].includes(c[0])) state[c[0]] = c[5] }); Object.assign(state, PRESETS[name]); sync(true) })
+  presetRow.append(b)
+}
+const setLight = (night, sunEl) => { state.night = night; state.sunEl = sunEl; sync(true) }
+document.getElementById("day").onclick = () => setLight(0, 12)
+document.getElementById("dusk").onclick = () => setLight(.55, -2)
+document.getElementById("night").onclick = () => setLight(1, -12)
+document.getElementById("face").onclick = () => { yaw = 0; state.pitch = 8; sync(true) }
+const rail = document.getElementById("rail"), fold = document.getElementById("fold")
+fold.onclick = () => { const closed = rail.toggleAttribute("data-closed"); fold.textContent = closed ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!closed)) }
+document.getElementById("copy").onclick = () => {
+  const t = document.getElementById("settings")
+  navigator.clipboard.writeText(t.value).catch(() => { t.focus(); t.select() })
+}
+
+// Geometry the readout needs, mirroring the shader.
+function crown() {
+  const rTop = state.baseR * state.setback ** (state.tiers - 1) * (1 - state.taper)
+  const Rc = state.crystal, e = state.crystalE
+  const cy = state.height + rTop * .1 + Rc * e * .55
+  return { rTop, Rc, cy, top: cy + Rc * e * 1.05 }
+}
+function sync(moveSliders) {
+  for (const [id, , , , step] of CONTROLS) {
+    if (moveSliders) inputs[id].value = state[id]
+    document.getElementById("v-" + id).textContent = Number(state[id]).toFixed(step < 1 ? (step < .1 ? 2 : 1) : 0)
+  }
+  const keys = CONTROLS.map(c => c[0]).filter(k => k !== "fov" && k !== "pitch")
+  document.getElementById("settings").value = "tower " + keys.map(k => `${k}=${state[k]}`).join(" ")
+  readout()
+}
+function readout() {
+  const c = crown(), D = state.dist * 1000
+  const deg = x => x * 180 / Math.PI
+  const topEl = deg(Math.atan2(c.top - EYE, D))
+  const pxPerRad = (canvas.clientHeight / 2) / Math.tan(state.fov * Math.PI / 360)
+  const px = m => (m / D) * pxPerRad
+  document.getElementById("readout").innerHTML =
+    `Top <b>${Math.round(c.top)} m</b> · <b>${topEl.toFixed(1)}°</b> above the horizon<br>` +
+    `At this zoom: <b>${Math.round(px(c.top - EYE))} px</b> tall, shaft <b>${Math.round(px(2 * state.baseR))} px</b>, crystal <b>${Math.round(px(2 * c.Rc))} px</b> across`
+}
+
+// ---- WebGL ----
+const canvas = document.getElementById("view")
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false })
+if (!gl) { document.getElementById("readout").textContent = "This sketch needs WebGL2."; return }
+const VS = `#version 300 es
+layout(location=0) in vec2 aPos; void main(){ gl_Position = vec4(aPos, 0., 1.); }`
+const FS = `#version 300 es
+precision highp float;
+out vec4 outColor;
+uniform vec2 uRes; uniform float uFov, uYaw, uPitch, uTime;
+uniform float uDist, uHeight, uBaseR, uTiers, uSetback, uTaper, uFlute;
+uniform float uFins, uFinReach, uFinTop;
+uniform float uTalons, uCurl, uTalonW, uCrystal, uCrystalE, uSeed;
+uniform float uNight, uSunAz, uSunEl, uHaze;
+uniform float uWindows, uFlood, uRibs, uFire, uSkyglow, uDrakon;
+uniform float uSpires, uSpireScale, uCitySeed;
+const float EYE = ${EYE}.;
+const float PI = 3.14159265;
+
+float hash1(float n){ return fract(sin(n) * 43758.5453123); }
+float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(hash1(i), hash1(i + 1.), f); }
+float noise3(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// ---- Geometry set up once per pixel ----
+int gN; float tierY[7]; float tierR[6];
+float gRTop, gRc, gE, gFinTop, gTop, gPixA;
+vec3 gC;
+vec3 cN[16]; float cO[16];
+vec3 sDir[3]; float sLen[3], sRad[3];
+vec3 spPos[16]; float spH[16], spR[16];
+vec3 gSun, gSunCol; float gLights;
+
+void setup(){
+  gN = int(uTiers + .5);
+  float q = .8, S = (1. - pow(q, float(gN))) / (1. - q), y = 0.;
+  for (int i = 0; i < 6; i++) {
+    tierY[i] = y; tierR[i] = uBaseR * pow(uSetback, float(i));
+    if (i < gN) y += uHeight * pow(q, float(i)) / S;
+  }
+  tierY[6] = y;
+  gRTop = uBaseR * pow(uSetback, float(gN - 1)) * (1. - uTaper);
+  gRc = uCrystal; gE = uCrystalE;
+  gC = vec3(0., uHeight + gRTop * .1 + gRc * gE * .55, 0.);
+  gTop = gC.y + gRc * gE * 1.6;
+  gFinTop = uFinTop * uHeight;
+  for (int k = 0; k < 16; k++) {
+    float fy = 1. - 2. * (float(k) + .5) / 16.;
+    float rr = sqrt(1. - fy * fy), ph = float(k) * 2.39996 + uSeed * 1.7;
+    vec3 n = vec3(cos(ph) * rr, fy, sin(ph) * rr);
+    n += .55 * (vec3(hash1(uSeed * 13. + float(k)), hash1(uSeed * 7. + float(k) * 3.1), hash1(uSeed * 5. + float(k) * 1.7)) - .5);
+    cN[k] = normalize(n);
+    cO[k] = gRc * (.78 + .32 * hash1(uSeed * 3.3 + float(k) * 9.1));
+  }
+  for (int s = 0; s < 3; s++) {
+    float fs = float(s) + uSeed * 4.;
+    sDir[s] = normalize(vec3((hash1(fs * 2.1) - .5) * 1.6, .7 + .7 * hash1(fs * 3.7), (hash1(fs * 5.3) - .5) * 1.6));
+    sLen[s] = gRc * gE * (.75 + .5 * hash1(fs * 7.9));
+    sRad[s] = gRc * (.14 + .1 * hash1(fs * 1.3));
+  }
+  for (int j = 0; j < 16; j++) {
+    float fj = float(j) + uCitySeed * 17.;
+    float az = (hash1(fj * 1.1) - .5) * 2. * radians(22.);
+    float d = uDist * (.78 + .5 * hash1(fj * 2.3));
+    spPos[j] = vec3(sin(az) * d, 0., cos(az) * d);
+    spH[j] = uHeight * uSpireScale * (.14 + .22 * hash1(fj * 3.9));
+    spR[j] = spH[j] * (.06 + .04 * hash1(fj * 5.1));
+  }
+  float sa = radians(uSunAz), se = radians(uSunEl);
+  gSun = vec3(sin(sa) * cos(se), sin(se), cos(sa) * cos(se));
+  float low = smoothstep(14., 0., uSunEl);
+  gSunCol = mix(vec3(1., .94, .84), vec3(1., .58, .3), low) * smoothstep(-1.5, 1.5, uSunEl) * 2.4;
+  gLights = smoothstep(.4, .9, uNight);
+}
+
+// ---- Shapes ----
+float sdOct(vec2 p, float r){
+  const vec3 k = vec3(-0.9238795325, 0.3826834323, 0.4142135623);
+  p = abs(p);
+  p -= 2. * min(dot(vec2(k.x, k.y), p), 0.) * vec2(k.x, k.y);
+  p -= 2. * min(dot(vec2(-k.x, k.y), p), 0.) * vec2(-k.x, k.y);
+  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+  return length(p) * sign(p.y);
+}
+float prism(vec3 p, float r, float y0, float y1){
+  vec2 w = vec2(sdOct(p.xz, r), max(y0 - p.y, p.y - y1));
+  return min(max(w.x, w.y), 0.) + length(max(w, 0.));
+}
+float sdBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2){
+  vec3 ba = b - a; float l2 = dot(ba, ba); float rr = r1 - r2; float a2 = l2 - rr * rr; float il2 = 1. / l2;
+  vec3 pa = p - a; float y = dot(pa, ba); float z = y - l2; vec3 xv = pa * l2 - ba * y; float x2 = dot(xv, xv);
+  float y2 = y * y * l2; float z2 = z * z * l2; float k = sign(rr) * rr * rr * x2;
+  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+}
+// Radius of the tier at a height, and which tier.
+float tierAt(float y, out int idx, out float t){
+  idx = 0;
+  for (int i = 0; i < 6; i++) if (i < gN && y >= tierY[i]) idx = i;
+  float h = tierY[idx + 1] - tierY[idx];
+  t = clamp((y - tierY[idx]) / h, 0., 1.);
+  return tierR[idx] * (1. - uTaper * t);
+}
+// Face-local coordinate across an octagon face (u) and that face's half-width.
+float faceU(vec2 xz, out float fa){ float a = atan(xz.y, xz.x); fa = floor(a / (PI / 4.) + .5) * (PI / 4.); return -sin(fa) * xz.x + cos(fa) * xz.y; }
+
+float shaft(vec3 p){
+  float d = 1e9;
+  for (int i = 0; i < 6; i++) {
+    if (i >= gN) break;
+    float ya = tierY[i], yb = tierY[i + 1], h = yb - ya, r = tierR[i];
+    float t = clamp((p.y - ya) / h, 0., 1.);
+    d = min(d, prism(p, r * (1. - uTaper * t), ya, yb));
+    // A cornice band near the top of each tier, and a step at the foot of the next.
+    d = min(d, prism(p, r * (1. - uTaper * .97) + r * .03, yb - h * .045, yb - h * .02));
+    float rn = (i + 1 < gN) ? tierR[i + 1] : gRTop * 1.05;
+    d = min(d, prism(p, mix(r * (1. - uTaper), rn, .45), yb, yb + h * .05));
+  }
+  // Fluting: shallow vertical grooves on each face, faded out when finer than a pixel.
+  if (uFlute > 0. && d < uBaseR * .1) {
+    int idx; float tt; float r = tierAt(p.y, idx, tt);
+    float fa; float u = faceU(p.xz, fa);
+    float spacing = r * .16, fp = length(p - vec3(0., EYE, -uDist)) * gPixA;
+    float fade = 1. - smoothstep(.15, .45, fp / spacing);
+    d += uFlute * r * .012 * (.5 - .5 * cos(2. * PI * u / spacing)) * fade;
+  }
+  return d;
+}
+float fins(vec3 p){
+  if (uFins < 1.) return 1e9;
+  float sec = 2. * PI / uFins, off = uFins > 6. ? PI / 8. : 0.;
+  float a = atan(p.z, p.x) - off; a = mod(a + sec * .5, sec) - sec * .5;
+  float len = length(p.xz);
+  vec3 q = vec3(len * cos(a), p.y, len * sin(a));
+  float rRef = uBaseR * (uFins > 6. ? 1.0824 : 1.), w = uBaseR * .055, d = 1e9;
+  for (int s = 0; s < 4; s++) {
+    float fs = float(s);
+    float top = gFinTop * (.55 + .15 * fs), reach = rRef + uBaseR * uFinReach * (1. - .25 * fs);
+    d = min(d, sdBox(q - vec3(reach * .5, top * .5, 0.), vec3(reach * .5, top * .5, w)));
+  }
+  return d;
+}
+float talons(vec3 p){
+  if (uTalons < 1.) return 1e9;
+  float sec = 2. * PI / uTalons;
+  float a = atan(p.z, p.x) - PI / 8.; a = mod(a + sec * .5, sec) - sec * .5;
+  float len = length(p.xz);
+  vec3 q = vec3(len * cos(a), p.y, len * sin(a) * 1.8);
+  float e = gRc * gE, cy = gC.y;
+  vec3 P0 = vec3(gRTop * .8, uHeight - gRTop * .1, 0.);
+  vec3 P1 = vec3(max(gRTop * 1.1, gRc * 1.12), cy - e * .62, 0.);
+  vec3 P2 = vec3(gRc * 1.02, cy + e * .12, 0.);
+  vec3 P3 = vec3(gRc * (.72 - .45 * uCurl), cy + e * (.68 + .3 * uCurl), 0.);
+  float t0 = max(gRTop, gRc * .5) * .16 * uTalonW;
+  float d = sdRoundCone(q, P0, P1, t0, t0 * .85);
+  d = min(d, sdRoundCone(q, P1, P2, t0 * .85, t0 * .55));
+  d = min(d, sdRoundCone(q, P2, P3, t0 * .55, t0 * .12));
+  return d / 1.8;
+}
+// The crystal: a rough convex polyhedron, tilted, with three shards. m1/m2 are the two largest plane values (for facet edges).
+float crystalCore(vec3 p, out float m1, out float m2){
+  vec3 lp = p - gC;
+  float tilt = (hash1(uSeed * 11.) - .5) * .5;
+  lp.xy = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * lp.xy;
+  lp.y /= gE;
+  m1 = -1e9; m2 = -1e9;
+  for (int k = 0; k < 16; k++) {
+    float v = dot(lp, cN[k]) - cO[k];
+    if (v > m1) { m2 = m1; m1 = v; } else if (v > m2) m2 = v;
+  }
+  return m1;
+}
+float shard(vec3 p, int s){
+  vec3 w = sDir[s], u = normalize(cross(w, vec3(0., 0., 1.))), v = cross(w, u);
+  vec3 lp = p - (gC + w * gRc * .35);
+  vec3 l = vec3(dot(lp, u), dot(lp, v), dot(lp, w));
+  float t = clamp(l.z / sLen[s], 0., 1.);
+  return max(sdOct(l.xy, sRad[s] * (1. - .9 * t)), max(-l.z, l.z - sLen[s])) * .7;
+}
+float crystal(vec3 p){
+  float m1, m2; float d = crystalCore(p, m1, m2);
+  for (int s = 0; s < 3; s++) d = min(d, shard(p, s));
+  return d;
+}
+float spire(vec3 p, int j){
+  vec3 lp = p - spPos[j]; float h = spH[j], r = spR[j];
+  float d = prism(lp, r, 0., h * .45);
+  d = min(d, prism(lp, r * .74, h * .45, h * .66));
+  d = min(d, prism(lp, r * .52, h * .66, h * .8));
+  d = min(d, sdRoundCone(lp, vec3(0., h * .8, 0.), vec3(0., h, 0.), r * .34, r * .015));
+  return d;
+}
+
+// Scene: x distance, y material (1 shaft and fins, 2 crystal, 3 talons, 10+j spire j).
+vec2 map(vec3 p){
+  vec3 tp = p - vec3(0., 0., uDist);
+  vec2 res = vec2(1e9, 0.);
+  float reach = uBaseR * (1.1 + uFinReach) + max(gRc * 1.6, 0.);
+  float bound = max(length(tp.xz) - reach * 1.2, max(-tp.y, tp.y - gTop));
+  if (bound > 20.) res = vec2(bound, 0.);
+  else {
+    float d = min(shaft(tp), fins(tp));
+    res = vec2(d, 1.);
+    float c = crystal(tp); if (c < res.x) res = vec2(c, 2.);
+    float t = talons(tp); if (t < res.x) res = vec2(t, 3.);
+  }
+  for (int j = 0; j < 16; j++) {
+    if (float(j) >= uSpires) break;
+    vec3 lp = p - spPos[j];
+    float b = max(length(lp.xz) - spR[j] * 1.6, max(-lp.y, lp.y - spH[j] * 1.05));
+    if (b > res.x) continue;
+    float d = b > 10. ? b : spire(p, j);
+    if (d < res.x) res = vec2(d, 10. + float(j));
+  }
+  return res;
+}
+vec3 normalAt(vec3 p, float e){
+  const vec2 k = vec2(1., -1.);
+  return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x);
+}
+float sunShadow(vec3 p, vec3 n){
+  if (gSun.y < -.02) return 0.;
+  float res = 1., t = 2.;
+  for (int i = 0; i < 40; i++) {
+    float h = map(p + n * 1.5 + gSun * t).x;
+    res = min(res, 10. * h / t);
+    t += clamp(h, 2., 120.);
+    if (res < .01 || t > 2500.) break;
+  }
+  return clamp(res, 0., 1.);
+}
+
+// ---- Sky, haze, glow ----
+vec3 skyglow(float az, float el){
+  float k = exp(-max(el, 0.) / .1) * exp(-az * az / (2. * .32 * .32));
+  float wide = exp(-max(el, 0.) / .35) * exp(-az * az / (2. * .9 * .9));
+  return gLights * uSkyglow * (vec3(1., .58, .22) * .4 * k + vec3(.6, .35, .2) * .04 * wide);
+}
+vec3 sky(vec3 rd){
+  float el = rd.y, az = atan(rd.x, rd.z);
+  vec3 day = mix(vec3(.72, .77, .76), vec3(.27, .45, .76), pow(max(el, 0.), .45));
+  float cs = max(dot(rd, gSun), 0.);
+  day += gSunCol * (pow(cs, 2000.) * 30. + pow(cs, 14.) * .12 + pow(cs, 3.) * .04);
+  vec3 night = mix(vec3(.022, .026, .045), vec3(.005, .007, .016), pow(max(el, 0.), .4));
+  vec3 c = mix(day, night, uNight);
+  float dusk = uNight * (1. - uNight) * 4.;
+  c += vec3(.55, .26, .14) * dusk * exp(-max(el, 0.) * 7.) * (.6 + .4 * max(dot(normalize(rd.xz), normalize(gSun.xz)), 0.));
+  // Stars.
+  vec3 cell = floor(rd * 420.);
+  float h = hash3(cell);
+  if (h > .9965) c += vec3(.9, .9, 1.) * (h - .9965) * 260. * uNight * smoothstep(0., .08, el) * (.6 + .4 * sin(uTime * 1.3 + h * 99.));
+  return c + skyglow(az, el);
+}
+vec3 hazeColour(vec3 rd){ vec3 h = sky(vec3(rd.x, .02, rd.z)); return h; }
+
+// ---- Materials ----
+vec3 fireColour(vec3 p){
+  float f = noise3(p * .05 + vec3(0., -uTime * .9, 0.)) * .6 + noise3(p * .13 + vec3(0., -uTime * 2.1, 0.)) * .4;
+  return vec3(1., .63, .2) * (.55 + .9 * f);
+}
+vec3 crackGold(vec3 tp, out float mask){
+  float m1, m2; crystalCore(tp, m1, m2);
+  float edge = 1. - smoothstep(0., gRc * .035, m1 - m2);
+  // Wandering seams: a cellular pattern warped by noise.
+  vec3 q = tp / (gRc * .8) + (noise3(tp / (gRc * .3)) - .5) * .8;
+  vec3 i = floor(q), f = fract(q); float d1 = 9., d2 = 9.;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(x, y, z), o = vec3(hash3(i + g), hash3(i + g + 17.), hash3(i + g + 31.));
+    float dd = length(g + o - f);
+    if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
+  }
+  float seam = 1. - smoothstep(0., .045, d2 - d1);
+  mask = max(edge * .9, seam * .75);
+  return vec3(1., .68, .26);
+}
+vec3 windows(vec2 uv, float cw, float rh, float fp, float seed){
+  vec2 c = floor(uv / vec2(cw, rh)), f = fract(uv / vec2(cw, rh));
+  float h = hash3(vec3(c, seed));
+  float lit = step(h, uWindows);
+  float slit = step(abs(f.x - .5), .2) * step(abs(f.y - .5), .36);
+  vec3 tone = mix(vec3(1., .74, .4), vec3(1., .93, .78), hash3(vec3(c, seed + 5.)));
+  float mean = uWindows * .4 * .72;
+  float k = smoothstep(.35, 1.1, fp / min(cw, rh));
+  return tone * mix(lit * slit * (.6 + .8 * hash3(vec3(c, seed + 9.))), mean, k);
+}
+vec3 shade(vec3 p, vec3 n, vec3 rd, float mat, float t){
+  vec3 tp = p - vec3(0., 0., uDist);
+  float fp = t * gPixA;
+  vec3 col;
+  // Light common to marble: sun, sky, the jungle's bounce, Drakon's light from behind the viewer, the crown's fire.
+  float sh = sunShadow(p, n);
+  float sun = max(dot(n, gSun), 0.) * sh;
+  float day = 1. - uNight;
+  vec3 amb = mix(vec3(.1, .13, .09), vec3(.33, .42, .55), n.y * .5 + .5) * (.55 * day + .015);
+  vec3 dk = normalize(vec3(0., .3, -1.));
+  vec3 drakon = vec3(.55, .58, .66) * uDrakon * .22 * max(dot(n, dk), 0.) * uNight;
+  vec3 fireLight = vec3(0.);
+  if (mat < 9.) {
+    vec3 L = gC - tp; float d2 = dot(L, L);
+    fireLight = fireColour(gC) * uFire * gLights * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(n, normalize(L)), 0.) * .8 + .2);
+  }
+  if (mat > 1.5 && mat < 2.5) {
+    // Black crystal: glossy reflections, gold in the cracks.
+    float mask; vec3 gold = crackGold(tp, mask);
+    vec3 r = reflect(rd, n);
+    float fr = .04 + .96 * pow(1. - max(dot(-rd, n), 0.), 5.);
+    vec3 env = sky(r);
+    vec3 base = vec3(.012) * (sun * gSunCol + amb) + env * fr * .3 + gSunCol * pow(max(dot(r, gSun), 0.), 300.) * 4. * sh;
+    vec3 goldDay = gold * (sun * gSunCol * .9 + amb * .8) + gSunCol * gold * pow(max(dot(r, gSun), 0.), 40.) * sh;
+    vec3 goldNight = fireColour(tp) * uFire * 2.2 * gLights;
+    col = mix(base, goldDay + goldNight, mask);
+    // A dim inner ember on the faces by night.
+    col += vec3(.5, .2, .05) * .04 * uFire * gLights;
+    return col;
+  }
+  // Marble.
+  float mott = noise3(p * .02) * .5 + noise3(p * .07) * .5;
+  vec3 alb = vec3(.86, .85, .81) * (.92 + .1 * mott);
+  vec3 spec = gSunCol * pow(max(dot(reflect(rd, n), gSun), 0.), 30.) * .15 * sh;
+  col = alb * (sun * gSunCol + amb + drakon + fireLight) + spec;
+  vec3 emit = vec3(0.);
+  if (mat < 1.5) {
+    int idx; float tt; float r = tierAt(tp.y, idx, tt);
+    float onShaft = 1. - smoothstep(fp * 1.5, fp * 4. + 1., abs(sdOct(tp.xz, r)));
+    float fa; float u = faceU(tp.xz, fa);
+    // Floodlights at each setback wash up the next tier; the fins are washed from their feet.
+    float th = tierY[idx + 1] - tierY[idx];
+    float wash = exp(-(tp.y - tierY[idx]) / (.3 * th)) * (1. - abs(n.y));
+    float finWash = (1. - onShaft) * exp(-tp.y / (.3 * gFinTop));
+    emit += alb * vec3(1., .84, .6) * uFlood * .55 * (wash * onShaft + finWash) * gLights;
+    emit += windows(vec2(u, tp.y), r * .07, 11., fp, float(idx) * 7.) * onShaft * gLights * 1.6;
+    // Rib light up the corners of the shaft and the outer edges of the fins, with pulses climbing to the crown.
+    float pulse = pow(fract(tp.y / (uHeight * .16) - uTime * .09), 10.);
+    float corner = 1. - smoothstep(fp * .7, fp * 1.6 + .5, r * .4142 - abs(u));
+    float finEdge = (1. - onShaft) * smoothstep(.5, .9, abs(n.x * cos(fa) + n.z * sin(fa)));
+    emit += vec3(1., .78, .42) * uRibs * gLights * (corner * onShaft + finEdge * .6) * (.35 + 2.2 * pulse);
+  } else if (mat > 2.5 && mat < 3.5) {
+    // Talons: gilded inner edges catch the fire.
+    emit += vec3(1., .7, .3) * uRibs * gLights * .15;
+  } else {
+    int j = int(mat - 10. + .5);
+    vec3 lp = p - spPos[j];
+    float fa; float u = faceU(lp.xz, fa);
+    emit += windows(vec2(u, lp.y), spR[j] * .2, 9., fp, float(j) * 3.1) * gLights * 1.4;
+    emit += alb * vec3(1., .84, .6) * uFlood * .4 * exp(-lp.y / (spH[j] * .25)) * gLights;
+    emit += vec3(1., .7, .3) * uRibs * gLights * 2. * smoothstep(spH[j] * .93, spH[j], lp.y);
+  }
+  return col + emit;
+}
+
+// ---- Treeline stand-in (three ranks at 480, 900 and 1800 m) ----
+float rankTop(float azd, int r){
+  float base = r == 0 ? .72 : r == 1 ? 1.78 : 2.04;
+  float s = r == 0 ? .75 : r == 1 ? .62 : .36;
+  float x = azd / s * .35 + float(r) * 41.;
+  float crowns = pow(abs(sin(x * 2.9 + 3. * noise1(x * .7))), .6);
+  float top = base + s * (.9 * (noise1(x * .35) - .5) + .55 * (crowns - .5) + .3 * (noise1(x * 4.1) - .5));
+  float em = noise1(x * .45 + 13.); em = pow(max(em - .64, 0.) / .36, 1.6);
+  return top + em * 3.2 * s;
+}
+vec3 rankColour(int r, vec3 rd, float el, float top){
+  float az = atan(rd.x, rd.z);
+  vec3 body = mix(vec3(.07, .1, .07), vec3(.01, .012, .016), uNight);
+  float lit = max(dot(normalize(vec3(rd.x, 0., rd.z)), -normalize(vec3(gSun.x, 0., gSun.z))), 0.) * (1. - uNight);
+  body *= .8 + .5 * lit;
+  float hz = (r == 0 ? .14 : r == 1 ? .3 : .48) * (1. - uNight * .5);
+  vec3 c = mix(body, hazeColour(rd), hz);
+  // Backlit rims against the city's glow.
+  float rim = exp(-(top - el) / .12);
+  c += skyglow(az, top * PI / 180.) * rim * (r == 2 ? .7 : r == 1 ? .45 : .3);
+  return c;
+}
+
+void main(){
+  setup();
+  vec2 uv = (gl_FragCoord.xy - .5 * uRes) / (.5 * uRes.y);
+  float th = tan(radians(uFov) * .5);
+  gPixA = 2. * th / uRes.y;
+  float yw = radians(uYaw), pt = radians(uPitch);
+  vec3 fw = vec3(sin(yw) * cos(pt), sin(pt), cos(yw) * cos(pt));
+  vec3 rt = normalize(vec3(cos(yw), 0., -sin(yw)));
+  vec3 up = cross(fw, rt);
+  vec3 rd = normalize(fw + uv.x * th * rt + uv.y * th * up);
+  vec3 ro = vec3(0., EYE, 0.);
+  float el = degrees(asin(rd.y)), azd = degrees(atan(rd.x, rd.z));
+
+  vec3 col = sky(rd);
+  // The city.
+  float topEl = degrees(atan(gTop - EYE, uDist * .75));
+  if (abs(azd) < 30. && el > -1. && el < topEl + 1.) {
+    float t = uDist * .55, tmax = uDist * 1.4 + 3000.;
+    vec2 res = vec2(0.); bool hit = false;
+    for (int i = 0; i < 220; i++) {
+      vec3 p = ro + rd * t;
+      res = map(p);
+      if (res.x < t * gPixA * .4) { hit = true; break; }
+      t += res.x * .8;
+      if (t > tmax) break;
+    }
+    if (hit) {
+      vec3 p = ro + rd * t;
+      vec3 n = normalAt(p, max(t * gPixA * .5, .05));
+      vec3 c = shade(p, n, rd, res.y, t);
+      float fog = 1. - exp(-t / (uHaze * 1000.));
+      col = mix(c, hazeColour(rd), fog * (1. - .55 * uNight));
+    }
+  }
+  // The crown's halo in the haze.
+  vec3 cw = vec3(0., gC.y, uDist) - ro;
+  float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = gRc / length(cw);
+  col += fireColour(vec3(0., gC.y, 0.)) * uFire * gLights * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
+  // The treeline, far to near, then the basin floor.
+  for (int r = 2; r >= 0; r--) {
+    float top = rankTop(azd, r);
+    if (el < top) col = rankColour(r, rd, el, top);
+  }
+  if (el < -2.1) col = mix(vec3(.05, .07, .045), vec3(.004, .005, .008), uNight);
+  col = 1. - exp(-col * 1.25);
+  outColor = vec4(pow(col, vec3(1. / 2.2)), 1.);
+}`
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s)
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
+  return s
+}
+const prog = gl.createProgram()
+try {
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog))
+} catch (e) { console.error(e); document.getElementById("readout").textContent = "Shader error: " + e.message; return }
+gl.useProgram(prog)
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+const U = {}
+const uni = n => U[n] ?? (U[n] = gl.getUniformLocation(prog, n))
+
+let scale = Math.min(window.devicePixelRatio || 1, 1.5)
+function resize() {
+  const w = Math.max(1, Math.round(canvas.clientWidth * scale)), h = Math.max(1, Math.round(canvas.clientHeight * scale))
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+}
+// Drag to look, wheel to zoom.
+let drag = null
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch: state.pitch }; canvas.setPointerCapture(e.pointerId) })
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return
+  const k = state.fov / canvas.clientHeight
+  yaw = drag.yaw - (e.clientX - drag.x) * k
+  state.pitch = Math.max(-10, Math.min(45, drag.pitch + (e.clientY - drag.y) * k))
+  inputs.pitch.value = state.pitch; document.getElementById("v-pitch").textContent = state.pitch.toFixed(1)
+})
+canvas.addEventListener("pointerup", () => { drag = null })
+canvas.addEventListener("wheel", e => { e.preventDefault(); state.fov = Math.max(20, Math.min(78, state.fov + e.deltaY * .02)); inputs.fov.value = state.fov; sync() }, { passive: false })
+
+const KEYMAP = { fov: "uFov", pitch: "uPitch", dist: "uDist", height: "uHeight", baseR: "uBaseR", tiers: "uTiers", setback: "uSetback", taper: "uTaper", flute: "uFlute",
+  fins: "uFins", finReach: "uFinReach", finTop: "uFinTop", talons: "uTalons", curl: "uCurl", talonW: "uTalonW", crystal: "uCrystal", crystalE: "uCrystalE", seed: "uSeed",
+  night: "uNight", sunAz: "uSunAz", sunEl: "uSunEl", haze: "uHaze", windows: "uWindows", flood: "uFlood", ribs: "uRibs", fire: "uFire", skyglow: "uSkyglow", drakon: "uDrakon",
+  spires: "uSpires", spireScale: "uSpireScale", citySeed: "uCitySeed" }
+const start = performance.now()
+let frames = 0, last = start
+window.__sketch = { state, get frames() { return frames }, setYaw: v => { yaw = v }, setScale: v => { scale = v; fixedScale = true } }
+let slow = 0, fixedScale = false
+function frame(now) {
+  resize()
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  gl.uniform2f(uni("uRes"), canvas.width, canvas.height)
+  gl.uniform1f(uni("uYaw"), yaw)
+  gl.uniform1f(uni("uTime"), (now - start) / 1000)
+  for (const k in KEYMAP) gl.uniform1f(uni(KEYMAP[k]), k === "dist" ? state.dist * 1000 : state[k])
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  frames++
+  // Keep the frame time sane on slow GPUs by rendering fewer pixels.
+  const dt = now - last; last = now
+  slow = dt > 55 ? slow + 1 : 0
+  if (!fixedScale && slow > 4 && scale > .4) { scale = Math.max(.4, scale * .8); slow = 0 }
+  requestAnimationFrame(frame)
+}
+sync(true)
+requestAnimationFrame(frame)
+})()
+</script>

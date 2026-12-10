@@ -57,6 +57,13 @@ const sigilLenses = [
   ...Array.from({ length: 12 }, (_, i) => { const a = (15 + 30 * i) * deg; return [OUTER_R * Math.cos(a), OUTER_R * Math.sin(a), a + Math.PI / 2, .62, .26, true] }),
 ]
 const sigilPools = [[0, 0, .3], [...seedCentres[0], .34], [...seedCentres[3], .34]]
+// The eyes' pupils (the iris lenses' dark centres, radius 0.13 of the lens's width): the obsidian lenses, drawn exactly
+// by the floor shader (gl/city-floor.js) over the baked dark disc. [east, north, radius] in km from the pillar.
+export const PUPIL_FRACTION = .13, IRIS_FRACTION = .32
+export function cityLenses(key = "near") {
+  const { east, north } = cityCircle(key)
+  return sigilLenses.filter(lens => lens[5]).map(([cu, cv, , , wid]) => [east + cu, north + cv, wid * PUPIL_FRACTION])
+}
 // The lenses with their axes' sines and cosines and a bounding radius (squared), for the bake's inner loop.
 const lensParts = sigilLenses.map(([cu, cv, a, len, wid, iris]) => ({ cu, cv, ca: Math.cos(a), sa: Math.sin(a), half: len / 2, wid, iris, reach2: (len / 2 + .02) ** 2 }))
 const hyp = (a, b) => Math.sqrt(a * a + b * b)
@@ -94,11 +101,11 @@ function sigil(u, v, c, edge, x, y) {
     blend(c, KERB, inBand(inside, -.006, .004, edge))
     blend(c, GARDEN, inBand(inside, 0, 1, edge), .85 + .3 * noise(x / .03 + L.cu * 9, y / .03 - L.cv * 9))
     if (L.iris) {
-      const d = hyp(du, dv), ir = L.wid * .32
+      const d = hyp(du, dv), ir = L.wid * IRIS_FRACTION
       if (d < ir + .01) {
         blend(c, RIVER_WATER, inBand(-d, -ir, 1, edge))
         blend(c, GOLD, inBand(d, ir - .006, ir + .004, edge))
-        blend(c, PUPIL, inBand(-d, -L.wid * .13, 1, edge))
+        blend(c, PUPIL, inBand(-d, -L.wid * PUPIL_FRACTION, 1, edge))
       }
     }
   }
@@ -199,6 +206,459 @@ export function cityFloorTexture(key = "near", size = 2048) {
     }
   }
   return { size, data }
+}
+
+// The gnosis network (step 7, channels; 2026-12-09; the user agreed: twin canals along the avenues, a fill front slow
+// enough to watch, capillaries later). Liquid light leaves the eyes and runs along the sigil's circles: the seven
+// seed circles, the gold way and the outer circle, each carrying twin canals inlaid near its edges. Where a circle
+// crosses an eye's iris pool (the four inner eyes sit across two arcs each; the twelve outer eyes lie on the outer
+// circle) the light enters it at the pool's rim; where a circle passes near an eye without touching its pool, a
+// straight sluice (twin canals too) runs from the rim to it. The network is the circles sampled every
+// 2π/NET_SAMPLES, joined where they cross or touch; each sample's arrival distance (km of channel from the nearest
+// pool) comes from Dijkstra. The front then moves along that distance (gl/city-floor.js).
+const NET_SAMPLES = 1440
+// A sluice is cut to any circle within this far (km) of an eye's centre that misses its pool.
+const SLUICE_REACH = .45
+// Each circle: centre, radius, the avenue's half-width w, the canals' offset from the centre line and half-width.
+const netCircles = [
+  { c: [0, 0], r: SEED_R, w: .022, off: .013, half: .0032 },
+  ...seedCentres.map(c => ({ c, r: SEED_R, w: .022, off: .013, half: .0032 })),
+  { c: [0, 0], r: 2 * SEED_R, w: .024, off: .019, half: .0026 },
+  { c: [0, 0], r: OUTER_R, w: .018, off: .0105, half: .0028 },
+]
+const SLUICE = { w: .014, off: .0068, half: .0022 }
+// The irises (pools) the light leaves from: centre and radius.
+const irisPools = lensParts.filter(L => L.iris).map(L => ({ c: [L.cu, L.cv], r: L.wid * IRIS_FRACTION }))
+// The four spires stand on the centres of the seed circles the river doesn't use, where the four inner eyes point
+// (step 5); the four confluences where two seed circles cross at the outer petals' tips (step 6). Each spire is fed
+// by a sluice from its eye along the eye's axis to its foot, SPIRE_FOOT km from its centre.
+export const SPIRE_SEEDS = [1, 2, 4, 5]
+export const CONFLUENCE_ANGLES = [0, 120, 180, 300]
+// The academy's parts that carry gnosis (academyMesh's gnosis attribute: part, how far along its climb 0–1, which
+// spire or confluence): a confluence's gold and its piers (the light rising from the crossing to the needle), a spire's
+// helix (climbing) and its crown (blooming outward).
+export const GNOSIS_PART = { none: 0, confluenceGold: 1, confluencePier: 2, helix: 3, crown: 4, woken: 5, vortex: 6 }
+// (woken: a building the silver wakes; its "along" is the silver's arrival there in km, silverArrival.)
+// A confluence's full height (km): its needle's tip (academyMesh), for the climb's fraction.
+const CONFLUENCE_TOP = .556
+const SPIRE_FOOT = .075
+// The silver capillaries (2026-12-09; the user: "more capillaries spilling out from the confluences… spreading out
+// over a wider distance"; then, on the whole: "the spill-over is organic and then gets channeled into the glyphwork,
+// the ENTIRE city and all of its architecture is a complicated magic circle"; silver everywhere by the peak, waking
+// the structures as it goes). Each confluence spills SPILL_COUNT wandering, branching tendrils from SPILL_START km out,
+// kept off the avenues, up to SPILL_LENGTH km long. Where one touches the glyphwork, it catches: the glyphwork is the
+// honeycomb of streets between the rosettes (a hexagon round each lattice point, its corners in the triangles
+// between three rosettes, HEX_R from each), and the silver runs on through it, beneath the avenues, the eyes and the
+// river, until it reaches the ring road. No honeycomb within SILVER_PLAZA of a confluence: its plaza is the spill's.
+const SPILL_START = .075, SPILL_LENGTH = .34, SPILL_COUNT = 72
+const SILVER_PLAZA = .2
+// The glyphwork's line width (km).
+const SILVER_LINE = .0034
+
+// Min-heap Dijkstra over adjacency lists ([to, cost] pairs, flat). `start` maps node → initial cost.
+function shortestPaths(count, adjacency, start) {
+  const best = new Float64Array(count).fill(Infinity)
+  const heap = []
+  const push = (d, n) => {
+    heap.push([d, n])
+    let i = heap.length - 1
+    while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p }
+  }
+  const pop = () => {
+    const top = heap[0], last = heap.pop()
+    if (heap.length) {
+      heap[0] = last
+      let i = 0
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1
+        let m = i
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r
+        if (m === i) break
+        ;[heap[m], heap[i]] = [heap[i], heap[m]]; i = m
+      }
+    }
+    return top
+  }
+  for (const [n, d] of start) if (d < best[n]) { best[n] = d; push(d, n) }
+  while (heap.length) {
+    const [d, n] = pop()
+    if (d > best[n]) continue
+    const edges = adjacency[n]
+    for (let e = 0; e < edges.length; e += 2) {
+      const to = edges[e], nd = d + edges[e + 1]
+      if (nd < best[to]) { best[to] = nd; push(nd, to) }
+    }
+  }
+  return best
+}
+
+// The network: { circles, sluices: [{ s, dir, len }], cost (per circle sample), maxCost }. Lengths in km from the
+// city's centre.
+export function gnosisNetwork() {
+  const N = NET_SAMPLES, count = netCircles.length * N
+  const adjacency = Array.from({ length: count }, () => [])
+  const link = (a, b, cost) => { adjacency[a].push(b, cost); adjacency[b].push(a, cost) }
+  const nodeAt = (k, x, y) => {
+    const { c } = netCircles[k]
+    const f = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N
+    return k * N + ((Math.round(f) % N) + N) % N
+  }
+  netCircles.forEach(({ r }, k) => { for (let j = 0; j < N; j++) link(k * N + j, k * N + (j + 1) % N, 2 * Math.PI * r / N) })
+  // Crossings and tangencies.
+  for (let k = 0; k < netCircles.length; k++) for (let l = k + 1; l < netCircles.length; l++) {
+    const A = netCircles[k], B = netCircles[l]
+    const dx = B.c[0] - A.c[0], dy = B.c[1] - A.c[1], d = hyp(dx, dy)
+    if (d < 1e-9) continue
+    const ux = dx / d, uy = dy / d
+    const points = []
+    if (Math.abs(d - (A.r + B.r)) < 1e-6 || Math.abs(d - Math.abs(A.r - B.r)) < 1e-6) {
+      for (const sgn of [1, -1]) {
+        const x = A.c[0] + sgn * A.r * ux, y = A.c[1] + sgn * A.r * uy
+        if (Math.abs(hyp(x - B.c[0], y - B.c[1]) - B.r) < 1e-6) points.push([x, y])
+      }
+    } else if (d < A.r + B.r && d > Math.abs(A.r - B.r)) {
+      const along = (d * d + A.r * A.r - B.r * B.r) / (2 * d), h = Math.sqrt(Math.max(0, A.r * A.r - along * along))
+      const mx = A.c[0] + along * ux, my = A.c[1] + along * uy
+      points.push([mx - h * uy, my + h * ux], [mx + h * uy, my - h * ux])
+    }
+    for (const [x, y] of points) link(nodeAt(k, x, y), nodeAt(l, x, y), 0)
+  }
+  // Sources: where circles cross the pools' rims, and sluices from the rims to circles nearby.
+  const start = new Map()
+  const seed = (n, d) => { if (!(start.get(n) <= d)) start.set(n, d) }
+  const sluices = []
+  for (const pool of irisPools) {
+    netCircles.forEach((C, k) => {
+      const dx = pool.c[0] - C.c[0], dy = pool.c[1] - C.c[1], d = hyp(dx, dy)
+      const gap = Math.abs(d - C.r)
+      if (gap < pool.r) {
+        // The circle crosses the pool: it enters at the two points where it meets the rim.
+        const along = (d * d + C.r * C.r - pool.r * pool.r) / (2 * d), h = Math.sqrt(Math.max(0, C.r * C.r - along * along))
+        const ux = dx / d, uy = dy / d, mx = C.c[0] + along * ux, my = C.c[1] + along * uy
+        seed(nodeAt(k, mx - h * uy, my + h * ux), 0)
+        seed(nodeAt(k, mx + h * uy, my - h * ux), 0)
+      } else if (gap < SLUICE_REACH) {
+        const px = C.c[0] + C.r * dx / d, py = C.c[1] + C.r * dy / d
+        const ex = px - pool.c[0], ey = py - pool.c[1], el = hyp(ex, ey)
+        const dir = [ex / el, ey / el], len = el - pool.r
+        // Only to the nearest avenue that way: none that would cross another circle on its way.
+        const sx = pool.c[0] + dir[0] * pool.r, sy = pool.c[1] + dir[1] * pool.r
+        const crosses = netCircles.some((O, m) => {
+          if (m === k) return false
+          const side = t => hyp(sx + dir[0] * len * t - O.c[0], sy + dir[1] * len * t - O.c[1]) - O.r
+          let last = side(0)
+          for (let q = 1; q <= 32; q++) { const now = side(q / 32); if (now * last < 0) return true; last = now }
+          return false
+        })
+        if (crosses) return
+        sluices.push({ s: [pool.c[0] + dir[0] * pool.r, pool.c[1] + dir[1] * pool.r], dir, len })
+        seed(nodeAt(k, px, py), len)
+      }
+    })
+  }
+  const cost = shortestPaths(count, adjacency, start)
+  let maxCost = 0
+  for (const v of cost) if (v < Infinity && v > maxCost) maxCost = v
+  // When the front reaches each confluence: the least arrival among the circles through it.
+  const confluences = CONFLUENCE_ANGLES.map(a => {
+    const x = SEED_R * Math.sqrt(3) * Math.cos(a * deg), y = SEED_R * Math.sqrt(3) * Math.sin(a * deg)
+    let arrive = Infinity
+    netCircles.forEach((C, k) => { if (Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < 1e-6) arrive = Math.min(arrive, cost[nodeAt(k, x, y)]) })
+    return { x, y, arrive }
+  })
+  // The spires' sluices, from each inner eye's pool rim along its axis to the spire's foot (filled later, by the
+  // spires' own clock, not the front).
+  const spires = SPIRE_SEEDS.map(i => {
+    const [x, y] = seedCentres[i], l = hyp(x, y), dir = [x / l, y / l]
+    const pool = irisPools.find(P => Math.abs(P.c[0] - x / 2) < 1e-9 && Math.abs(P.c[1] - y / 2) < 1e-9)
+    const s0 = l / 2 + pool.r
+    return { x, y, sluice: { s: [dir[0] * s0, dir[1] * s0], dir, len: l - SPIRE_FOOT - s0 } }
+  })
+  return { circles: netCircles, sluices, cost, maxCost, confluences, spires }
+}
+
+// A small deterministic generator (mulberry32), so the capillaries are the same on every machine.
+function seededRandom(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+// The silver network: { nodes (x, y pairs), edges ([a, b] node pairs, drawn), cost (per node: km from the
+// confluence along spill and glyphwork), spill (segments [ax, ay, bx, by, along at a, along at b, width]), maxCost }.
+// Lengths in km from the city's centre. Computed once.
+let silverCache = null
+export function silverNetwork(key = "near") {
+  if (silverCache) return silverCache
+  const { radius } = cityCircle(key)
+  const inner = radius - RING_IN - RING_WIDTH / 2 - .015
+  const S = ROSETTE_SPACING, hexR = S / Math.sqrt(3)
+  const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S]
+  const confluences = CONFLUENCE_ANGLES.map(a => [SEED_R * Math.sqrt(3) * Math.cos(a * deg), SEED_R * Math.sqrt(3) * Math.sin(a * deg)])
+  // The honeycomb's corners and streets, deduplicated.
+  const ids = new Map(), xs = [], ys = []
+  const nodeId = (x, y) => {
+    const k = Math.round(x * 2000) + "," + Math.round(y * 2000)
+    let id = ids.get(k)
+    if (id === undefined) { id = xs.length; ids.set(k, id); xs.push(x); ys.push(y) }
+    return id
+  }
+  const edgeKeys = new Set(), edges = []
+  const n = Math.ceil(radius / (S * .8)) + 2
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const px = i * a1[0] + j * a2[0], py = i * a1[1] + j * a2[1]
+    if (hyp(px, py) > inner + hexR) continue
+    for (let k = 0; k < 6; k++) {
+      const ax = px + hexR * Math.cos(k * 60 * deg), ay = py + hexR * Math.sin(k * 60 * deg)
+      const bx = px + hexR * Math.cos((k + 1) * 60 * deg), by = py + hexR * Math.sin((k + 1) * 60 * deg)
+      if (hyp(ax, ay) > inner || hyp(bx, by) > inner) continue
+      const mx = (ax + bx) / 2, my = (ay + by) / 2
+      if (confluences.some(([cx, cy]) => hyp(mx - cx, my - cy) < SILVER_PLAZA)) continue
+      const a = nodeId(ax, ay), b = nodeId(bx, by)
+      const key2 = a < b ? a + ":" + b : b + ":" + a
+      if (edgeKeys.has(key2)) continue
+      edgeKeys.add(key2)
+      edges.push([a, b])
+    }
+  }
+  const count = xs.length
+  const adjacency = Array.from({ length: count }, () => [])
+  for (const [a, b] of edges) { const l = hyp(xs[a] - xs[b], ys[a] - ys[b]); adjacency[a].push(b, l); adjacency[b].push(a, l) }
+  // The spill: tendrils wander out from each confluence until they catch on a street.
+  const onAvenue = (x, y) => netCircles.some(C => Math.abs(hyp(x - C.c[0], y - C.c[1]) - C.r) < C.w + .006)
+  const start = new Map()
+  const seed = (id, d) => { if (!(start.get(id) <= d)) start.set(id, d) }
+  const spill = []
+  confluences.forEach(([cx, cy], index) => {
+    const random = seededRandom(9137 + index * 7919)
+    const near = edges.filter(([a, b]) => hyp((xs[a] + xs[b]) / 2 - cx, (ys[a] + ys[b]) / 2 - cy) < SPILL_START + SPILL_LENGTH + .2)
+    const catchAt = (x, y) => {
+      for (const [a, b] of near) {
+        const dx = xs[b] - xs[a], dy = ys[b] - ys[a], l2 = dx * dx + dy * dy
+        const t = clamp(((x - xs[a]) * dx + (y - ys[a]) * dy) / l2, 0, 1)
+        if (hyp(x - xs[a] - t * dx, y - ys[a] - t * dy) < .005) return [a, b, t]
+      }
+      return null
+    }
+    const step = .004
+    const grow = (x, y, heading, along, limit, width, depth) => {
+      let turn = (random() - .5) * .5
+      while (along < limit) {
+        turn = turn * .85 + (random() - .5) * .35
+        heading += turn
+        // Kept roughly outward: drawn back if it turns toward the confluence.
+        const out = Math.atan2(y - cy, x - cx)
+        let off = Math.atan2(Math.sin(heading - out), Math.cos(heading - out))
+        if (Math.abs(off) > 1.2) heading = out + Math.sign(off) * 1.2
+        const nx = x + step * Math.cos(heading), ny = y + step * Math.sin(heading)
+        if (onAvenue(nx, ny) || hyp(nx, ny) > inner) return
+        const w = width * (1 - .55 * (along - SPILL_START) / SPILL_LENGTH)
+        spill.push([x, y, nx, ny, along, along + step, w])
+        x = nx; y = ny; along += step
+        const caught = catchAt(x, y)
+        if (caught) {
+          // Channelled into the glyphwork at both ends of the street it touched.
+          const [a, b, t] = caught, l = Math.sqrt((xs[b] - xs[a]) ** 2 + (ys[b] - ys[a]) ** 2)
+          seed(a, along + t * l); seed(b, along + (1 - t) * l)
+          return
+        }
+        if (depth < 2 && random() < .06) grow(x, y, heading + (random() < .5 ? -1 : 1) * (.5 + .4 * random()), along, along + (limit - along) * (.45 + .35 * random()), w * .7, depth + 1)
+      }
+    }
+    for (let k = 0; k < SPILL_COUNT; k++) {
+      const a = (k + random() * .7) / SPILL_COUNT * 2 * Math.PI
+      const x = cx + SPILL_START * Math.cos(a), y = cy + SPILL_START * Math.sin(a)
+      if (onAvenue(x, y)) continue
+      grow(x, y, a, SPILL_START, SPILL_START + SPILL_LENGTH * (.6 + .4 * random()), .0036, 0)
+    }
+  })
+  const cost = shortestPaths(count, adjacency, start)
+  let maxCost = 0
+  for (const s0 of spill) maxCost = Math.max(maxCost, s0[5])
+  for (const v of cost) if (v < Infinity) maxCost = Math.max(maxCost, v)
+  const nodes = new Float64Array(count * 2)
+  for (let k = 0; k < count; k++) { nodes[2 * k] = xs[k]; nodes[2 * k + 1] = ys[k] }
+  silverCache = { nodes, edges, cost, spill, maxCost }
+  return silverCache
+}
+// When the silver reaches (x, y) (km from the city's centre): its nearest honeycomb corner's arrival.
+// (The corners are bucketed in a grid of SILVER_CELL km, searched outward ring by ring: a building's nearest corner is
+// at most a street away, so this looks at a handful instead of all of them.)
+const SILVER_CELL = .2
+let silverGrid = null
+export function silverArrival(x, y) {
+  const { nodes, cost } = silverNetwork()
+  if (!silverGrid) {
+    silverGrid = new Map()
+    for (let k = 0; k < cost.length; k++) {
+      if (!(cost[k] < Infinity)) continue
+      const key = Math.floor(nodes[2 * k] / SILVER_CELL) + "," + Math.floor(nodes[2 * k + 1] / SILVER_CELL)
+      if (!silverGrid.has(key)) silverGrid.set(key, [])
+      silverGrid.get(key).push(k)
+    }
+  }
+  const ci = Math.floor(x / SILVER_CELL), cj = Math.floor(y / SILVER_CELL)
+  let best = Infinity, arrive = Infinity
+  for (let ring = 0; ring < 40; ring++) {
+    for (let i = ci - ring; i <= ci + ring; i++) for (let j = cj - ring; j <= cj + ring; j++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring) continue
+      for (const k of silverGrid.get(i + "," + j) ?? []) {
+        const d = (nodes[2 * k] - x) ** 2 + (nodes[2 * k + 1] - y) ** 2
+        if (d < best) { best = d; arrive = cost[k] }
+      }
+    }
+    // Anything in a ring further out is at least `ring` cells away.
+    if (best < (ring * SILVER_CELL) ** 2) break
+  }
+  return arrive
+}
+
+// The network's textures, over the floor's square (texel layout as cityFloorTexture): `masks` RGBA8 (R the canals,
+// G the glow on the avenue round them, B the silver (the spill and the glyphwork), A unused; mipmapped in the
+// shader) and `distance` RGBA8 (read texel-exact). RG (high byte then low): below SPIRE_CODE the canals' arrival
+// distance in km over `scale`; from SPIRE_CODE, a spire's sluice (SPIRE_CODE + spire · SPIRE_SPAN + the fraction
+// along it · (SPIRE_SPAN − 1)); 65535 where no channel is near. BA likewise: the silver's arrival over `silverScale`,
+// 65535 where none is near. Each is spread a little past its lines (the nearest one's), so a mipmapped line never
+// reads an empty distance at a distance.
+export const SPIRE_CODE = 50000, SPIRE_SPAN = 3000
+export function cityGnosisTexture(key = "near", size = 2048) {
+  const style = surfaceTerrainStyles[key]
+  const { east, north, radius } = cityCircle(key)
+  const river = style.river
+  const half = river ? river.width / 2 : 0
+  const segments = river ? riverSegments(river, { east, north, radius }) : []
+  const { circles, sluices, cost, maxCost, spires } = gnosisNetwork()
+  const scale = maxCost + SLUICE_REACH
+  const N = NET_SAMPLES
+  const masks = new Uint8Array(size * size * 4)
+  const distance = new Uint8Array(size * size * 4)
+  const texel = 2 * radius / size, edge = texel * .75
+  const REACH = .12
+  const netCode = d => Math.min(SPIRE_CODE - 1, Math.round(d / scale * (SPIRE_CODE - 1)))
+  const canalAt = (a, off, h) => 1 - smooth(h - edge, h + edge, Math.abs(a - off))
+  const glowAt = (a, w) => 1 - smooth(w * .5, w * 1.5, a)
+  for (let j = 0; j < size; j++) {
+    const v = -radius + (j + .5) * texel
+    for (let i = 0; i < size; i++) {
+      const u = -radius + (i + .5) * texel
+      const o = j * size + i
+      let canal = 0, glow = 0, nearest = REACH, code = 65535
+      for (let k = 0; k < circles.length; k++) {
+        const C = circles[k]
+        const du = u - C.c[0], dv = v - C.c[1]
+        const a = Math.abs(hyp(du, dv) - C.r)
+        if (a > REACH) continue
+        canal = Math.max(canal, canalAt(a, C.off, C.half))
+        glow = Math.max(glow, glowAt(a, C.w))
+        if (a < nearest) {
+          const f = ((Math.atan2(dv, du) / (2 * Math.PI) * N) % N + N) % N
+          const j0 = Math.floor(f) % N, j1 = (j0 + 1) % N, t = f - Math.floor(f)
+          const c0 = cost[k * N + j0], c1 = cost[k * N + j1]
+          if (c0 < Infinity && c1 < Infinity) { nearest = a; code = netCode(c0 + (c1 - c0) * t) }
+        }
+      }
+      for (let k = 0; k < sluices.length; k++) {
+        const S = sluices[k]
+        const ru = u - S.s[0], rv = v - S.s[1]
+        const t = ru * S.dir[0] + rv * S.dir[1]
+        if (t < -REACH || t > S.len + REACH) continue
+        const n = Math.abs(ru * S.dir[1] - rv * S.dir[0])
+        if (n > REACH) continue
+        // Along the sluice, faded at its ends (it starts at the pool's rim and ends in the avenue).
+        const inLength = smooth(-edge, edge, t) * (1 - smooth(S.len - edge, S.len + edge, t))
+        canal = Math.max(canal, canalAt(n, SLUICE.off, SLUICE.half) * inLength)
+        glow = Math.max(glow, glowAt(n, SLUICE.w) * inLength)
+        const off = Math.hypot(n, Math.max(0, -t, t - S.len))
+        if (off < nearest) { nearest = off; code = netCode(clamp(t, 0, S.len)) }
+      }
+      // The spires' sluices: twin canals too, their own code.
+      for (let k = 0; k < spires.length; k++) {
+        const S = spires[k].sluice
+        const ru = u - S.s[0], rv = v - S.s[1]
+        const t = ru * S.dir[0] + rv * S.dir[1]
+        if (t < -REACH || t > S.len + REACH) continue
+        const n = Math.abs(ru * S.dir[1] - rv * S.dir[0])
+        if (n > REACH) continue
+        const inLength = smooth(-edge, edge, t) * (1 - smooth(S.len - edge, S.len + edge, t))
+        canal = Math.max(canal, canalAt(n, SLUICE.off, SLUICE.half) * inLength)
+        glow = Math.max(glow, glowAt(n, SLUICE.w) * inLength)
+        const off = Math.hypot(n, Math.max(0, -t, t - S.len))
+        if (off < nearest) { nearest = off; code = SPIRE_CODE + k * SPIRE_SPAN + Math.round(clamp(t / S.len, 0, 1) * (SPIRE_SPAN - 1)) }
+      }
+      if (canal > 0 || glow > 0) {
+        // None inside the pools (the eyes' own light) or under the river and its pools.
+        let keep = 1
+        for (const P of irisPools) keep *= smooth(P.r - edge, P.r + .004, hyp(u - P.c[0], v - P.c[1]))
+        for (const [cu, cv, pr] of sigilPools) keep *= smooth(pr + .01, pr + .02, hyp(u - cu, v - cv))
+        if (river && keep > 0) keep *= smooth(half + .006, half + .014, riverDistance(segments, u + east, v + north))
+        canal *= keep; glow *= keep
+      }
+      masks[o * 4] = Math.round(255 * canal)
+      masks[o * 4 + 1] = Math.round(255 * glow)
+      const q = code
+      distance[o * 4] = q >> 8
+      distance[o * 4 + 1] = q & 255
+      distance[o * 4 + 2] = 255
+      distance[o * 4 + 3] = 255
+    }
+  }
+  // The silver, stamped over a few texels each: B its strength, BA of the distance its arrival (the nearest line's).
+  const silver = silverNetwork(key)
+  const silverScale = silver.maxCost + .05
+  const silverBest = new Float32Array(size * size).fill(Infinity)
+  // The glyphwork runs beneath the avenues, eyes, pools, river and the landmarks' plazas (drawn only between them).
+  const landmarkPlazas = [...SPIRE_SEEDS.map(i => [...seedCentres[i], .12]), [...seedCentres[0], .45], [...seedCentres[3], .45]]
+  const silverShows = (u, v) => {
+    for (const C of netCircles) if (Math.abs(hyp(u - C.c[0], v - C.c[1]) - C.r) < C.w + .004) return 0
+    for (const L of lensParts) {
+      const du = u - L.cu, dv = v - L.cv
+      if (du * du + dv * dv > L.reach2) continue
+      const t = (du * L.ca + dv * L.sa) / L.half
+      if (t >= 1.02 || t <= -1.02) continue
+      if ((1 - t * t) * L.wid / 2 - Math.abs(-du * L.sa + dv * L.ca) > -.004) return 0
+    }
+    for (const [cu, cv, pr] of [...sigilPools, ...landmarkPlazas]) if (hyp(u - cu, v - cv) < pr + .01) return 0
+    if (river && riverDistance(segments, u + east, v + north) < half + .016) return 0
+    return 1
+  }
+  const stamp = (ax, ay, bx, by, la, lb, w, check) => {
+    const reach = w / 2 + 2.5 * texel
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + radius) / texel)), i1 = Math.min(size - 1, Math.ceil((Math.max(ax, bx) + reach + radius) / texel))
+    const j0 = Math.max(0, Math.floor((Math.min(ay, by) - reach + radius) / texel)), j1 = Math.min(size - 1, Math.ceil((Math.max(ay, by) + reach + radius) / texel))
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const u = -radius + (i + .5) * texel, v = -radius + (j + .5) * texel
+      const t = clamp(((u - ax) * dx + (v - ay) * dy) / l2, 0, 1)
+      const d = hyp(u - ax - t * dx, v - ay - t * dy)
+      if (d > reach) continue
+      const o = j * size + i
+      const strength = Math.round(255 * (1 - smooth(w / 2 - edge, w / 2 + edge, d)) * (check ? silverShows(u, v) : 1))
+      if (strength > masks[o * 4 + 2]) masks[o * 4 + 2] = strength
+      if (d < silverBest[o]) {
+        silverBest[o] = d
+        const q = Math.min(65534, Math.round((la + (lb - la) * t) / silverScale * 65534))
+        distance[o * 4 + 2] = q >> 8
+        distance[o * 4 + 3] = q & 255
+      }
+    }
+  }
+  for (const [ax, ay, bx, by, la, lb, w] of silver.spill) stamp(ax, ay, bx, by, la, lb, w, false)
+  const { nodes, edges, cost: arrive } = silver
+  for (const [a, b] of edges) {
+    if (!(arrive[a] < Infinity && arrive[b] < Infinity)) continue
+    // A street's arrival runs from its nearer corner; where both ends arrive together the middle is last.
+    const ax = nodes[2 * a], ay = nodes[2 * a + 1], bx = nodes[2 * b], by = nodes[2 * b + 1]
+    const l = hyp(bx - ax, by - ay), meet = clamp((arrive[b] - arrive[a] + l) / 2, 0, l)
+    const mx = ax + (bx - ax) * meet / l, my = ay + (by - ay) * meet / l
+    stamp(ax, ay, mx, my, arrive[a], arrive[a] + meet, SILVER_LINE, true)
+    stamp(mx, my, bx, by, arrive[b] + (l - meet), arrive[b], SILVER_LINE, true)
+  }
+  return { size, masks, distance, scale, maxCost, silverScale }
 }
 
 // The floor's mesh: a polar grid over the circle (`rings` × `segments`), z at the city's level relative to the eye
@@ -332,6 +792,7 @@ export function academySpirals(key = "near") {
   const top = .8
   for (const i of [1, 2, 4, 5]) {
     const [cx, cy] = seedCentres[i]
+    const spire = SPIRE_SEEDS.indexOf(i)
     for (const strand of [0, 1, 2]) {
       const path = []
       for (let k = 0; k <= 240; k++) {
@@ -339,21 +800,24 @@ export function academySpirals(key = "near") {
         const r = .066 - .036 * t + .03 * smooth(.8, 1, t)
         path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, .02 + (top - .04) * t, 1 + 1.6 * smooth(.78, 1, t) ** 1.5])
       }
-      spirals.push({ path, width: .01, thickness: .014, flange: true })
+      // The climb (gnosis): how far up the helix each point is.
+      spirals.push({ path, width: .01, thickness: .014, flange: true, gnosis: { type: GNOSIS_PART.helix, index: spire, along: path.map((_, k) => k / 240) } })
     }
     // The flower: petal loops, each out along one edge and back along the other.
     for (const [count, length, rise, lift, spread, offset] of [[12, .21, .1, 0, .11, 0], [8, .12, .09, .035, .17, .4]]) {
       for (let k = 0; k < count; k++) {
         const a0 = (k + offset) / count * 2 * Math.PI + i
-        const path = []
+        const path = [], alongs = []
         for (let m = 0; m <= 60; m++) {
           const u = m / 60, along = u < .5 ? 2 * u : 2 - 2 * u, side = u < .5 ? -1 : 1
           const a = a0 + side * spread * Math.sin(Math.PI * along)
           const r = .028 + length * along
           const z = top - .01 + lift + rise * Math.sin(Math.PI * along * .8) - .04 * along * along
           path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, z, 1])
+          alongs.push(along)
         }
-        spirals.push({ path, width: .005, thickness: .005, flange: false })
+        // The bloom (gnosis) opens outward along each petal from the crown's heart.
+        spirals.push({ path, width: .005, thickness: .005, flange: false, gnosis: { type: GNOSIS_PART.crown, index: spire, along: alongs } })
       }
     }
   }
@@ -366,7 +830,8 @@ export function academySpirals(key = "near") {
         const r = .33 * (1 - t) ** 1.6 + .045 + .16 * smooth(.82, 1, t) ** 2
         path.push([cx + r * Math.cos(a) + east, cy + r * Math.sin(a) + north, .45 * t ** .85])
       }
-      spirals.push({ path, width: .022, thickness: .007, flange: false })
+      // (gnosis: the vortex flares as it eats the filigree; `along` is how far up its ribbon.)
+      spirals.push({ path, width: .022, thickness: .007, flange: false, gnosis: { type: GNOSIS_PART.vortex, index: i === 0 ? 0 : 1, along: path.map((_, k) => k / 300) } })
     }
   }
   return spirals
@@ -377,7 +842,9 @@ export function academySpirals(key = "near") {
 // step of a stepped part; 4 is a tower rosette's skyscraper, 5 a gold spiral, 6 a confluence). z is height above the city floor (km); the shader adds the floor's level relative to the eye.
 export function academyMesh(key = "near") {
   const KIND = { spire: 0, obelisk: 1, core: 2, petal: 3, tower: 4, spiral: 5, confluence: 6 }
-  const positions = [], normals = [], kinds = [], indices = []
+  const positions = [], normals = [], kinds = [], gnosis = [], indices = []
+  // The gnosis attribute for the next vertices: [part, along (or −1: the height over CONFLUENCE_TOP), index].
+  let part = [GNOSIS_PART.none, 0, 0]
   const box = (cx, cy, a, len, dep, z0, z1, kind) => {
     const c = Math.cos(a), s = Math.sin(a)
     const corner = (u, v) => [cx + u * c - v * s, cy + u * s + v * c]
@@ -385,7 +852,10 @@ export function academyMesh(key = "near") {
     const q = [corner(-hl, -hd), corner(hl, -hd), corner(hl, hd), corner(-hl, hd)]
     const face = (pts, n) => {
       const base = positions.length / 3
-      for (const p of pts) { positions.push(...p); normals.push(...n); kinds.push(kind) }
+      for (const p of pts) {
+        positions.push(...p); normals.push(...n); kinds.push(kind)
+        gnosis.push(part[0], part[1] < 0 ? Math.min(1, p[2] / CONFLUENCE_TOP) : part[1], part[2])
+      }
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }
     for (let k = 0; k < 4; k++) {
@@ -397,12 +867,15 @@ export function academyMesh(key = "near") {
   }
   // A path swept as a ribbon: a rectangle `width` tall (along the up direction in its own frame) and `thickness` deep
   // (outward from the path's local axis), four faces per segment.
-  const quad = (a, b, c, d, n, kind) => {
+  // `along`: the gnosis climb at the quad's two ends (its vertices go end, other end, other end, end).
+  const quad = (a, b, c, d, n, kind, along = [0, 0]) => {
     const base = positions.length / 3
-    for (const p of [a, b, c, d]) { positions.push(...p); normals.push(...n); kinds.push(kind) }
+    const at = [along[0], along[1], along[1], along[0]]
+    ;[a, b, c, d].forEach((p, k) => { positions.push(...p); normals.push(...n); kinds.push(kind); gnosis.push(part[0], at[k], part[2]) })
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
-  for (const { path, width, thickness, flange } of academySpirals(key)) {
+  for (const { path, width, thickness, flange, gnosis: g } of academySpirals(key)) {
+    part = g ? [g.type, 0, g.index] : [GNOSIS_PART.none, 0, 0]
     const rings = path.map((p, k) => {
       const q = path[Math.min(path.length - 1, k + 1)], o = path[Math.max(0, k - 1)]
       const tangent = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], tl = Math.hypot(...tangent)
@@ -421,14 +894,20 @@ export function academyMesh(key = "near") {
     for (let k = 0; k < rings.length - 1; k++) {
       const A = rings[k].corners, B = rings[k + 1].corners, { out, up } = rings[k]
       const neg = v => v.map(x => -x)
-      quad(A[1], B[1], B[2], A[2], out, KIND.spiral)
-      quad(A[3], B[3], B[0], A[0], neg(out), KIND.spiral)
-      quad(A[2], B[2], B[3], A[3], up, KIND.spiral)
-      quad(A[0], B[0], B[1], A[1], neg(up), KIND.spiral)
+      const along = g ? [g.along[k], g.along[k + 1]] : [0, 0]
+      quad(A[1], B[1], B[2], A[2], out, KIND.spiral, along)
+      quad(A[3], B[3], B[0], A[0], neg(out), KIND.spiral, along)
+      quad(A[2], B[2], B[3], A[3], up, KIND.spiral, along)
+      quad(A[0], B[0], B[1], A[1], neg(up), KIND.spiral, along)
     }
   }
+  part = [GNOSIS_PART.none, 0, 0]
+  const centre = cityCircle(key)
   for (const p of academyParts(key)) {
+    part = ["core", "petal", "tower", "obelisk"].includes(p.kind) ? [GNOSIS_PART.woken, silverArrival(p.x - centre.east, p.y - centre.north), 0] : [GNOSIS_PART.none, 0, 0]
     if (p.kind === "confluence") {
+      const index = CONFLUENCE_ANGLES.findIndex(a => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9)
+      const gold = [GNOSIS_PART.confluenceGold, -1, index], stone = [GNOSIS_PART.confluencePier, -1, index]
       // (Revised: "more ornate and tall and filigree".) Four tall piers with gold caps over the crossing, linked by
       // beams; above them an openwork stepped spire of gold square frames narrowing upward, tied by corner rods, a ring
       // turned 45°, four pinnacles on the piers, and a gold needle.
@@ -438,15 +917,19 @@ export function academyMesh(key = "near") {
       const h = p.length / 2, pier = .03, pierTop = .17
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2))
+        part = stone
         box(x, y, p.angle, pier, pier, 0, pierTop, KIND.confluence)
+        part = gold
         box(x, y, p.angle, pier * 1.3, pier * 1.3, pierTop, pierTop + .008, GOLD_KIND)
         box(x, y, p.angle, .01, .01, pierTop + .008, pierTop + .1, GOLD_KIND)   // pinnacle
       }
       // Beams between the piers' heads.
       for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
         const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2))
+        part = stone
         box(x, y, p.angle + a * deg, p.length - pier, .014, pierTop - .022, pierTop, KIND.confluence)
       }
+      part = gold
       // Six openwork tiers.
       const tiers = 6, base = pierTop + .01, rise = .036
       let prev = null
@@ -483,5 +966,34 @@ export function academyMesh(key = "near") {
       z = top
     }
   }
-  return { positions: new Float32Array(positions), normals: new Float32Array(normals), kinds: new Float32Array(kinds), indices: new Uint32Array(indices) }
+  return { positions: new Float32Array(positions), normals: new Float32Array(normals), kinds: new Float32Array(kinds), gnosis: new Float32Array(gnosis), indices: new Uint32Array(indices) }
+}
+
+// Synydron's city textures from the offline bake (scripts/lib/city-bake.mjs): four opaque RGB images, decoded as RGBA
+// (alpha ignored; opaque images decode byte-exact everywhere, where the canvas would premultiply a real alpha): the
+// floor's colours (its rim alpha recomputed here, exactly as cityFloorTexture makes it), the masks (canal, glow,
+// silver), and the canal and silver distances (high byte, low byte). `meta` is the bake's city-textures.json. Returns
+// { texture, gnosis } as cityFloorTexture and cityGnosisTexture would.
+export function assembleCityTextures({ floor, masks, canals, silver }, meta, key = "near") {
+  const size = meta.size, n = size * size
+  const { east, north, radius } = cityCircle(key)
+  const texel = 2 * radius / size
+  const data = new Uint8Array(n * 4), maskData = new Uint8Array(n * 4), distance = new Uint8Array(n * 4)
+  for (let j = 0; j < size; j++) {
+    const y = north - radius + (j + .5) * texel
+    for (let i = 0; i < size; i++) {
+      const x = east - radius + (i + .5) * texel
+      const o = (j * size + i) * 4
+      const r = hyp(x - east, y - north)
+      const inside = 1 - smooth(radius - texel, radius, r)
+      data[o] = floor[o]; data[o + 1] = floor[o + 1]; data[o + 2] = floor[o + 2]
+      data[o + 3] = Math.round(255 * inside)
+      maskData[o] = masks[o]; maskData[o + 1] = masks[o + 1]; maskData[o + 2] = masks[o + 2]
+      distance[o] = canals[o]; distance[o + 1] = canals[o + 1]; distance[o + 2] = silver[o]; distance[o + 3] = silver[o + 1]
+    }
+  }
+  return {
+    texture: { size, data },
+    gnosis: { size, masks: maskData, distance, scale: meta.scale, maxCost: meta.maxCost, silverScale: meta.silverScale },
+  }
 }

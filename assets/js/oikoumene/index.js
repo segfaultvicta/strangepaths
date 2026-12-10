@@ -13,9 +13,11 @@ import { createShrine } from "./gl/shrine.js"
 import { createMoss } from "./gl/moss.js"
 import { createMist } from "./gl/mist.js"
 import { createTreeline } from "./gl/treeline.js"
+import { createWhiteTower } from "./gl/white-tower.js"
 import { createParkTrees } from "./gl/park-trees.js"
 import { createCityFloor } from "./gl/city-floor.js"
 import { createAcademy } from "./gl/academy.js"
+import { createFiligree } from "./gl/filigree.js"
 import { buildLightMap } from "./sim/mist.js"
 import { activeWaves, packWaves } from "./sim/waves.js"
 import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
@@ -190,10 +192,13 @@ export function createOikoumene(root) {
   let mossGL = null
   let mistGL = null
   let treelineGL = null
+  let whiteTowerGL = null
   let parkTreesGL = null
   let cityFloorGL = null
   let academyGL = null
+  let filigreeGL = null
   let cityFloorTexture = null
+  let cityGnosis = null
   // The treeline's silhouette mask, from the worker; applied to the GL layer whenever both exist.
   let treelineMask = null
   let lightMapAt = -Infinity
@@ -372,6 +377,10 @@ export function createOikoumene(root) {
         cityFloorTexture = data.texture
         cityFloorGL?.setTexture(cityFloorTexture)
       }
+      else if (data.type === "cityGnosis") {
+        cityGnosis = data.gnosis
+        cityFloorGL?.setGnosis(cityGnosis)
+      }
       applySurface()
       if (cloud && vistas.has(site)) hideMessage()
     }
@@ -380,7 +389,17 @@ export function createOikoumene(root) {
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() })
     requestVista(site)
     worker.postMessage({ type: "treeline" })
-    worker.postMessage({ type: "cityFloor" })
+    requestCity()
+  }
+
+  // Synydron's city textures (its floor and gnosis network), asked for once, when Synydron is first shown: the worker
+  // loads the offline bake (data-city-*), or builds them if that fails.
+  let cityRequested = false
+  function requestCity() {
+    if (cityRequested || site !== "near" || !vistaWorker) return
+    cityRequested = true
+    const d = root.dataset
+    vistaWorker.postMessage({ type: "cityFloor", baked: d.cityMeta ? { meta: d.cityMeta, floor: d.cityFloor, masks: d.cityMasks, canals: d.cityCanals, silver: d.citySilver } : null })
   }
 
   // All-or-nothing: if any program fails to build, everything built so far is released and the fallback
@@ -407,12 +426,17 @@ export function createOikoumene(root) {
       built.push(() => mist.destroy())
       const treeline = createTreeline(gl)
       built.push(() => treeline.destroy())
+      const whiteTower = createWhiteTower(gl)
+      built.push(() => whiteTower.destroy())
       const parkTrees = createParkTrees(gl)
       built.push(() => parkTrees.destroy())
       const cityFloor = createCityFloor(gl)
       built.push(() => cityFloor.destroy())
       const academy = createAcademy(gl)
       built.push(() => academy.destroy())
+      // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
+      const filigree = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
+      built.push(() => filigree.destroy())
       stars = starLayer
       sceneGL = scene
       // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
@@ -425,10 +449,13 @@ export function createOikoumene(root) {
       mossGL = moss
       mistGL = mist
       treelineGL = treeline
+      whiteTowerGL = whiteTower
       parkTreesGL = parkTrees
       cityFloorGL = cityFloor
       academyGL = academy
+      filigreeGL = filigree
       if (cityFloorTexture) cityFloorGL.setTexture(cityFloorTexture)
+      if (cityGnosis) cityFloorGL.setGnosis(cityGnosis)
       if (treelineMask) treelineGL.setMask(treelineMask)
       applySurface()
       // Registered only once everything has succeeded, so a failure above is released here and never twice.
@@ -443,6 +470,7 @@ export function createOikoumene(root) {
       mossGL = null
       mistGL = null
       treelineGL = null
+      whiteTowerGL = null
       parkTreesGL = null
       cityFloorGL = null
       academyGL = null
@@ -470,6 +498,7 @@ export function createOikoumene(root) {
     timeBar.syncSite(key)
     diagramsDirty = true
     requestVista(key)
+    requestCity()
     applySurface()
   }
 
@@ -497,7 +526,9 @@ export function createOikoumene(root) {
     }
     cleanups.push(() => eventsWorker.terminate())
     eventsWorker.onmessage = ({ data }) => {
-      if (destroyed || data.type !== "events") return
+      if (destroyed) return
+      if (data.type === "filigree") { filigreeGL?.receive(data); return }
+      if (data.type !== "events") return
       timeBar.receiveEvents(data.site, data.year, data.events)
     }
     // A throw inside the worker reaches here, not onmessage, and the failed reply never comes. Log it,
@@ -607,9 +638,11 @@ export function createOikoumene(root) {
       }
       mistGL.draw(f, { site, seconds: weather.seconds, width, height })
     }
+    // The White Tower and its city, opposite Drakon: after the mist, behind the treeline (which covers its foot).
+    if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, seconds: weather.seconds })
     // The treeline on the horizon, after the mist (which otherwise thickens over it from the distant ground behind), over
     // the sky, terrain and aurora; the New Year's blooms and the tower are in front of it.
-    if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height })
+    if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height, cityLights: f.floralNight })
     // The New Year's blooms after the mist: they cut through it.
     if (flowersOn && open[KIND.SINGULAR] > 0) flowersGL.draw({ ...flowerFrame, onlyKind: KIND.SINGULAR })
     // The Teratourgeion's park trees (meshes; only the tower stands in front of them).
@@ -617,9 +650,13 @@ export function createOikoumene(root) {
     // Synydron's city floor (a mesh; nothing stands between it and the floating gallery).
     // (The academy's shadow map first: the floor reads it.)
     if (surfaceReady() && academyGL) academyGL.prepare(f, { site, width, height, eye: vistas.get(site)?.eye })
-    if (surfaceReady() && cityFloorGL) cityFloorGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, shadow: academyGL?.bindShadow })
+    // The filigree's drain (its arrivals so far) for the floor and the academy.
+    const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null
+    if (surfaceReady() && cityFloorGL) cityFloorGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, shadow: academyGL?.bindShadow, seconds: weather.seconds, drain })
     // Its academy on the floor (a mesh, with the depth buffer).
-    if (surfaceReady() && academyGL) academyGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye })
+    if (surfaceReady() && academyGL) academyGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, seconds: weather.seconds, drain })
+    // The bloom filigree above its rooftops (straight after the academy, whose depth hides what is behind its towers).
+    if (surfaceReady() && filigreeGL) filigreeGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, seconds: weather.seconds, time })
     // The tower last: the nearest thing to the observer and solid, so it covers everything behind it.
     if (surfaceReady() && shrineGL) shrineGL.draw(f, { site, width, height })
   }
