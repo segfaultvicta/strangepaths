@@ -11,7 +11,7 @@
 // Pure and DOM-free. The silhouettes are rasterised once, seeded, into a mask over (azimuth, elevation) with one channel
 // per rank: MASK_WIDTH columns round the compass and MASK_HEIGHT rows from ELEVATION_MIN to ELEVATION_MAX degrees, 3
 // bytes per texel (near, middle, far). gl/treeline.js samples it with linear filtering. The worker builds it.
-import { hash, noise } from "./maths.js"
+import { hash, noise, mix, smooth, wrap } from "./maths.js"
 
 export const MASK_WIDTH = 8192
 export const MASK_HEIGHT = 384
@@ -42,7 +42,14 @@ export const rankFoot = rank => Math.atan2(-EYE_M, rank.distance) * DEG
 
 // A rank's crowns at an azimuth (degrees): broad swells, rounded crowns, then a ragged edge, so the top reads as crowns
 // rather than a wall. Further ranks are smaller in angle, so their lumps are too.
+// The noise doesn't repeat round the compass, so over the last SEAM_DEG degrees before north the line is eased into its
+// own continuation past 0° (where it starts again): no step at north, where the White Tower stands (2026-12-09).
+export const SEAM_DEG = 6
 export function bodyTop(azimuth, rank = RANKS[0]) {
+  const a = wrap(azimuth, 360), w = smooth(360 - SEAM_DEG, 360, a)
+  return w > 0 ? mix(crownLine(a, rank), crownLine(a - 360, rank), w) : crownLine(a, rank)
+}
+function crownLine(azimuth, rank) {
   const s = rank.scale, k = 96 / s, seed = rank.seed * 17.3
   const x = azimuth / 360 * k
   const crowns = Math.abs(Math.sin(x * 2.9 + 3 * noise(x * .7, 5.5 + seed))) ** .6

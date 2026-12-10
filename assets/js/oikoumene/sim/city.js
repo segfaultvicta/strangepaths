@@ -186,9 +186,11 @@ export function cityFloorTexture(key = "near", size = 2048) {
         const kerbs = band(Math.abs(across), w - .006, w)
         const gold = band(Math.abs(across), w - .0095, w - .007)
         const median = band(Math.abs(across), 0, .016)
-        // Trees along the median, one every 18 m round the ring.
-        const around = Math.atan2(y - north, x - east) * (radius - RING_IN)
-        const tree = median * (1 - smooth(.006, .0085, Math.hypot(Math.abs(across), ((around % .018) + .018) % .018 - .009)))
+        // Trees along the median, about one every 18 m round the ring: a whole number of them, so there's no seam where
+        // the angle wraps (west).
+        const ringLength = 2 * Math.PI * (radius - RING_IN), spacing = ringLength / Math.round(ringLength / .018)
+        const around = (Math.atan2(y - north, x - east) + Math.PI) * (radius - RING_IN)
+        const tree = median * (1 - smooth(.006, .0085, Math.hypot(Math.abs(across), (around % spacing) - spacing / 2)))
         const pave = .97 + .05 * noise(x / .05 + 1, y / .05 - 3)
         const surface = [PAVING[0] * pave, PAVING[1] * pave, PAVING[2] * pave]
         blend(surface, ROAD_KERB, kerbs); blend(surface, GOLD, gold); blend(surface, MEDIAN, median); blend(surface, TREE, tree)
@@ -391,10 +393,10 @@ function seededRandom(seed) {
 }
 // The silver network: { nodes (x, y pairs), edges ([a, b] node pairs, drawn), cost (per node: km from the
 // confluence along spill and glyphwork), spill (segments [ax, ay, bx, by, along at a, along at b, width]), maxCost }.
-// Lengths in km from the city's centre. Computed once.
-let silverCache = null
+// Lengths in km from the city's centre. Computed once per site.
+const silverCache = new Map()
 export function silverNetwork(key = "near") {
-  if (silverCache) return silverCache
+  if (silverCache.has(key)) return silverCache.get(key)
   const { radius } = cityCircle(key)
   const inner = radius - RING_IN - RING_WIDTH / 2 - .015
   const S = ROSETTE_SPACING, hexR = S / Math.sqrt(3)
@@ -483,18 +485,21 @@ export function silverNetwork(key = "near") {
   for (const v of cost) if (v < Infinity) maxCost = Math.max(maxCost, v)
   const nodes = new Float64Array(count * 2)
   for (let k = 0; k < count; k++) { nodes[2 * k] = xs[k]; nodes[2 * k + 1] = ys[k] }
-  silverCache = { nodes, edges, cost, spill, maxCost }
-  return silverCache
+  const network = { nodes, edges, cost, spill, maxCost }
+  silverCache.set(key, network)
+  return network
 }
 // When the silver reaches (x, y) (km from the city's centre): its nearest honeycomb corner's arrival.
 // (The corners are bucketed in a grid of SILVER_CELL km, searched outward ring by ring: a building's nearest corner is
 // at most a street away, so this looks at a handful instead of all of them.)
 const SILVER_CELL = .2
-let silverGrid = null
-export function silverArrival(x, y) {
-  const { nodes, cost } = silverNetwork()
+const silverGrids = new Map()
+export function silverArrival(x, y, site = "near") {
+  const { nodes, cost } = silverNetwork(site)
+  let silverGrid = silverGrids.get(site)
   if (!silverGrid) {
     silverGrid = new Map()
+    silverGrids.set(site, silverGrid)
     for (let k = 0; k < cost.length; k++) {
       if (!(cost[k] < Infinity)) continue
       const key = Math.floor(nodes[2 * k] / SILVER_CELL) + "," + Math.floor(nodes[2 * k + 1] / SILVER_CELL)
@@ -904,7 +909,7 @@ export function academyMesh(key = "near") {
   part = [GNOSIS_PART.none, 0, 0]
   const centre = cityCircle(key)
   for (const p of academyParts(key)) {
-    part = ["core", "petal", "tower", "obelisk"].includes(p.kind) ? [GNOSIS_PART.woken, silverArrival(p.x - centre.east, p.y - centre.north), 0] : [GNOSIS_PART.none, 0, 0]
+    part = ["core", "petal", "tower", "obelisk"].includes(p.kind) ? [GNOSIS_PART.woken, silverArrival(p.x - centre.east, p.y - centre.north, key), 0] : [GNOSIS_PART.none, 0, 0]
     if (p.kind === "confluence") {
       const index = CONFLUENCE_ANGLES.findIndex(a => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9)
       const gold = [GNOSIS_PART.confluenceGold, -1, index], stone = [GNOSIS_PART.confluencePier, -1, index]

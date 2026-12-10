@@ -49,11 +49,18 @@ test("unknown site falls back to the default site and its view defaults", () => 
   assert.deepEqual(restored.view, defaultState().view);
 });
 
-test("missing view uses the restored site's default bearing and elevation", () => {
+test("missing view uses the restored site's default view, with the user's overrides", () => {
+  // Theoria: the handoff's table says 250°, -7°; the user's override (camera.js) faces Drakon at 253°, -3°.
   const restored = restoreState(JSON.stringify({ site: "rim" }));
-  assert.equal(restored.view.bearing, 250);
-  assert.equal(restored.view.altitude, -7);
+  assert.equal(restored.view.bearing, 253);
+  assert.equal(restored.view.altitude, -3);
   assert.equal(restored.view.fieldOfView, DEFAULT_FOV);
+});
+
+test("a first visit faces the default site's overridden view (Synydron faces Drakon)", () => {
+  assert.equal(defaultState().site, "near");
+  assert.equal(defaultState().view.bearing, 300);
+  assert.equal(defaultState().view.altitude, 55);
 });
 
 test("narrow viewports default every panel to collapsed when nothing is saved", () => {

@@ -81,6 +81,8 @@ export function surfaceFrame({ time, siteKey, location, camera, heightPx }) {
     plane, pixel, size, giantLimit, exactLimb,
     discRadius, sunLimit, sinLimit, glareFalloff, glareBrightness,
     day, blush, skyColor, lowColor, polar, rim, far, forest, seaHorizon, floralNight,
+    // The observer's height above the world's surface (km): the moon's shadow on the giant is placed from it.
+    observerHeight: location.height,
     coverage: reading.coverage, starVisibility,
     hazeTarget, rimSea, hazeAmp, lightBase, lightDiffuse, skyNear, farSkylight,
     shineAmp, reflectAmp, glareAmp,

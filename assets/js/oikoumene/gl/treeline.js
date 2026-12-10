@@ -8,6 +8,7 @@ import { PROJECTION_GLSL } from "./projection.js"
 import { program, texture, fullscreenTriangle } from "./context.js"
 import { cityGlowGlsl } from "./white-tower.js"
 import { WHITE_TOWER } from "../sim/white-tower.js"
+import { SEAM_DEG } from "../sim/treeline.js"
 import { MASK_WIDTH, MASK_HEIGHT, ELEVATION_MIN, ELEVATION_MAX, RANKS, rankFoot } from "../sim/treeline.js"
 
 const vertexSource = `#version 300 es
@@ -53,6 +54,20 @@ float speckHash(vec2 p) {
 
 ${PROJECTION_GLSL}
 ${cityGlowGlsl()}
+const float SEAM_DEG = ${SEAM_DEG.toFixed(3)};
+
+// Patches of hue along the treeline, at a point (azimuth, elevation in degrees).
+vec2 hues(vec2 at) {
+  return vec2(clumpNoise(at * 1.6 + 3.1) * .7 + clumpNoise(at * 4.2 + 8.) * .3,
+              clumpNoise(at * 1.1 + 17.) * .7 + clumpNoise(at * 3.3 + 2.) * .3);
+}
+// Foliage clumps per rank, at three scales sized to each rank's distance.
+vec3 foliage(vec2 at) {
+  return vec3(
+    clumpNoise(at * 7. / SCALE.x) * .45 + clumpNoise(at * 19. / SCALE.x + 3.) * .35 + clumpNoise(at * 47. / SCALE.x) * .2,
+    clumpNoise(at * 7. / SCALE.y + 11.) * .45 + clumpNoise(at * 19. / SCALE.y + 5.) * .35 + clumpNoise(at * 47. / SCALE.y + 9.) * .2,
+    clumpNoise(at * 7. / SCALE.z + 23.) * .45 + clumpNoise(at * 19. / SCALE.z + 7.) * .35 + clumpNoise(at * 47. / SCALE.z + 2.) * .2);
+}
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
@@ -73,9 +88,13 @@ void main() {
   // hues rather than one colour per rank; by night only a faint tint of it.
   vec3 TEAL = vec3(.04, .11, .10), VIOLET = vec3(.10, .07, .14), OLIVE = vec3(.10, .11, .045), RUST = vec3(.14, .07, .05);
   // Round patches of colour (varying both across and up, about a couple of crowns wide), not columns.
+  // The noise doesn't repeat round the compass: just before north it is eased into its continuation past 0°, as the
+  // silhouette is (sim/treeline.js SEAM_DEG), so there is no seam under the White Tower.
   vec2 at = vec2(azimuth, elevation);
-  float hueA = clumpNoise(at * 1.6 + 3.1) * .7 + clumpNoise(at * 4.2 + 8.) * .3;
-  float hueB = clumpNoise(at * 1.1 + 17.) * .7 + clumpNoise(at * 3.3 + 2.) * .3;
+  float seam = smoothstep(360. - SEAM_DEG, 360., azimuth);
+  vec2 hue = hues(at);
+  if (seam > 0.) hue = mix(hue, hues(at - vec2(360., 0.)), seam);
+  float hueA = hue.x, hueB = hue.y;
   vec3 day = mix(mix(TEAL, VIOLET, smoothstep(.3, .7, hueA)), mix(OLIVE, RUST, smoothstep(.35, .75, hueA)), smoothstep(.4, .8, hueB));
   day *= .3 + .85 * uDay;
   vec3 night = vec3(.012, .014, .024) + (day - vec3(.08)) * .06;
@@ -93,10 +112,8 @@ void main() {
   float facing = .5 + .5 * cos((sunAzimuth - azimuth) / DEG);
   vec3 rim = clamp(ranks - above, 0., 1.);
   vec3 sunRim = clamp(ranks - beside, 0., 1.) * facing * sunLow;
-  vec3 clumps = vec3(
-    clumpNoise(at * 7. / SCALE.x) * .45 + clumpNoise(at * 19. / SCALE.x + 3.) * .35 + clumpNoise(at * 47. / SCALE.x) * .2,
-    clumpNoise(at * 7. / SCALE.y + 11.) * .45 + clumpNoise(at * 19. / SCALE.y + 5.) * .35 + clumpNoise(at * 47. / SCALE.y + 9.) * .2,
-    clumpNoise(at * 7. / SCALE.z + 23.) * .45 + clumpNoise(at * 19. / SCALE.z + 7.) * .35 + clumpNoise(at * 47. / SCALE.z + 2.) * .2);
+  vec3 clumps = foliage(at);
+  if (seam > 0.) clumps = mix(clumps, foliage(at - vec2(360., 0.)), seam);
   // Darker toward each clump's shadowed underside, lighter on its top: a little volume.
   vec3 lit = vec3(1.) + (clumps - .5) * vec3(1.1, .8, .45) * (.3 + .7 * uDay) + rim * vec3(1.1, .75, .45) * (.2 + .8 * uDay)
     + sunRim * vec3(1.6, 1.1, .6);

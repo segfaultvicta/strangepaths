@@ -4,7 +4,8 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
   import Phoenix.LiveViewTest
 
   @path "/observatory/oikoumene"
-  @name_attrs ~w(title aria-label aria-valuetext alt placeholder aria-roledescription)
+  # Every aria-* attribute is checked too (see forbidden_hits/1).
+  @name_attrs ~w(title alt placeholder)
 
   test "renders the oikoumene hook root for anonymous visitors", %{conn: conn} do
     {:ok, view, html} = live(conn, @path)
@@ -18,7 +19,9 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert has_element?(view, "#oikoumene [data-timebar]")
 
     for path <-
-          ~w(oikoumene-sky.json background-stars.bin star-atlas.png surface-colors.png heightmap-rg.png) do
+          ~w(oikoumene-sky.json background-stars.bin star-atlas.png surface-colors.png heightmap-rg.png
+             giant-clouds.png giant-lightning.png city-textures.json city-floor.png city-gnosis-masks.png
+             city-gnosis-canals.png city-gnosis-silver.png) do
       assert html =~ "/images/oikoumene/#{path}"
     end
   end
@@ -97,10 +100,34 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert title == "Observatory"
   end
 
-  test "the oikoumene page is not linked from /observatory or the site nav", %{conn: conn} do
+  test "the oikoumene page is not linked from /observatory or the site nav, for any role", %{conn: conn} do
     html = conn |> get("/observatory") |> html_response(200)
-
     refute html =~ "/observatory/oikoumene"
+
+    # The nav changes with role (dragon-only links), so a logged-in player and a dragon are checked too.
+    player = Strangepaths.AccountsFixtures.user_fixture()
+
+    dragon =
+      Strangepaths.Repo.update!(
+        Ecto.Changeset.change(Strangepaths.AccountsFixtures.user_fixture(), role: :dragon)
+      )
+
+    for user <- [player, dragon] do
+      html = build_conn() |> log_in_user(user) |> get("/observatory") |> html_response(200)
+      refute html =~ "/observatory/oikoumene"
+    end
+  end
+
+  test "the music player's events and broadcasts are handled, not crashed on", %{conn: conn} do
+    {:ok, view, _html} = live(conn, @path)
+
+    # An event the page doesn't own, and a queue broadcast: both used to crash or be dropped.
+    render_hook(view, "not_a_music_event", %{})
+    send(view.pid, %{event: "stopped", payload: %{}})
+    send(view.pid, :unrelated_message)
+
+    assert render(view) =~ "oikoumene"
+    assert Process.alive?(view.pid)
   end
 
   test "no visible text, title or label names the world, giant or sun", %{conn: conn} do
@@ -159,7 +186,8 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     attr_hits =
       for {_tag, attrs} <- element_nodes(doc),
           {name, value} <- attrs,
-          name in @name_attrs or String.starts_with?(name, "data-label"),
+          name in @name_attrs or String.starts_with?(name, "aria-") or
+            String.starts_with?(name, "data-label"),
           Regex.match?(~r/oikoumene|drakon|eschara/i, value),
           do: {name, value}
 

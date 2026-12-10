@@ -62,24 +62,40 @@ const requestVista = async key => {
   else waiting.push(key)
 }
 
-self.onmessage = async ({ data }) => {
+// Errors from asynchronous work, re-thrown outside the promise so they reach the page's worker.onerror as a synchronous
+// throw does (an unhandled rejection never fires it, and the page would wait for a reply that never comes).
+const reportFailures = promise => promise.catch(error => setTimeout(() => { throw error }))
+
+// Synydron's city textures (sim/city.js) from the offline bake; if the bake can't be had, the page is told, and asks the
+// other (events) worker to build them, so this one's vistas aren't held up behind the build (about 7 s).
+async function loadCity(baked) {
+  const city = await bakedCity(baked)
+  if (!city) { self.postMessage({ type: "cityUnbaked" }); return }
+  self.postMessage({ type: "cityFloor", texture: city.texture, source: "baked" }, [city.texture.data.buffer])
+  self.postMessage({ type: "cityGnosis", gnosis: city.gnosis }, [city.gnosis.masks.buffer, city.gnosis.distance.buffer])
+}
+// The same textures built here (the floor first, so it shows without the network meanwhile).
+function buildCity() {
+  const texture = cityFloorTexture()
+  self.postMessage({ type: "cityFloor", texture, source: "built" }, [texture.data.buffer])
+  const gnosis = cityGnosisTexture()
+  self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer])
+}
+
+self.onmessage = ({ data }) => {
   if (data.type === "maps") {
     maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors }
     while (waiting.length) buildVista(waiting.shift())
   } else if (data.type === "vista") {
-    requestVista(data.key)
+    reportFailures(requestVista(data.key))
   } else if (data.type === "treeline") {
     // The Telesterion treeline's silhouette mask (about 0.4 s to rasterise, so off the main thread).
     const mask = buildTreeline()
     self.postMessage({ type: "treeline", mask }, [mask.data.buffer])
   } else if (data.type === "cityFloor") {
-    // Synydron's city floor texture and its gnosis network (sim/city.js): from the offline bake if it loads (a
-    // download), else built here (about 7 s: the floor first, so it shows without the network meanwhile).
-    const city = await bakedCity(data.baked)
-    const texture = city ? city.texture : cityFloorTexture()
-    self.postMessage({ type: "cityFloor", texture, source: city ? "baked" : "built" }, [texture.data.buffer])
-    const gnosis = city ? city.gnosis : cityGnosisTexture()
-    self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer])
+    reportFailures(loadCity(data.baked))
+  } else if (data.type === "cityBuild") {
+    buildCity()
   } else if (data.type === "filigree") {
     // A strand of Synydron's bloom filigree (sim/filigree.js), for gl/filigree.js. Tonight's choices are kept.
     if (!filigreeNightCache || filigreeNightCache.seed !== data.seed) filigreeNightCache = filigreeNight(data.seed)

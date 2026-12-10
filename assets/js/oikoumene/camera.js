@@ -81,10 +81,16 @@ const VIEW_OVERRIDES = {
   far: { azimuth: 303, elevation: 14 },
 }
 
-export function siteDefaults(siteKey) {
+// A site's default view in degrees ({ azimuth, elevation }): the user's override, else the handoff's table.
+export function siteViewDegrees(siteKey) {
   const site = sites[siteKey]
   if (!site) throw new Error(`Unknown observation site: ${siteKey}`)
   const view = VIEW_OVERRIDES[siteKey] ?? site
+  return { azimuth: view.azimuth, elevation: view.elevation }
+}
+
+export function siteDefaults(siteKey) {
+  const view = siteViewDegrees(siteKey)
   return { bearing: view.azimuth * rad, altitude: view.elevation * rad }
 }
 

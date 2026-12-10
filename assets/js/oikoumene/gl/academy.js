@@ -212,11 +212,27 @@ function lightFrame(sun, centre) {
 // city floor) redraws the shadow map when the sun or the eye has moved; bindShadow sets SHADOW_GLSL's uniforms on
 // another program (gl/city-floor.js).
 export function createAcademy(gl, key = "near") {
+  // All-or-nothing: each object is recorded as it is made, so a failure part-way releases exactly what exists.
+  const built = []
+  try {
+    return buildAcademy(gl, key, built)
+  } catch (error) {
+    for (const release of built.reverse()) {
+      try { release() } catch (releaseError) { console.error(releaseError) }
+    }
+    throw error
+  }
+}
+
+function buildAcademy(gl, key, built) {
   const prog = program(gl, vertexSource, fragmentSource)
+  built.push(() => gl.deleteProgram(prog))
   const U = Object.fromEntries(UNIFORMS.map(name => [name, gl.getUniformLocation(prog, name)]))
   const shadowProg = program(gl, shadowVertexSource, shadowFragmentSource)
+  built.push(() => gl.deleteProgram(shadowProg))
   const SU = Object.fromEntries(["uLevelZ", "uShadowCentre", "uShadowRight", "uShadowUp", "uShadowForward"].map(name => [name, gl.getUniformLocation(shadowProg, name)]))
   const shadowMap = gl.createTexture()
+  built.push(() => gl.deleteTexture(shadowMap))
   gl.bindTexture(gl.TEXTURE_2D, shadowMap)
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -227,6 +243,7 @@ export function createAcademy(gl, key = "near") {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL)
   gl.bindTexture(gl.TEXTURE_2D, null)
   const shadowBuffer = gl.createFramebuffer()
+  built.push(() => gl.deleteFramebuffer(shadowBuffer))
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0)
   gl.drawBuffers([gl.NONE])
@@ -236,6 +253,7 @@ export function createAcademy(gl, key = "near") {
   let light = null, lightKey = "", shadowOn = false
   // The mesh is built the first time Synydron is drawn (about 0.3 s), not when the page starts at every site.
   const vao = gl.createVertexArray()
+  built.push(() => gl.deleteVertexArray(vao))
   const buffers = []
   let count = 0
   const ensureMesh = () => {
@@ -329,7 +347,8 @@ export function createAcademy(gl, key = "near") {
       const night = gnosisState(frame)
       gl.uniform1f(U.uGnosis, night.brightness)
       gl.uniform1f(U.uWake, night.wake)
-      gl.uniform1f(U.uSeconds, seconds % 3600)
+      // Unwrapped (from page load): the gnosis rates don't share a period, so any wrap would show as a jump.
+      gl.uniform1f(U.uSeconds, seconds)
       gl.uniform4fv(U.uConfluence, night.confluence)
       gl.uniform4fv(U.uSpire, night.spire)
       gl.uniform1f(U.uSilverFront, night.silverFront)

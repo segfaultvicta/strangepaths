@@ -463,7 +463,7 @@ export function makeTerrainSampler(key, maps){
       }
       if(dRaw<1){
         const {height:peak,concave,caldera,calderaDepth}=volcano;
-        let shape=volcanoProfile(volcano).shape(dRaw);
+        let shape=cachedVolcanoProfile(volcano).shape(dRaw);
         shape+=.025*Math.exp(-(((d-caldera)/.03)**2));
         const around=Math.atan2(dx,dy);
         const rib=1-(2*noise(Math.cos(around)*4.5+d*.8+3,Math.sin(around)*4.5-d*.5-7)-1)**2;
@@ -865,6 +865,14 @@ export function buildFarRing(key, maps, { width = 2048, height = 96 } = {}) {
 // the concave curve (1 − w)^concave sampled at the tiers' edges and joined by straight lines (a curve between tiers
 // dished each one into a saucer once the outline was exact). knots: [w, height 0–1] from the caldera's rim to the
 // foot. shape(d): height over the foot (0–1) at the true distance fraction d.
+// The profile is built once per volcano (it was rebuilt for every terrain sample inside the mountain, about 1 s of the
+// Teratourgeion's vista build).
+const volcanoProfiles = new WeakMap()
+function cachedVolcanoProfile(volcano) {
+  let profile = volcanoProfiles.get(volcano)
+  if (!profile) volcanoProfiles.set(volcano, profile = volcanoProfile(volcano))
+  return profile
+}
 export function volcanoProfile(volcano) {
   const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano
   const warp = d => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge)

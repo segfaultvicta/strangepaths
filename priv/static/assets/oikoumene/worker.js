@@ -761,7 +761,7 @@
         }
         if (dRaw < 1) {
           const { height: peak, concave, caldera, calderaDepth } = volcano;
-          let shape = volcanoProfile(volcano).shape(dRaw);
+          let shape = cachedVolcanoProfile(volcano).shape(dRaw);
           shape += 0.025 * Math.exp(-(((d - caldera) / 0.03) ** 2));
           const around = Math.atan2(dx, dy);
           const rib = 1 - (2 * noise(Math.cos(around) * 4.5 + d * 0.8 + 3, Math.sin(around) * 4.5 - d * 0.5 - 7) - 1) ** 2;
@@ -1052,6 +1052,13 @@
     const view = { height: eye, level: (_c = surfaceTerrainStyles[key].island) == null ? void 0 : _c.level };
     return { columns, rows, rowScale, highest, bottom, depths, colors, normals, material, eye: view };
   }
+  var volcanoProfiles = /* @__PURE__ */ new WeakMap();
+  function cachedVolcanoProfile(volcano) {
+    let profile = volcanoProfiles.get(volcano);
+    if (!profile)
+      volcanoProfiles.set(volcano, profile = volcanoProfile(volcano));
+    return profile;
+  }
   function volcanoProfile(volcano) {
     const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano;
     const warp = (d) => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge) + ledge / wall * Math.min(Math.max(d - at - ledge, 0), wall), d);
@@ -1094,7 +1101,12 @@
   var rowOf = (elevation) => (elevation - ELEVATION_MIN) / degPerRow;
   var rankTop = (rank) => Math.atan2(rank.canopy - EYE_M, rank.distance) * DEG;
   var rankFoot = (rank) => Math.atan2(-EYE_M, rank.distance) * DEG;
+  var SEAM_DEG = 6;
   function bodyTop(azimuth, rank = RANKS[0]) {
+    const a = wrap(azimuth, 360), w = smooth(360 - SEAM_DEG, 360, a);
+    return w > 0 ? mix(crownLine(a, rank), crownLine(a - 360, rank), w) : crownLine(a, rank);
+  }
+  function crownLine(azimuth, rank) {
     const s = rank.scale, k = 96 / s, seed = rank.seed * 17.3;
     const x = azimuth / 360 * k;
     const crowns = Math.abs(Math.sin(x * 2.9 + 3 * noise(x * 0.7, 5.5 + seed))) ** 0.6;
@@ -1416,8 +1428,9 @@
           const kerbs = band(Math.abs(across), w - 6e-3, w);
           const gold = band(Math.abs(across), w - 95e-4, w - 7e-3);
           const median = band(Math.abs(across), 0, 0.016);
-          const around = Math.atan2(y - north, x - east) * (radius - RING_IN);
-          const tree = median * (1 - smooth(6e-3, 85e-4, Math.hypot(Math.abs(across), (around % 0.018 + 0.018) % 0.018 - 9e-3)));
+          const ringLength = 2 * Math.PI * (radius - RING_IN), spacing = ringLength / Math.round(ringLength / 0.018);
+          const around = (Math.atan2(y - north, x - east) + Math.PI) * (radius - RING_IN);
+          const tree = median * (1 - smooth(6e-3, 85e-4, Math.hypot(Math.abs(across), around % spacing - spacing / 2)));
           const pave = 0.97 + 0.05 * noise(x / 0.05 + 1, y / 0.05 - 3);
           const surface = [PAVING[0] * pave, PAVING[1] * pave, PAVING[2] * pave];
           blend(surface, ROAD_KERB, kerbs);
@@ -1622,10 +1635,10 @@
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-  var silverCache = null;
+  var silverCache = /* @__PURE__ */ new Map();
   function silverNetwork(key = "near") {
-    if (silverCache)
-      return silverCache;
+    if (silverCache.has(key))
+      return silverCache.get(key);
     const { radius } = cityCircle(key);
     const inner = radius - RING_IN - RING_WIDTH / 2 - 0.015;
     const S = ROSETTE_SPACING, hexR = S / Math.sqrt(3);
@@ -1741,8 +1754,9 @@
       nodes[2 * k] = xs[k];
       nodes[2 * k + 1] = ys[k];
     }
-    silverCache = { nodes, edges, cost, spill, maxCost };
-    return silverCache;
+    const network = { nodes, edges, cost, spill, maxCost };
+    silverCache.set(key, network);
+    return network;
   }
   var SPIRE_CODE = 5e4;
   var SPIRE_SPAN = 3e3;
@@ -2283,23 +2297,39 @@
     else
       waiting.push(key);
   };
-  self.onmessage = async ({ data }) => {
+  var reportFailures = (promise) => promise.catch((error) => setTimeout(() => {
+    throw error;
+  }));
+  async function loadCity(baked) {
+    const city = await bakedCity(baked);
+    if (!city) {
+      self.postMessage({ type: "cityUnbaked" });
+      return;
+    }
+    self.postMessage({ type: "cityFloor", texture: city.texture, source: "baked" }, [city.texture.data.buffer]);
+    self.postMessage({ type: "cityGnosis", gnosis: city.gnosis }, [city.gnosis.masks.buffer, city.gnosis.distance.buffer]);
+  }
+  function buildCity() {
+    const texture = cityFloorTexture();
+    self.postMessage({ type: "cityFloor", texture, source: "built" }, [texture.data.buffer]);
+    const gnosis = cityGnosisTexture();
+    self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer]);
+  }
+  self.onmessage = ({ data }) => {
     var _a2;
     if (data.type === "maps") {
       maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors };
       while (waiting.length)
         buildVista(waiting.shift());
     } else if (data.type === "vista") {
-      requestVista(data.key);
+      reportFailures(requestVista(data.key));
     } else if (data.type === "treeline") {
       const mask = buildTreeline();
       self.postMessage({ type: "treeline", mask }, [mask.data.buffer]);
     } else if (data.type === "cityFloor") {
-      const city = await bakedCity(data.baked);
-      const texture = city ? city.texture : cityFloorTexture();
-      self.postMessage({ type: "cityFloor", texture, source: city ? "baked" : "built" }, [texture.data.buffer]);
-      const gnosis = city ? city.gnosis : cityGnosisTexture();
-      self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer]);
+      reportFailures(loadCity(data.baked));
+    } else if (data.type === "cityBuild") {
+      buildCity();
     } else if (data.type === "filigree") {
       if (!filigreeNightCache || filigreeNightCache.seed !== data.seed)
         filigreeNightCache = filigreeNight(data.seed);

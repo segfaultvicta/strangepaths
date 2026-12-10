@@ -372,35 +372,40 @@ export function bakeSky(catalogue, options = {}) {
   const southern = []
   for (let g = 0; g < o.southernAsterisms; g++) {
     const shape = ASTERISM_SHAPES[Math.floor(rng() * ASTERISM_SHAPES.length)]
-    let flat = null
-    for (let tries = 0; flat === null; tries++) {
-      if (tries > 1000) throw new Error(`bakeSky: could not shape southern asterism ${g}`)
-      const candidate = asterismShape(rng, shape)
-      const sized = candidate.length >= 4 && candidate.length <= 10
-      const compact = candidate.every(({ at }) => Math.hypot(at[0], at[1]) <= o.asterismMaxRadiusDeg)
-      const spaced = candidate.every(({ at: p }, i) => candidate.slice(i + 1)
-        .every(({ at: q }) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= o.asterismMinStarSpacingDeg))
-      if (sized && compact && spaced) flat = candidate
-    }
-    const reach = Math.max(...flat.map(({ at }) => Math.hypot(at[0], at[1]))) * rad
-    let placedGroup = null
-    for (let draws = 0; placedGroup === null; draws++) {
-      if (draws > 100000) throw new Error(`bakeSky: could not place southern asterism ${g}`)
-      const centre = uniformOnSphere(rng)
-      if (poleDistance(centre) < Math.PI / 2 + reach + figureMargin) continue
-      if (southern.some(other => angleBetween(other.centre, centre) < minSeparation)) continue
-      placedGroup = { centre, directions: flat.map(({ at }) => offsetOnSphere(centre, at)) }
-    }
-    const groupStars = placedGroup.directions.map((direction, i) => {
-      const pool = templatesByRole[flat[i].role]
-      const template = pool[Math.floor(rng() * pool.length)]
-      return {
-        id: `s${String(g).padStart(2, "0")}-${String(i).padStart(2, "0")}`,
-        direction, radius: template.radius, colour: template.colour, intensity: template.intensity, sprite: template.sprite,
+    // Laid out flat, placed on the sphere, then checked there: the map onto the sphere can pull a pair just under the
+    // spacing, and then the group is drawn again (a seed that never hits this bakes exactly as before).
+    let flat = null, placedGroup = null, groupStars = null
+    for (let redraws = 0; groupStars === null; redraws++) {
+      if (redraws > 100) throw new Error(`bakeSky: southern asterism ${g} kept losing its spacing on the sphere`)
+      flat = null
+      for (let tries = 0; flat === null; tries++) {
+        if (tries > 1000) throw new Error(`bakeSky: could not shape southern asterism ${g}`)
+        const candidate = asterismShape(rng, shape)
+        const sized = candidate.length >= 4 && candidate.length <= 10
+        const compact = candidate.every(({ at }) => Math.hypot(at[0], at[1]) <= o.asterismMaxRadiusDeg)
+        const spaced = candidate.every(({ at: p }, i) => candidate.slice(i + 1)
+          .every(({ at: q }) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= o.asterismMinStarSpacingDeg))
+        if (sized && compact && spaced) flat = candidate
       }
-    })
-    if (groupStars.some((a, i) => groupStars.slice(i + 1).some(b => angleBetween(a.direction, b.direction) < starSpacing - 1e-9))) {
-      throw new Error(`bakeSky: southern asterism ${g} lost its spacing on the sphere`)
+      const reach = Math.max(...flat.map(({ at }) => Math.hypot(at[0], at[1]))) * rad
+      placedGroup = null
+      for (let draws = 0; placedGroup === null; draws++) {
+        if (draws > 100000) throw new Error(`bakeSky: could not place southern asterism ${g}`)
+        const centre = uniformOnSphere(rng)
+        if (poleDistance(centre) < Math.PI / 2 + reach + figureMargin) continue
+        if (southern.some(other => angleBetween(other.centre, centre) < minSeparation)) continue
+        placedGroup = { centre, directions: flat.map(({ at }) => offsetOnSphere(centre, at)) }
+      }
+      const stars = placedGroup.directions.map((direction, i) => {
+        const pool = templatesByRole[flat[i].role]
+        const template = pool[Math.floor(rng() * pool.length)]
+        return {
+          id: `s${String(g).padStart(2, "0")}-${String(i).padStart(2, "0")}`,
+          direction, radius: template.radius, colour: template.colour, intensity: template.intensity, sprite: template.sprite,
+        }
+      })
+      if (stars.some((a, i) => stars.slice(i + 1).some(b => angleBetween(a.direction, b.direction) < starSpacing - 1e-9))) continue
+      groupStars = stars
     }
     southern.push({ id: `southern-${String(g).padStart(2, "0")}`, shape, centre: placedGroup.centre, stars: groupStars })
   }

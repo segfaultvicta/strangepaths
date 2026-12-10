@@ -517,8 +517,9 @@ void main() {
 }
 const GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"]
 
-// Wall-clock seconds for the shaders, wrapped so float precision holds; 1000 s is a whole number of rib pulses.
-const wrapSeconds = seconds => seconds % 1000
+// Wall-clock seconds for the shaders: counted from page load, so they stay precise for days, and not wrapped (the fire's
+// noise and the halo's flicker don't repeat, so any wrap would show as a jump).
+const shaderSeconds = seconds => seconds
 
 // Returns { draw(frame, u), destroy() }, u = { site, width, height, lights (0–1, the glade's night), seconds }. Draws
 // only at the pole: the glow over the sky, then the tower. The tower's program is heavy, so it is compiled in the
@@ -563,10 +564,12 @@ export function createWhiteTower(gl, tower = WHITE_TOWER) {
       gl.uniform1f(L.uPanini, frame.panini ?? 0)
       gl.uniform2f(L.uBearing, Math.sin(bearing), Math.cos(bearing))
       gl.uniform1f(L.uLights, u.lights)
-      gl.uniform1f(L.uSeconds, wrapSeconds(u.seconds))
+      gl.uniform1f(L.uSeconds, shaderSeconds(u.seconds))
     }
 
     return {
+      // Whether the tower (and its glow) is being drawn: the treeline rims itself against the glow only then.
+      get drawing() { return Boolean(prog) },
       draw(frame, u) {
         if (u.site !== "pole" || !ready()) return
         gl.bindVertexArray(vao)

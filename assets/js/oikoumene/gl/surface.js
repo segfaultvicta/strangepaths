@@ -49,6 +49,14 @@ export const EDDY_PERIOD = 24
 export const WISP_FREQUENCIES = [.75, 1.5, 3]
 export const WISP_GAIN = .22
 export const WISP_PERIOD = 14
+// The shaders' wall clock (uChurnSeconds) wraps here, for float precision. It is a whole number of every periodic
+// cycle that reads it (churn 30 s, eddy slices 24 s, wisp slices 14 s, glitter 20 s: 3360 = 4 × lcm(30, 24, 14)), so
+// those wrap unseen; a few slow free-running drifts (the Alsos mist, Theoria's haze, small sine flickers) still jump
+// once an hour.
+export const CLOCK_WRAP = 3360
+// The water's glitter: its noise drifts and is cross-faded between two copies reset every GLITTER_PERIOD (the
+// flow-map trick), so it never pops.
+export const GLITTER_PERIOD = 20
 // Height and light (tier 3). Bright cloud stands high and dark lanes lie low; storm eyes sink into pits inside a raised
 // wall (STORM_WALL per storm, the central one tallest). Shading only: the disc's limb stays the exact sphere the eclipse
 // maths uses. RELIEF tilts the surface by the cloud's slope (the day-side embossing); TERMINATOR_REACH is how far past
@@ -379,6 +387,8 @@ const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
 const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map(f => f.toFixed(3)).join(", ")});
 const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
 const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
+const float CLOCK_WRAP = ${CLOCK_WRAP.toFixed(2)};
+const float GLITTER_PERIOD = ${GLITTER_PERIOD.toFixed(2)};
 const float RELIEF = ${RELIEF.toFixed(3)};
 const float TERMINATOR_REACH = ${TERMINATOR_REACH.toFixed(4)};
 const float SHADOW_LENGTH = ${SHADOW_LENGTH.toFixed(4)};
@@ -403,7 +413,9 @@ const float STORM_WALL[${storms.length}] = float[${storms.length}](${STORM_WALL.
 
 // A swirl field's stream function at map point m (0–1 across, 0–1 up), for time slice k: two octaves.
 float eddyStream(vec2 m, float k) {
-  vec2 p = vec2(m.x * EDDY_CELLS, m.y * EDDY_CELLS * 2.) + vec2(0., 977. * k);
+  // The slice wraps with the clock (CLOCK_WRAP is a whole number of slices), so the last slice cross-dissolves into
+  // the first and the wrap is never seen.
+  vec2 p = vec2(m.x * EDDY_CELLS, m.y * EDDY_CELLS * 2.) + vec2(0., 977. * mod(k, CLOCK_WRAP / EDDY_PERIOD));
   int period = int(EDDY_CELLS);
   return pnoise(p, period) + .5 * pnoise(p * 2. + vec2(0., 31.), period * 2);
 }
@@ -444,7 +456,7 @@ float wisps(vec2 at, vec2 direction, float texelsPerPixel) {
     for (int j = 0; j < (2) * uOne; j++) {
       float acc = 0.;
       for (int t = -2; t <= (2) * uOne; t++) {
-        vec2 p = (at + direction * (float(t) * .9 / f)) * f + vec2(0., 613. * (k + float(j)) + 97. * float(o));
+        vec2 p = (at + direction * (float(t) * .9 / f)) * f + vec2(0., 613. * mod(k + float(j), CLOCK_WRAP / WISP_PERIOD) + 97. * float(o));
         acc += pnoise(p, period);
       }
       sum += (j == 0 ? 1. - blend : blend) * (acc / 5. - .5);
@@ -575,7 +587,6 @@ float bolts(vec2 at, float pixelTexels) {
   return total;
 }
 
-// texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
 // How much of the sun's disc a point of the giant's surface (unit normal n) sees past the moon: 1 in the open, 0 in
 // the umbra, between in the penumbra. The point and the moon's centre in units of the distance to the giant's centre.
 float moonSunlight(vec3 n) {
@@ -600,6 +611,7 @@ vec3 backscatter(vec3 rgb, vec3 r, float lit) {
   float envelope = exp(-theta / ${GLORY_FADE.toFixed(3)}) * smoothstep(${GLORY_REACH.toFixed(1)}, ${(GLORY_REACH * .6).toFixed(1)}, theta);
   return rgb * surge + rings * envelope * ${GLORY_STRENGTH.toFixed(3)} * min(1., lit * 2.) * .7;
 }
+// texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
 vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
@@ -2133,8 +2145,15 @@ void main() {
       // The sun on the water (2026-11-30): a glittering path where the sea mirrors the sun, from a surface tilted by
       // small waves that sparkle on wall-clock time, and a broad sheen around it at grazing angles.
       vec2 at = r.xy * h.depth;
-      vec3 wave = normalize(vec3(.06 * (noise(at * 3.1 + uWeatherPhase) - .5) + .04 * sin(at.x * 9. + uWeatherPhase * 2.),
-                                 .06 * (noise(at * 2.7 - uWeatherPhase + 9.) - .5) + .04 * sin(at.y * 11. - uWeatherPhase * 3.), 1.));
+      // The noise drifts on the wrapped clock, cross-faded between two copies (each reset unseen at zero weight).
+      // (Each copy drifts 2 noise units a second, as the noise did before.)
+      float glitter = fract(uChurnSeconds / GLITTER_PERIOD), shift = 2. * GLITTER_PERIOD;
+      float wA = 1. - abs(2. * glitter - 1.);
+      vec2 drift = vec2(glitter, fract(glitter + .5)) * shift;
+      float nx = wA * noise(at * 3.1 + drift.x) + (1. - wA) * noise(at * 3.1 + drift.y + 17.);
+      float ny = wA * noise(at * 2.7 - drift.x + 9.) + (1. - wA) * noise(at * 2.7 - drift.y + 29.);
+      vec3 wave = normalize(vec3(.06 * (nx - .5) + .04 * sin(at.x * 9. + uWeatherPhase * 2.),
+                                 .06 * (ny - .5) + .04 * sin(at.y * 11. - uWeatherPhase * 3.), 1.));
       float mirror = max(0., dot(reflect(r, wave), uSun));
       float sunUp = smoothstep(-.02, .06, uSun.z);
       col += sunUp * (2.2 * pow(mirror, 900.) + .25 * pow(mirror, 40.)) * vec3(1., .95, .82);
@@ -2415,8 +2434,21 @@ export function createSurface(gl) {
   let farRing = null   // { capZ, texture }: the far ground past the vista's edge (setFarRing)
   // The baked canopy: two textures, rendered the first time the forest is drawn.
   const canopyBake = { program: null, textures: null, framebuffer: null, done: false }
+  // If the bake can't be built the Alsos is drawn without its crowns (failed), rather than reading other textures.
   function bakeCanopy() {
     canopyBake.done = true
+    try { issueCanopyBake() } catch (error) {
+      console.error(error)
+      canopyBake.failed = true
+      if (canopyBake.textures) release(canopyBake.textures)
+      if (canopyBake.framebuffer) gl.deleteFramebuffer(canopyBake.framebuffer)
+      if (canopyBake.program) gl.deleteProgram(canopyBake.program)
+      Object.assign(canopyBake, { program: null, textures: null, framebuffer: null })
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+    }
+  }
+  function issueCanopyBake() {
     const started = performance.now()
     const make = () => texture(gl, {
       width: CANOPY_BAKE_SIZE, height: CANOPY_BAKE_SIZE, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE,
@@ -2500,7 +2532,9 @@ export function createSurface(gl) {
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
     draw(frame, weather, { time, width, height, aurora }) {
       if (frame.forest && !canopyBake.done) bakeCanopy()
-        ; ({ prog, U } = (frame.forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || (frame.far && variant("city", "CITY")) || base)
+      // Without a baked canopy the Alsos is drawn as plain ground.
+      const forest = frame.forest && !canopyBake.failed
+        ; ({ prog, U } = (forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || (frame.far && variant("city", "CITY")) || base)
       gl.useProgram(prog)
       gl.bindVertexArray(vao)
       gl.enable(gl.BLEND)
@@ -2522,14 +2556,15 @@ export function createSurface(gl) {
       gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1])
       gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3])
       gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau))
-      // Kept small for float precision; the churn repeats every CHURN_PERIOD, so wrapping at a multiple is seamless.
-      gl.uniform1f(U.uChurnSeconds, weather.seconds % (CHURN_PERIOD * 100))
+      // Kept small for float precision (see CLOCK_WRAP).
+      gl.uniform1f(U.uChurnSeconds, weather.seconds % CLOCK_WRAP)
       gl.uniform1f(U.uSize, frame.size)
       // The moon's shadow: lengths in units of the distance to the giant's centre (giantRadius / size).
       {
         const range = giantRadius / frame.size
         const sunRadius = frame.reading?.solar?.radius ?? .265 * Math.PI / 180
-        gl.uniform4f(U.uMoonShadow, -moonRadius / range, moonRadius / range, Math.tan(sunRadius), 0)
+        // The moon's centre is below the eye by the world's radius plus the observer's height.
+        gl.uniform4f(U.uMoonShadow, -(moonRadius + (frame.observerHeight ?? 0)) / range, moonRadius / range, Math.tan(sunRadius), 0)
       }
       gl.uniform1f(U.uGiantLimit, frame.giantLimit)
       gl.uniform1f(U.uExactLimb, frame.exactLimb)
@@ -2549,7 +2584,7 @@ export function createSurface(gl) {
       gl.uniform1i(U.uFarSite, frame.far ? 1 : 0)
       gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2)
       gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
-      gl.uniform1i(U.uForest, frame.forest ? 1 : 0)
+      gl.uniform1i(U.uForest, forest ? 1 : 0)
       gl.uniform4fv(U.uGiantGround, giantGround)
       gl.uniform1i(U.uOne, 1)
       gl.uniform1i(U.uHasVista, vista ? 1 : 0)

@@ -192,13 +192,13 @@ out float vRange;
 out float vOpen;
 out float vHeadPx;
 flat out int vKind;
-const float NEAR_KM = ${NEAR_KM};
-const float QUAD_HALO = ${QUAD_HALO};
-const float MIN_PIXELS = ${MIN_PIXELS};
+const float NEAR_KM = ${NEAR_KM.toFixed(6)};
+const float QUAD_HALO = ${QUAD_HALO.toFixed(4)};
+const float MIN_PIXELS = ${MIN_PIXELS.toFixed(4)};
 const float MAX_PETAL_PX = ${MAX_PETAL_PX.toFixed(3)};
-const float POOL_RADIUS = ${POOL_RADIUS_KM};
-const float OCCLUSION_TOLERANCE = ${OCCLUSION_TOLERANCE_KM};
-const float OCCLUSION_FEATHER = ${OCCLUSION_FEATHER_KM};
+const float POOL_RADIUS = ${POOL_RADIUS_KM.toFixed(6)};
+const float OCCLUSION_TOLERANCE = ${OCCLUSION_TOLERANCE_KM.toFixed(6)};
+const float OCCLUSION_FEATHER = ${OCCLUSION_FEATHER_KM.toFixed(6)};
 const float DOT_PX_LOW = ${DOT_PX_LOW.toFixed(3)};
 const float DOT_PX_HIGH = ${DOT_PX_HIGH.toFixed(3)};
 const float DOT_RADIUS_PX = ${DOT_RADIUS_PX.toFixed(3)};
@@ -209,7 +209,7 @@ const float SURGE_MAX_PX = ${SURGE_MAX_PX.toFixed(3)};
 const float SURGE_BUD_SCALE = ${SURGE_BUD_SCALE.toFixed(3)};
 const float ECLIPSE_MAX_PX = ${ECLIPSE_MAX_PX.toFixed(3)};
 const float SINGULAR_MAX_PX = ${SINGULAR_MAX_PX.toFixed(3)};
-const float SINGULAR_POOL = ${SINGULAR_POOL_KM};
+const float SINGULAR_POOL = ${SINGULAR_POOL_KM.toFixed(6)};
 const int VEILBELL = ${KIND.VEILBELL};
 const int SURGE = ${KIND.SURGE};
 const int ECLIPSE = ${KIND.ECLIPSE};
@@ -377,7 +377,8 @@ vec2 bell(vec2 p) {
   float inside = (p.y < .62 ? step(abs(p.x), halfWidth) : step(crown, 1.)) * step(-.55, p.y);
   float edge = 1. - smoothstep(.0, .06, abs(abs(p.x) - halfWidth)) * step(p.y, .62);
   float body = inside * (.35 + .65 * t) ;
-  float mouth = exp(-pow(p.y + .5, 2.) * 10. - p.x * p.x * 2.5);
+  float mouthY = p.y + .5;
+  float mouth = exp(-mouthY * mouthY * 10. - p.x * p.x * 2.5);
   return vec2(max(body, edge * inside), mouth);
 }
 
@@ -423,7 +424,9 @@ void main() {
     } else {
       // A closed bud: a small upright teardrop of the flower's colour, darkened. A distant bud fades out.
       vec2 p = vLocal;
-      float scale = vKind == SURGE || vKind == SINGULAR ? mix(1. / ${SURGE_BUD_SCALE.toFixed(3)}, 1., vOpen) : 1.;
+      // The vertex shader already sizes the head to the bud (SURGE_BUD_SCALE) when closed; a surge-flower's head grows
+      // as it opens, so its bud is kept bud-sized within it. (Shrinking here too made the buds invisible, 2026-12-09.)
+      float scale = vKind == SURGE ? mix(1., 1. / ${SURGE_BUD_SCALE.toFixed(3)}, vOpen) : 1.;
       vec2 b = p * scale;
       float tip = b.y > 0. ? 1. - .55 * b.y : 1.;
       float bud = 1. - smoothstep(.75, .95, length(vec2(b.x / (.55 * tip), b.y)));
@@ -465,7 +468,8 @@ void main() {
   } else if (uPass == ${PASS_STEM}) {
     // The stem, lit from above by its cup: faint, brightening toward the head.
     float across = 1. - smoothstep(.3, 1., abs(vLocal.x));
-    colour = vivid * across * (.03 + .4 * pow(vLocal.y, 6.)) * (1. - vDot);
+    float y2 = vLocal.y * vLocal.y;
+    colour = vivid * across * (.03 + .4 * y2 * y2 * y2) * (1. - vDot);
     gain = 1.;
   } else if (vKind == SINGULAR) {
     // The singular bloom: a cupped lotus of translucent, iridescent petals in three layers (an outer fan, a middle
@@ -515,7 +519,8 @@ void main() {
     // prominences) at a few places on the rim. It grows from a small ring as it opens.
     float rim = mix(.35, .62, vOpen);
     float theta = atan(vLocal.y, vLocal.x);
-    float ring = exp(-pow((r - rim) / .05, 2.));
+    float ringOff = (r - rim) / .05;
+    float ring = exp(-ringOff * ringOff);
     float streamers = smoothstep(rim - .02, rim + .05, r) * exp(-(r - rim) * 2.4)
       * (.25 + .75 * pow(.5 + .5 * sin(theta * floor(vPetals + .5) * 1.5 + vRotation + .3 * sin(uSeconds * .4 + vRotation)), 6.));
     // Five prominences: deep red tongues licking out from the rim, each flickering at its own rate, and reddening the

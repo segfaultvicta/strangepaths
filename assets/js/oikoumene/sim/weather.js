@@ -367,7 +367,8 @@ export function drakonSurface(axes, sun, ambient, { rotation, cloud, weather }) 
     const ly=clamp((v+lift/Math.PI)*lightningHeight-.5,0,lightningHeight-1);
     const flash = 3*(Math.min(lightningHeight-1,Math.round(ly))*lightningWidth+wrap(Math.round(lx),lightningWidth));
     let sheet=0, fork=0;
-    for(const variant of strikeVariants) {
+    // A cloud map built without lightning (buildCloudMap({ lightning: false })) has no maps to read.
+    if(lightningMaps.length) for(const variant of strikeVariants) {
       const map=lightningMaps[variant];
       const owner=map[flash];
       sheet += weather.lightningSheet[variant][owner]*map[flash+1];

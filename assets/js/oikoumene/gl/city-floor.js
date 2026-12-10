@@ -393,7 +393,8 @@ export function createCityFloor(gl, key = "near") {
       const night = gnosisState(frame)
       gl.uniform1f(U.uGnosis, night.brightness)
       gl.uniform1f(U.uWake, night.wake)
-      gl.uniform1f(U.uSeconds, seconds % 3600)
+      // Unwrapped (from page load): the gnosis rates don't share a period, so any wrap would show as a jump.
+      gl.uniform1f(U.uSeconds, seconds)
       // The drain (none by day or before the filigree has eaten anything).
       const dropData = new Float32Array(MAX_DROPS * 3)
       ;(drain?.drops ?? []).forEach(({ vortex, f, strength }, i) => {

@@ -134,8 +134,23 @@ void main() {
 const COMMON_UNIFORMS = ["uStarMatrix", "uForward", "uRight", "uUp", "uPlane", "uAspect", "uSeaHorizon", "uVisibility"]
 
 export function createStars(gl, { sky, background, starAtlasImage }) {
+  // All-or-nothing: each object is recorded as it is made, so a failure part-way releases exactly what exists.
+  const built = []
+  try {
+    return buildStars(gl, { sky, background, starAtlasImage }, built)
+  } catch (error) {
+    for (const release of built.reverse()) {
+      try { release() } catch (releaseError) { console.error(releaseError) }
+    }
+    throw error
+  }
+}
+
+function buildStars(gl, { sky, background, starAtlasImage }, built) {
   const named = program(gl, namedVertexSource, namedFragmentSource)
+  built.push(() => gl.deleteProgram(named))
   const backdrop = program(gl, backgroundVertexSource, backgroundFragmentSource)
+  built.push(() => gl.deleteProgram(backdrop))
   const uniforms = new Map()
   const location = (prog, name) => {
     const key = `${prog === named ? "n" : "b"}:${name}`
@@ -147,12 +162,15 @@ export function createStars(gl, { sky, background, starAtlasImage }) {
     width: starAtlasImage.width, height: starAtlasImage.height,
     internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: starAtlasImage.data,
   })
+  built.push(() => gl.deleteTexture(atlas))
 
   const namedCount = sky.stars.length * 6
   const namedBuffer = gl.createBuffer()
+  built.push(() => gl.deleteBuffer(namedBuffer))
   gl.bindBuffer(gl.ARRAY_BUFFER, namedBuffer)
   gl.bufferData(gl.ARRAY_BUFFER, namedStarVertices(sky.stars), gl.STATIC_DRAW)
   const namedVao = gl.createVertexArray()
+  built.push(() => gl.deleteVertexArray(namedVao))
   gl.bindVertexArray(namedVao)
   gl.bindBuffer(gl.ARRAY_BUFFER, namedBuffer)
   for (const [name, size, offset] of [["aPos", 3, 0], ["aCol", 3, 12], ["aRadius", 1, 24], ["aIntensity", 1, 28], ["aCorner", 2, 36], ["aSprite", 1, 44]]) {
@@ -162,9 +180,11 @@ export function createStars(gl, { sky, background, starAtlasImage }) {
   }
 
   const backgroundBuffer = gl.createBuffer()
+  built.push(() => gl.deleteBuffer(backgroundBuffer))
   gl.bindBuffer(gl.ARRAY_BUFFER, backgroundBuffer)
   gl.bufferData(gl.ARRAY_BUFFER, background, gl.STATIC_DRAW)
   const backgroundVao = gl.createVertexArray()
+  built.push(() => gl.deleteVertexArray(backgroundVao))
   gl.bindVertexArray(backgroundVao)
   gl.bindBuffer(gl.ARRAY_BUFFER, backgroundBuffer)
   const aPos = gl.getAttribLocation(backdrop, "aPos")

@@ -24,12 +24,6 @@ export const PARK_TREES = (() => {
   return trees
 })()
 
-// The trees as one static mesh in the eye's frame, the lawn at `ground` km (relative to the eye). Returns
-// { positions (xyz km), normals, local (x, y in metres for the leaf texture; kind: 0 cypress foliage, 1 pine crown,
-// 2 trunk, 3 shadow), shadowHeight (the caster's height above the lawn, km; 0 for solid parts), indices }. Foliage
-// outlines are tufted (each vertex pushed in or out a little), so they read as plants, not solids. A shadow's rim
-// vertices carry their outward direction in the normal; the vertex shader stretches the side away from the sun, so
-// the shadow runs from the trunk's foot along the ground (moved whole, it left a gap and the trees seemed to float).
 // The gate pylons where the processional way leaves the park (the far style's park.way): a pair of stepped black
 // stone pylons either side of it, [east, north (km), facing bearing (radians)].
 export const GATE_PYLONS = (() => {
@@ -40,6 +34,12 @@ export const GATE_PYLONS = (() => {
   return [-1, 1].map(s => [a[0] * along + side[0] * off * s, a[1] * along + side[1] * off * s, b])
 })()
 
+// The trees as one static mesh in the eye's frame, the lawn at `ground` km (relative to the eye). Returns
+// { positions (xyz km), normals, local (x, y in metres for the leaf texture; kind: 0 cypress foliage, 1 pine crown,
+// 2 trunk, 3 shadow), shadowHeight (the caster's height above the lawn, km; 0 for solid parts), indices }. Foliage
+// outlines are tufted (each vertex pushed in or out a little), so they read as plants, not solids. A shadow's rim
+// vertices carry their outward direction in the normal; the vertex shader stretches the side away from the sun, so
+// the shadow runs from the trunk's foot along the ground (moved whole, it left a gap and the trees seemed to float).
 export function parkTreeMesh(ground, trees = PARK_TREES, pylons = GATE_PYLONS) {
   const positions = [], normals = [], local = [], shadow = [], indices = []
   const tuft = (seed, i, j) => {

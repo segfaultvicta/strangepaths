@@ -53,6 +53,10 @@ const ECLIPSE_SHOW_IN_MS = 600
 const ECLIPSE_SHOW_OUT_MS = 1500
 const ECLIPSE_SHOW_IN_DAYS = .04
 const ECLIPSE_SHOW_OUT_DAYS = .15
+// The New Year's blooms open quickly and close slowly (user decision 2026-12-09), each capped while playing like the
+// eclipse-blooms.
+const SINGULAR_SHOW_IN_MS = 1000
+const SINGULAR_SHOW_OUT_MS = 4000
 // Glowmoss steps one generation this often (wall-clock ms).
 const MOSS_STEP_MS = 700
 // The mist's light map is rebuilt this often (wall-clock ms).
@@ -88,12 +92,16 @@ export function createOikoumene(root) {
   const fallback = root.querySelector("[data-fallback]")
   const message = root.querySelector("[data-message]")
 
+  // Once a failure is shown it stays: later arrivals (another vista, the city's textures) must not hide it, since part
+  // of the sky is still missing.
+  let failureShown = false
   const showMessage = key => {
     if (!message) return
+    if (key === "labelFailed") failureShown = true
     message.textContent = message.dataset[key] ?? ""
     message.hidden = false
   }
-  const hideMessage = () => { if (message) message.hidden = true }
+  const hideMessage = () => { if (message && !failureShown) message.hidden = true }
   const showFallback = () => { if (fallback) fallback.hidden = false }
 
   // ---- Sizing: canvases match the root at device resolution ----
@@ -373,18 +381,16 @@ export function createOikoumene(root) {
         treelineMask = data.mask
         treelineGL?.setMask(treelineMask)
       }
-      else if (data.type === "cityFloor") {
-        cityFloorTexture = data.texture
-        cityFloorGL?.setTexture(cityFloorTexture)
-      }
-      else if (data.type === "cityGnosis") {
-        cityGnosis = data.gnosis
-        cityFloorGL?.setGnosis(cityGnosis)
-      }
+      else if (data.type === "cityUnbaked") buildCityElsewhere()
+      else receiveCity(data)
       applySurface()
       if (cloud && vistas.has(site)) hideMessage()
     }
-    worker.onerror = () => showMessage("labelFailed")
+    worker.onerror = event => {
+      console.error(event?.error ?? event)
+      showMessage("labelFailed")
+      forgetCityRequest()
+    }
     // Copies: the main thread keeps `maps` for later phases' visibility tests.
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() })
     requestVista(site)
@@ -395,6 +401,29 @@ export function createOikoumene(root) {
   // Synydron's city textures (its floor and gnosis network), asked for once, when Synydron is first shown: the worker
   // loads the offline bake (data-city-*), or builds them if that fails.
   let cityRequested = false
+  // Set while an unbaked city waits for the events worker to start (it starts once loading settles).
+  let cityBuildQueued = false
+  // A city reply (floor or gnosis), from either worker.
+  function receiveCity(data) {
+    if (data.type === "cityFloor") {
+      cityFloorTexture = data.texture
+      cityFloorGL?.setTexture(cityFloorTexture)
+    } else if (data.type === "cityGnosis") {
+      cityGnosis = data.gnosis
+      cityFloorGL?.setGnosis(cityGnosis)
+    }
+  }
+  // The bake couldn't be loaded: the events worker builds the city instead, so the vista worker stays free.
+  function buildCityElsewhere() {
+    if (eventsWorker) eventsWorker.postMessage({ type: "cityBuild" })
+    else cityBuildQueued = true
+  }
+  // A worker failed: if the city hasn't fully arrived, let the next visit to Synydron ask for it again.
+  function forgetCityRequest() {
+    if (cityGnosis) return
+    cityRequested = false
+    cityBuildQueued = false
+  }
   function requestCity() {
     if (cityRequested || site !== "near" || !vistaWorker) return
     cityRequested = true
@@ -474,6 +503,7 @@ export function createOikoumene(root) {
       parkTreesGL = null
       cityFloorGL = null
       academyGL = null
+      filigreeGL = null
       for (const release of built) {
         try {
           release()
@@ -528,6 +558,7 @@ export function createOikoumene(root) {
     eventsWorker.onmessage = ({ data }) => {
       if (destroyed) return
       if (data.type === "filigree") { filigreeGL?.receive(data); return }
+      if (data.type === "cityFloor" || data.type === "cityGnosis") { receiveCity(data); return }
       if (data.type !== "events") return
       timeBar.receiveEvents(data.site, data.year, data.events)
     }
@@ -536,8 +567,10 @@ export function createOikoumene(root) {
     eventsWorker.onerror = event => {
       console.error(event?.error ?? event)
       timeBar.forgetPendingEvents()
+      forgetCityRequest()
     }
     for (const [siteKey, year] of queuedEvents.splice(0)) sendEvents(siteKey, year)
+    if (cityBuildQueued) { cityBuildQueued = false; eventsWorker.postMessage({ type: "cityBuild" }) }
   }
 
   // The celestial-to-local matrix for this frame. The star shaders use it.
@@ -642,7 +675,7 @@ export function createOikoumene(root) {
     if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, seconds: weather.seconds })
     // The treeline on the horizon, after the mist (which otherwise thickens over it from the distant ground behind), over
     // the sky, terrain and aurora; the New Year's blooms and the tower are in front of it.
-    if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height, cityLights: f.floralNight })
+    if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height, cityLights: whiteTowerGL?.drawing ? f.floralNight : 0 })
     // The New Year's blooms after the mist: they cut through it.
     if (flowersOn && open[KIND.SINGULAR] > 0) flowersGL.draw({ ...flowerFrame, onlyKind: KIND.SINGULAR })
     // The Teratourgeion's park trees (meshes; only the tower stands in front of them).
@@ -759,7 +792,7 @@ export function createOikoumene(root) {
       const tau = Math.max(1, Math.min(rising ? ECLIPSE_SHOW_IN_MS : ECLIPSE_SHOW_OUT_MS, cap))
       eclipseShown += (target - eclipseShown) * (1 - Math.exp(-dt / tau))
       const bloom = newYearBloom(time)
-      const bloomTau = Math.max(1, Math.min(bloom > singularShown ? 2500 : 2500, rate > 0 ? 1000 * .15 / rate : Infinity))
+      const bloomTau = Math.max(1, Math.min(bloom > singularShown ? SINGULAR_SHOW_IN_MS : SINGULAR_SHOW_OUT_MS, rate > 0 ? 1000 * .15 / rate : Infinity))
       singularShown += (bloom - singularShown) * (1 - Math.exp(-dt / bloomTau))
     } else {
       eclipseShown = 0

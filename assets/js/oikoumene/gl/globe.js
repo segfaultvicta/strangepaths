@@ -49,6 +49,8 @@ uniform sampler2D uColors;      // RGBA8 surface colours
 uniform sampler2D uShade;       // R32F hillshade (terrainShade)
 
 uniform vec3 uView;
+// Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
+uniform int uOne;
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec2 uCentrePx;         // device px, gl_FragCoord space
@@ -148,7 +150,7 @@ void main() {
   bool hit = false;
   float lat = 0.0;
   float lon = 0.0;
-  for (int i = 1; i <= 96; i++) {
+  for (int i = 1; i <= 96 * uOne; i++) {
     if (i > steps) break;
     float d = mix(nearD, farD, float(i) / float(steps));
     if (under(p, s2, d, lat, lon)) { belowD = d; hit = true; break; }
@@ -184,7 +186,7 @@ void main() {
 `;
 }
 
-const uniformNames = [
+const uniformNames = ["uOne", 
   "uRelief", "uColors", "uShade", "uView", "uRight", "uUp", "uCentrePx", "uRadiusPx", "uSun", "uGiant",
   "uSolarRadius", "uSineRadius", "uOuter", "uHeightScale", "uGiantRadius", "uMoonRadius", "uGlobeLight",
   "uAuroraEntry", "uAuroraI",
@@ -209,6 +211,7 @@ function setupGL(gl, maps, constants, made) {
   gl.uniform1i(uniforms.uRelief, 0);
   gl.uniform1i(uniforms.uColors, 1);
   gl.uniform1i(uniforms.uShade, 2);
+  gl.uniform1i(uniforms.uOne, 1);
   gl.uniform1f(uniforms.uOuter, constants.globeOuterRadius);
   gl.uniform1f(uniforms.uHeightScale, constants.globeHeightScale);
   gl.uniform1f(uniforms.uGiantRadius, giantRadius);

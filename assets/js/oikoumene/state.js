@@ -1,7 +1,12 @@
 import { newYearTotality, cycle, epochLongitude } from "./sim/core.js";
-import { sites, siteOrder, defaultSite } from "./sim/sites.js";
+import { siteOrder, defaultSite } from "./sim/sites.js";
 import { clamp, wrap, rad } from "./sim/maths.js";
 import { zoomFromSpan } from "./timeline.js";
+import { siteViewDegrees } from "./camera.js";
+
+// A site's default view in degrees (camera.js: the handoff's table with the user's overrides, e.g. Synydron facing
+// Drakon), for a first visit and for any saved value that is invalid.
+const defaultView = key => { const { azimuth, elevation } = siteViewDegrees(key); return { bearing: azimuth, altitude: elevation } }
 
 export const STORAGE_KEY = "oikoumene-observatory"
 // The surface view's field of view in degrees: the default, and the widest allowed (camera.js FOV_MAX).
@@ -28,14 +33,14 @@ const restoreCamera = (value, fallback) => {
 }
 
 export function defaultState({ narrow = false } = {}) {
-  const site = sites[defaultSite]
+  const site = defaultView(defaultSite)
   return {
     panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
     site: defaultSite,
     simDay: newYearTotality,                       // simulation time in days (handoff `elapsed`)
     rate: 0,                                       // Speed slider position, 0..1
     zoom: zoomFromSpan(365),                       // timeline Zoom slider position, 0..1
-    view: { bearing: site.azimuth, altitude: site.elevation, fieldOfView: DEFAULT_FOV },  // degrees
+    view: { bearing: site.bearing, altitude: site.altitude, fieldOfView: DEFAULT_FOV },  // degrees
     cameras: defaultCameras(),
     followMoon: false,
   }
@@ -54,7 +59,7 @@ export function restoreState(raw, { narrow = false } = {}) {
   if (!isPlainObject(saved)) return fallback
 
   const site = siteOrder.includes(saved.site) ? saved.site : defaultSite
-  const siteDefaults = sites[site]
+  const fallbackView = defaultView(site)
   const view = isPlainObject(saved.view) ? saved.view : {}
   const panels = isPlainObject(saved.panels) ? saved.panels : {}
   const panelState = key => (typeof panels[key] === "boolean" ? panels[key] : !narrow)
@@ -72,9 +77,9 @@ export function restoreState(raw, { narrow = false } = {}) {
     rate: isUnit(saved.rate) ? saved.rate : fallback.rate,
     zoom: isUnit(saved.zoom) ? saved.zoom : fallback.zoom,
     view: {
-      bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : siteDefaults.azimuth,
+      bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : fallbackView.bearing,
       altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9
-        ? view.altitude : siteDefaults.elevation,
+        ? view.altitude : fallbackView.altitude,
       // A saved view wider than the current maximum (it was 120°) is brought in to the maximum, not discarded.
       fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20
         ? Math.min(view.fieldOfView, MAX_FOV) : DEFAULT_FOV,

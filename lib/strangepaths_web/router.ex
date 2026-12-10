@@ -118,11 +118,16 @@ defmodule StrangepathsWeb.Router do
     put("/users/reset_password/:token", UserResetPasswordController, :update)
   end
 
+  # The LiveDashboard (process internals; it can kill processes): dragons only.
   scope "/", StrangepathsWeb do
     import Phoenix.LiveDashboard.Router
-    pipe_through([:browser, :require_authenticated_user])
+    pipe_through([:browser, :require_authenticated_user, :require_dragon])
 
     live_dashboard("/dashboard", metrics: StrangepathsWeb.Telemetry)
+  end
+
+  scope "/", StrangepathsWeb do
+    pipe_through([:browser, :require_authenticated_user])
 
     live_session :app_authenticated, on_mount: {StrangepathsWeb.NotificationHooks, :subscribe} do
       live("/users/admin", UserAdminLive)

@@ -159,6 +159,23 @@ defmodule StrangepathsWeb.UserAuth do
     end
   end
 
+  @doc """
+  Used for routes that require a dragon (admin), such as the LiveDashboard.
+  Anyone else is sent home.
+  """
+  def require_dragon(conn, _opts) do
+    case conn.assigns[:current_user] do
+      %{role: :dragon} ->
+        conn
+
+      _ ->
+        conn
+        |> put_flash(:error, "You do not have access to that page.")
+        |> redirect(to: "/")
+        |> halt()
+    end
+  end
+
   defp maybe_store_return_to(%{method: "GET"} = conn) do
     put_session(conn, :user_return_to, current_path(conn))
   end

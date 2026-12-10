@@ -60,3 +60,11 @@ test("three ranks: each further one stands a little higher, so it can peek over 
     assert.ok(filled > 0, `rank ${rank}`);
   }
 });
+
+import { bodyTop as seamTop, RANKS as seamRanks } from "../../js/oikoumene/sim/treeline.js"
+test("the treeline has no seam at north, where the White Tower stands", () => {
+  for (const rank of seamRanks) {
+    assert.ok(Math.abs(seamTop(359.999, rank) - seamTop(0, rank)) < .01)
+    assert.ok(Math.abs(seamTop(359.99, rank) - seamTop(359.98, rank)) < .05)
+  }
+})

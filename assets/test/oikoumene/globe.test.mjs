@@ -342,7 +342,7 @@ test("the shader is compiled as GLSL ES 3.00 and draws one fullscreen triangle",
   const sources = gl.calls.filter(call => call[0] === "shaderSource").map(call => call[2]);
   assert.equal(sources.length, 2);
   assert.ok(sources.every(source => source.startsWith("#version 300 es")));
-  assert.ok(sources[1].includes("texelFetch") && sources[1].includes("for (int i = 1; i <= 96; i++)"));
+  assert.ok(sources[1].includes("texelFetch") && sources[1].includes("for (int i = 1; i <= 96 * uOne; i++)"));
   assert.deepEqual(gl.calls.find(call => call[0] === "drawArrays"), ["drawArrays", gl.TRIANGLES, 0, 3]);
 });
 

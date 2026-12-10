@@ -45,7 +45,8 @@
         class="oikoumene-diagram"
         data-diagram="systemOrbit"
         tabindex="0"
-        role="img"
+        role="application"
+        aria-roledescription="interactive diagram"
         aria-label="View centred on the sun. The giant’s elliptical path is exaggerated for readability. The purple line shows where the orbital planes meet. Drag or use arrow keys to orbit the sun."
       ></canvas>
     </section>
@@ -64,7 +65,8 @@
         class="oikoumene-diagram"
         data-diagram="moonOrbit"
         tabindex="0"
-        role="img"
+        role="application"
+        aria-roledescription="interactive diagram"
         aria-label="Moon orbit relative to the solar plane, with the sun and lunar spin axis"
         data-label-template="View centred on the giant. The moon follows the solid violet orbit. A pale dashed line marks its spin axis and a gold line marks the observer’s site. Drag or use arrow keys to orbit the giant. {shadow}."
         data-label-shadows="Direct Sun|Sun below horizon|Partial eclipse|Total eclipse"
@@ -81,7 +83,8 @@
         data-globe
         class="oikoumene-globe"
         tabindex="0"
-        role="img"
+        role="application"
+        aria-roledescription="interactive diagram"
         aria-label="Moon globe with day, night and eclipse shadow"
         data-label-template="Moon globe. Use arrow keys to rotate and reveal observation sites. The centre is in {state}. The selected site, {site}, is {visibility}."
         data-label-states="night|daylight|partial eclipse|total eclipse"
@@ -118,10 +121,10 @@
         step="any"
         value="0"
         aria-label="Time"
-        aria-describedby="oikoumene-scrub-help"
+        aria-describedby="observatory-scrub-help"
         data-label-new-year=", Eclipse New Year"
       />
-      <span class="oikoumene-visually-hidden" id="oikoumene-scrub-help">
+      <span class="oikoumene-visually-hidden" id="observatory-scrub-help">
         Arrow keys scrub. Page Up and Page Down jump to the previous and next Eclipse New Year.
       </span>
     </div>

@@ -13,9 +13,19 @@ const repo = new URL("../../", import.meta.url)
 const repoPath = p => fileURLToPath(new URL(p, repo))
 const outDir = repoPath("priv/static/images/oikoumene/")
 
+// The arguments are checked before anything is written, so a mistyped command can't overwrite the committed bake.
+const onlyIndex = process.argv.indexOf("--only")
+const only = onlyIndex === -1 ? undefined : process.argv[onlyIndex + 1]
+const cityOnly = only === "city"
+const seedIndex = process.argv.indexOf("--seed")
+const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
+if ((only !== undefined && !cityOnly) || (!cityOnly && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
+  console.error(usage)
+  process.exit(1)
+}
+
 // Synydron's city textures: its floor and its gnosis network (sim/city.js), which the page would otherwise build in
 // the worker on every visit (about 7 s).
-const cityOnly = process.argv.includes("--only") && process.argv[process.argv.indexOf("--only") + 1] === "city"
 {
   const started = Date.now()
   mkdirSync(outDir, { recursive: true })
@@ -26,12 +36,6 @@ const cityOnly = process.argv.includes("--only") && process.argv[process.argv.in
 }
 if (cityOnly) process.exit(0)
 
-const seedIndex = process.argv.indexOf("--seed")
-const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
-if (seedText === undefined || !/^-?\d+$/.test(seedText)) {
-  console.error(usage)
-  process.exit(1)
-}
 const seed = Number(seedText)
 
 const catalogue = JSON.parse(readFileSync(repoPath("priv/static/images/observatory/sky-catalogue.json"), "utf8"))

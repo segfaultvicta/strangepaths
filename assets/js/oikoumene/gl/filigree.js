@@ -27,8 +27,13 @@ const WIDTH_KM = .005, MIN_PX = 1.3, RING_WIDTH_KM = .008
 const RING_REST = .6, RING_FLARE = 1.8
 // The academy's near plane (gl/academy.js), so depths agree.
 const NEAR_KM = 1
-// A requested trace that has not come back in this long (s) is given up.
-const TRACE_TIMEOUT = 5
+// A requested trace that has not come back in this long (s) is given up (only to recover from a lost reply: the worker
+// can be busy for seconds, e.g. building the city, and a given-up trace is still computed there, 2026-12-09).
+const TRACE_TIMEOUT = 30
+// At last call each spark is re-traced to turn off this far (s) ahead of its head, so the reply can arrive first; a
+// reply that arrives after its head has passed that point is ignored (the spark keeps its path and fades out with the
+// rest), so no head ever jumps.
+const SUMMON_AHEAD = 1
 // The drain: an eaten spark sends a drop from its vortex's pool down the river's middle leg to the heart over
 // DRAIN_S seconds; the heart's glow from each drop fades over about 1/HEART_FADE s; a vortex flares as it eats,
 // fading over about 1/FLARE_FADE s. At most MAX_DROPS drops in the river at once.
@@ -195,15 +200,32 @@ const HEAD_UNIFORMS = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanin
 // Returns { draw(frame, view), receive(reply), destroy() }. `trace(spec)` sends a trace request to the worker
 // (spec: { id, seed, crown, pulse, index, summonAt, speed }); its reply comes back through receive. view is
 // { site, width, height, eye, seconds (wall clock), time (sim days) }.
-export function createFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}) {
+export function createFiligree(gl, options = {}) {
+  // All-or-nothing: each object is recorded as it is made, so a failure part-way releases exactly what exists.
+  const built = []
+  try {
+    return buildFiligree(gl, options, built)
+  } catch (error) {
+    for (const release of built.reverse()) {
+      try { release() } catch (releaseError) { console.error(releaseError) }
+    }
+    throw error
+  }
+}
+
+function buildFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}, built) {
   const prog = program(gl, vertexSource, fragmentSource)
+  built.push(() => gl.deleteProgram(prog))
   const U = Object.fromEntries(UNIFORMS.map(name => [name, gl.getUniformLocation(prog, name)]))
   const headProg = program(gl, headVertexSource, headFragmentSource)
+  built.push(() => gl.deleteProgram(headProg))
   const HU = Object.fromEntries(HEAD_UNIFORMS.map(name => [name, gl.getUniformLocation(headProg, name)]))
   const headBuffer = gl.createBuffer()
+  built.push(() => gl.deleteBuffer(headBuffer))
   gl.bindBuffer(gl.ARRAY_BUFFER, headBuffer)
   gl.bufferData(gl.ARRAY_BUFFER, MAX_STRANDS * 16, gl.DYNAMIC_DRAW)
   const headVao = gl.createVertexArray()
+  built.push(() => gl.deleteVertexArray(headVao))
   gl.bindVertexArray(headVao)
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0)
@@ -211,9 +233,11 @@ export function createFiligree(gl, { trace, key = "near", settings = FILIGREE } 
   gl.bindVertexArray(null)
   const heads = new Float32Array(MAX_STRANDS * 4)
   const buffer = gl.createBuffer()
+  built.push(() => gl.deleteBuffer(buffer))
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, (MAX_STRANDS + MAX_RINGS) * FILIGREE_MAX_POINTS * 16, gl.DYNAMIC_DRAW)
   const vao = gl.createVertexArray()
+  built.push(() => gl.deleteVertexArray(vao))
   gl.bindVertexArray(vao)
   gl.enableVertexAttribArray(0)
   gl.enableVertexAttribArray(1)
@@ -259,6 +283,8 @@ export function createFiligree(gl, { trace, key = "near", settings = FILIGREE } 
     let slot = wait.slot
     // A re-trace whose strand has gone meanwhile is dropped.
     if (slot !== null && (!slots[slot] || slots[slot].id !== wait.spec.replaces)) return
+    // A re-trace that arrives after its head has passed the turn would jump it: ignored.
+    if (slot !== null && now - slots[slot].born > wait.spec.summonAt) return
     if (slot === null) {
       // A new strand: a free slot, or failing that the most faded one.
       slot = slots.indexOf(null)
@@ -307,7 +333,7 @@ export function createFiligree(gl, { trace, key = "near", settings = FILIGREE } 
       lastCallAt = now
       slots.forEach((st, slot) => {
         if (!st || st.summoned || now - st.born >= st.travel) return
-        ask({ crown: st.crown, pulse: st.pulse, index: st.index, speed: st.speed, summonAt: now - st.born + .5, replaces: st.id }, slot)
+        ask({ crown: st.crown, pulse: st.pulse, index: st.index, speed: st.speed, summonAt: now - st.born + SUMMON_AHEAD, replaces: st.id }, slot)
       })
     }
     slots.forEach((st, i) => {
@@ -431,7 +457,7 @@ export function createFiligree(gl, { trace, key = "near", settings = FILIGREE } 
         gl.uniform2f(HU.uResolution, width, height)
         gl.uniform1f(HU.uGlow, glow)
         gl.uniform1f(HU.uDay, frame.day)
-        gl.uniform1f(HU.uSeconds, now % 3600)
+        gl.uniform1f(HU.uSeconds, now)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
       }
       gl.depthMask(true)

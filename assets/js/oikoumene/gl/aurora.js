@@ -239,7 +239,8 @@ void main() {
   for (int j = 0; j < PULSES; j++) {
     vec3 knot = uPulses[j];
     if (knot.x <= 0.) break;
-    pulse += knot.x * exp(-pow((a - knot.y) / knot.z, 2.));
+    float off = (a - knot.y) / knot.z;
+    pulse += knot.x * exp(-off * off);
   }
 
   // Strands: thin, field-aligned, wandering on wall-clock time. Neighbouring pairs join into one strand and part
@@ -269,7 +270,8 @@ void main() {
     // Strands thin out toward their ends, at different lengths.
     brightness *= smoothstep(0., .04 + .1 * hash1(fi + 8.), a) * smoothstep(1., .9 - .1 * hash1(fi + 10.), a);
     // A strand narrower than a pixel keeps its light: spread over the pixel, it dims rather than vanishing.
-    strands += brightness * exp(-pow((u - centre) / width, 2.)) * min(1., width / (1.2 * pixel) + .35);
+    float across = (u - centre) / width;
+    strands += brightness * exp(-across * across) * min(1., width / (1.2 * pixel) + .35);
   }
   float diffuse = .22 * exp(-3. * u * u);
   // Everything fades out before the tube's edge, so the ribbon never shows a hard border.

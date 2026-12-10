@@ -69,8 +69,9 @@ export function finishProgram(gl, pending) {
   try {
     if (!gl.getProgramParameter(pending.prog, gl.LINK_STATUS)) {
       const logs = pending.shaders.map(shader => gl.getShaderInfoLog(shader)).filter(Boolean).join("\n")
+      const linkLog = gl.getProgramInfoLog(pending.prog)
       gl.deleteProgram(pending.prog)
-      throw new Error(`Program link failed: ${gl.getProgramInfoLog(pending.prog)} ${logs}`)
+      throw new Error(`Program link failed: ${linkLog} ${logs}`)
     }
     return pending.prog
   } finally {
