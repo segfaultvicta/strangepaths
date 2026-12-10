@@ -3111,6 +3111,25 @@ $oik-gold: #f6c58d;
 
 .oikoumene-message {
     color: #ffd191;
+
+    // While loading: a small turning diamond. Transform-only, so the browser animates it off the main thread and it
+    // keeps turning while the page is busy uploading or compiling.
+    &[data-busy]::before {
+        content: "";
+        display: inline-block;
+        width: .6em;
+        height: .6em;
+        margin-right: .7em;
+        vertical-align: .05em;
+        border: 1px solid currentColor;
+        background: rgba(255, 209, 145, .18);
+        animation: oikoumene-turn 2.4s linear infinite;
+    }
+}
+
+@keyframes oikoumene-turn {
+    from { transform: rotateY(0deg) rotate(45deg); }
+    to { transform: rotateY(360deg) rotate(45deg); }
 }
 
 .oikoumene-visually-hidden {

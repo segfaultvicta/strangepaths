@@ -221,10 +221,12 @@ void main() {
     fragColor = vec4(col + behind * through, 1.);
     return;
   }
-  solid(r, PLINTH, 0, best, normal, part);
-  solid(r, SHAFT, 1, best, normal, part);
-  solid(r, CORBEL, 2, best, normal, part);
-  solid(r, FLOOR, 3, best, normal, part);
+  // The four solids in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into every place
+  // it is called (2026-12-10, for compile time). Same order, so the nearest hit wins as before.
+  for (int k = 0; k < 4 * uOne; k++) {
+    vec4 p = k == 0 ? PLINTH : (k == 1 ? SHAFT : (k == 2 ? CORBEL : FLOOR));
+    solid(r, p, k, best, normal, part);
+  }
 ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner prism's.
   float oIn, oOut, iIn, iOut; vec3 onIn, onOut, inIn, inOut;
   if (prism(r, PARAPET_OUT, oIn, oOut, onIn, onOut)) {
@@ -304,6 +306,11 @@ const UNIFORM_NAMES = ["uNightLight", "uResolution", "uPixel", "uPlane", "uForwa
 
 // Returns { draw(frame, { site, width, height }), destroy() }. Draws only at a site with a tower: one program for every
 // tower, its measurements set per draw. (The parapet switch is compiled in from TOWER and shared by every tower.)
+// The pillar tower's shader sources, for the shader lab (perf.js).
+export function shrineShaderSources() {
+  return { vertex: vertexSource, fragment: fragmentSource(TOWER) }
+}
+
 export function createShrine(gl) {
   const built = []
   try {

@@ -173,6 +173,17 @@ float tierAt(float y, out int idx, out float t){
 float faceU(vec2 xz, out float fa){ float a = atan(xz.y, xz.x); fa = floor(a / (PI / 4.) + .5) * (PI / 4.); return -sin(fa) * xz.x + cos(fa) * xz.y; }
 
 float shaft(vec3 p){
+#ifdef LAB_NO_FLUTES
+  if (true) {
+    float d = 1e9;
+    for (int i = 0; i < 6 * uOne; i++) {
+      if (i >= gN) break;
+      float t = clamp((p.y - tierY[i]) / (tierY[i + 1] - tierY[i]), 0., 1.);
+      d = min(d, prism(p, tierR[i] * (1. - uTaper * t), tierY[i], tierY[i + 1]));
+    }
+    return d;
+  }
+#endif
   float d = 1e9;
   for (int i = 0; i < 6 * uOne; i++) {
     if (i >= gN) break;
@@ -207,6 +218,9 @@ float fins(vec3 p){
   return d;
 }
 float talons(vec3 p){
+#ifdef LAB_NO_CROWN
+  return 1e9;
+#endif
   if (uTalons < 1.) return 1e9;
   float sec = 2. * PI / uTalons;
   float a = atan(p.z, p.x) - PI / 8.; a = mod(a + sec * .5, sec) - sec * .5;
@@ -243,11 +257,17 @@ float shard(vec3 p, int s){
   return max(sdOct(l.xy, sRad[s] * (1. - .9 * t)), max(-l.z, l.z - sLen[s])) * .7;
 }
 float crystal(vec3 p){
+#ifdef LAB_NO_CROWN
+  return 1e9;
+#endif
   float m1, m2; float d = crystalCore(p, m1, m2);
   for (int s = 0; s < 3 * uOne; s++) d = min(d, shard(p, s));
   return d;
 }
 float spire(vec3 p, int j){
+#ifdef LAB_NO_SPIRES
+  return 1e9;
+#endif
   vec3 lp = p - spPos[j]; float h = spH[j], r = spR[j];
   float d = prism(lp, r, 0., h * .45);
   d = min(d, prism(lp, r * .74, h * .45, h * .66));
@@ -284,13 +304,29 @@ vec2 map(vec3 p){
   }
   return res;
 }
+// The four tetrahedral samples in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into
+// every place it is called, so four calls made four more copies of the whole map (2026-12-10, for compile time). The
+// offsets are the same (1,-1,-1), (-1,-1,1), (-1,1,-1), (1,1,1), in the same order. LAB_OLD_NORMAL (shader lab only)
+// brings the four calls back, to measure the difference.
 vec3 normalAt(vec3 p, float e){
+#ifdef LAB_OLD_NORMAL
   const vec2 k = vec2(1., -1.);
   return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x);
+#else
+  vec3 n = vec3(0.);
+  for (int i = 0; i < 4 * uOne; i++) {
+    vec3 k = 2. * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.;
+    n += k * map(p + k * e).x;
+  }
+  return normalize(n);
+#endif
 }
 // Soft shadows from the tower onto itself and the spires (the spires' own shadows are left out: they are small and
 // mostly behind the treeline), in steps that lengthen with the distance travelled.
 float sunShadow(vec3 p, vec3 nrm){
+#ifdef LAB_NO_SHADOW
+  return 1.;
+#endif
   if (gSun.y < -.02) return 0.;
   vec3 tp = p - vec3(0., 0., uDist) + nrm * 1.5;
   float res = 1., t = 2.;
@@ -314,6 +350,9 @@ vec3 hazeColour(){ return uSkyColor + uLowColor * .35; }
 // The sky a glossy face reflects: the haze at the horizon to the sky's colour overhead.
 vec3 skyReflection(vec3 r){ return mix(hazeColour(), uSkyColor * .9, smoothstep(0., .5, r.y)); }
 vec3 crackMask(vec3 tp, out float mask){
+#ifdef LAB_NO_CRACKS
+  mask = 0.; return vec3(0.);
+#endif
   float m1, m2; crystalCore(tp, m1, m2);
   float edge = 1. - smoothstep(0., gRc * .035, m1 - m2);
   vec3 q = tp / (gRc * .8) + (noise3(tp / (gRc * .3)) - .5) * .8;
@@ -362,6 +401,9 @@ vec3 halo(vec3 rd){
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
 }
 vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
+#ifdef LAB_FLAT_SHADE
+  return MARBLE * max(dot(nrm, gSun), .2);
+#endif
   vec3 tp = p - vec3(0., 0., uDist);
   float fp = t * gPixA;
   float sh = sunShadow(p, nrm);
@@ -525,6 +567,13 @@ const shaderSeconds = seconds => seconds
 // only at the pole: the glow over the sky, then the tower. The tower's program is heavy, so it is compiled in the
 // background (KHR_parallel_shader_compile) starting the first time the pole is drawn; until it is ready, or if it
 // fails, nothing is drawn. The glow's program is small and built at once.
+// The tower's shader sources, for the shader lab (perf.js). Measuring switches it can add (never set by the page):
+// LAB_OLD_NORMAL (the normal as four calls of map), LAB_NO_SHADOW, LAB_NO_CRACKS, LAB_NO_CROWN (crystal and talons),
+// LAB_NO_SPIRES, LAB_NO_FLUTES (the shaft as plain tiers), LAB_FLAT_SHADE (all lighting replaced by a plain diffuse).
+export function whiteTowerShaderSources(tower = WHITE_TOWER) {
+  return { vertex: vertexSource, fragment: fragmentSource(tower) }
+}
+
 export function createWhiteTower(gl, tower = WHITE_TOWER) {
   const built = []
   try {
@@ -538,10 +587,14 @@ export function createWhiteTower(gl, tower = WHITE_TOWER) {
     const bearing = tower.bearing * Math.PI / 180
     let pending = null, prog = null, failed = false, U = null
 
-    function ready() {
+    function ready(allowCompile = true) {
       if (prog) return true
       if (failed) return false
-      if (!pending) { pending = startProgram(gl, vertexSource, fragmentSource(tower)); return false }
+      if (!pending) {
+        if (!allowCompile) return false
+        pending = startProgram(gl, vertexSource, fragmentSource(tower), "White Tower")
+        return false
+      }
       if (!programReady(gl, pending)) return false
       try {
         prog = finishProgram(gl, pending)
@@ -570,8 +623,10 @@ export function createWhiteTower(gl, tower = WHITE_TOWER) {
     return {
       // Whether the tower (and its glow) is being drawn: the treeline rims itself against the glow only then.
       get drawing() { return Boolean(prog) },
+      // Whether its program is ready, or has failed (so there is nothing left to wait for).
+      get settled() { return Boolean(prog) || failed },
       draw(frame, u) {
-        if (u.site !== "pole" || !ready()) return
+        if (u.site !== "pole" || !ready(u.allowCompile ?? true)) return
         gl.bindVertexArray(vao)
         if (u.lights > 0) {
           gl.useProgram(glowProg)

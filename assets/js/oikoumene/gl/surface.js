@@ -3,7 +3,7 @@
 // (render-map.md §2.3). The fragment shader is a port of §1.4, §3 and §6 with the constants
 // kept verbatim. Handoff line numbers are cited in the shader comments.
 import { PROJECTION_GLSL } from "./projection.js"
-import { program, texture, updateTexture, fullscreenTriangle, startProgram, programReady, finishProgram } from "./context.js"
+import { program, texture, updateTexture, fullscreenTriangle, startProgram, programReady, finishProgram, reportStep, withDefines } from "./context.js"
 import { cloudRotation, storms } from "../sim/weather.js"
 import { tau, wrap } from "../sim/maths.js"
 import { TUBE_ROSE } from "../sim/aurora.js"
@@ -143,20 +143,9 @@ export const FLOW_WIDTH = 144
 export const FLOW_HEIGHT = 73
 
 // Vista depth (R32F), colour with material in alpha (RGBA8), normal bytes int8+128 (RGBA8).
-export function packVista({ columns, rows, depths, colors, normals, material }) {
-  const count = columns * rows
-  const color = new Uint8Array(count * 4)
-  const normal = new Uint8Array(count * 4)
-  for (let i = 0; i < count; i++) {
-    for (let channel = 0; channel < 3; channel++) {
-      color[4 * i + channel] = colors[3 * i + channel]
-      normal[4 * i + channel] = normals[3 * i + channel] + 128
-    }
-    color[4 * i + 3] = material[i]
-    normal[4 * i + 3] = 255
-  }
-  return { depth: Float32Array.from(depths), color, normal }
-}
+// The vista packing lives in its own small module (the worker uses it too); re-exported here for the tests.
+export { packVista, VISTA_BAND_ROWS } from "./vista-pack.js"
+import { packVista, VISTA_BAND_ROWS } from "./vista-pack.js"
 
 // Cloud colour as RGBA8 with opaque alpha; each lightning map's (owner, sheet, fork) triples
 // become RGBA8 texels with alpha 0.
@@ -233,6 +222,8 @@ uniform vec4 uMoonShadow;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
+// Drakon's surface, drawn this frame by the Drakon pass (DRAKON_PASS, below) at this same pixel.
+uniform sampler2D uDisc;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
@@ -613,6 +604,9 @@ vec3 backscatter(vec3 rgb, vec3 r, float lit) {
 }
 // texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
 vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
+#ifdef LAB_NO_DRAKON
+  return vec3(.5);
+#endif
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
   float u = fract((longitude + uCloudRotation) / TAU + .5);
@@ -717,7 +711,11 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   lit *= moonLit;
 
   // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
+#ifdef LAB_NO_CLOUD_SHADOWS
+  if (false) {
+#else
   if (lit > 0. && sunUp < .3) {
+#endif
     vec2 sunFlat = vec2(dot(uSun, eastward), dot(uSun, northward));
     float across = max(length(sunFlat), 1e-3);
     vec2 toward = sunFlat / across;
@@ -754,7 +752,11 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
 
   // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
   // blended, so it never jumps), the eddies and the drift.
+#ifdef LAB_NO_LIGHTNING
+  if (false) {
+#else
   if (uFlashing > 0.) {
+#endif
     vec2 lightningScale = vec2(uLightningSize) / vec2(uCloudSize);
     vec2 base = vec2(fract(u + drift / TAU) * float(uLightningSize.x) - .5,
                      clamp((v + lift / PI) * float(uLightningSize.y) - .5, 0., float(uLightningSize.y - 1)))
@@ -895,6 +897,9 @@ bool giantInside(vec2 fromTrunk, float h, vec4 giant, float g) {
 // where it meets the ground. Returns whether a giant was met before the ground; the hit's position, height above that
 // giant's ground, crown info (as canopyHeight), tier phase and direction out from the trunk in out.
 bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out vec4 hitInfo, out float hitTier, out vec2 hitOut) {
+#ifdef LAB_NO_NEAR_GIANTS
+  return false;
+#endif
   vec2 along = dir.xy / max(length(dir.xy), 1e-5);
   float k = -dir.z / max(length(dir.xy), 1e-5);   // the ray's fall per metre across
   float nearest = groundM;
@@ -974,6 +979,9 @@ bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out v
 // Whether the sunlight reaching a point (horizontal position m, height relative to the eye m) passes through a near
 // giant: the sun's path, rising toward the sun, against each giant's cone near its closest approach (0–1, soft).
 float giantShade(vec2 at, float z) {
+#ifdef LAB_NO_NEAR_GIANTS
+  return 0.;
+#endif
   vec2 sunFlat = uSun.xy;
   float across = length(sunFlat);
   if (uSun.z <= 0. || across < 1e-3) return 0.;
@@ -997,6 +1005,9 @@ float giantShade(vec2 at, float z) {
 // The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
 // hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
 vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
+#ifdef LAB_NO_CANOPY
+  return vec4(mapped, 1.);
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 m = r.xy / horizontal * depth * 1000.;
   // A pixel's footprint on the ground (m): wider at a grazing view (the geometric mean of across and along).
@@ -1063,7 +1074,11 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     float shadow = 0.;
     vec2 sunFlat = uSun.xy;
     float sunAcross = length(sunFlat);
+#ifdef LAB_NO_CANOPY_SHADOW
+    if (false) {
+#else
     if (uSun.z > 0. && sunAcross > 1e-3) {
+#endif
       vec2 toward = sunFlat / sunAcross;
       float rise = uSun.z / sunAcross;
       vec4 unused;
@@ -1147,6 +1162,9 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
 const vec3 FIREFLY = vec3(1., .95, .45);
 const float FIREFLY_CELL = 5.;
 vec3 fireflies(vec3 r, float groundKm) {
+#ifdef LAB_NO_FIREFLIES
+  return vec3(0.);
+#endif
   vec3 dir = r / length(r);
   float horizontal = length(dir.xy);
   if (dir.z > -.005 || horizontal < 1e-4) return vec3(0.);
@@ -1288,6 +1306,9 @@ float theoriaShadow(vec2 at, float z) {
 // larger than life: a column with the wider gallery on top, standing on the point (the eye's own shadow, at the
 // gallery) and reaching down toward the shadow of the tower's foot. Returns (light to add, how much to darken).
 vec4 glory(vec3 r) {
+#ifdef LAB_NO_GLORY
+  return vec4(0.);
+#endif
   vec3 anti = -uSun;
   float sunUp = smoothstep(-.02, .06, uSun.z);
   float angle = acos(clamp(dot(r, anti), -1., 1.)) * 57.29578;   // degrees from the point opposite the sun
@@ -1329,6 +1350,9 @@ vec3 lowLight(float sunZ) {
 }
 
 vec4 cloudDeck(vec3 r, float hitKm) {
+#ifdef LAB_NO_DECK
+  return vec4(0.);
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 along = r.xy / horizontal;
   float rise = r.z / horizontal;
@@ -1398,6 +1422,9 @@ vec4 cloudDeck(vec3 r, float hitKm) {
 const vec4 PLUME = vec4(${RIM_PLUME.bearing.toFixed(2)}, ${RIM_PLUME.height.toFixed(2)}, ${RIM_PLUME.base.toFixed(2)}, ${RIM_PLUME.top.toFixed(2)});
 const float PLUME_LEAN = ${RIM_PLUME.lean.toFixed(2)};
 vec4 plume(vec3 r) {
+#ifdef LAB_NO_PLUME
+  return vec4(0.);
+#endif
   float deg = 57.29578;
   float bearing = atan(r.x, r.y) * deg;
   float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
@@ -1528,6 +1555,9 @@ float cityLamp(float seed) {
 // the mountain (horizontal km), or −1. Stepped through the mountain's bounds and refined by halving. The terrain
 // grid sawed the near-vertical tier walls along the skyline into steps; this decides the outline instead.
 float mountainHit(vec3 r) {
+#ifdef LAB_NO_MOUNTAIN_EDGE
+  return -2.;
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 along = r.xy / horizontal;
   float rise = r.z / horizontal;
@@ -1567,6 +1597,9 @@ vec3 cityTilt = vec3(0.);
 // walls and streaked their light).
 vec3 cityNormal = vec3(0., 0., 1.);
 vec3 cityCity(vec3 r, float depthKm, vec3 rock) {
+#ifdef LAB_NO_CITY_SURFACE
+  return rock;
+#endif
   cityTilt = vec3(0.);
   cityGlow = vec3(0.);
   float horizontal = max(length(r.xy), 1e-4);
@@ -1797,6 +1830,9 @@ vec4 fumeColumnStraight(vec3 dir, float hitKm, vec3 base, vec3 top, float width,
   return vec4(churn, a.y, density, 0.);
 }
 vec4 cityFumes(vec3 r, float hitKm) {
+#ifdef LAB_NO_FUMES
+  return vec4(0.);
+#endif
   vec3 dir = r / length(r);
   float sunUp = smoothstep(-.04, .05, uSun.z);
   float night = 1. - smoothstep(0., .3, uDay);
@@ -1875,6 +1911,9 @@ bool towerInside(vec3 p, vec4 tw, vec3 form, mat2 rot) {
   return max(abs(q.x), abs(q.y)) < hw;
 }
 bool blackTower(vec3 r, float hitKm, out vec3 colour) {
+#ifdef LAB_NO_BLACK_TOWERS
+  return false;
+#endif
   colour = vec3(0.);
   vec3 dir = r / length(r);
   float best = 1e9;
@@ -1997,6 +2036,30 @@ vec3 farAir(vec3 c) {
 
 ${PROJECTION_GLSL}
 
+#ifdef DRAKON_PASS
+// The Drakon pass (2026-12-10): this same source with DRAKON_PASS defined compiles to a program that only shades
+// Drakon's disc, into a texture the scene then reads (uDisc). Direct3D's compiler (Windows, through ANGLE) took about
+// 4 s over Drakon in the plain scene shader and over 13 s in a site variant (its time grows much faster than the
+// code), and every variant compiled it again; now it compiles once. Each pixel the scene will read is written here:
+// the same conditions as the scene's giant branch (in front of the exact limb, above Theoria's sea horizon, not behind
+// terrain; at the Teratourgeion its mountain's exact outline can bring back sky where the grid has a hit, so there it
+// is shaded regardless).
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
+  vec3 r = paniniRay(uv);
+  float giantCos = dot(r, uGiant);
+  fragColor = vec4(0.);
+  if (giantCos <= uGiantLimit || giantCos <= uExactLimb || (uRim && r.z <= uSeaHorizon)) return;
+  if (!uFarSite && sampleVista(r).hit) return;
+  float miss = max(0., 1. - giantCos * giantCos);
+  float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
+  vec3 n = (intercept * r - uGiant) / uSize;
+  float limb = clamp(1. + dot(n, r), 0., 1.);
+  // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
+  float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
+  fragColor = vec4(drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r), 1.);
+}
+#else
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
   vec3 r = paniniRay(uv);
@@ -2037,6 +2100,25 @@ void main() {
     vec3 towerColour;
     if (blackTower(r, h.hit ? h.depth : 1e9, towerColour)) { fragColor = vec4(vig * towerColour, 1.); return; }
   }
+#endif
+  // The heaviest site parts are called once each, here, for every pixel that uses them: Direct3D's compiler copies a
+  // function into each place it is called, and these were called from two places (measured 2026-12-10: that cost
+  // about 6 s of compiling for Theoria and 4.5 s for the Teratourgeion in Firefox).
+#ifdef CLOUDS
+  // Theoria's sea of clouds and its glory: over its terrain and over the far ground below its sea horizon. Its plume:
+  // over the sky and Drakon above that horizon.
+  vec4 deck = vec4(0.), deckHalo = vec4(0.), smoke = vec4(0.);
+  if (uRim) {
+    if (h.hit || r.z < uSeaHorizon) {
+      deck = cloudDeck(r, h.hit ? h.depth : 1e9);
+      deckHalo = glory(r) * deck.a;
+    } else smoke = plume(r);
+  }
+#endif
+#ifdef CITY
+  // The Teratourgeion's fumes: over its terrain and over the open sky (not over Drakon's disc).
+  vec4 fume = vec4(0.);
+  if (h.hit || giantCos <= uGiantLimit) fume = cityFumes(r, h.hit ? h.depth : 1e9);
 #endif
   if (h.hit) {
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
@@ -2164,14 +2246,12 @@ void main() {
       col += glow * vec3(.055, .22, .19);
     }
 #ifdef CITY
-    { vec4 fume = cityFumes(r, h.depth); col = mix(col, fume.rgb, fume.a); }
+    col = mix(col, fume.rgb, fume.a);
 #endif
 #ifdef CLOUDS
     if (uRim) {
-      vec4 deck = cloudDeck(r, h.depth);
       col = mix(col, deck.rgb, deck.a);
-      vec4 halo = glory(r) * deck.a;
-      col = col * (1. - halo.a) + halo.rgb;
+      col = col * (1. - deckHalo.a) + deckHalo.rgb;
     }
 #endif
     fragColor = vec4(vig * col, 1.);
@@ -2193,7 +2273,8 @@ void main() {
       far = mix(land, far, mix(.3, .9, v * v));
     }
 #ifdef CLOUDS
-    { vec4 deck = cloudDeck(r, 1e9); far = mix(far, deck.rgb, deck.a); vec4 halo = glory(r) * deck.a; far = far * (1. - halo.a) + halo.rgb; }
+    far = mix(far, deck.rgb, deck.a);
+    far = far * (1. - deckHalo.a) + deckHalo.rgb;
 #endif
     fragColor = vec4(vig * far, 1.);
     return;
@@ -2246,9 +2327,8 @@ void main() {
       float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
       vec3 n = (intercept * r - uGiant) / uSize;
       float limb = clamp(1. + dot(n, r), 0., 1.);
-      // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
-      float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
-      vec3 disc = drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r);
+      // Shaded by the Drakon pass a moment ago, into uDisc (its own program, so no site variant compiles it again).
+      vec3 disc = texelFetch(uDisc, ivec2(gl_FragCoord.xy), 0).rgb;
       disc += footprint(n, uFoot[0]) + footprint(n, uFoot[1]);
       alpha = smoothstep(0., max(.000045, uPixel * uSize * .52), giantCos - uExactLimb);
       surface = mix(sky, disc, alpha);
@@ -2257,20 +2337,21 @@ void main() {
     float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
     vec3 seen = surface + halo * vec3(.61, .24, .88);
 #ifdef CLOUDS
-    if (uRim) { vec4 smoke = plume(r); seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
+    if (uRim) { seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
 #endif
     fragColor = vec4(vig * seen, alpha);
     return;
   }
 
 #ifdef CLOUDS
-  if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
+  if (uRim) { fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
 #endif
 #ifdef CITY
-  { vec4 fume = cityFumes(r, 1e9); fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return; }
+  fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return;
 #endif
   fragColor = vec4(vig * sky, 0.);
-}`
+}
+#endif`
 
 const UNIFORM_NAMES = [
   "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uGiant", "uPrime", "uEast", "uNorth",
@@ -2278,9 +2359,9 @@ const UNIFORM_NAMES = [
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
   "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uFarSite", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
-  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini",
+  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini", "uDisc",
 ]
-const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10 }
+const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 }
 
 const placeholder = gl => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST })
 
@@ -2388,6 +2469,17 @@ void main() {
   fragColor = vec4(clamp(height / ${CANOPY_BAKE_TOP.toFixed(1)}, 0., 1.), packed / 255., clamp(info.zw * .4 + .5, 0., 1.));
 }`
 
+// Measuring switches (2026-12-10), set only by the shader lab (never by the page), to time the scene shader with parts
+// left out: LAB_NO_DRAKON, LAB_NO_LIGHTNING, LAB_NO_CLOUD_SHADOWS (Drakon); LAB_NO_CANOPY, LAB_NO_NEAR_GIANTS,
+// LAB_NO_CANOPY_SHADOW, LAB_NO_FIREFLIES (forest); LAB_NO_DECK, LAB_NO_GLORY, LAB_NO_PLUME (clouds); LAB_NO_CITY_SURFACE,
+// LAB_NO_FUMES, LAB_NO_BLACK_TOWERS, LAB_NO_MOUNTAIN_EDGE (city). The Drakon ones apply to the Drakon pass
+// (DRAKON_PASS), which alone shades the disc since 2026-12-10.
+// The scene's shader sources, for the shader lab (perf.js): the base fragment shader, the #define of each site variant,
+// and the canopy bake.
+export function sceneShaderSources() {
+  return { vertex: vertexSource, fragment: fragmentSource, variants: { forest: "FOREST", clouds: "CLOUDS", city: "CITY" }, canopyBake: canopyBakeSource }
+}
+
 export function createSurface(gl) {
   // Two variants of the scene program: the base one (no forest), built now, and the forest one (FOREST defined),
   // built the first time the Alsos is drawn, in the background where the browser can, falling back to the base one
@@ -2398,22 +2490,40 @@ export function createSurface(gl) {
     for (const [name, unit] of Object.entries(SAMPLERS)) gl.uniform1i(locations[name], unit)
     return { prog: built, U: locations }
   }
-  const base = locate(program(gl, vertexSource, fragmentSource))
+  const base = locate(program(gl, vertexSource, fragmentSource, "scene (base)"))
+  // The Drakon pass (DRAKON_PASS in the shader): Drakon's surface shaded into disc.texture, which the scene reads at the
+  // same pixel. Half-float where it can be rendered to (EXT_color_buffer_float), so lightning and bright cloud above 1
+  // blend exactly as before; otherwise 8-bit.
+  const drakon = locate(program(gl, vertexSource, withDefines(fragmentSource, ["DRAKON_PASS"]), "Drakon"))
+  const disc = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) }
+  function sizeDisc(width, height) {
+    if (disc.texture && disc.width === width && disc.height === height) return
+    if (disc.texture) gl.deleteTexture(disc.texture)
+    disc.texture = texture(gl, disc.float
+      ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST }
+      : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST })
+    disc.framebuffer ??= gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, disc.framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc.texture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    disc.width = width
+    disc.height = height
+  }
   // Variants of the scene program, each with one site's heavy code compiled in (#define), built in the background the
   // first time that site is drawn: FOREST (the Alsos's canopy), CLOUDS (Theoria's cloud deck). The base program draws
   // until a variant is ready, or if it fails.
   const variants = {}   // name: { pending } while compiling, then { prog, U }, or { failed: true }
-  function variant(name, define) {
+  // allowCompile false holds back starting a variant (index.js waits until its loading message has painted: where the
+  // browser can't compile in the background, Firefox, finishing one blocks the page for seconds).
+  function variant(name, define, allowCompile = true) {
     let entry = variants[name]
+    if (!entry && !allowCompile) return null
     if (!entry) {
-      const source = fragmentSource.replace("#version 300 es\n", `#version 300 es\n#define ${define} 1\n`)
-      entry = variants[name] = { pending: startProgram(gl, vertexSource, source), started: performance.now() }
+      entry = variants[name] = { pending: startProgram(gl, vertexSource, withDefines(fragmentSource, [define]), `scene (${name} variant)`) }
     }
     if (entry.pending && programReady(gl, entry.pending)) {
-      const started = entry.started
       try {
         variants[name] = entry = locate(finishProgram(gl, entry.pending))
-        console.info(`[observatory] ${name} shader ready: ${Math.round(performance.now() - started)} ms after it was started`)
       } catch (error) { console.error(error); variants[name] = entry = { failed: true } }
     }
     return entry.prog ? entry : null
@@ -2427,6 +2537,8 @@ export function createSurface(gl) {
   })
   let vista = null
   let vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)]
+  // A vista part-way up (setVista / pumpVista): { next, packed, row, textures }.
+  let upload = null
   let vistaSize = [1, 1], vistaRowScale = 0
   let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] }
   let cloudSize = [1, 1, 1, 1]
@@ -2435,9 +2547,20 @@ export function createSurface(gl) {
   // The baked canopy: two textures, rendered the first time the forest is drawn.
   const canopyBake = { program: null, textures: null, framebuffer: null, done: false }
   // If the bake can't be built the Alsos is drawn without its crowns (failed), rather than reading other textures.
+  // Its program compiles in the background first (where the browser can), then the bake is issued on a later frame;
+  // the forest draws only once it is done.
   function bakeCanopy() {
-    canopyBake.done = true
-    try { issueCanopyBake() } catch (error) {
+    try {
+      if (!canopyBake.pending) { canopyBake.pending = startProgram(gl, vertexSource, canopyBakeSource, "canopy bake"); return }
+      if (!programReady(gl, canopyBake.pending)) return
+      const pending = canopyBake.pending
+      canopyBake.pending = null
+      canopyBake.done = true
+      canopyBake.program = finishProgram(gl, pending)
+      issueCanopyBake()
+    } catch (error) {
+      canopyBake.done = true
+      canopyBake.pending = null
       console.error(error)
       canopyBake.failed = true
       if (canopyBake.textures) release(canopyBake.textures)
@@ -2454,7 +2577,6 @@ export function createSurface(gl) {
       width: CANOPY_BAKE_SIZE, height: CANOPY_BAKE_SIZE, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE,
       data: null, filter: gl.NEAREST,
     })
-    canopyBake.program = program(gl, vertexSource, canopyBakeSource)
     canopyBake.textures = [make(), make()]
     canopyBake.framebuffer = gl.createFramebuffer()
     const saved = gl.getParameter(gl.VIEWPORT)
@@ -2474,8 +2596,8 @@ export function createSurface(gl) {
     if (saved && saved.length === 4) gl.viewport(saved[0], saved[1], saved[2], saved[3])
     gl.enable(gl.BLEND)
     gl.bindVertexArray(null)
-    // (The GPU work is queued; this is the time to compile the bake program and issue it.)
-    console.info(`[observatory] canopy bake issued: ${Math.round(performance.now() - started)} ms`)
+    // (The GPU work is queued: this is only the time to issue it; its compile is timed by finishProgram.)
+    reportStep("canopy bake issued", performance.now() - started)
   }
 
   function release(textures) {
@@ -2483,7 +2605,10 @@ export function createSurface(gl) {
   }
 
   return {
+    // A site's vista. Uploaded a band of rows at a time (pumpVista, each frame), not in one go: one ~44 MB upload froze
+    // the page for a long moment when a site arrived. Until it is all up, the scene draws without terrain.
     setVista(next) {
+      if (upload) { release(upload.textures); upload = null }
       if (!next) {
         vista = null
         release(vistaTextures)
@@ -2494,16 +2619,46 @@ export function createSurface(gl) {
         vistaRowScale = 0
         return
       }
-      const packed = packVista(next)
+      // The worker packs it (vista.packed); packed here otherwise.
+      const packed = next.packed ?? packVista(next)
+      const make = internalFormat => {
+        const tex = gl.createTexture()
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        gl.texStorage2D(gl.TEXTURE_2D, 1, internalFormat, next.columns, next.rows)
+        for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value)
+        return tex
+      }
+      upload = { next, packed, row: 0, textures: [make(gl.R32F), make(gl.RGBA8), make(gl.RGBA8)] }
+    },
+    // Uploads the next band of the pending vista; true on the call that finishes it (the scene then draws it).
+    pumpVista(rows = VISTA_BAND_ROWS) {
+      if (!upload) return false
+      const { next, packed, textures } = upload, columns = next.columns
+      const r0 = upload.row, r1 = Math.min(next.rows, r0 + rows)
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+      const band = (tex, format, type, data, per) => {
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, columns, r1 - r0, format, type, data.subarray(r0 * columns * per, r1 * columns * per))
+      }
+      band(textures[0], gl.RED, gl.FLOAT, packed.depth, 1)
+      band(textures[1], gl.RGBA, gl.UNSIGNED_BYTE, packed.color, 4)
+      band(textures[2], gl.RGBA, gl.UNSIGNED_BYTE, packed.normal, 4)
+      upload.row = r1
+      if (r1 < next.rows) return false
       release(vistaTextures)
-      vistaTextures = [
-        texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.R32F, format: gl.RED, type: gl.FLOAT, data: packed.depth, filter: gl.NEAREST }),
-        texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, filter: gl.NEAREST }),
-        texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.normal, filter: gl.NEAREST }),
-      ]
+      vistaTextures = textures
       vista = next
       vistaSize = [next.columns, next.rows]
       vistaRowScale = next.rowScale
+      upload = null
+      return true
+    },
+    // Whether the shader variant this frame's site needs (if any) is ready, or has failed (the base draws then).
+    settled(frame) {
+      const name = frame.forest ? "forest" : frame.rim ? "clouds" : frame.far ? "city" : null
+      if (name === "forest" && !canopyBake.done) return false
+      return !name || Boolean(variants[name]?.prog || variants[name]?.failed) || (name === "forest" && canopyBake.failed)
     },
     // The vista depth texture and its lookup size, for the aurora's occlusion test. Depth 0 is no hit.
     vistaState() {
@@ -2530,81 +2685,84 @@ export function createSurface(gl) {
       cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight]
     },
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
-    draw(frame, weather, { time, width, height, aurora }) {
-      if (frame.forest && !canopyBake.done) bakeCanopy()
-      // Without a baked canopy the Alsos is drawn as plain ground.
-      const forest = frame.forest && !canopyBake.failed
-        ; ({ prog, U } = (forest && variant("forest", "FOREST")) || (frame.rim && variant("clouds", "CLOUDS")) || (frame.far && variant("city", "CITY")) || base)
-      gl.useProgram(prog)
-      gl.bindVertexArray(vao)
-      gl.enable(gl.BLEND)
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-
-      gl.uniform2f(U.uResolution, width, height)
-      gl.uniform1f(U.uPixel, frame.pixel)
-      gl.uniform1f(U.uPlane, frame.plane)
-      gl.uniform3fv(U.uForward, frame.forward)
-      gl.uniform3fv(U.uRight, frame.right)
-      gl.uniform3fv(U.uUp, frame.up)
-      gl.uniform1f(U.uPanini, frame.panini ?? 0)
-      gl.uniform3fv(U.uSun, frame.sun)
-      gl.uniform3fv(U.uGiant, frame.giant)
-      gl.uniform3fv(U.uPrime, frame.prime)
-      gl.uniform3fv(U.uEast, frame.east)
-      gl.uniform3fv(U.uNorth, frame.north)
-      gl.uniform1f(U.uCloudRotation, cloudRotation(time))
-      gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1])
-      gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3])
-      gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau))
-      // Kept small for float precision (see CLOCK_WRAP).
-      gl.uniform1f(U.uChurnSeconds, weather.seconds % CLOCK_WRAP)
-      gl.uniform1f(U.uSize, frame.size)
-      // The moon's shadow: lengths in units of the distance to the giant's centre (giantRadius / size).
-      {
-        const range = giantRadius / frame.size
-        const sunRadius = frame.reading?.solar?.radius ?? .265 * Math.PI / 180
-        // The moon's centre is below the eye by the world's radius plus the observer's height.
-        gl.uniform4f(U.uMoonShadow, -(moonRadius + (frame.observerHeight ?? 0)) / range, moonRadius / range, Math.tan(sunRadius), 0)
-      }
-      gl.uniform1f(U.uGiantLimit, frame.giantLimit)
-      gl.uniform1f(U.uExactLimb, frame.exactLimb)
-      gl.uniform1f(U.uSunLimit, frame.sunLimit)
-      gl.uniform1f(U.uSinLimit, frame.sinLimit)
-      gl.uniform1f(U.uGlareFalloff, frame.glareFalloff)
-      gl.uniform1f(U.uGlareBrightness, frame.glareBrightness)
-      gl.uniform1f(U.uDay, frame.day)
-      gl.uniform1f(U.uBlush, frame.blush)
-      gl.uniform1f(U.uCoverage, frame.coverage)
-      gl.uniform1f(U.uFarSkylight, frame.farSkylight)
-      gl.uniform1f(U.uFloralNight, frame.floralNight)
-      gl.uniform1f(U.uSeaHorizon, frame.seaHorizon)
-      gl.uniform3fv(U.uSkyColor, frame.skyColor)
-      gl.uniform3fv(U.uLowColor, frame.lowColor)
-      gl.uniform1i(U.uRim, frame.rim ? 1 : 0)
-      gl.uniform1i(U.uFarSite, frame.far ? 1 : 0)
-      gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2)
-      gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
-      gl.uniform1i(U.uForest, forest ? 1 : 0)
-      gl.uniform4fv(U.uGiantGround, giantGround)
-      gl.uniform1i(U.uOne, 1)
-      gl.uniform1i(U.uHasVista, vista ? 1 : 0)
-      gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1])
-      gl.uniform1f(U.uVistaRowScale, vistaRowScale)
+    draw(frame, weather, { time, width, height, aurora, allowCompile = true }) {
+      if (frame.forest && !canopyBake.done && allowCompile) bakeCanopy()
+      // Until the canopy is baked, or if it can't be, the Alsos is drawn as plain ground.
+      const forest = frame.forest && canopyBake.done && !canopyBake.failed
+        ; ({ prog, U } = (forest && variant("forest", "FOREST", allowCompile)) || (frame.rim && variant("clouds", "CLOUDS", allowCompile))
+          || (frame.far && variant("city", "CITY", allowCompile)) || base)
       const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork)
-      gl.uniform1fv(U.uFork, forks)
       // Layers per slot (variant * 10 + storm), three each.
       const layers = new Float32Array(90)
       weather.lightningLayers?.forEach((row, variant) => row.forEach((value, k) => { layers[(variant * 10 + Math.floor(k / 3)) * 3 + k % 3] = value }))
-      gl.uniform3fv(U.uLayers, layers)
       const bolt = flattenLightning(weather.lightningBolt ?? [[], [], []])
       const boltSeed = flattenLightning(weather.lightningBoltSeed ?? [[], [], []])
-      gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]))
-      gl.uniform1f(U.uBolting, Math.max(...bolt))
-      // The lightning pass in the shader runs only while some flash is lit.
-      gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...(weather.lightningBolt ?? []).flatMap(row => [...row])))
-      gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()))
-      gl.uniform1f(U.uAuroraI, aurora.intensity)
-      gl.uniform1f(U.uFootFlash, aurora.footFlash ?? 0)
+      const boltPairs = Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1])
+      const flashing = Math.max(...sheets, ...forks, ...(weather.lightningBolt ?? []).flatMap(row => [...row]))
+      const cloudTurn = cloudRotation(time)
+      const footDirections = Float32Array.from(aurora.footDirections.flat())
+      // The same uniforms go to the Drakon pass and the scene.
+      const setUniforms = U => {
+        gl.uniform2f(U.uResolution, width, height)
+        gl.uniform1f(U.uPixel, frame.pixel)
+        gl.uniform1f(U.uPlane, frame.plane)
+        gl.uniform3fv(U.uForward, frame.forward)
+        gl.uniform3fv(U.uRight, frame.right)
+        gl.uniform3fv(U.uUp, frame.up)
+        gl.uniform1f(U.uPanini, frame.panini ?? 0)
+        gl.uniform3fv(U.uSun, frame.sun)
+        gl.uniform3fv(U.uGiant, frame.giant)
+        gl.uniform3fv(U.uPrime, frame.prime)
+        gl.uniform3fv(U.uEast, frame.east)
+        gl.uniform3fv(U.uNorth, frame.north)
+        gl.uniform1f(U.uCloudRotation, cloudTurn)
+        gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1])
+        gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3])
+        gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau))
+        // Kept small for float precision (see CLOCK_WRAP).
+        gl.uniform1f(U.uChurnSeconds, weather.seconds % CLOCK_WRAP)
+        gl.uniform1f(U.uSize, frame.size)
+        // The moon's shadow: lengths in units of the distance to the giant's centre (giantRadius / size).
+        {
+          const range = giantRadius / frame.size
+          const sunRadius = frame.reading?.solar?.radius ?? .265 * Math.PI / 180
+          // The moon's centre is below the eye by the world's radius plus the observer's height.
+          gl.uniform4f(U.uMoonShadow, -(moonRadius + (frame.observerHeight ?? 0)) / range, moonRadius / range, Math.tan(sunRadius), 0)
+        }
+        gl.uniform1f(U.uGiantLimit, frame.giantLimit)
+        gl.uniform1f(U.uExactLimb, frame.exactLimb)
+        gl.uniform1f(U.uSunLimit, frame.sunLimit)
+        gl.uniform1f(U.uSinLimit, frame.sinLimit)
+        gl.uniform1f(U.uGlareFalloff, frame.glareFalloff)
+        gl.uniform1f(U.uGlareBrightness, frame.glareBrightness)
+        gl.uniform1f(U.uDay, frame.day)
+        gl.uniform1f(U.uBlush, frame.blush)
+        gl.uniform1f(U.uCoverage, frame.coverage)
+        gl.uniform1f(U.uFarSkylight, frame.farSkylight)
+        gl.uniform1f(U.uFloralNight, frame.floralNight)
+        gl.uniform1f(U.uSeaHorizon, frame.seaHorizon)
+        gl.uniform3fv(U.uSkyColor, frame.skyColor)
+        gl.uniform3fv(U.uLowColor, frame.lowColor)
+        gl.uniform1i(U.uRim, frame.rim ? 1 : 0)
+        gl.uniform1i(U.uFarSite, frame.far ? 1 : 0)
+        gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2)
+        gl.uniform1i(U.uPolar, frame.polar ? 1 : 0)
+        gl.uniform1i(U.uForest, forest ? 1 : 0)
+        gl.uniform4fv(U.uGiantGround, giantGround)
+        gl.uniform1i(U.uOne, 1)
+        gl.uniform1i(U.uHasVista, vista ? 1 : 0)
+        gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1])
+        gl.uniform1f(U.uVistaRowScale, vistaRowScale)
+        gl.uniform1fv(U.uFork, forks)
+        gl.uniform3fv(U.uLayers, layers)
+        gl.uniform2fv(U.uBolt, boltPairs)
+        gl.uniform1f(U.uBolting, Math.max(...bolt))
+        // The lightning pass in the shader runs only while some flash is lit.
+        gl.uniform1f(U.uFlashing, flashing)
+        gl.uniform3fv(U.uFoot, footDirections)
+        gl.uniform1f(U.uAuroraI, aurora.intensity)
+        gl.uniform1f(U.uFootFlash, aurora.footFlash ?? 0)
+      }
 
       updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow })
       const bakedCanopy = canopyBake.textures ?? [vistaTextures[0], vistaTextures[0]]
@@ -2613,16 +2771,39 @@ export function createSurface(gl) {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, tex)
       })
+      gl.bindVertexArray(vao)
+      // The Drakon pass first, into the disc texture (the same size as the canvas, so the viewport stands). Its unit
+      // is bound only afterwards: a texture drawn into while bound for reading is a feedback loop.
+      sizeDisc(width, height)
+      gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uDisc)
+      gl.bindTexture(gl.TEXTURE_2D, null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, disc.framebuffer)
+      gl.disable(gl.BLEND)
+      gl.useProgram(drakon.prog)
+      setUniforms(drakon.U)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      // Then the scene, reading it.
+      gl.bindTexture(gl.TEXTURE_2D, disc.texture)
+      gl.useProgram(prog)
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      setUniforms(U)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.bindVertexArray(null)
     },
     destroy() {
       release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow, ...(farRing ? [farRing.texture] : [])])
+      if (upload) release(upload.textures)
+      if (canopyBake.pending) gl.deleteProgram(canopyBake.pending.prog)
       if (canopyBake.textures) release(canopyBake.textures)
       if (canopyBake.framebuffer) gl.deleteFramebuffer(canopyBake.framebuffer)
       if (canopyBake.program) gl.deleteProgram(canopyBake.program)
       gl.deleteVertexArray(vao)
       gl.deleteProgram(base.prog)
+      gl.deleteProgram(drakon.prog)
+      if (disc.texture) gl.deleteTexture(disc.texture)
+      if (disc.framebuffer) gl.deleteFramebuffer(disc.framebuffer)
       for (const entry of Object.values(variants)) {
         if (entry.prog) gl.deleteProgram(entry.prog)
         else if (entry.pending) gl.deleteProgram(entry.pending.prog)

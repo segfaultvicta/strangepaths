@@ -301,6 +301,9 @@ const UNIFORMS = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "
 
 // Returns { setTexture({ size, data }), draw(frame, { site, width, height, eye }), destroy() }. Draws only at Synydron,
 // once its texture (baked in the worker) and its vista (which carries the eye's height) are in.
+// Rows of a 2048² city texture uploaded per frame (about 2 MB).
+export const CITY_BAND_ROWS = 256
+
 export function createCityFloor(gl, key = "near") {
   const prog = program(gl, vertexSource, fragmentSource)
   const U = Object.fromEntries(UNIFORMS.map(name => [name, gl.getUniformLocation(prog, name)]))
@@ -320,47 +323,58 @@ export function createCityFloor(gl, key = "near") {
   const count = mesh.indices.length
   let tex = null
   let net = null
+  // Textures part-way up: { size, data, mip, row, tex, done } (pump).
+  const uploads = []
   const lensData = new Float32Array(LENSES.flat())
   return {
+    // The floor and the gnosis network arrive as three 2048² textures; each goes up a band of rows per frame (pump, from
+    // the frame loop), not in one go (it froze the page when they arrived), and is swapped in once complete.
     setTexture({ size, data }) {
-      if (tex) gl.deleteTexture(tex)
-      tex = gl.createTexture()
-      gl.bindTexture(gl.TEXTURE_2D, tex)
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
-      // Mipmapped and anisotropic: the floor is seen obliquely, from far off.
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      const aniso = gl.getExtension("EXT_texture_filter_anisotropic")
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
-      gl.bindTexture(gl.TEXTURE_2D, null)
+      uploads.push({ size, data, mip: true, row: 0, tex: null, done: next => { if (tex) gl.deleteTexture(tex); tex = next } })
     },
     setGnosis({ size, masks, distance, scale, maxCost, silverScale }) {
-      if (net) { gl.deleteTexture(net.mask); gl.deleteTexture(net.distance) }
-      const mask = gl.createTexture()
-      gl.bindTexture(gl.TEXTURE_2D, mask)
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, masks)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      const aniso = gl.getExtension("EXT_texture_filter_anisotropic")
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+      const pending = { mask: null, distance: null }
+      const finish = () => {
+        if (!pending.mask || !pending.distance) return
+        if (net) { gl.deleteTexture(net.mask); gl.deleteTexture(net.distance) }
+        net = { mask: pending.mask, distance: pending.distance, scale, maxCost, silverScale }
+      }
+      uploads.push({ size, data: masks, mip: true, row: 0, tex: null, done: t => { pending.mask = t; finish() } })
       // The distances are two bytes each (canals RG, silver BA): read texel-exact, never blended.
-      const dist = gl.createTexture()
-      gl.bindTexture(gl.TEXTURE_2D, dist)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, distance)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      uploads.push({ size, data: distance, mip: false, row: 0, tex: null, done: t => { pending.distance = t; finish() } })
+    },
+    // One band of the next pending upload.
+    pump(rows = CITY_BAND_ROWS) {
+      const job = uploads[0]
+      if (!job) return
+      const { size } = job
+      if (!job.tex) {
+        job.tex = gl.createTexture()
+        gl.bindTexture(gl.TEXTURE_2D, job.tex)
+        gl.texStorage2D(gl.TEXTURE_2D, job.mip ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size)
+      }
+      gl.bindTexture(gl.TEXTURE_2D, job.tex)
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+      const r0 = job.row, r1 = Math.min(size, r0 + rows)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, size, r1 - r0, gl.RGBA, gl.UNSIGNED_BYTE, job.data.subarray(r0 * size * 4, r1 * size * 4))
+      job.row = r1
+      if (r1 < size) { gl.bindTexture(gl.TEXTURE_2D, null); return }
+      if (job.mip) {
+        // Mipmapped and anisotropic: the floor is seen obliquely, from far off.
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+        const aniso = gl.getExtension("EXT_texture_filter_anisotropic")
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+      } else {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
       gl.bindTexture(gl.TEXTURE_2D, null)
-      net = { mask, distance: dist, scale, maxCost, silverScale }
+      uploads.shift()
+      job.done(job.tex)
     },
     draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
       if (site !== key || !tex || eye === undefined) return
@@ -428,6 +442,7 @@ export function createCityFloor(gl, key = "near") {
       gl.bindVertexArray(null)
     },
     destroy() {
+      for (const job of uploads) if (job.tex) gl.deleteTexture(job.tex)
       if (tex) gl.deleteTexture(tex)
       if (net) { gl.deleteTexture(net.mask); gl.deleteTexture(net.distance) }
       gl.deleteBuffer(buffer)

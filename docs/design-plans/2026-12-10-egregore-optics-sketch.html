@@ -1,0 +1,432 @@
+<title>Egregore Optics Sketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Josefin+Sans:wght@300;400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: the view fills the screen; a narrow control rail floats on the right (a drawer at the bottom on phones). */
+:root {
+  --bg: #08090c;
+  --panel: rgba(13, 14, 19, .86);
+  --line: #2f333d;
+  --accent: #b9c3d6;
+  --fg: #e6e8ee;
+  --muted: #8a8f9c;
+  --display: "Cormorant Garamond", Georgia, serif;
+  --body: "Josefin Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+.rail {
+  position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: 300px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding-block: 14px; padding-left: 16px; padding-right: 16px; display: flex; flex-direction: column; gap: 14px;
+}
+.rail[data-closed] { bottom: auto; overflow: hidden; }
+.rail[data-closed] > :not(header) { display: none; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+h1 { font-family: var(--display); font-weight: 500; font-size: 1.6rem; letter-spacing: .04em; margin: 0; color: var(--accent); }
+button {
+  font: inherit; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--fg);
+  background: transparent; border: 1px solid var(--line); padding: 5px 9px; cursor: pointer;
+}
+button:hover, button:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.readout { font-family: var(--mono); font-size: .72rem; line-height: 1.55; color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--fg); font-weight: 400; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 7px; }
+legend { font-family: var(--display); font-size: 1.1rem; letter-spacing: .06em; color: var(--accent); padding-right: 8px; }
+label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: .82rem; }
+label span.v { font-family: var(--mono); font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+textarea { width: 100%; box-sizing: border-box; min-height: 64px; font-family: var(--mono); font-size: .7rem; background: #0b0c11; color: var(--fg); border: 1px solid var(--line); resize: vertical; }
+.note { font-size: .75rem; color: var(--muted); line-height: 1.45; margin: 0; }
+@media (max-width: 640px) {
+  .rail { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto; max-height: 46vh; }
+}
+</style>
+
+<canvas id="view" aria-label="Sketch of the Egregore in the sky"></canvas>
+<aside class="rail" id="rail">
+  <header><h1>The Egregore</h1><button id="fold" aria-expanded="true">Hide</button></header>
+  <div class="readout" id="readout"></div>
+  <div class="row" id="presets"></div>
+  <div class="row"><button id="day">Day</button><button id="dusk">Dusk</button><button id="night">Night</button><button id="face">Face it</button></div>
+  <div id="controls"></div>
+  <fieldset><legend>Settings</legend>
+    <textarea id="settings" readonly aria-label="Current settings"></textarea>
+    <div class="row"><button id="copy">Copy settings</button></div>
+    <p class="note">Drag to look around, scroll to zoom. The backdrop (sky, the giant, ridges) is a stand-in; the crystal refracts whatever is drawn behind it, as it would in the real view. Copy the settings and paste them back to me.</p>
+  </fieldset>
+</aside>
+
+<script>
+(() => {
+const EYE = 20
+const CONTROLS = [
+  ["fov", "Zoom (vertical view, °)", 8, 78, 1, 62, "View"],
+  ["pitch", "Look up (°)", -10, 60, .5, 6, "View"],
+  ["dist", "Distance (km)", 3, 200, .5, 25, "Placement"],
+  ["size", "Height, point to point (km)", 1, 8, .1, 4, "Placement"],
+  ["base", "Lower point above ground (km)", .2, 5, .05, 1.5, "Placement"],
+  ["spin", "Turning (preview speed)", 0, 1, .01, .15, "Placement"],
+  ["night", "Day … night", 0, 1, .01, 0, "Backdrop"],
+  ["giantAz", "The giant's bearing from it (°)", -60, 60, 1, 33, "Backdrop"],
+  ["giantEl", "The giant's centre height (°)", -20, 40, 1, 0, "Backdrop"],
+  ["haze", "Clear air (km)", 20, 400, 5, 160, "Backdrop"],
+  ["refract", "Refraction", 0, 1, .01, .35, "Optics"],
+  ["scramble", "Scramble between facets", 0, 1, .01, .6, "Optics"],
+  ["flip", "Flipped facets", 0, 1, .01, .5, "Optics"],
+  ["dispersion", "Dispersion (rainbow)", 0, 2, .01, .8, "Optics"],
+  ["waves", "Waviness", 0, 2, .01, .9, "Optics"],
+  ["waveSpeed", "Wave drift", 0, 2, .01, .4, "Optics"],
+  ["reflect", "Reflection", 0, 1, .01, .35, "Optics"],
+  ["sheen", "Thin-film sheen", 0, 1, .01, .4, "Optics"],
+  ["ghosts", "Glimpses inside", 0, 1, .01, .35, "Optics"],
+  ["tint", "Grey glass tint", 0, 1, .01, .45, "Optics"],
+  ["glow", "Glow", 0, 2, .01, .35, "Glow"],
+  ["glowHue", "Glow hue (cool … warm)", 0, 1, .01, .3, "Glow"],
+  ["edges", "Glow on the edges", 0, 2, .01, .6, "Glow"],
+]
+const PRESETS = {
+  "Mirage": {},
+  "Kaleidoscope": { scramble: 1, flip: .8, dispersion: 1.4, refract: .55, waves: .6, reflect: .25, ghosts: .2 },
+  "Quiet glass": { scramble: .2, flip: .15, dispersion: .35, refract: .25, waves: .5, reflect: .45, sheen: .25, ghosts: .5 },
+}
+const state = {}
+CONTROLS.forEach(c => state[c[0]] = c[5])
+let yaw = 0
+
+const box = document.getElementById("controls"), inputs = {}, groups = {}
+for (const [id, label, min, max, step, value, group] of CONTROLS) {
+  if (!groups[group]) { const f = document.createElement("fieldset"); f.innerHTML = `<legend>${group}</legend>`; box.append(f); groups[group] = f }
+  const l = document.createElement("label")
+  l.innerHTML = `<span>${label}</span><span class="v" id="v-${id}"></span><input type="range" id="c-${id}" min="${min}" max="${max}" step="${step}" value="${value}">`
+  groups[group].append(l)
+  const input = l.querySelector("input")
+  input.addEventListener("input", () => { state[id] = Number(input.value); sync() })
+  inputs[id] = input
+}
+const presetRow = document.getElementById("presets")
+for (const name of Object.keys(PRESETS)) {
+  const b = document.createElement("button"); b.textContent = name
+  b.addEventListener("click", () => {
+    CONTROLS.forEach(c => { if (c[6] === "Optics" || c[6] === "Glow") state[c[0]] = c[5] })
+    Object.assign(state, PRESETS[name]); sync(true)
+  })
+  presetRow.append(b)
+}
+const setLight = night => { state.night = night; sync(true) }
+document.getElementById("day").onclick = () => setLight(0)
+document.getElementById("dusk").onclick = () => setLight(.55)
+document.getElementById("night").onclick = () => setLight(1)
+document.getElementById("face").onclick = () => { yaw = 0; aim(); sync(true) }
+const rail = document.getElementById("rail"), fold = document.getElementById("fold")
+fold.onclick = () => { const closed = rail.toggleAttribute("data-closed"); fold.textContent = closed ? "Show" : "Hide"; fold.setAttribute("aria-expanded", String(!closed)) }
+document.getElementById("copy").onclick = () => {
+  const t = document.getElementById("settings")
+  navigator.clipboard.writeText(t.value).catch(() => { t.focus(); t.select() })
+}
+// Point the view at the crystal's middle.
+function aim() { state.pitch = Math.round(Math.atan2((state.base + state.size / 2) * 1000 - EYE, state.dist * 1000) * 180 / Math.PI * 2) / 2 }
+
+function sync(moveSliders) {
+  for (const [id, , , , step] of CONTROLS) {
+    if (moveSliders) inputs[id].value = state[id]
+    document.getElementById("v-" + id).textContent = Number(state[id]).toFixed(step < 1 ? (step < .1 ? 2 : 1) : 0)
+  }
+  const keys = CONTROLS.map(c => c[0]).filter(k => k !== "fov" && k !== "pitch")
+  document.getElementById("settings").value = "egregore " + keys.map(k => `${k}=${state[k]}`).join(" ")
+  readout()
+}
+function readout() {
+  const D = state.dist * 1000, deg = x => x * 180 / Math.PI
+  const top = deg(Math.atan2((state.base + state.size) * 1000 - EYE, D)), bottom = deg(Math.atan2(state.base * 1000 - EYE, D))
+  const pxPerRad = (canvas.clientHeight / 2) / Math.tan(state.fov * Math.PI / 360)
+  const tall = (state.size * 1000 / D) * pxPerRad
+  const horizon = Math.sqrt(2 * 6371 * (state.base + state.size))
+  document.getElementById("readout").innerHTML =
+    `Edge <b>${(state.size / Math.SQRT2).toFixed(2)} km</b> · from <b>${bottom.toFixed(1)}°</b> to <b>${top.toFixed(1)}°</b> up<br>` +
+    `At this zoom about <b>${Math.round(tall)} px</b> tall · over the horizon from <b>${Math.round(horizon)} km</b>`
+}
+
+// ---- WebGL ----
+const canvas = document.getElementById("view")
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false })
+if (!gl) { document.getElementById("readout").textContent = "This sketch needs WebGL2."; return }
+const VS = `#version 300 es
+layout(location=0) in vec2 aPos; void main(){ gl_Position = vec4(aPos, 0., 1.); }`
+const COMMON = `#version 300 es
+precision highp float;
+out vec4 outColor;
+uniform vec2 uRes; uniform float uFov, uYaw, uPitch, uTime;
+uniform float uNight, uGiantAz, uGiantEl, uHaze;
+const float PI = 3.14159265;
+float hash1(float n){ return fract(sin(n) * 43758.5453123); }
+float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
+vec3 gFw, gRt, gUp; float gTh;
+void camera(){
+  gTh = tan(radians(uFov) * .5);
+  float yw = radians(uYaw), pt = radians(uPitch);
+  gFw = vec3(sin(yw) * cos(pt), sin(pt), cos(yw) * cos(pt));
+  gRt = normalize(vec3(cos(yw), 0., -sin(yw)));
+  gUp = cross(gFw, gRt);
+}
+vec3 rayAt(vec2 frag){ vec2 uv = (frag - .5 * uRes) / (.5 * uRes.y); return normalize(gFw + uv.x * gTh * gRt + uv.y * gTh * gUp); }
+`
+// Pass 1: the stand-in scene behind the crystal (sky, sun, the giant, stars, hazed ridges).
+const BACK_FS = COMMON + `
+vec3 giantDir(){ float a = radians(uGiantAz), e = radians(uGiantEl); return vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); }
+float ridge(float az, float k, float base, float amp){ return base + amp * (noise2(vec2(az * k, k * 7.)) * .7 + noise2(vec2(az * k * 3.1, k)) * .3 - .5); }
+void main(){
+  camera();
+  vec3 rd = rayAt(gl_FragCoord.xy);
+  float el = degrees(asin(rd.y)), az = degrees(atan(rd.x, rd.z));
+  float day = 1. - uNight;
+  vec3 sky = mix(vec3(.72, .77, .8), vec3(.3, .48, .78), pow(max(rd.y, 0.), .5)) * day + mix(vec3(.03, .035, .06), vec3(.006, .008, .02), pow(max(rd.y, 0.), .4)) * uNight;
+  sky += vec3(.55, .28, .18) * uNight * (1. - uNight) * 4. * exp(-max(rd.y, 0.) * 6.);
+  // Stars.
+  vec3 cell = floor(rd * 380.); float h = hash2(cell.xy + cell.z * 17.3);
+  if (h > .996) sky += vec3(.9) * (h - .996) * 220. * uNight * smoothstep(0., .1, rd.y);
+  // The sun, behind and to the left, low.
+  vec3 sun = normalize(vec3(-.8, .25, -.4));
+  sky += vec3(1., .9, .7) * pow(max(dot(rd, sun), 0.), 8.) * .25 * day;
+  // The giant: a banded lavender disc, lit from the sun's side, 35° across in radius.
+  vec3 g = giantDir(); float rad = radians(35.);
+  float c = dot(rd, g);
+  if (c > cos(rad)) {
+    float s2 = sin(rad) * sin(rad), gap = 1. - c * c;
+    vec3 hit = rd * (c - sqrt(max(s2 - gap, 0.)));
+    vec3 n = normalize(hit - g * 1.);
+    float lat = n.y;
+    float bands = .7 + .3 * sin(lat * 26. + sin(lat * 7. + n.x * 3.) * 2.) + .1 * noise2(vec2(atan(n.z, n.x) * 6., lat * 30.));
+    vec3 body = vec3(.52, .41, .6) * bands;
+    float lit = smoothstep(-.1, .3, dot(n, sun));
+    vec3 disc = body * (.1 + .9 * lit) * (.55 + .45 * max(dot(n, -rd), 0.));
+    float edge = smoothstep(cos(rad), cos(rad) + .002, c);
+    sky = mix(sky, disc + sky * .2, edge);
+  }
+  // Three ridges of hazed land, nearest last; ground below.
+  vec3 col = sky;
+  vec3 hazeCol = mix(vec3(.66, .72, .74), vec3(.05, .055, .08), uNight);
+  float r3 = ridge(az, .05, .4, 1.4), r2 = ridge(az, .09, .15, 1.), r1 = ridge(az, .2, -.3, .8);
+  if (el < r3) col = mix(vec3(.18, .22, .2) * day + .02, hazeCol, .7);
+  if (el < r2) col = mix(vec3(.15, .2, .14) * day + .015, hazeCol, .45);
+  if (el < r1) col = mix(vec3(.1, .14, .09) * day + .01, hazeCol, .2) * (.9 + .2 * noise2(vec2(az * 3., el * 9.)));
+  outColor = vec4(col, 1.);
+}`
+// Pass 2: the crystal, refracting the backdrop texture.
+const CRYSTAL_FS = COMMON + `
+uniform sampler2D uBack;
+uniform float uDist, uSize, uBase, uTurn;
+uniform float uRefract, uScramble, uFlip, uDispersion, uWaves, uWaveSpeed, uReflect, uSheen, uGhosts, uTint;
+uniform float uGlow, uGlowHue, uEdges;
+const float EYE = ${EYE}.;
+// Screen position (0–1) of a direction, or -1 if behind.
+vec2 screenOf(vec3 d){
+  float z = dot(d, gFw); if (z <= .001) return vec2(-1.);
+  vec2 p = vec2(dot(d, gRt) / z / (gTh * uRes.x / uRes.y), dot(d, gUp) / z / gTh);
+  return p * .5 + .5;
+}
+// Mirror-repeat into the screen, so a fragment from outside it still shows something of the scene.
+vec2 mirrored(vec2 uv){ vec2 m = mod(uv, 2.); return mix(m, 2. - m, step(1., m)); }
+vec3 back(vec2 uv){ return texture(uBack, mirrored(uv)).rgb; }
+mat2 rot(float a){ return mat2(cos(a), -sin(a), sin(a), cos(a)); }
+// The octahedron |x|+|y|+|z| <= s as four slabs: entry and exit distances and normals.
+bool octa(vec3 ro, vec3 rd, float s, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut){
+  tIn = -1e9; tOut = 1e9;
+  for (int k = 0; k < 4; k++) {
+    vec3 m = k == 0 ? vec3(1, 1, 1) : k == 1 ? vec3(1, 1, -1) : k == 2 ? vec3(1, -1, 1) : vec3(1, -1, -1);
+    float d = dot(m, rd), o = dot(m, ro);
+    if (abs(d) < 1e-6) { if (abs(o) > s) return false; continue; }
+    float t1 = (-s - o) / d, t2 = (s - o) / d;
+    vec3 n1 = -m, n2 = m;
+    if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; vec3 nn = n1; n1 = n2; n2 = nn; }
+    if (t1 > tIn) { tIn = t1; nIn = n1; }
+    if (t2 < tOut) { tOut = t2; nOut = n2; }
+  }
+  nIn = normalize(nIn); nOut = normalize(nOut);
+  return tIn < tOut && tOut > 0.;
+}
+float facetId(vec3 n){ return (n.x > 0. ? 1. : 0.) + (n.y > 0. ? 2. : 0.) + (n.z > 0. ? 4. : 0.); }
+// Two axes across a facet (for waves).
+void facetAxes(vec3 n, out vec3 a, out vec3 b){ a = normalize(cross(n, abs(n.y) > .9 ? vec3(1, 0, 0) : vec3(0, 1, 0))); b = cross(n, a); }
+void main(){
+  camera();
+  vec2 here = gl_FragCoord.xy / uRes;
+  vec3 col = texture(uBack, here).rgb;
+  vec3 rd = rayAt(gl_FragCoord.xy);
+  // The crystal's frame: centre at uDist along +z, its point down, turned about the vertical.
+  float s = uSize * 500.;                        // half-height (m)
+  vec3 centre = vec3(0., uBase * 1000. + s, uDist * 1000.);
+  mat2 turn = rot(uTurn);
+  vec3 ro = vec3(0., EYE, 0.) - centre;
+  ro.xz = turn * ro.xz; vec3 d = rd; d.xz = turn * d.xz;
+  float tIn, tOut; vec3 nIn, nOut;
+  if (octa(ro, d, s, tIn, tOut, nIn, nOut)) {
+    vec3 pIn = ro + d * tIn, pOut = ro + d * tOut;
+    float fIn = facetId(nIn), fOut = facetId(nOut);
+    // Waves on the faces: drifting noise across each facet bends the surface.
+    vec3 ax, bx; facetAxes(nIn, ax, bx);
+    vec2 fc = vec2(dot(pIn, ax), dot(pIn, bx)) / s;
+    float tw = uTime * uWaveSpeed;
+    vec2 wave = vec2(noise2(fc * 3. + vec2(tw * .3, fIn * 13.)) - .5, noise2(fc * 3. + vec2(fIn * 7., -tw * .25)) - .5)
+      + .5 * vec2(sin(fc.x * 9. + fc.y * 4. + tw * 1.3), sin(fc.y * 8. - fc.x * 3. - tw)) * .25;
+    vec3 n = normalize(nIn + uWaves * .35 * (ax * wave.x + bx * wave.y));
+    // Back to the world frame for the screen.
+    mat2 unturn = rot(-uTurn);
+    vec3 nW = n; nW.xz = unturn * nW.xz;
+    vec2 cUV = screenOf(normalize(centre - vec3(0., EYE, 0.)));
+    // Transmission: the scene behind, refracted, then scrambled per pair of facets the light crossed (rotated about
+    // the crystal's centre on screen, maybe flipped, shifted), each colour a little differently (dispersion).
+    vec3 bent = refract(rd, nW, 1. / 1.6);
+    vec2 refr = (screenOf(normalize(rd + (bent - rd) * 1.)) - here) * uRefract * 2.;
+    float pair = fIn * 8. + fOut;
+    float a = (hash1(pair * 3.1 + 1.) - .5) * 2. * PI * uScramble;
+    float flip = step(hash1(pair * 5.7 + 2.), uFlip) * 2. - 1.;   // 1 flipped, -1 not
+    vec2 shift = (vec2(hash1(pair * 7.3), hash1(pair * 9.1)) - .5) * .25 * uScramble;
+    vec3 through;
+    for (int c = 0; c < 3; c++) {
+      float k = 1. + uDispersion * (float(c) - 1.) * .12;
+      vec2 rel = (here - cUV) * vec2(uRes.x / uRes.y, 1.);
+      rel = rot(a * k) * rel;
+      if (flip > 0.) rel.x = -rel.x;
+      vec2 uv = cUV + rel / vec2(uRes.x / uRes.y, 1.) + shift * k + refr * k;
+      through[c] = back(uv)[c];
+    }
+    // Grey glass, and a little darker through the thick middle.
+    float thick = clamp((tOut - tIn) / (2. * s), 0., 1.);
+    through *= mix(vec3(1.), vec3(.62, .64, .68), uTint) * (1. - .25 * uTint * thick);
+    // Reflection of the scene (mirrored about the facet), with a thin-film sheen.
+    vec3 refl = reflect(rd, nW);
+    vec2 rUV = screenOf(refl); if (rUV.x < 0.) rUV = here + nW.xy * .2;
+    vec3 reflected = back(rUV + wave * .03);
+    float cosv = max(dot(-rd, nW), 0.);
+    float fresnel = .04 + .96 * pow(1. - cosv, 5.);
+    vec3 film = .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + cosv * 2.2 + (wave.x + wave.y) * 1.5 + fIn * .37));
+    reflected *= mix(vec3(1.), film * 1.4, uSheen);
+    vec3 crystal = mix(through, reflected, clamp(fresnel * (1. + 2. * uReflect) + uReflect * .15, 0., .95));
+    // Glimpses inside: faint moiré of floors and walls, only at grazing angles, flickering out.
+    vec3 mid = (pIn + pOut) * .5 / s;
+    float floors = sin(mid.y * 40. + sin(mid.x * 7.) * 2.) * sin(mid.x * 33. + mid.z * 29.);
+    float graze = pow(1. - cosv, 3.);
+    crystal += vec3(.75, .78, .85) * uGhosts * graze * max(floors, 0.) * (.5 + .5 * sin(uTime * .7 + pair)) * .5;
+    // The amphilyke's own faint glow, stronger along the edges (where one coordinate is near zero on the surface).
+    vec3 glowCol = mix(vec3(.62, .72, 1.), vec3(1., .82, .62), uGlowHue);
+    float edgeD = min(abs(pIn.x), min(abs(pIn.y), abs(pIn.z))) / s;
+    float edge = exp(-edgeD / .02) + .4 * exp(-edgeD / .08);
+    crystal += glowCol * (uGlow * .06 * (.4 + .6 * uNight) + uEdges * .12 * edge * (.25 + .75 * uNight));
+    // Aerial perspective.
+    float dist = tIn;
+    vec3 hazeCol = mix(vec3(.66, .72, .74), vec3(.05, .055, .08), uNight);
+    crystal = mix(crystal, hazeCol, (1. - exp(-dist / (uHaze * 1000.))) * .8);
+    // A soft rim, so the silhouette isn't aliased.
+    col = crystal;
+  }
+  // Tone curve.
+  col = 1. - exp(-col * 1.25);
+  outColor = vec4(pow(col, vec3(1. / 2.2)), 1.);
+}`
+function compile(type, src) {
+  const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh)
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh))
+  return sh
+}
+function link(fs) {
+  const p = gl.createProgram()
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p)
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p))
+  return p
+}
+let backProg, crystalProg
+try { backProg = link(BACK_FS); crystalProg = link(CRYSTAL_FS) }
+catch (e) { console.error(e); document.getElementById("readout").textContent = "Shader error: " + e.message; return }
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+// The backdrop target.
+const backTex = gl.createTexture(), fbo = gl.createFramebuffer()
+let backW = 0, backH = 0
+function target(w, h) {
+  if (w === backW && h === backH) return
+  backW = w; backH = h
+  gl.bindTexture(gl.TEXTURE_2D, backTex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, backTex, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+}
+gl.getExtension("EXT_color_buffer_float")
+const locs = new Map()
+const uni = (p, n) => { const k = n + (p === backProg ? "b" : "c"); if (!locs.has(k)) locs.set(k, gl.getUniformLocation(p, n)); return locs.get(k) }
+
+let scale = Math.min(window.devicePixelRatio || 1, 1.5), fixedScale = false, slow = 0
+function resize() {
+  const w = Math.max(1, Math.round(canvas.clientWidth * scale)), h = Math.max(1, Math.round(canvas.clientHeight * scale))
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+}
+let drag = null
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch: state.pitch }; canvas.setPointerCapture(e.pointerId) })
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return
+  const k = state.fov / canvas.clientHeight
+  yaw = drag.yaw - (e.clientX - drag.x) * k
+  state.pitch = Math.max(-10, Math.min(60, drag.pitch + (e.clientY - drag.y) * k))
+  inputs.pitch.value = state.pitch; document.getElementById("v-pitch").textContent = state.pitch.toFixed(1)
+})
+canvas.addEventListener("pointerup", () => { drag = null })
+canvas.addEventListener("wheel", e => { e.preventDefault(); state.fov = Math.max(8, Math.min(78, state.fov * Math.exp(e.deltaY * .001))); inputs.fov.value = state.fov; sync() }, { passive: false })
+
+const MAP = { night: "uNight", giantAz: "uGiantAz", giantEl: "uGiantEl", haze: "uHaze", dist: "uDist", size: "uSize", base: "uBase",
+  refract: "uRefract", scramble: "uScramble", flip: "uFlip", dispersion: "uDispersion", waves: "uWaves", waveSpeed: "uWaveSpeed",
+  reflect: "uReflect", sheen: "uSheen", ghosts: "uGhosts", tint: "uTint", glow: "uGlow", glowHue: "uGlowHue", edges: "uEdges" }
+const start = performance.now()
+let frames = 0, last = start, turn = 0
+window.__sketch = { state, get frames() { return frames }, setScale: v => { scale = v; fixedScale = true }, setYaw: v => { yaw = v } }
+function common(p, t) {
+  gl.uniform2f(uni(p, "uRes"), canvas.width, canvas.height)
+  gl.uniform1f(uni(p, "uFov"), state.fov)
+  gl.uniform1f(uni(p, "uYaw"), yaw)
+  gl.uniform1f(uni(p, "uPitch"), state.pitch)
+  gl.uniform1f(uni(p, "uTime"), t)
+  gl.uniform1f(uni(p, "uNight"), state.night)
+  gl.uniform1f(uni(p, "uGiantAz"), state.giantAz)
+  gl.uniform1f(uni(p, "uGiantEl"), state.giantEl)
+  gl.uniform1f(uni(p, "uHaze"), state.haze)
+}
+function frame(now) {
+  resize()
+  const t = (now - start) / 1000, dt = Math.min(.1, (now - last) / 1000)
+  turn += dt * state.spin * .3
+  target(canvas.width, canvas.height)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  gl.useProgram(backProg); common(backProg, t)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.useProgram(crystalProg); common(crystalProg, t)
+  for (const k in MAP) if (!(k in { night: 1, giantAz: 1, giantEl: 1, haze: 1 })) gl.uniform1f(uni(crystalProg, MAP[k]), state[k])
+  gl.uniform1f(uni(crystalProg, "uTurn"), turn)
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, backTex)
+  gl.uniform1i(uni(crystalProg, "uBack"), 0)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  frames++
+  slow = now - last > 55 ? slow + 1 : 0
+  if (!fixedScale && slow > 4 && scale > .4) { scale = Math.max(.4, scale * .8); slow = 0 }
+  last = now
+  requestAnimationFrame(frame)
+}
+aim(); sync(true)
+requestAnimationFrame(frame)
+})()
+</script>

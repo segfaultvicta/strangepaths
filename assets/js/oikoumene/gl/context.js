@@ -1,6 +1,24 @@
 // WebGL2 helpers shared by the surface and star programs. Nothing here touches the DOM at
 // import time; imagePixels uses the DOM only when called.
 
+// Shader timings (2026-12-10): every program built here is reported to one listener (perf.js's load trace), as
+// { label, kind, ms }: "built" (program(): compiled and linked at once, blocking), "started" (startProgram: issuing
+// the compile), "finished" (finishProgram: ms is the time it blocked the page; waited the time since it was started).
+let shaderListener = null
+export function setShaderListener(listener) { shaderListener = listener }
+const now = () => (typeof performance !== "undefined" ? performance.now() : 0)
+function report(event) {
+  if (!shaderListener) return
+  try { shaderListener(event) } catch (error) { console.error(error) }
+}
+// A shader source with #defines added after its #version line.
+export const withDefines = (source, defines) =>
+  source.replace("#version 300 es\n", `#version 300 es\n${defines.map(define => `#define ${define} 1\n`).join("")}`)
+
+// Any other timed step worth seeing in the load trace (e.g. the canopy bake being issued).
+export function reportStep(label, ms) { report({ label, kind: "step", ms }) }
+export const shaderLabel = source => (source.match(/\/\/ *([^\n]{0,60})/) ?? [, `${source.length} characters`])[1]
+
 function compile(gl, type, source) {
   const shader = gl.createShader(type)
   gl.shaderSource(shader, source)
@@ -15,10 +33,10 @@ function compile(gl, type, source) {
 
 // Shaders are deleted once the program has been linked or has failed, so a compile or link
 // failure leaves no GL object behind.
-export function program(gl, vertexSource, fragmentSource) {
+export function program(gl, vertexSource, fragmentSource, label) {
   const shaders = []
   let prog = null
-  const started = typeof performance !== "undefined" ? performance.now() : 0
+  const started = now()
   try {
     shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource))
     shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource))
@@ -28,11 +46,9 @@ export function program(gl, vertexSource, fragmentSource) {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
       throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`)
     }
-    // Compile timings in the console (2026-11-30), labelled by the fragment shader's first comment line.
-    if (typeof performance !== "undefined" && typeof console !== "undefined") {
-      const label = (fragmentSource.match(/\/\/ *([^\n]{0,60})/) ?? [, `${fragmentSource.length} characters`])[1]
-      console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`)
-    }
+    // Compile timings (2026-11-30; to the load trace, perf.js, 2026-12-10), labelled by the fragment shader's first
+    // comment line.
+    report({ label: label ?? shaderLabel(fragmentSource), kind: "built", ms: now() - started })
     return prog
   } catch (error) {
     if (prog) gl.deleteProgram(prog)
@@ -46,7 +62,8 @@ export function program(gl, vertexSource, fragmentSource) {
 // background, so a heavy shader does not freeze the page. startProgram begins it; ready(pending) says whether it can
 // be checked without blocking (always true without the extension); finishProgram checks it and returns the program, or
 // throws (releasing it) if it failed.
-export function startProgram(gl, vertexSource, fragmentSource) {
+export function startProgram(gl, vertexSource, fragmentSource, label = shaderLabel(fragmentSource)) {
+  const started = now()
   const extension = gl.getExtension("KHR_parallel_shader_compile")
   const shaders = []
   const prog = gl.createProgram()
@@ -58,7 +75,8 @@ export function startProgram(gl, vertexSource, fragmentSource) {
     shaders.push(shader)
   }
   gl.linkProgram(prog)
-  return { prog, shaders, extension }
+  report({ label, kind: "started", ms: now() - started })
+  return { prog, shaders, extension, label, started }
 }
 
 export function programReady(gl, pending) {
@@ -66,8 +84,11 @@ export function programReady(gl, pending) {
 }
 
 export function finishProgram(gl, pending) {
+  const started = now()
   try {
-    if (!gl.getProgramParameter(pending.prog, gl.LINK_STATUS)) {
+    const linked = gl.getProgramParameter(pending.prog, gl.LINK_STATUS)
+    report({ label: pending.label, kind: "finished", ms: now() - started, waited: started - (pending.started ?? started), failed: !linked })
+    if (!linked) {
       const logs = pending.shaders.map(shader => gl.getShaderInfoLog(shader)).filter(Boolean).join("\n")
       const linkLog = gl.getProgramInfoLog(pending.prog)
       gl.deleteProgram(pending.prog)

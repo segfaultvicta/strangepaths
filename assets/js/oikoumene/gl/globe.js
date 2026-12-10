@@ -66,7 +66,14 @@ uniform float uMoonRadius;      // km
 uniform vec3 uGlobeLight[4];
 uniform vec3 uAuroraEntry[2];   // unit body-frame entry directions (north, south)
 uniform float uAuroraI;         // intensity, 0 when there is no glow
+// The Egregore (sim/egregore.js): its direction (body frame, unit; w 1 when shown) and its trail, newest first.
+uniform vec4 uEgregore;
+uniform vec3 uTrail[${EGREGORE_TRAIL}];
 // The tube's colour where it enters the moon: its teal end (sim/aurora.js tubeColour).
+const int EGREGORE_TRAIL = ${EGREGORE_TRAIL};
+// Its colours: the amphilyke's cool glow, a lit face and a shaded one.
+const vec3 EGREGORE_GLOW = vec3(.68, .76, .98);
+const vec3 EGREGORE_LIT = vec3(.86, .89, .95), EGREGORE_SHADE = vec3(.46, .5, .6);
 const vec3 AURORA_COLOR = vec3(${TUBE_TEAL.map(value => value.toFixed(3)).join(", ")});
 
 const float TAU = 6.283185307179586;
@@ -135,11 +142,45 @@ int surfaceLightState(vec3 n, vec3 sun, vec3 giant, float radius, float sineRadi
   return cover >= 0.999 ? 3 : (cover > 0.001 ? 2 : 1);
 }
 
+// The Egregore's marker: a small diamond (an octahedron, point down, one side lit) hovering at its position, with a soft
+// glow; nothing when it is round the back of the globe. Returns colour and coverage.
+vec4 egregoreMarker() {
+  if (uEgregore.w < .5 || dot(uEgregore.xyz, uView) < .05) return vec4(0.);
+  vec3 at = uEgregore.xyz * (uOuter + .01);
+  vec2 centre = uCentrePx + vec2(dot(at, uRight), dot(at, uUp)) * uRadiusPx;
+  float size = max(8., uRadiusPx * .06);
+  vec2 d = (gl_FragCoord.xy - centre) / size;
+  float shape = abs(d.x) / .62 + abs(d.y);
+  float body = 1. - smoothstep(.92, 1.02, shape);
+  float glow = exp(-max(shape - 1., 0.) * 3.) * .45;
+  vec3 face = mix(EGREGORE_SHADE, EGREGORE_LIT, step(d.x, 0.)) * (d.y > 0. ? 1. : .85);
+  // The waist (its widest edge) catches the glow.
+  face += EGREGORE_GLOW * .35 * (1. - smoothstep(0., .08, abs(d.y))) * body;
+  return vec4(mix(EGREGORE_GLOW * glow, face, body), max(body, glow));
+}
+// The Egregore's trail on the surface at n: faint, fading toward its oldest end; 0–1.
+float egregoreTrail(vec3 n) {
+  if (uEgregore.w < .5) return 0.;
+  float width = 1.6 / uRadiusPx, best = 0.;
+  for (int i = 0; i < (EGREGORE_TRAIL - 1) * uOne; i++) {
+    vec3 a = uTrail[i], b = uTrail[i + 1], ab = b - a;
+    float l2 = dot(ab, ab);
+    if (l2 < 1e-12) continue;
+    float t = clamp(dot(n - a, ab) / l2, 0., 1.);
+    float d = length(n - (a + ab * t));
+    float age = (float(i) + t) / float(EGREGORE_TRAIL - 1);
+    best = max(best, (1. - smoothstep(width * .5, width * 1.5, d)) * (1. - age) * .7);
+  }
+  return best;
+}
+
 void main() {
+  vec4 marker = egregoreMarker();
+  if (marker.a > .98) { fragColor = vec4(marker.rgb, 1.); return; }
   vec2 uv = (gl_FragCoord.xy - uCentrePx) / uRadiusPx;
   float s2 = dot(uv, uv);
   float Ro = uOuter;
-  if (s2 >= Ro * Ro) discard;
+  if (s2 >= Ro * Ro) { if (marker.a > .01) { fragColor = vec4(marker.rgb, marker.a); return; } discard; }
   vec3 p = uv.x * uRight + uv.y * uUp;
   float nearD = sqrt(Ro * Ro - s2);
   float farD = s2 < 1.0 ? sqrt(1.0 - s2) : -nearD;
@@ -156,7 +197,7 @@ void main() {
     if (under(p, s2, d, lat, lon)) { belowD = d; hit = true; break; }
     aboveD = d;
   }
-  if (!hit) discard;
+  if (!hit) { if (marker.a > .01) { fragColor = vec4(marker.rgb, marker.a); return; } discard; }
   for (int k = 0; k < 5; k++) {
     float m = 0.5 * (aboveD + belowD);
     if (under(p, s2, m, lat, lon)) belowD = m; else aboveD = m;
@@ -181,15 +222,20 @@ void main() {
     float w = acos(clamp(dot(n, uAuroraEntry[i]), -1.0, 1.0)) / 0.09;
     col += AURORA_COLOR * uAuroraI * 1.4 * exp(-w * w);
   }
+  col = mix(col, EGREGORE_GLOW, egregoreTrail(n));
+  col = mix(col, marker.rgb, marker.a);
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 }
 
+// The Egregore's trail: this many points, a day apart, newest first.
+export const EGREGORE_TRAIL = 24
+
 const uniformNames = ["uOne", 
   "uRelief", "uColors", "uShade", "uView", "uRight", "uUp", "uCentrePx", "uRadiusPx", "uSun", "uGiant",
   "uSolarRadius", "uSineRadius", "uOuter", "uHeightScale", "uGiantRadius", "uMoonRadius", "uGlobeLight",
-  "uAuroraEntry", "uAuroraI",
+  "uAuroraEntry", "uAuroraI", "uEgregore", "uTrail",
 ];
 
 // Compiles the program, uploads the three maps and sets the constant uniforms. Throws on any
@@ -300,7 +346,7 @@ export function createGlobe({
     if (staticLabel != null) canvas.setAttribute("aria-label", staticLabel);
   });
 
-  function render({time, reading, frame, siteKey, tube = null, aurora = 0}, ratio) {
+  function render({time, reading, frame, siteKey, tube = null, aurora = 0, egregore = null}, ratio) {
     const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
     if (!cssWidth || !cssHeight) return false;
     const pixelWidth = Math.round(cssWidth * ratio), pixelHeight = Math.round(cssHeight * ratio);
@@ -332,6 +378,9 @@ export function createGlobe({
     const entries = tube ? [bodyFrame.toBody(tube.entry.north), bodyFrame.toBody(tube.entry.south)] : [[0, 0, 0], [0, 0, 0]];
     gl.uniform3fv(uniforms.uAuroraEntry, [...entries[0], ...entries[1]]);
     gl.uniform1f(uniforms.uAuroraI, glowing ? aurora : 0);
+    // The Egregore: its direction and trail (egregore = { vector, trail: EGREGORE_TRAIL unit vectors, newest first }).
+    gl.uniform4f(uniforms.uEgregore, ...(egregore ? egregore.vector : [0, 0, 1]), egregore ? 1 : 0);
+    gl.uniform3fv(uniforms.uTrail, egregore ? egregore.trail.flat() : new Float32Array(EGREGORE_TRAIL * 3));
     gl.uniform3fv(uniforms.uSun, sun);
     gl.uniform3fv(uniforms.uGiant, giant);
     gl.uniform1f(uniforms.uSolarRadius, solar.radius);

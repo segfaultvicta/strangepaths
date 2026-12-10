@@ -6,6 +6,7 @@ import { buildTreeline } from "./sim/treeline.js"
 import { createVistaCache } from "./vista-cache.js"
 import { cityFloorTexture, cityGnosisTexture, assembleCityTextures } from "./sim/city.js"
 import { traceStrand, filigreeNight } from "./sim/filigree.js"
+import { packVista } from "./gl/vista-pack.js"
 
 let maps = null
 
@@ -42,23 +43,43 @@ const waiting = []
 // is checked, and a vista built, while the main thread compiles.
 const vistaCache = createVistaCache({ workerUrl: self.location?.href ?? "" })
 
-const post = (key, vista, source) => self.postMessage({ type: "vista", key, vista, source },
-  [vista.depths.buffer, vista.colors.buffer, vista.normals.buffer, vista.material.buffer])
+// A vista goes to the page packed for the GPU (gl/vista-pack.js), so the page doesn't spend a long moment repacking it;
+// only its measurements travel with it.
+// timings (ms, for the page's load trace, perf.js): how long the cache read or the build took, and the packing.
+const post = (key, vista, source, timings = {}) => {
+  const packing = performance.now()
+  const packed = packVista(vista)
+  timings = { ...timings, pack: performance.now() - packing }
+  const { columns, rows, rowScale, highest, bottom, eye } = vista
+  self.postMessage({ type: "vista", key, vista: { columns, rows, rowScale, highest, bottom, eye, packed }, source, timings },
+    [packed.depth.buffer, packed.color.buffer, packed.normal.buffer])
+}
 
-const buildVista = key => {
+const buildVista = (key, timings = {}) => {
+  const building = performance.now()
   const vista = buildSurfaceVista(key, maps)
-  // The cache keeps the original (its write waits on opening the database, so it must not be transferred away); the
-  // main thread gets a copy. Transferring the original first left the write nothing to clone (DataCloneError), so
-  // nothing was ever cached.
-  const copy = { ...vista, depths: vista.depths.slice(), colors: vista.colors.slice(), normals: vista.normals.slice(), material: vista.material.slice() }
+  timings = { ...timings, build: performance.now() - building }
+  // The cache keeps the original; the page gets a packed copy (packing makes new arrays, so nothing the cache's write
+  // still needs is transferred away).
   vistaCache.put(key, vista)
-  post(key, copy, "worker")
+  post(key, vista, "worker", timings)
+}
+// Building the other sites' vistas ahead of time, into the cache only (a separate worker instance does this, so the
+// vistas worker is never held up): a later first visit to them reads back from the cache.
+async function prefetch(keys) {
+  for (const key of keys) {
+    if (await vistaCache.get(key)) continue
+    vistaCache.put(key, buildSurfaceVista(key, maps))
+    self.postMessage({ type: "prefetched", key })
+  }
 }
 
 const requestVista = async key => {
+  const reading = performance.now()
   const cached = await vistaCache.get(key)
-  if (cached) return post(key, cached, "browser cache")
-  if (maps) buildVista(key)
+  const timings = { cacheRead: performance.now() - reading }
+  if (cached) return post(key, cached, "browser cache", timings)
+  if (maps) buildVista(key, timings)
   else waiting.push(key)
 }
 
@@ -86,6 +107,8 @@ self.onmessage = ({ data }) => {
   if (data.type === "maps") {
     maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors }
     while (waiting.length) buildVista(waiting.shift())
+  } else if (data.type === "prefetch") {
+    reportFailures(prefetch(data.keys))
   } else if (data.type === "vista") {
     reportFailures(requestVista(data.key))
   } else if (data.type === "treeline") {

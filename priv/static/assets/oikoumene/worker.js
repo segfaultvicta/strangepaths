@@ -2242,6 +2242,22 @@
     return result;
   }
 
+  // js/oikoumene/gl/vista-pack.js
+  function packVista({ columns, rows, depths, colors, normals, material }) {
+    const count = columns * rows;
+    const color = new Uint8Array(count * 4);
+    const normal = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      for (let channel = 0; channel < 3; channel++) {
+        color[4 * i + channel] = colors[3 * i + channel];
+        normal[4 * i + channel] = normals[3 * i + channel] + 128;
+      }
+      color[4 * i + 3] = material[i];
+      normal[4 * i + 3] = 255;
+    }
+    return { depth: Float32Array.from(depths), color, normal };
+  }
+
   // js/oikoumene/worker.js
   var maps = null;
   async function pngPixels(url) {
@@ -2281,19 +2297,36 @@
   var waiting = [];
   var _a, _b;
   var vistaCache = createVistaCache({ workerUrl: (_b = (_a = self.location) == null ? void 0 : _a.href) != null ? _b : "" });
-  var post = (key, vista, source) => self.postMessage({ type: "vista", key, vista, source }, [vista.depths.buffer, vista.colors.buffer, vista.normals.buffer, vista.material.buffer]);
-  var buildVista = (key) => {
-    const vista = buildSurfaceVista(key, maps);
-    const copy = __spreadProps(__spreadValues({}, vista), { depths: vista.depths.slice(), colors: vista.colors.slice(), normals: vista.normals.slice(), material: vista.material.slice() });
-    vistaCache.put(key, vista);
-    post(key, copy, "worker");
+  var post = (key, vista, source, timings = {}) => {
+    const packing = performance.now();
+    const packed = packVista(vista);
+    timings = __spreadProps(__spreadValues({}, timings), { pack: performance.now() - packing });
+    const { columns, rows, rowScale, highest, bottom, eye } = vista;
+    self.postMessage({ type: "vista", key, vista: { columns, rows, rowScale, highest, bottom, eye, packed }, source, timings }, [packed.depth.buffer, packed.color.buffer, packed.normal.buffer]);
   };
+  var buildVista = (key, timings = {}) => {
+    const building = performance.now();
+    const vista = buildSurfaceVista(key, maps);
+    timings = __spreadProps(__spreadValues({}, timings), { build: performance.now() - building });
+    vistaCache.put(key, vista);
+    post(key, vista, "worker", timings);
+  };
+  async function prefetch(keys) {
+    for (const key of keys) {
+      if (await vistaCache.get(key))
+        continue;
+      vistaCache.put(key, buildSurfaceVista(key, maps));
+      self.postMessage({ type: "prefetched", key });
+    }
+  }
   var requestVista = async (key) => {
+    const reading = performance.now();
     const cached = await vistaCache.get(key);
+    const timings = { cacheRead: performance.now() - reading };
     if (cached)
-      return post(key, cached, "browser cache");
+      return post(key, cached, "browser cache", timings);
     if (maps)
-      buildVista(key);
+      buildVista(key, timings);
     else
       waiting.push(key);
   };
@@ -2321,6 +2354,8 @@
       maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors };
       while (waiting.length)
         buildVista(waiting.shift());
+    } else if (data.type === "prefetch") {
+      reportFailures(prefetch(data.keys));
     } else if (data.type === "vista") {
       reportFailures(requestVista(data.key));
     } else if (data.type === "treeline") {

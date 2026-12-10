@@ -401,14 +401,20 @@ test("an aurora program that fails to link leaves no layer drawing behind the fa
   oikoumene.destroy();
 });
 
-test("a flower program that fails to link leaves nothing drawing behind the fallback, and the layers built before it are released", async t => {
-  const { oikoumene, fallback, calls, runFrame } = await mountWithFakeGL(t, { failFlowerLink: true });
-  assert.equal(fallback.hidden, false, "the fallback shows");
-  assert.ok(calls.some(([name]) => name === "deleteVertexArray"), "the star, scene and aurora built before the failure are released");
+// Site renderers (the flowers among them) are built the first time their site is shown (2026-12-10); one that fails
+// is left out and the rest of the sky carries on, rather than the whole sky giving way to the fallback.
+test("a flower program that fails to link is left out at the pole: no fallback, and the rest of the sky keeps drawing", async t => {
+  const storage = fakeStorage({ site: "pole", panels: { eschara: false, drakon: false, oikoumene: false } });
+  const errors = [];
+  t.mock.method(console, "error", error => errors.push(error));
+  const { oikoumene, gl, fallback, calls, runFrame } = await mountWithFakeGL(t, { storage, failFlowerLink: true });
+  for (let k = 0; k < 4; k++) runFrame(16 * k);
+  assert.equal(fallback.hidden, true, "no fallback: only the flowers are missing");
+  assert.ok(errors.some(error => /link/i.test(String(error?.message ?? error))), "the failure is logged");
   calls.length = 0;
-  runFrame(0);
-  runFrame(16);
-  assert.ok(!calls.some(([name]) => name === "drawArrays" || name === "drawArraysInstanced"), "no frame draws stars, scene, aurora or flowers");
+  runFrame(80);
+  assert.ok(calls.some(([name, mode]) => name === "drawArrays" && mode === gl.TRIANGLES), "the scene still draws");
+  assert.ok(!calls.some(([name]) => name === "drawArraysInstanced"), "no flowers are drawn");
   oikoumene.destroy();
 });
 
@@ -476,9 +482,10 @@ test("the surface draws once the baked cloud images are in; uHasVista is 1 only 
 
   calls.length = 0;
   runFrame(0);
-  // The surface, and the default site's pillar (Synydron has one since 2026-12-01).
-  assert.equal(triangleDraws(), 2, "the surface draws with the cloud map and no vista yet");
-  assert.deepEqual(uHasVistaValues(), [0], "no vista for the current site: uHasVista is 0");
+  // The Drakon pass and the surface (2026-12-10: Drakon's disc has its own program), and the default site's pillar
+  // (Synydron has one since 2026-12-01). Both surface programs get the same uniforms.
+  assert.equal(triangleDraws(), 3, "the surface draws with the cloud map and no vista yet");
+  assert.deepEqual(uHasVistaValues(), [0, 0], "no vista for the current site: uHasVista is 0");
 
   worker.onmessage({
     data: {
@@ -492,7 +499,7 @@ test("the surface draws once the baked cloud images are in; uHasVista is 1 only 
   });
   calls.length = 0;
   runFrame(16);
-  assert.deepEqual(uHasVistaValues(), [1], "the current site's vista is on the GPU: uHasVista is 1");
+  assert.deepEqual(uHasVistaValues(), [1, 1], "the current site's vista is on the GPU: uHasVista is 1");
   oikoumene.destroy();
 });
 
@@ -950,4 +957,17 @@ test("a Worker constructor that throws shows the failure message, and the sky, o
   assert.ok(drawCalls(dom.solar) > 0, "the sun diagram still draws");
   assert.ok(dom.globe.handlers.keydown?.length > 0, "the globe was created and wired to its keys");
   assert.doesNotThrow(() => oikoumene.destroy());
+});
+
+test("a site's own renderers are compiled only once that site is shown (2026-12-10)", async t => {
+  const { oikoumene, calls, controls, runFrame } = await mountWithFakeGL(t);
+  const compiled = marker => calls.some(([name, , source]) => name === "shaderSource" && typeof source === "string" && source.includes(marker));
+  calls.length = 0;
+  for (let k = 0; k < 4; k++) runFrame(16 * k);
+  assert.ok(!compiled("A veilbell's cup"), "the Telesterion's flowers are not compiled at Synydron");
+  controls.siteSelect.value = "pole";
+  fire(controls.siteSelect, "change");
+  for (let k = 4; k < 8; k++) runFrame(16 * k);
+  assert.ok(compiled("A veilbell's cup"), "they are compiled once the Telesterion is shown");
+  oikoumene.destroy();
 });

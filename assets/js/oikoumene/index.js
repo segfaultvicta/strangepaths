@@ -4,20 +4,24 @@
 // workers and the rAF loop. Every resource is pushed onto `cleanups` at the moment it is created, so
 // destroy() works at any point: without WebGL, after a failed load, or while assets are still arriving.
 import { loadSky, celestialToOrbit } from "./sky.js"
-import { imagePixels } from "./gl/context.js"
+import { imagePixels, setShaderListener, withDefines } from "./gl/context.js"
+import { createLoadTrace, createShaderLab } from "./perf.js"
 import { createStars, starMatrix } from "./gl/stars.js"
-import { createSurface } from "./gl/surface.js"
+import { createSurface, sceneShaderSources } from "./gl/surface.js"
 import { createAurora, auroraState } from "./gl/aurora.js"
 import { createFlowers } from "./gl/flowers.js"
-import { createShrine } from "./gl/shrine.js"
+import { createShrine, shrineShaderSources } from "./gl/shrine.js"
 import { createMoss } from "./gl/moss.js"
 import { createMist } from "./gl/mist.js"
 import { createTreeline } from "./gl/treeline.js"
-import { createWhiteTower } from "./gl/white-tower.js"
+import { createWhiteTower, whiteTowerShaderSources } from "./gl/white-tower.js"
 import { createParkTrees } from "./gl/park-trees.js"
 import { createCityFloor } from "./gl/city-floor.js"
 import { createAcademy } from "./gl/academy.js"
 import { createFiligree } from "./gl/filigree.js"
+import { createEgregore, EGREGORE_RANGE_KM } from "./gl/egregore.js"
+import { createItinerary, egregoreFrom } from "./sim/egregore.js"
+import { eyeAboveGroundKm } from "./sim/shrine.js"
 import { buildLightMap } from "./sim/mist.js"
 import { activeWaves, packWaves } from "./sim/waves.js"
 import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
@@ -25,7 +29,7 @@ import { buildMeadow, kindOpenness, longNightProgress, surgeBloom, eclipseBloomA
 import { fluxTube, auroraIntensity } from "./sim/aurora.js"
 import { createSurfaceCamera, siteDefaults } from "./camera.js"
 import { createDiagrams } from "./diagrams.js"
-import { createGlobe } from "./gl/globe.js"
+import { createGlobe, EGREGORE_TRAIL } from "./gl/globe.js"
 import { createTimeBar, createPersistence, createPanelToggles } from "./ui.js"
 import { restoreState, serializeState } from "./state.js"
 import { giantGround } from "./sim/forest.js"
@@ -33,7 +37,7 @@ import { rateFromSlider } from "./timeline.js"
 import { rad, clamp } from "./sim/maths.js"
 import { newYearTotality, cycle, locationFor, moonFrame, skyAt } from "./sim/core.js"
 import { orbitGeometry } from "./sim/orbit-geometry.js"
-import { sites } from "./sim/sites.js"
+import { sites, siteOrder } from "./sim/sites.js"
 import { decodeHeightmapRG, siteLocation, observerHeightKm, mapWidth, mapHeight, buildFarRing } from "./sim/terrain.js"
 import { createWeather, cloudFromImages } from "./sim/weather.js"
 import { surfaceFrame } from "./sim/surface-frame.js"
@@ -79,6 +83,11 @@ async function fetchPixels(url) {
 
 export function createOikoumene(root) {
   const cleanups = []
+  // Load instrumentation (perf.js): a trace per load and per site switch, printed to the console once the site settles,
+  // with every shader's compile timings.
+  const loadTrace = createLoadTrace()
+  setShaderListener(event => loadTrace.shader(event))
+  cleanups.push(() => setShaderListener(null))
   let destroyed = false
   const listen = (element, type, fn, options) => {
     element.addEventListener(type, fn, options)
@@ -95,13 +104,21 @@ export function createOikoumene(root) {
   // Once a failure is shown it stays: later arrivals (another vista, the city's textures) must not hide it, since part
   // of the sky is still missing.
   let failureShown = false
-  const showMessage = key => {
+  // busy: the message carries a small turning mark (CSS, animated off the main thread, so it keeps turning while the
+  // page is busy uploading or compiling).
+  const showMessage = (key, busy = false) => {
     if (!message) return
-    if (key === "labelFailed") failureShown = true
+    if (key === "labelFailed") { failureShown = true; loadTrace.end("failed") }
     message.textContent = message.dataset[key] ?? ""
+    if (busy && key !== "labelFailed") message.setAttribute?.("data-busy", "")
+    else message.removeAttribute?.("data-busy")
     message.hidden = false
   }
-  const hideMessage = () => { if (message && !failureShown) message.hidden = true }
+  // While a site is coming into focus, only the frame loop hides the message (once the site is settled).
+  const hideMessage = () => { if (message && !failureShown && !focusing) message.hidden = true }
+  // Bringing a site into focus after a switch: the message shows until its vista is on the GPU and its shaders are
+  // ready. focusFrames counts frames since it was shown: heavy compiles wait until it has painted (allowCompile).
+  let focusing = false, focusFrames = 0
   const showFallback = () => { if (fallback) fallback.hidden = false }
 
   // ---- Sizing: canvases match the root at device resolution ----
@@ -191,6 +208,8 @@ export function createOikoumene(root) {
   // site change and never drawn for the new one while its own vista is still in flight.
   let cloudApplied = false
   let vistaOnGPU = null
+  // The vista being uploaded (or up): vistaOnGPU follows it once the upload is complete.
+  let vistaWanted = null
   let vistaWorker = null
   let stars = null
   let sceneGL = null
@@ -201,6 +220,9 @@ export function createOikoumene(root) {
   let mistGL = null
   let treelineGL = null
   let whiteTowerGL = null
+  let egregoreGL = null
+  // The Egregore's itinerary (sim/egregore.js), once the maps are in (it meanders over land).
+  let itinerary = null
   let parkTreesGL = null
   let cityFloorGL = null
   let academyGL = null
@@ -313,10 +335,12 @@ export function createOikoumene(root) {
       sceneGL.setCloudMap(cloud)
       cloudApplied = true
     }
+    // The scene's vista goes up a band at a time (pumpVista in the frame loop); vistaOnGPU is set once it is all up.
     const wanted = vistas.has(site) ? site : null
-    if (wanted !== vistaOnGPU) {
+    if (wanted !== vistaWanted) {
       sceneGL.setVista(wanted === null ? null : vistas.get(wanted))
-      vistaOnGPU = wanted
+      vistaWanted = wanted
+      vistaOnGPU = null
     }
     applyFlowers()
   }
@@ -342,15 +366,17 @@ export function createOikoumene(root) {
     if (!vistaWorker || vistas.has(key) || pendingVistas.has(key)) return
     pendingVistas.add(key)
     vistaRequested.set(key, performance.now())
+    loadTrace.note(`vista ${key} requested`)
     // The worker answers from the browser cache (vista-cache.js) or builds it.
     vistaWorker.postMessage({ type: "vista", key })
   }
 
   // A vista has arrived (from the worker or the cache). Only the current site's is kept in memory: a vista is about
   // 40 MB, and a site visited again reads back quickly from the cache.
-  function receiveVista(key, vista, source = "worker") {
+  function receiveVista(key, vista, source = "worker", timings = null) {
     pendingVistas.delete(key)
-    console.info(`[observatory] vista ${key} from the ${source}: ${Math.round(performance.now() - (vistaRequested.get(key) ?? 0))} ms after its request`)
+    const worker = Object.entries(timings ?? {}).map(([step, ms]) => `${step} ${Math.round(ms)} ms`).join(", ")
+    loadTrace.note(`vista ${key} received from the ${source}, ${Math.round(performance.now() - (vistaRequested.get(key) ?? 0))} ms after its request${worker ? ` (in the worker: ${worker})` : ""}`)
     if (key !== site) return
     vistas.set(key, vista)
     applySurface()
@@ -374,7 +400,7 @@ export function createOikoumene(root) {
     worker.onmessage = ({ data }) => {
       if (destroyed) return
       if (data.type === "vista") {
-        receiveVista(data.key, data.vista, data.source)
+        receiveVista(data.key, data.vista, data.source, data.timings)
         return
       }
       else if (data.type === "treeline") {
@@ -405,6 +431,7 @@ export function createOikoumene(root) {
   let cityBuildQueued = false
   // A city reply (floor or gnosis), from either worker.
   function receiveCity(data) {
+    loadTrace.note(`city ${data.type === "cityFloor" ? `floor texture (${data.source})` : "gnosis textures"} received`)
     if (data.type === "cityFloor") {
       cityFloorTexture = data.texture
       cityFloorGL?.setTexture(cityFloorTexture)
@@ -433,6 +460,30 @@ export function createOikoumene(root) {
 
   // All-or-nothing: if any program fails to build, everything built so far is released and the fallback
   // shows, so no star layer is drawn behind a "renderer unavailable" message.
+  // The load trace's first line names the renderer and whether shaders can compile in the background. The shader lab
+  // (perf.js) goes on window.observatoryShaderLab, for timing compiles from the console:
+  //   observatoryShaderLab.list()                     the programs it knows
+  //   observatoryShaderLab.time("forest")             one, compiled afresh (the page freezes meanwhile)
+  //   observatoryShaderLab.time("forest", { defines: ["SOME_SWITCH"] })   with extra #defines
+  //   observatoryShaderLab.timeAll()                  all of them, then a table
+  function startShaderLab() {
+    const parallel = Boolean(gl.getExtension("KHR_parallel_shader_compile"))
+    loadTrace.setContext(`renderer ${gl.getParameter(gl.RENDERER)}; shaders compile in the background: ${parallel ? "yes" : "no"}`)
+    const scene = sceneShaderSources()
+    const variant = define => () => ({ vertex: scene.vertex, fragment: withDefines(scene.fragment, [define]) })
+    const lab = createShaderLab(gl, {
+      scene: () => ({ vertex: scene.vertex, fragment: scene.fragment }),
+      ...Object.fromEntries(Object.entries(scene.variants).map(([name, define]) => [name, variant(define)])),
+      drakon: variant("DRAKON_PASS"),
+      canopyBake: () => ({ vertex: scene.vertex, fragment: scene.canopyBake }),
+      whiteTower: () => whiteTowerShaderSources(),
+      pillarTower: () => shrineShaderSources(),
+    })
+    if (typeof window === "undefined") return
+    window.observatoryShaderLab = lab
+    cleanups.push(() => { if (window.observatoryShaderLab === lab) delete window.observatoryShaderLab })
+  }
+
   function startGL(sky, background, starAtlasImage) {
     if (!gl) return
     const built = []
@@ -444,28 +495,10 @@ export function createOikoumene(root) {
       // The aurora reads the scene's vista depth at draw time, so it needs the scene first.
       const ribbons = createAurora(gl, { vistaDepth: () => scene.vistaState() })
       built.push(() => ribbons.destroy())
-      // The flowers occlude against the same vista depth, so they too need the scene first.
-      const flowers = createFlowers(gl, { vistaDepth: () => scene.vistaState() })
-      built.push(() => flowers.destroy())
+      // Every site has a pillar tower. The renderers only one site uses are built the first time it is shown
+      // (buildSiteRenderers), and the Egregore's when it first comes into range.
       const shrine = createShrine(gl)
       built.push(() => shrine.destroy())
-      const moss = createMoss(gl, { vistaDepth: () => scene.vistaState() })
-      built.push(() => moss.destroy())
-      const mist = createMist(gl, { vistaDepth: () => scene.vistaState() })
-      built.push(() => mist.destroy())
-      const treeline = createTreeline(gl)
-      built.push(() => treeline.destroy())
-      const whiteTower = createWhiteTower(gl)
-      built.push(() => whiteTower.destroy())
-      const parkTrees = createParkTrees(gl)
-      built.push(() => parkTrees.destroy())
-      const cityFloor = createCityFloor(gl)
-      built.push(() => cityFloor.destroy())
-      const academy = createAcademy(gl)
-      built.push(() => academy.destroy())
-      // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
-      const filigree = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
-      built.push(() => filigree.destroy())
       stars = starLayer
       sceneGL = scene
       // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
@@ -473,22 +506,11 @@ export function createOikoumene(root) {
       // Theoria's far ground past the edge of its view, painted from the map (sim/terrain.js buildFarRing).
       if (maps) scene.setFarRing(buildFarRing("rim", maps))
       auroraGL = ribbons
-      flowersGL = flowers
       shrineGL = shrine
-      mossGL = moss
-      mistGL = mist
-      treelineGL = treeline
-      whiteTowerGL = whiteTower
-      parkTreesGL = parkTrees
-      cityFloorGL = cityFloor
-      academyGL = academy
-      filigreeGL = filigree
-      if (cityFloorTexture) cityFloorGL.setTexture(cityFloorTexture)
-      if (cityGnosis) cityFloorGL.setGnosis(cityGnosis)
-      if (treelineMask) treelineGL.setMask(treelineMask)
       applySurface()
       // Registered only once everything has succeeded, so a failure above is released here and never twice.
       cleanups.push(...built)
+      startShaderLab()
     } catch (error) {
       console.error(error)
       stars = null
@@ -500,6 +522,7 @@ export function createOikoumene(root) {
       mistGL = null
       treelineGL = null
       whiteTowerGL = null
+      egregoreGL = null
       parkTreesGL = null
       cityFloorGL = null
       academyGL = null
@@ -515,11 +538,58 @@ export function createOikoumene(root) {
     }
   }
 
+  // Site renderers (2026-12-10): built the first time their site is shown, under its loading message (allowCompile),
+  // instead of all at startup: each compiles its shaders as it is built, and every page load used to compile every
+  // site's. Data that arrived before (the treeline mask, the city's textures, the meadow) is applied as each is built.
+  // One that fails to build is logged and left out (its site draws without it); the rest of the sky carries on.
+  const SITE_RENDERERS = {
+    pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
+    near: ["cityFloor", "academy", "filigree"],
+    far: ["parkTrees"],
+  }
+  const rendererState = {}   // name: "built" or "failed"
+  function buildRenderer(name) {
+    if (rendererState[name] || !sceneGL) return
+    const vistaDepth = () => sceneGL.vistaState()
+    try {
+      let made
+      if (name === "flowers") made = flowersGL = createFlowers(gl, { vistaDepth })
+      else if (name === "moss") made = mossGL = createMoss(gl, { vistaDepth })
+      else if (name === "mist") made = mistGL = createMist(gl, { vistaDepth })
+      else if (name === "treeline") {
+        made = treelineGL = createTreeline(gl)
+        if (treelineMask) treelineGL.setMask(treelineMask)
+      } else if (name === "whiteTower") made = whiteTowerGL = createWhiteTower(gl)
+      else if (name === "egregore") made = egregoreGL = createEgregore(gl, { vistaDepth })
+      else if (name === "parkTrees") made = parkTreesGL = createParkTrees(gl)
+      else if (name === "cityFloor") {
+        made = cityFloorGL = createCityFloor(gl)
+        if (cityFloorTexture) cityFloorGL.setTexture(cityFloorTexture)
+        if (cityGnosis) cityFloorGL.setGnosis(cityGnosis)
+      } else if (name === "academy") made = academyGL = createAcademy(gl)
+      // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
+      else if (name === "filigree") made = filigreeGL = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
+      rendererState[name] = "built"
+      cleanups.push(() => made.destroy())
+    } catch (error) {
+      console.error(error)
+      rendererState[name] = "failed"
+    }
+  }
+  function buildSiteRenderers(key) {
+    const names = SITE_RENDERERS[key] ?? []
+    if (names.every(name => rendererState[name])) return
+    for (const name of names) buildRenderer(name)
+    if (key === "pole") applyFlowers()
+  }
+  const siteRenderersReady = key => (SITE_RENDERERS[key] ?? []).every(name => rendererState[name])
+
   // A site change resets the camera to that site's default view, keeps the simulated time (AC5.3)
   // and requests the site's vista unless it is cached or already on its way. Restore never calls
   // this: the saved view must survive mount.
   function chooseSite(key) {
     if (!sites[key]) return
+    loadTrace.begin(`site ${key}`)
     site = key
     // Only the current site's vista stays in memory (see receiveVista).
     for (const other of [...vistas.keys()]) if (other !== key) vistas.delete(other)
@@ -530,6 +600,27 @@ export function createOikoumene(root) {
     requestVista(key)
     requestCity()
     applySurface()
+    // The loading message, until the site is ready (see settled()).
+    if (!failureShown) { showMessage("labelFocusing", true); focusing = true; focusFrames = 0 }
+  }
+  // Whether the current site is all there: its vista on the GPU and its shaders built (or failed).
+  function settled(f) {
+    return vistaOnGPU === site && Boolean(sceneGL?.settled(f)) && siteRenderersReady(site)
+      && (site !== "pole" || whiteTowerGL?.settled !== false)
+  }
+  // Once the first site is settled, a second worker builds the other sites' vistas into the browser cache, so a first
+  // visit to them reads back quickly instead of waiting on a build.
+  let prefetchStarted = false
+  function startPrefetch() {
+    if (prefetchStarted || destroyed || !maps) return
+    prefetchStarted = true
+    let prefetcher
+    try { prefetcher = new Worker(root.dataset.worker) } catch (error) { console.error(error); return }
+    cleanups.push(() => prefetcher.terminate())
+    prefetcher.onmessage = ({ data }) => { if (data.type === "prefetched") loadTrace.note(`vista ${data.key} prepared ahead`) }
+    prefetcher.onerror = event => console.error(event?.error ?? event)
+    prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice() })
+    prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter(key => key !== site) })
   }
 
   function sendEvents(siteKey, year) {
@@ -621,7 +712,14 @@ export function createOikoumene(root) {
     })
     // One aurora state per frame: the scene's footprint glow and the ribbons read the same footpoints.
     const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f.frame, location, day: f.day })
-    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora })
+    // A band of a newly arrived vista each frame; once it is all up, the site's terrain draws. Likewise Synydron's city
+    // textures.
+    if (sceneGL?.pumpVista()) { vistaOnGPU = vistaWanted; applyFlowers(); loadTrace.note(`vista ${vistaOnGPU} all on the GPU`) }
+    cityFloorGL?.pump()
+    // Heavy compiles wait until a loading message has painted (two frames).
+    const allowCompile = !focusing || focusFrames >= 2
+    if (allowCompile) buildSiteRenderers(site)
+    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.
     // Like the scene, they wait for the cloud map: until then there is no giant to hide behind.
     if (surfaceReady()) {
@@ -635,6 +733,18 @@ export function createOikoumene(root) {
         seaHorizon: f.seaHorizon,
         panini: f.panini,
       })
+    }
+    // The Egregore, wherever its itinerary has it: after the scene and the aurora (it refracts them, copying the frame
+    // so far) and before everything near. Floating its height above the observer's ground; the eye stands
+    // eyeAboveGroundKm above that.
+    // Its renderer is built the first time it comes into range (a short freeze, once per page load, or none if it never
+    // comes near; under the loading message if it is near the site being loaded).
+    if (surfaceReady() && itinerary && vistaOnGPU === site) {
+      const position = itinerary.at(time)
+      const { local } = egregoreFrom(locationFor(sites[site].lat, sites[site].lon, 0), position)
+      local[2] -= eyeAboveGroundKm(site)
+      if (!egregoreGL && allowCompile && Math.hypot(...local) < EGREGORE_RANGE_KM) buildRenderer("egregore")
+      egregoreGL?.draw(f, { width, height, seconds: weather.seconds, centre: local, turn: position.turn })
     }
     // Flowers: the nearest lit elements. They draw only at the pole site (glowing at night, as closed buds by day), and only
     // once the site's own vista is on the GPU: before that the depth lookup is an empty placeholder and
@@ -672,7 +782,7 @@ export function createOikoumene(root) {
       mistGL.draw(f, { site, seconds: weather.seconds, width, height })
     }
     // The White Tower and its city, opposite Drakon: after the mist, behind the treeline (which covers its foot).
-    if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, seconds: weather.seconds })
+    if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, seconds: weather.seconds, allowCompile })
     // The treeline on the horizon, after the mist (which otherwise thickens over it from the distant ground behind), over
     // the sky, terrain and aurora; the New Year's blooms and the tower are in front of it.
     if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height, cityLights: whiteTowerGL?.drawing ? f.floralNight : 0 })
@@ -748,13 +858,19 @@ export function createOikoumene(root) {
         diagramAt = now
       }
     }
-    globe?.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now })
+    // The Egregore on the globe: where it is, and a trail of where it has been (a day apart).
+    const egregore = itinerary ? {
+      vector: itinerary.at(time).vector,
+      trail: Array.from({ length: EGREGORE_TRAIL }, (_, k) => itinerary.at(time - k).vector),
+    } : null
+    globe?.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now, egregore })
   }
 
   // ---- Loop: one rAF per display frame, no throttle. The time bar and saves run without GL. ----
   function frame(now) {
     frameNow = now
     raf = requestAnimationFrame(frame)
+    loadTrace.frame(now)
     if (epoch === null) epoch = now
     const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now - last)
     last = now
@@ -803,6 +919,13 @@ export function createOikoumene(root) {
     const sized = surface.width > 0 && surface.height > 0
     const f = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null
     if (f && glReady()) drawFrame(f, localStarMatrix(f))
+    // The loading message: hidden once the site is settled; then, once, the other sites' vistas are prepared ahead.
+    if (focusing && f && glReady()) {
+      focusFrames++
+      if (focusFrames === 2) loadTrace.note("loading message painted: heavy compiles may start")
+      if (cloud && settled(f)) { focusing = false; hideMessage(); loadTrace.end("settled") }
+    }
+    if (!focusing && !prefetchStarted && vistaOnGPU === site) startPrefetch()
     drawOverlay(f)
     drawPanels(now)
   }
@@ -815,10 +938,11 @@ export function createOikoumene(root) {
     startEventsWorker()
   }
 
-  showMessage("labelLoading")
+  showMessage("labelLoading", true)
+  focusing = true
   // Load timings, in the browser console (2026-11-30): what the "Preparing the sky…" wait is spent on.
-  const loadStart = performance.now()
-  const timing = label => console.info(`[observatory] ${label}: ${Math.round(performance.now() - loadStart)} ms`)
+  loadTrace.begin(`first load (site ${site})`)
+  const timing = label => loadTrace.note(label)
   let readyLogged = false
   const logReady = () => { if (!readyLogged && cloud && vistas.has(site)) { readyLogged = true; timing("sky ready (message hidden)") } }
   logReadyHook = logReady
@@ -847,13 +971,13 @@ export function createOikoumene(root) {
     timing("sky, star atlas and maps loaded")
     const elevation = decodeHeightmapRG(heightmap.data)
     maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data }
+    itinerary = createItinerary(maps)
     location = siteLocation(site, maps)
     overlayRenderer = createOverlay()
     cleanups.push(() => overlayRenderer.destroy())
     startWorker(root.dataset.worker, elevation, colours.data)
-    const glStart = performance.now()
     startGL(sky, background, starAtlasImage)
-    timing(`shaders built (${Math.round(performance.now() - glStart)} ms of it)`)
+    timing("renderers built")
     globe = createGlobe({
       canvas: globeCanvas,
       spots: [...root.querySelectorAll("[data-site]")],

@@ -44,7 +44,7 @@ function fakeGL({ extension = true, linkStatus = true, failAfter = {} } = {}) {
     "createProgram", "useProgram", "deleteProgram", "createTexture", "bindTexture", "texImage2D", "texParameteri",
     "pixelStorei", "deleteTexture", "createVertexArray", "bindVertexArray", "deleteVertexArray", "createBuffer",
     "bindBuffer", "bufferData", "enableVertexAttribArray", "vertexAttribPointer", "deleteBuffer", "getUniformLocation",
-    "uniform1i", "uniform1f", "uniform2f", "uniform3fv", "activeTexture", "viewport", "clearColor", "clear", "drawArrays"];
+    "uniform1i", "uniform1f", "uniform2f", "uniform3fv", "uniform4f", "activeTexture", "viewport", "clearColor", "clear", "drawArrays"];
   for (const name of names) {
     gl[name] = (...argv) => {
       const limit = failAfter[name];
@@ -559,5 +559,19 @@ test("aurora cadence: a hidden globe does not draw, even with a glow", () => {
   globe.setVisible(true);
   globe.draw(auroraArgs({ now: 5000 }));
   assert.equal(count(gl, "drawArrays"), 1, "showing draws at once");
+  globe.destroy();
+});
+
+import { EGREGORE_TRAIL } from "../../js/oikoumene/gl/globe.js";
+
+test("the Egregore: its direction and trail go to the shader; without it the marker is off", () => {
+  const gl = fakeGL();
+  const globe = globeWith(gl);
+  const trail = Array.from({ length: EGREGORE_TRAIL }, (_, k) => [Math.cos(k * .01), Math.sin(k * .01), 0]);
+  globe.draw(auroraArgs({ egregore: { vector: [0, 0, 1], trail } }));
+  assert.deepEqual(lastUniform(gl, "uniform4f", "uEgregore").slice(2), [0, 0, 1, 1]);
+  assert.equal(Array.from(lastUniform(gl, "uniform3fv", "uTrail")[2]).length, EGREGORE_TRAIL * 3);
+  globe.draw(auroraArgs({ egregore: null, now: 200 }));
+  assert.equal(lastUniform(gl, "uniform4f", "uEgregore")[5], 0);
   globe.destroy();
 });

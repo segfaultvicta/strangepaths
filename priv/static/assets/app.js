@@ -782,16 +782,16 @@
       let metaLength = this.META_LENGTH + join_ref.length + ref.length + topic.length + event.length;
       let header = new ArrayBuffer(this.HEADER_LENGTH + metaLength);
       let view = new DataView(header);
-      let offset = 0;
-      view.setUint8(offset++, this.KINDS.push);
-      view.setUint8(offset++, join_ref.length);
-      view.setUint8(offset++, ref.length);
-      view.setUint8(offset++, topic.length);
-      view.setUint8(offset++, event.length);
-      Array.from(join_ref, (char) => view.setUint8(offset++, char.charCodeAt(0)));
-      Array.from(ref, (char) => view.setUint8(offset++, char.charCodeAt(0)));
-      Array.from(topic, (char) => view.setUint8(offset++, char.charCodeAt(0)));
-      Array.from(event, (char) => view.setUint8(offset++, char.charCodeAt(0)));
+      let offset2 = 0;
+      view.setUint8(offset2++, this.KINDS.push);
+      view.setUint8(offset2++, join_ref.length);
+      view.setUint8(offset2++, ref.length);
+      view.setUint8(offset2++, topic.length);
+      view.setUint8(offset2++, event.length);
+      Array.from(join_ref, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(ref, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(topic, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(event, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
       var combined = new Uint8Array(header.byteLength + payload.byteLength);
       combined.set(new Uint8Array(header), 0);
       combined.set(new Uint8Array(payload), header.byteLength);
@@ -814,14 +814,14 @@
       let joinRefSize = view.getUint8(1);
       let topicSize = view.getUint8(2);
       let eventSize = view.getUint8(3);
-      let offset = this.HEADER_LENGTH + this.META_LENGTH - 1;
-      let joinRef = decoder.decode(buffer.slice(offset, offset + joinRefSize));
-      offset = offset + joinRefSize;
-      let topic = decoder.decode(buffer.slice(offset, offset + topicSize));
-      offset = offset + topicSize;
-      let event = decoder.decode(buffer.slice(offset, offset + eventSize));
-      offset = offset + eventSize;
-      let data = buffer.slice(offset, buffer.byteLength);
+      let offset2 = this.HEADER_LENGTH + this.META_LENGTH - 1;
+      let joinRef = decoder.decode(buffer.slice(offset2, offset2 + joinRefSize));
+      offset2 = offset2 + joinRefSize;
+      let topic = decoder.decode(buffer.slice(offset2, offset2 + topicSize));
+      offset2 = offset2 + topicSize;
+      let event = decoder.decode(buffer.slice(offset2, offset2 + eventSize));
+      offset2 = offset2 + eventSize;
+      let data = buffer.slice(offset2, buffer.byteLength);
       return { join_ref: joinRef, ref: null, topic, event, payload: data };
     },
     decodeReply(buffer, view, decoder) {
@@ -829,28 +829,28 @@
       let refSize = view.getUint8(2);
       let topicSize = view.getUint8(3);
       let eventSize = view.getUint8(4);
-      let offset = this.HEADER_LENGTH + this.META_LENGTH;
-      let joinRef = decoder.decode(buffer.slice(offset, offset + joinRefSize));
-      offset = offset + joinRefSize;
-      let ref = decoder.decode(buffer.slice(offset, offset + refSize));
-      offset = offset + refSize;
-      let topic = decoder.decode(buffer.slice(offset, offset + topicSize));
-      offset = offset + topicSize;
-      let event = decoder.decode(buffer.slice(offset, offset + eventSize));
-      offset = offset + eventSize;
-      let data = buffer.slice(offset, buffer.byteLength);
+      let offset2 = this.HEADER_LENGTH + this.META_LENGTH;
+      let joinRef = decoder.decode(buffer.slice(offset2, offset2 + joinRefSize));
+      offset2 = offset2 + joinRefSize;
+      let ref = decoder.decode(buffer.slice(offset2, offset2 + refSize));
+      offset2 = offset2 + refSize;
+      let topic = decoder.decode(buffer.slice(offset2, offset2 + topicSize));
+      offset2 = offset2 + topicSize;
+      let event = decoder.decode(buffer.slice(offset2, offset2 + eventSize));
+      offset2 = offset2 + eventSize;
+      let data = buffer.slice(offset2, buffer.byteLength);
       let payload = { status: event, response: data };
       return { join_ref: joinRef, ref, topic, event: CHANNEL_EVENTS.reply, payload };
     },
     decodeBroadcast(buffer, view, decoder) {
       let topicSize = view.getUint8(1);
       let eventSize = view.getUint8(2);
-      let offset = this.HEADER_LENGTH + 2;
-      let topic = decoder.decode(buffer.slice(offset, offset + topicSize));
-      offset = offset + topicSize;
-      let event = decoder.decode(buffer.slice(offset, offset + eventSize));
-      offset = offset + eventSize;
-      let data = buffer.slice(offset, buffer.byteLength);
+      let offset2 = this.HEADER_LENGTH + 2;
+      let topic = decoder.decode(buffer.slice(offset2, offset2 + topicSize));
+      offset2 = offset2 + topicSize;
+      let event = decoder.decode(buffer.slice(offset2, offset2 + eventSize));
+      offset2 = offset2 + eventSize;
+      let data = buffer.slice(offset2, buffer.byteLength);
       return { join_ref: null, ref: null, topic, event, payload: data };
     }
   };
@@ -5190,8 +5190,8 @@ within:
             }
         };
         const unit2 = (v) => {
-          const n2 = Math.hypot(...v);
-          return v.map((x) => x / n2);
+          const n3 = Math.hypot(...v);
+          return v.map((x) => x / n3);
         };
         const A = unit2(byId.get(a).direction), B = unit2(byId.get(b).direction);
         const theta = Math.acos(clamp(dot(A, B), -1, 1));
@@ -5210,9 +5210,9 @@ within:
           const middle = point2((lo + hi) / 2);
           if (dot(middle, forward) < threshold - eps || middle[1] < -eps)
             continue;
-          const n2 = Math.max(1, Math.ceil((hi - lo) / rad(0.5)));
-          for (let i = 0; i < n2; i++)
-            out.push(...point2(lo + (hi - lo) * i / n2), ...point2(lo + (hi - lo) * (i + 1) / n2));
+          const n3 = Math.max(1, Math.ceil((hi - lo) / rad(0.5)));
+          for (let i = 0; i < n3; i++)
+            out.push(...point2(lo + (hi - lo) * i / n3), ...point2(lo + (hi - lo) * (i + 1) / n3));
         }
       }
       return out;
@@ -5276,9 +5276,9 @@ within:
         if (moving) {
           const axis = cross(moving, anchor), sin7 = Math.hypot(...axis), cos7 = clamp(dot(moving, anchor), -1, 1);
           if (sin7 > 1e-10) {
-            const n2 = axis.map((v) => v / sin7), rotate = (v) => {
-              const nv = cross(n2, v), d = dot(n2, v);
-              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n2[i] * d * (1 - cos7));
+            const n3 = axis.map((v) => v / sin7), rotate = (v) => {
+              const nv = cross(n3, v), d = dot(n3, v);
+              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n3[i] * d * (1 - cos7));
             }, F = rotate(old.F), R = rotate(old.R);
             state.alt = Math.asin(clamp(F[1], -1, 1)) * 180 / Math.PI;
             if (Math.hypot(F[0], F[2]) > 1e-8)
@@ -5327,10 +5327,10 @@ within:
       const rho = Math.min(0.999999, theta / (rad(state.fieldOfView) / 2)), k = r > 1e-10 ? radius * rho / r : 0;
       return [W / 2 + rx * k, H / 2 - ry * k];
     }
-    function stepZoom(now, dt) {
+    function stepZoom(now2, dt) {
       let next;
       if (zoomTween) {
-        const t = clamp((now - zoomTween.t0) / DBLCLICK_MS, 0, 1);
+        const t = clamp((now2 - zoomTween.t0) / DBLCLICK_MS, 0, 1);
         next = zoomTween.from + (fovGoal - zoomTween.from) * easeInOutCubic(t);
         if (t >= 1) {
           next = fovGoal;
@@ -5353,9 +5353,9 @@ within:
         constrainView();
       }
     }
-    function stepHoming(now) {
+    function stepHoming(now2) {
       const { t0, from } = homing;
-      const t = clamp((now - t0) / ZENITH_MS, 0, 1), e = easeInOutCubic(t);
+      const t = clamp((now2 - t0) / ZENITH_MS, 0, 1), e = easeInOutCubic(t);
       state.yaw = from.yaw + wrapDeg(HOME.yaw - from.yaw) * e;
       state.roll = from.roll + wrapDeg(HOME.roll - from.roll) * e;
       state.alt = from.alt + (HOME.alt - from.alt) * e;
@@ -5388,15 +5388,15 @@ within:
       } else if (pan.dragging)
         pan.idle = settled2;
     }
-    function tick(now) {
+    function tick(now2) {
       frame = null;
-      const dt = lastFrameT ? Math.min(64, now - lastFrameT) : 16;
-      lastFrameT = now;
+      const dt = lastFrameT ? Math.min(64, now2 - lastFrameT) : 16;
+      lastFrameT = now2;
       const moving = homing !== null || fovGoal !== null || pan !== null && !pan.idle;
       if (homing)
-        stepHoming(now);
+        stepHoming(now2);
       if (fovGoal !== null)
-        stepZoom(now, dt);
+        stepZoom(now2, dt);
       if (pan)
         stepPan(dt);
       if (moving)
@@ -5416,12 +5416,12 @@ within:
     function refreshZoomGesture(x, y, fresh) {
       homing = null;
       pan = null;
-      const now = performance.now();
-      if (fresh || !zoomTarget || now - zoomLast > ZOOM_IDLE_MS) {
+      const now2 = performance.now();
+      if (fresh || !zoomTarget || now2 - zoomLast > ZOOM_IDLE_MS) {
         zoomTarget = cursorRay(camera(), x, y, state.fieldOfView);
-        zoomBirth = now;
+        zoomBirth = now2;
       }
-      zoomLast = now;
+      zoomLast = now2;
       if (zoomExpiry !== null)
         clearTimeout(zoomExpiry);
       zoomExpiry = setTimeout(() => {
@@ -5451,13 +5451,13 @@ within:
     function drawZoomTarget() {
       if (!zoomTarget)
         return;
-      const now = performance.now(), idle = now - zoomLast;
+      const now2 = performance.now(), idle = now2 - zoomLast;
       if (idle >= ZOOM_IDLE_MS)
         return;
       const p = screen(zoomTarget);
       if (!p)
         return;
-      const form = Math.min(1, (now - zoomBirth) / 180), fade = clamp((ZOOM_IDLE_MS - idle) / 500, 0, 1), strength = form * fade, t = (now - zoomBirth) / 1e3;
+      const form = Math.min(1, (now2 - zoomBirth) / 180), fade = clamp((ZOOM_IDLE_MS - idle) / 500, 0, 1), strength = form * fade, t = (now2 - zoomBirth) / 1e3;
       const radius = 19 + 5 * (1 - form) + 9 * (1 - fade);
       ctx.save();
       ctx.beginPath();
@@ -5501,10 +5501,10 @@ within:
       gl.uniform1f(gl.getUniformLocation(p, "vertical"), canvas2.height / diameter);
       gl.uniform1f(gl.getUniformLocation(p, "halfangle"), rad(state.fieldOfView) / 2);
     }
-    function attr(p, name, size, stride, offset) {
+    function attr(p, name, size, stride, offset2) {
       const i = gl.getAttribLocation(p, name);
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
+      gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset2);
     }
     function renderOverlay() {
       if (destroyed)
@@ -5541,10 +5541,10 @@ within:
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
         uniforms(stars2);
         gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer);
-        for (const [n2, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]])
-          attr(stars2, n2, s, 48, o);
-        for (const n2 of ["backgroundBrightness", "constellationBrightness"])
-          gl.uniform1f(gl.getUniformLocation(stars2, n2), state[n2]);
+        for (const [n3, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]])
+          attr(stars2, n3, s, 48, o);
+        for (const n3 of ["backgroundBrightness", "constellationBrightness"])
+          gl.uniform1f(gl.getUniformLocation(stars2, n3), state[n3]);
         gl.uniform1f(gl.getUniformLocation(stars2, "scale"), d * Math.min(W, H) / 900 * 0.72 * Math.sqrt(180 / state.fieldOfView));
         gl.uniform2f(gl.getUniformLocation(stars2, "viewport"), canvas2.width, canvas2.height);
         gl.activeTexture(gl.TEXTURE1);
@@ -5599,13 +5599,13 @@ within:
       startLoop();
     }
     function handleTap(x, y) {
-      const now = performance.now();
-      if (lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_PX) {
+      const now2 = performance.now();
+      if (lastTap && now2 - lastTap.t < DOUBLE_TAP_MS && Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_PX) {
         lastTap = null;
-        lastTouchDoubleTap = now;
+        lastTouchDoubleTap = now2;
         doubleClickZoom(x, y);
       } else
-        lastTap = { t: now, x, y };
+        lastTap = { t: now2, x, y };
     }
     listen(canvas2, "pointerdown", (e) => {
       if (pointers.size >= 2)
@@ -5916,9 +5916,9 @@ within:
     var _a2;
     const center = frame.toBody(frame.moon);
     const observerRadius = moonRadius + ((_a2 = where.height) != null ? _a2 : 0);
-    const offset = center.map((value, i) => -distance * value - observerRadius * where.zenith[i]);
-    const range2 = Math.hypot(...offset);
-    const giant = where.local(offset.map((value) => value / range2));
+    const offset2 = center.map((value, i) => -distance * value - observerRadius * where.zenith[i]);
+    const range2 = Math.hypot(...offset2);
+    const giant = where.local(offset2.map((value) => value / range2));
     const size = giantRadius / range2;
     return { giant, size, radius: Math.asin(size) };
   }
@@ -6002,6 +6002,30 @@ within:
   }
 
   // js/oikoumene/gl/context.js
+  var shaderListener = null;
+  function setShaderListener(listener) {
+    shaderListener = listener;
+  }
+  var now = () => typeof performance !== "undefined" ? performance.now() : 0;
+  function report(event) {
+    if (!shaderListener)
+      return;
+    try {
+      shaderListener(event);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  var withDefines = (source, defines) => source.replace("#version 300 es\n", `#version 300 es
+${defines.map((define2) => `#define ${define2} 1
+`).join("")}`);
+  function reportStep(label, ms2) {
+    report({ label, kind: "step", ms: ms2 });
+  }
+  var shaderLabel = (source) => {
+    var _a2;
+    return ((_a2 = source.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${source.length} characters`])[1];
+  };
   function compile(gl, type, source) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
@@ -6013,14 +6037,13 @@ within:
     }
     return shader;
   }
-  function program(gl, vertexSource14, fragmentSource14) {
-    var _a2;
+  function program(gl, vertexSource15, fragmentSource15, label) {
     const shaders = [];
     let prog = null;
-    const started = typeof performance !== "undefined" ? performance.now() : 0;
+    const started = now();
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource14));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource14));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource15));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource15));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6028,10 +6051,7 @@ within:
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
-      if (typeof performance !== "undefined" && typeof console !== "undefined") {
-        const label = ((_a2 = fragmentSource14.match(/\/\/ *([^\n]{0,60})/)) != null ? _a2 : [, `${fragmentSource14.length} characters`])[1];
-        console.info(`[observatory] shader compiled in ${Math.round(performance.now() - started)} ms: ${label}`);
-      }
+      report({ label: label != null ? label : shaderLabel(fragmentSource15), kind: "built", ms: now() - started });
       return prog;
     } catch (error) {
       if (prog)
@@ -6042,11 +6062,12 @@ within:
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource14, fragmentSource14) {
+  function startProgram(gl, vertexSource15, fragmentSource15, label = shaderLabel(fragmentSource15)) {
+    const started = now();
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource14], [gl.FRAGMENT_SHADER, fragmentSource14]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource15], [gl.FRAGMENT_SHADER, fragmentSource15]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -6054,14 +6075,19 @@ within:
       shaders.push(shader);
     }
     gl.linkProgram(prog);
-    return { prog, shaders, extension };
+    report({ label, kind: "started", ms: now() - started });
+    return { prog, shaders, extension, label, started };
   }
   function programReady(gl, pending) {
     return !pending.extension || Boolean(gl.getProgramParameter(pending.prog, pending.extension.COMPLETION_STATUS_KHR));
   }
   function finishProgram(gl, pending) {
+    var _a2;
+    const started = now();
     try {
-      if (!gl.getProgramParameter(pending.prog, gl.LINK_STATUS)) {
+      const linked = gl.getProgramParameter(pending.prog, gl.LINK_STATUS);
+      report({ label: pending.label, kind: "finished", ms: now() - started, waited: started - ((_a2 = pending.started) != null ? _a2 : started), failed: !linked });
+      if (!linked) {
         const logs = pending.shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join("\n");
         const linkLog = gl.getProgramInfoLog(pending.prog);
         gl.deleteProgram(pending.prog);
@@ -6127,6 +6153,179 @@ within:
     if (typeof bitmap.close === "function")
       bitmap.close();
     return { width, height, data };
+  }
+
+  // js/oikoumene/perf.js
+  var STALL_MS = 50;
+  var ms = (value) => `${Math.round(value)} ms`;
+  function createLoadTrace({ log = (text) => console.info(text), now: now2 = () => performance.now(), stallMs = STALL_MS } = {}) {
+    let trace = null;
+    let context = "";
+    function note(text) {
+      if (!trace) {
+        log(`[observatory] ${text}`);
+        return;
+      }
+      trace.events.push({ t: now2(), text });
+    }
+    function end(outcome = "settled") {
+      if (!trace)
+        return;
+      const t = now2();
+      const lines = [`[observatory] ${trace.label}: ${outcome} after ${ms(t - trace.start)} (${trace.frames} frames)${context ? `; ${context}` : ""}`];
+      for (const event of trace.events)
+        lines.push(`  ${ms(event.t - trace.start).padStart(9)}  ${event.text}`);
+      if (trace.stalls.length) {
+        const total = trace.stalls.reduce((sum, stall) => sum + stall.ms, 0);
+        lines.push(`  frames that froze the page (over ${stallMs} ms): ${trace.stalls.length}, ${ms(total)} in all`);
+        for (const stall of trace.stalls) {
+          lines.push(`  ${ms(stall.ms).padStart(9)}  from ${ms(stall.at - trace.start)}${stall.during.length ? `: ${stall.during.join("; ")}` : ""}`);
+        }
+      } else
+        lines.push(`  no frame froze the page for over ${stallMs} ms`);
+      log(lines.join("\n"));
+      trace = null;
+    }
+    return {
+      get active() {
+        return Boolean(trace);
+      },
+      setContext(text) {
+        context = text;
+      },
+      begin(label) {
+        if (trace)
+          end(`interrupted by ${label}`);
+        const t = now2();
+        trace = { label, start: t, events: [], stalls: [], lastFrame: null, frames: 0 };
+      },
+      note,
+      shader(event) {
+        const { label, kind } = event;
+        if (kind === "built")
+          note(`shader ${label}: compiled and linked, ${ms(event.ms)} (blocking)`);
+        else if (kind === "started")
+          note(`shader ${label}: started (${ms(event.ms)} to issue)`);
+        else if (kind === "finished")
+          note(`shader ${label}: ${event.failed ? "FAILED" : "finished"}, blocked ${ms(event.ms)} (${ms(event.waited)} after it was started)`);
+        else
+          note(`${label}: ${ms(event.ms)}`);
+      },
+      frame(t = now2()) {
+        if (!trace)
+          return;
+        if (trace.lastFrame !== null && t - trace.lastFrame > stallMs) {
+          const from = trace.lastFrame;
+          const during = trace.events.filter((event) => event.t > from && event.t <= t).map((event) => event.text);
+          trace.stalls.push({ at: from, ms: t - from, during });
+        }
+        trace.lastFrame = t;
+        trace.frames++;
+      },
+      end
+    };
+  }
+  var LAB_HISTORY_KEY = "oikoumene-shader-lab";
+  var browserStore = () => {
+    try {
+      return typeof localStorage === "undefined" ? null : localStorage;
+    } catch (e) {
+      return null;
+    }
+  };
+  function createShaderLab(gl, programs, { log = (text) => console.info(text), now: now2 = () => performance.now(), store = browserStore() } = {}) {
+    const readHistory = () => {
+      var _a2;
+      try {
+        return JSON.parse((_a2 = store == null ? void 0 : store.getItem(LAB_HISTORY_KEY)) != null ? _a2 : "[]");
+      } catch (e) {
+        return [];
+      }
+    };
+    const remember = (result) => {
+      try {
+        store == null ? void 0 : store.setItem(LAB_HISTORY_KEY, JSON.stringify([...readHistory(), result]));
+      } catch (e) {
+      }
+    };
+    let run = 0;
+    function time(name, { defines = [] } = {}) {
+      const make = programs[name];
+      if (!make)
+        throw new Error(`No program "${name}". Try one of: ${Object.keys(programs).join(", ")}`);
+      const { vertex, fragment } = make();
+      const bust = `SHADER_LAB_RUN_${Date.now()}_${run++}`;
+      const shaders = [];
+      const prog = gl.createProgram();
+      const compile2 = (type, source) => {
+        const shader = gl.createShader(type);
+        shaders.push(shader);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        const ok = gl.getShaderParameter(shader, gl.COMPILE_STATUS);
+        gl.attachShader(prog, shader);
+        return ok;
+      };
+      try {
+        const t0 = now2();
+        const vertexOk = compile2(gl.VERTEX_SHADER, withDefines(vertex, [bust]));
+        const t1 = now2();
+        const fragmentOk = compile2(gl.FRAGMENT_SHADER, withDefines(fragment, [bust, ...defines]));
+        const t2 = now2();
+        gl.linkProgram(prog);
+        const linked = gl.getProgramParameter(prog, gl.LINK_STATUS);
+        const t3 = now2();
+        const result = {
+          name,
+          defines: defines.join(" "),
+          vertex: Math.round(t1 - t0),
+          fragment: Math.round(t2 - t1),
+          link: Math.round(t3 - t2),
+          total: Math.round(t3 - t0),
+          ok: Boolean(vertexOk && fragmentOk && linked)
+        };
+        const failure = result.ok ? "" : ` FAILED: ${gl.getProgramInfoLog(prog) || shaders.map((shader) => gl.getShaderInfoLog(shader)).join(" ")}`;
+        remember(__spreadProps(__spreadValues({}, result), { at: new Date().toISOString() }));
+        log(`[observatory] shader lab ${name}${result.defines ? ` (${result.defines})` : ""}: ${result.total} ms (vertex ${result.vertex}, fragment ${result.fragment}, link ${result.link})${failure}`);
+        return result;
+      } finally {
+        for (const shader of shaders)
+          gl.deleteShader(shader);
+        gl.deleteProgram(prog);
+      }
+    }
+    return {
+      list: () => Object.keys(programs),
+      history() {
+        var _a2;
+        const results = readHistory();
+        (_a2 = console.table) == null ? void 0 : _a2.call(console, results);
+        return results;
+      },
+      clearHistory() {
+        try {
+          store == null ? void 0 : store.removeItem(LAB_HISTORY_KEY);
+        } catch (e) {
+        }
+      },
+      time,
+      async run(runs, { pauseMs = 1500 } = {}) {
+        var _a2;
+        const results = [];
+        for (const [name, ...defines] of runs) {
+          await new Promise((resolve) => setTimeout(resolve, pauseMs));
+          results.push(time(name, { defines }));
+        }
+        (_a2 = console.table) == null ? void 0 : _a2.call(console, results);
+        return results;
+      },
+      timeAll(options) {
+        var _a2;
+        const results = Object.keys(programs).map((name) => time(name, options));
+        (_a2 = console.table) == null ? void 0 : _a2.call(console, results);
+        return results;
+      }
+    };
   }
 
   // js/oikoumene/gl/projection.js
@@ -6300,10 +6499,10 @@ void main() {
     built.push(() => gl.deleteVertexArray(namedVao));
     gl.bindVertexArray(namedVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, namedBuffer);
-    for (const [name, size, offset] of [["aPos", 3, 0], ["aCol", 3, 12], ["aRadius", 1, 24], ["aIntensity", 1, 28], ["aCorner", 2, 36], ["aSprite", 1, 44]]) {
+    for (const [name, size, offset2] of [["aPos", 3, 0], ["aCol", 3, 12], ["aRadius", 1, 24], ["aIntensity", 1, 28], ["aCorner", 2, 36], ["aSprite", 1, 44]]) {
       const index = gl.getAttribLocation(named, name);
       gl.enableVertexAttribArray(index);
-      gl.vertexAttribPointer(index, size, gl.FLOAT, false, 48, offset);
+      gl.vertexAttribPointer(index, size, gl.FLOAT, false, 48, offset2);
     }
     const backgroundBuffer = gl.createBuffer();
     built.push(() => gl.deleteBuffer(backgroundBuffer));
@@ -6634,8 +6833,8 @@ void main() {
     const lamFoot = Math.acos(Math.sqrt(1 / shell));
     const equator = unit(direction.map((value, i) => value - dot2(direction, axis) * axis[i]));
     const scale = shell * giantRadius;
-    const arc = (lamEnd) => Array.from({ length: TUBE_POINTS }, (_, i) => fieldPoint(lamMoon + (lamEnd - lamMoon) * i / (TUBE_POINTS - 1), scale, equator, axis));
-    const north = arc(lamFoot), south = arc(-lamFoot);
+    const arc2 = (lamEnd) => Array.from({ length: TUBE_POINTS }, (_, i) => fieldPoint(lamMoon + (lamEnd - lamMoon) * i / (TUBE_POINTS - 1), scale, equator, axis));
+    const north = arc2(lamFoot), south = arc2(-lamFoot);
     const c = Math.cos(lamMoon), s = Math.sin(lamMoon);
     const tangent = unit([0, 1, 2].map((i) => -3 * c * c * s * equator[i] + (c ** 3 - 2 * c * s * s) * axis[i]));
     return {
@@ -6965,11 +7164,11 @@ void main() {
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
-      const arc = range2 === 0 ? 0 : sin2(azimuthRadius) / range2;
+      const arc2 = range2 === 0 ? 0 : sin2(azimuthRadius) / range2;
       const base = cos2(azimuthRadius);
-      const globeX = base * zenith[0] + arc * (east * eastward[0] + north * northward[0]);
-      const globeY = base * zenith[1] + arc * (east * eastward[1] + north * northward[1]);
-      const globeZ = base * zenith[2] + arc * north * northward[2];
+      const globeX = base * zenith[0] + arc2 * (east * eastward[0] + north * northward[0]);
+      const globeY = base * zenith[1] + arc2 * (east * eastward[1] + north * northward[1]);
+      const globeZ = base * zenith[2] + arc2 * north * northward[2];
       const x = wrap(Math.atan2(globeY, globeX) / tau + 0.5, 1) * maps.width - 0.5;
       const y = clamp2((0.5 - Math.asin(clamp2(globeZ, -1, 1)) / Math.PI) * maps.height - 0.5, 0, maps.height - 1);
       const col = wrap(Math.floor(x), maps.width), next = (col + 1) % maps.width;
@@ -7116,8 +7315,8 @@ void main() {
         const out = Math.max(0, range2 - 8e-3);
         const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range2));
         const bearing = Math.atan2(east, north) + 0.5 * (noise(range2 * 0.12 + 3, 7) - 0.5);
-        const n2 = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
-        const spur = (1 - (2 * n2 - 1) ** 2) ** 3;
+        const n3 = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
+        const spur = (1 - (2 * n3 - 1) ** 2) ** 3;
         let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range2)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
         relief += ground;
         rock = 1;
@@ -7156,7 +7355,7 @@ void main() {
       if ((_d = style.summit) == null ? void 0 : _d.crag) {
         const near = (1 - smooth(5, 12, range2)) * smooth(0.02, 0.3, range2);
         const sharp = 1 - smooth(1, 4, range2);
-        const octave = (n2) => mix(1 - (2 * n2 - 1) ** 2, 1 - Math.abs(2 * n2 - 1), sharp) - 0.6;
+        const octave = (n3) => mix(1 - (2 * n3 - 1) ** 2, 1 - Math.abs(2 * n3 - 1), sharp) - 0.6;
         const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range2)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
         const offCrest = 1 - crestWeight;
         height += near * style.summit.crag * crag * offCrest;
@@ -7167,8 +7366,8 @@ void main() {
           height = mix(height, summitTop - terraced * steps, offCrest);
         }
         if (towerHeight) {
-          const n2 = noise(east / 1.9 + 13, north / 1.9 - 21);
-          const tower = Math.max(0, 1 - (2 * n2 - 1) ** 2) ** 5;
+          const n3 = noise(east / 1.9 + 13, north / 1.9 - 21);
+          const tower = Math.max(0, 1 - (2 * n3 - 1) ** 2) ** 5;
           bare = Math.max(bare, smooth(0.25, 0.7, tower) * near * offCrest);
           const ribAround = Math.atan2(east, north);
           const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range2 * 0.05 - 6, Math.sin(ribAround) * 3.2 + range2 * 0.04 + 2) - 1) ** 2;
@@ -7234,9 +7433,9 @@ void main() {
           if (rise > 0) {
             const sc = highlands.scale;
             const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
-            const n2 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
+            const n22 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
             const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
-            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n2 * 0.2 + 0.35 * n3);
+            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n22 * 0.2 + 0.35 * n3);
             ruddy = Math.max(ruddy, rise);
           }
           for (const [pb, pr, pRadius, pHeight] of (_f = highlands.peaks) != null ? _f : []) {
@@ -7517,6 +7716,23 @@ void main() {
     return NEAR_GIANTS.map(([east, north]) => (sample(east / 1e3, north / 1e3).height - eye) * 1e3);
   }
 
+  // js/oikoumene/gl/vista-pack.js
+  var VISTA_BAND_ROWS = 100;
+  function packVista({ columns, rows, depths, colors, normals, material }) {
+    const count = columns * rows;
+    const color = new Uint8Array(count * 4);
+    const normal = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      for (let channel = 0; channel < 3; channel++) {
+        color[4 * i + channel] = colors[3 * i + channel];
+        normal[4 * i + channel] = normals[3 * i + channel] + 128;
+      }
+      color[4 * i + 3] = material[i];
+      normal[4 * i + 3] = 255;
+    }
+    return { depth: Float32Array.from(depths), color, normal };
+  }
+
   // js/oikoumene/gl/surface.js
   var HEILIGENSCHEIN = 0.8;
   var HEILIGENSCHEIN_WIDTH = 1.4;
@@ -7591,20 +7807,6 @@ void main() {
   var STORM_WALL = [1, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.5, 0.45, 0.45];
   var FLOW_WIDTH = 144;
   var FLOW_HEIGHT = 73;
-  function packVista({ columns, rows, depths, colors, normals, material }) {
-    const count = columns * rows;
-    const color = new Uint8Array(count * 4);
-    const normal = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      for (let channel = 0; channel < 3; channel++) {
-        color[4 * i + channel] = colors[3 * i + channel];
-        normal[4 * i + channel] = normals[3 * i + channel] + 128;
-      }
-      color[4 * i + 3] = material[i];
-      normal[4 * i + 3] = 255;
-    }
-    return { depth: Float32Array.from(depths), color, normal };
-  }
   function packCloud({ width, height, color, lightningMaps, lightningWidth = width, lightningHeight = height }) {
     const count = width * height, lightningCount = lightningWidth * lightningHeight;
     const colour = new Uint8Array(count * 4);
@@ -7672,6 +7874,8 @@ uniform vec4 uMoonShadow;
 uniform float uSunLimit, uSinLimit, uGlareFalloff, uGlareBrightness;
 uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, uFarRingZ;
 uniform sampler2D uFarRing;
+// Drakon's surface, drawn this frame by the Drakon pass (DRAKON_PASS, below) at this same pixel.
+uniform sampler2D uDisc;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
@@ -8052,6 +8256,9 @@ vec3 backscatter(vec3 rgb, vec3 r, float lit) {
 }
 // texelsPerPixel: how many colour-map texels one screen pixel spans here (for the wisps).
 vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
+#ifdef LAB_NO_DRAKON
+  return vec3(.5);
+#endif
   float latitude = asin(clamp(dot(n, uNorth), -1., 1.));
   float longitude = atan(dot(n, uEast), dot(n, uPrime));
   float u = fract((longitude + uCloudRotation) / TAU + .5);
@@ -8156,7 +8363,11 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
   lit *= moonLit;
 
   // Shadows from taller cloud toward the sun, only where the light is low (near the terminator) and something is lit.
+#ifdef LAB_NO_CLOUD_SHADOWS
+  if (false) {
+#else
   if (lit > 0. && sunUp < .3) {
+#endif
     vec2 sunFlat = vec2(dot(uSun, eastward), dot(uSun, northward));
     float across = max(length(sunFlat), 1e-3);
     vec2 toward = sunFlat / across;
@@ -8193,7 +8404,11 @@ vec3 drakonSurface(vec3 n, float limb, float texelsPerPixel, vec3 r) {
 
   // Lightning (only while a flash is lit anywhere). Its position follows the clouds: the storms' turning (both copies
   // blended, so it never jumps), the eddies and the drift.
+#ifdef LAB_NO_LIGHTNING
+  if (false) {
+#else
   if (uFlashing > 0.) {
+#endif
     vec2 lightningScale = vec2(uLightningSize) / vec2(uCloudSize);
     vec2 base = vec2(fract(u + drift / TAU) * float(uLightningSize.x) - .5,
                      clamp((v + lift / PI) * float(uLightningSize.y) - .5, 0., float(uLightningSize.y - 1)))
@@ -8334,6 +8549,9 @@ bool giantInside(vec2 fromTrunk, float h, vec4 giant, float g) {
 // where it meets the ground. Returns whether a giant was met before the ground; the hit's position, height above that
 // giant's ground, crown info (as canopyHeight), tier phase and direction out from the trunk in out.
 bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out vec4 hitInfo, out float hitTier, out vec2 hitOut) {
+#ifdef LAB_NO_NEAR_GIANTS
+  return false;
+#endif
   vec2 along = dir.xy / max(length(dir.xy), 1e-5);
   float k = -dir.z / max(length(dir.xy), 1e-5);   // the ray's fall per metre across
   float nearest = groundM;
@@ -8413,6 +8631,9 @@ bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out v
 // Whether the sunlight reaching a point (horizontal position m, height relative to the eye m) passes through a near
 // giant: the sun's path, rising toward the sun, against each giant's cone near its closest approach (0\u20131, soft).
 float giantShade(vec2 at, float z) {
+#ifdef LAB_NO_NEAR_GIANTS
+  return 0.;
+#endif
   vec2 sunFlat = uSun.xy;
   float across = length(sunFlat);
   if (uSun.z <= 0. || across < 1e-3) return 0.;
@@ -8436,6 +8657,9 @@ float giantShade(vec2 at, float z) {
 // The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
 // hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
 vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
+#ifdef LAB_NO_CANOPY
+  return vec4(mapped, 1.);
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 m = r.xy / horizontal * depth * 1000.;
   // A pixel's footprint on the ground (m): wider at a grazing view (the geometric mean of across and along).
@@ -8502,7 +8726,11 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     float shadow = 0.;
     vec2 sunFlat = uSun.xy;
     float sunAcross = length(sunFlat);
+#ifdef LAB_NO_CANOPY_SHADOW
+    if (false) {
+#else
     if (uSun.z > 0. && sunAcross > 1e-3) {
+#endif
       vec2 toward = sunFlat / sunAcross;
       float rise = uSun.z / sunAcross;
       vec4 unused;
@@ -8586,6 +8814,9 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
 const vec3 FIREFLY = vec3(1., .95, .45);
 const float FIREFLY_CELL = 5.;
 vec3 fireflies(vec3 r, float groundKm) {
+#ifdef LAB_NO_FIREFLIES
+  return vec3(0.);
+#endif
   vec3 dir = r / length(r);
   float horizontal = length(dir.xy);
   if (dir.z > -.005 || horizontal < 1e-4) return vec3(0.);
@@ -8727,6 +8958,9 @@ float theoriaShadow(vec2 at, float z) {
 // larger than life: a column with the wider gallery on top, standing on the point (the eye's own shadow, at the
 // gallery) and reaching down toward the shadow of the tower's foot. Returns (light to add, how much to darken).
 vec4 glory(vec3 r) {
+#ifdef LAB_NO_GLORY
+  return vec4(0.);
+#endif
   vec3 anti = -uSun;
   float sunUp = smoothstep(-.02, .06, uSun.z);
   float angle = acos(clamp(dot(r, anti), -1., 1.)) * 57.29578;   // degrees from the point opposite the sun
@@ -8768,6 +9002,9 @@ vec3 lowLight(float sunZ) {
 }
 
 vec4 cloudDeck(vec3 r, float hitKm) {
+#ifdef LAB_NO_DECK
+  return vec4(0.);
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 along = r.xy / horizontal;
   float rise = r.z / horizontal;
@@ -8837,6 +9074,9 @@ vec4 cloudDeck(vec3 r, float hitKm) {
 const vec4 PLUME = vec4(${RIM_PLUME.bearing.toFixed(2)}, ${RIM_PLUME.height.toFixed(2)}, ${RIM_PLUME.base.toFixed(2)}, ${RIM_PLUME.top.toFixed(2)});
 const float PLUME_LEAN = ${RIM_PLUME.lean.toFixed(2)};
 vec4 plume(vec3 r) {
+#ifdef LAB_NO_PLUME
+  return vec4(0.);
+#endif
   float deg = 57.29578;
   float bearing = atan(r.x, r.y) * deg;
   float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
@@ -8974,6 +9214,9 @@ float cityLamp(float seed) {
 // the mountain (horizontal km), or \u22121. Stepped through the mountain's bounds and refined by halving. The terrain
 // grid sawed the near-vertical tier walls along the skyline into steps; this decides the outline instead.
 float mountainHit(vec3 r) {
+#ifdef LAB_NO_MOUNTAIN_EDGE
+  return -2.;
+#endif
   float horizontal = max(length(r.xy), 1e-4);
   vec2 along = r.xy / horizontal;
   float rise = r.z / horizontal;
@@ -9013,6 +9256,9 @@ vec3 cityTilt = vec3(0.);
 // walls and streaked their light).
 vec3 cityNormal = vec3(0., 0., 1.);
 vec3 cityCity(vec3 r, float depthKm, vec3 rock) {
+#ifdef LAB_NO_CITY_SURFACE
+  return rock;
+#endif
   cityTilt = vec3(0.);
   cityGlow = vec3(0.);
   float horizontal = max(length(r.xy), 1e-4);
@@ -9243,6 +9489,9 @@ vec4 fumeColumnStraight(vec3 dir, float hitKm, vec3 base, vec3 top, float width,
   return vec4(churn, a.y, density, 0.);
 }
 vec4 cityFumes(vec3 r, float hitKm) {
+#ifdef LAB_NO_FUMES
+  return vec4(0.);
+#endif
   vec3 dir = r / length(r);
   float sunUp = smoothstep(-.04, .05, uSun.z);
   float night = 1. - smoothstep(0., .3, uDay);
@@ -9321,6 +9570,9 @@ bool towerInside(vec3 p, vec4 tw, vec3 form, mat2 rot) {
   return max(abs(q.x), abs(q.y)) < hw;
 }
 bool blackTower(vec3 r, float hitKm, out vec3 colour) {
+#ifdef LAB_NO_BLACK_TOWERS
+  return false;
+#endif
   colour = vec3(0.);
   vec3 dir = r / length(r);
   float best = 1e9;
@@ -9443,6 +9695,30 @@ vec3 farAir(vec3 c) {
 
 ${PROJECTION_GLSL}
 
+#ifdef DRAKON_PASS
+// The Drakon pass (2026-12-10): this same source with DRAKON_PASS defined compiles to a program that only shades
+// Drakon's disc, into a texture the scene then reads (uDisc). Direct3D's compiler (Windows, through ANGLE) took about
+// 4 s over Drakon in the plain scene shader and over 13 s in a site variant (its time grows much faster than the
+// code), and every variant compiled it again; now it compiles once. Each pixel the scene will read is written here:
+// the same conditions as the scene's giant branch (in front of the exact limb, above Theoria's sea horizon, not behind
+// terrain; at the Teratourgeion its mountain's exact outline can bring back sky where the grid has a hit, so there it
+// is shaded regardless).
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
+  vec3 r = paniniRay(uv);
+  float giantCos = dot(r, uGiant);
+  fragColor = vec4(0.);
+  if (giantCos <= uGiantLimit || giantCos <= uExactLimb || (uRim && r.z <= uSeaHorizon)) return;
+  if (!uFarSite && sampleVista(r).hit) return;
+  float miss = max(0., 1. - giantCos * giantCos);
+  float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
+  vec3 n = (intercept * r - uGiant) / uSize;
+  float limb = clamp(1. + dot(n, r), 0., 1.);
+  // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
+  float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
+  fragColor = vec4(drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r), 1.);
+}
+#else
 void main() {
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
   vec3 r = paniniRay(uv);
@@ -9483,6 +9759,25 @@ void main() {
     vec3 towerColour;
     if (blackTower(r, h.hit ? h.depth : 1e9, towerColour)) { fragColor = vec4(vig * towerColour, 1.); return; }
   }
+#endif
+  // The heaviest site parts are called once each, here, for every pixel that uses them: Direct3D's compiler copies a
+  // function into each place it is called, and these were called from two places (measured 2026-12-10: that cost
+  // about 6 s of compiling for Theoria and 4.5 s for the Teratourgeion in Firefox).
+#ifdef CLOUDS
+  // Theoria's sea of clouds and its glory: over its terrain and over the far ground below its sea horizon. Its plume:
+  // over the sky and Drakon above that horizon.
+  vec4 deck = vec4(0.), deckHalo = vec4(0.), smoke = vec4(0.);
+  if (uRim) {
+    if (h.hit || r.z < uSeaHorizon) {
+      deck = cloudDeck(r, h.hit ? h.depth : 1e9);
+      deckHalo = glory(r) * deck.a;
+    } else smoke = plume(r);
+  }
+#endif
+#ifdef CITY
+  // The Teratourgeion's fumes: over its terrain and over the open sky (not over Drakon's disc).
+  vec4 fume = vec4(0.);
+  if (h.hit || giantCos <= uGiantLimit) fume = cityFumes(r, h.hit ? h.depth : 1e9);
 #endif
   if (h.hit) {
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
@@ -9610,14 +9905,12 @@ void main() {
       col += glow * vec3(.055, .22, .19);
     }
 #ifdef CITY
-    { vec4 fume = cityFumes(r, h.depth); col = mix(col, fume.rgb, fume.a); }
+    col = mix(col, fume.rgb, fume.a);
 #endif
 #ifdef CLOUDS
     if (uRim) {
-      vec4 deck = cloudDeck(r, h.depth);
       col = mix(col, deck.rgb, deck.a);
-      vec4 halo = glory(r) * deck.a;
-      col = col * (1. - halo.a) + halo.rgb;
+      col = col * (1. - deckHalo.a) + deckHalo.rgb;
     }
 #endif
     fragColor = vec4(vig * col, 1.);
@@ -9639,7 +9932,8 @@ void main() {
       far = mix(land, far, mix(.3, .9, v * v));
     }
 #ifdef CLOUDS
-    { vec4 deck = cloudDeck(r, 1e9); far = mix(far, deck.rgb, deck.a); vec4 halo = glory(r) * deck.a; far = far * (1. - halo.a) + halo.rgb; }
+    far = mix(far, deck.rgb, deck.a);
+    far = far * (1. - deckHalo.a) + deckHalo.rgb;
 #endif
     fragColor = vec4(vig * far, 1.);
     return;
@@ -9692,9 +9986,8 @@ void main() {
       float intercept = giantCos - sqrt(max(0., uSize * uSize - miss));
       vec3 n = (intercept * r - uGiant) / uSize;
       float limb = clamp(1. + dot(n, r), 0., 1.);
-      // One pixel's footprint on the disc, in giant radii (foreshortened toward the limb), then in map texels (latitude).
-      float pixelOnDisc = uPixel * intercept / uSize / max(.05, 1. - limb);
-      vec3 disc = drakonSurface(n, limb, pixelOnDisc * float(uCloudSize.y) / PI, r);
+      // Shaded by the Drakon pass a moment ago, into uDisc (its own program, so no site variant compiles it again).
+      vec3 disc = texelFetch(uDisc, ivec2(gl_FragCoord.xy), 0).rgb;
       disc += footprint(n, uFoot[0]) + footprint(n, uFoot[1]);
       alpha = smoothstep(0., max(.000045, uPixel * uSize * .52), giantCos - uExactLimb);
       surface = mix(sky, disc, alpha);
@@ -9703,20 +9996,21 @@ void main() {
     float halo = exp(-distanceFromEdge * 96.) * (.12 + .5 * exp(-max(0., 1. - sunCos) * 170.));
     vec3 seen = surface + halo * vec3(.61, .24, .88);
 #ifdef CLOUDS
-    if (uRim) { vec4 smoke = plume(r); seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
+    if (uRim) { seen = mix(seen, smoke.rgb, smoke.a); alpha = max(alpha, smoke.a); }
 #endif
     fragColor = vec4(vig * seen, alpha);
     return;
   }
 
 #ifdef CLOUDS
-  if (uRim) { vec4 smoke = plume(r); fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
+  if (uRim) { fragColor = vec4(vig * mix(sky, smoke.rgb, smoke.a), smoke.a); return; }
 #endif
 #ifdef CITY
-  { vec4 fume = cityFumes(r, 1e9); fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return; }
+  fragColor = vec4(vig * mix(sky, fume.rgb, fume.a), fume.a); return;
 #endif
   fragColor = vec4(vig * sky, 0.);
-}`;
+}
+#endif`;
   var UNIFORM_NAMES = [
     "uResolution",
     "uPixel",
@@ -9779,9 +10073,10 @@ void main() {
     "uFoot",
     "uAuroraI",
     "uFootFlash",
-    "uPanini"
+    "uPanini",
+    "uDisc"
   ];
-  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10 };
+  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 };
   var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
   var canopyBakeSource = `#version 300 es
 precision highp float;
@@ -9883,6 +10178,9 @@ void main() {
   float packed = info.y * 32. + min(floor(info.x * 32.), 31.);
   fragColor = vec4(clamp(height / ${CANOPY_BAKE_TOP.toFixed(1)}, 0., 1.), packed / 255., clamp(info.zw * .4 + .5, 0., 1.));
 }`;
+  function sceneShaderSources() {
+    return { vertex: vertexSource, fragment: fragmentSource, variants: { forest: "FOREST", clouds: "CLOUDS", city: "CITY" }, canopyBake: canopyBakeSource };
+  }
   function createSurface(gl) {
     const locate = (built) => {
       const locations = Object.fromEntries(UNIFORM_NAMES.map((name) => [name, gl.getUniformLocation(built, name)]));
@@ -9891,21 +10189,34 @@ void main() {
         gl.uniform1i(locations[name], unit2);
       return { prog: built, U: locations };
     };
-    const base = locate(program(gl, vertexSource, fragmentSource));
+    const base = locate(program(gl, vertexSource, fragmentSource, "scene (base)"));
+    const drakon = locate(program(gl, vertexSource, withDefines(fragmentSource, ["DRAKON_PASS"]), "Drakon"));
+    const disc2 = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) };
+    function sizeDisc(width, height) {
+      var _a2;
+      if (disc2.texture && disc2.width === width && disc2.height === height)
+        return;
+      if (disc2.texture)
+        gl.deleteTexture(disc2.texture);
+      disc2.texture = texture(gl, disc2.float ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST } : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST });
+      (_a2 = disc2.framebuffer) != null ? _a2 : disc2.framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc2.texture, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      disc2.width = width;
+      disc2.height = height;
+    }
     const variants = {};
-    function variant(name, define2) {
+    function variant(name, define2, allowCompile = true) {
       let entry = variants[name];
+      if (!entry && !allowCompile)
+        return null;
       if (!entry) {
-        const source = fragmentSource.replace("#version 300 es\n", `#version 300 es
-#define ${define2} 1
-`);
-        entry = variants[name] = { pending: startProgram(gl, vertexSource, source), started: performance.now() };
+        entry = variants[name] = { pending: startProgram(gl, vertexSource, withDefines(fragmentSource, [define2]), `scene (${name} variant)`) };
       }
       if (entry.pending && programReady(gl, entry.pending)) {
-        const started = entry.started;
         try {
           variants[name] = entry = locate(finishProgram(gl, entry.pending));
-          console.info(`[observatory] ${name} shader ready: ${Math.round(performance.now() - started)} ms after it was started`);
         } catch (error) {
           console.error(error);
           variants[name] = entry = { failed: true };
@@ -9926,6 +10237,7 @@ void main() {
     });
     let vista = null;
     let vistaTextures = [placeholder(gl), placeholder(gl), placeholder(gl)];
+    let upload = null;
     let vistaSize = [1, 1], vistaRowScale = 0;
     let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] };
     let cloudSize = [1, 1, 1, 1];
@@ -9933,10 +10245,21 @@ void main() {
     let farRing = null;
     const canopyBake = { program: null, textures: null, framebuffer: null, done: false };
     function bakeCanopy() {
-      canopyBake.done = true;
       try {
+        if (!canopyBake.pending) {
+          canopyBake.pending = startProgram(gl, vertexSource, canopyBakeSource, "canopy bake");
+          return;
+        }
+        if (!programReady(gl, canopyBake.pending))
+          return;
+        const pending = canopyBake.pending;
+        canopyBake.pending = null;
+        canopyBake.done = true;
+        canopyBake.program = finishProgram(gl, pending);
         issueCanopyBake();
       } catch (error) {
+        canopyBake.done = true;
+        canopyBake.pending = null;
         console.error(error);
         canopyBake.failed = true;
         if (canopyBake.textures)
@@ -9961,7 +10284,6 @@ void main() {
         data: null,
         filter: gl.NEAREST
       });
-      canopyBake.program = program(gl, vertexSource, canopyBakeSource);
       canopyBake.textures = [make(), make()];
       canopyBake.framebuffer = gl.createFramebuffer();
       const saved = gl.getParameter(gl.VIEWPORT);
@@ -9982,7 +10304,7 @@ void main() {
         gl.viewport(saved[0], saved[1], saved[2], saved[3]);
       gl.enable(gl.BLEND);
       gl.bindVertexArray(null);
-      console.info(`[observatory] canopy bake issued: ${Math.round(performance.now() - started)} ms`);
+      reportStep("canopy bake issued", performance.now() - started);
     }
     function release(textures) {
       for (const tex of textures)
@@ -9990,6 +10312,11 @@ void main() {
     }
     return {
       setVista(next) {
+        var _a2;
+        if (upload) {
+          release(upload.textures);
+          upload = null;
+        }
         if (!next) {
           vista = null;
           release(vistaTextures);
@@ -9998,16 +10325,52 @@ void main() {
           vistaRowScale = 0;
           return;
         }
-        const packed = packVista(next);
+        const packed = (_a2 = next.packed) != null ? _a2 : packVista(next);
+        const make = (internalFormat) => {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texStorage2D(gl.TEXTURE_2D, 1, internalFormat, next.columns, next.rows);
+          for (const [key, value] of [
+            [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+            [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+            [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+          ])
+            gl.texParameteri(gl.TEXTURE_2D, key, value);
+          return tex;
+        };
+        upload = { next, packed, row: 0, textures: [make(gl.R32F), make(gl.RGBA8), make(gl.RGBA8)] };
+      },
+      pumpVista(rows = VISTA_BAND_ROWS) {
+        if (!upload)
+          return false;
+        const { next, packed, textures } = upload, columns = next.columns;
+        const r0 = upload.row, r1 = Math.min(next.rows, r0 + rows);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        const band = (tex, format, type, data, per) => {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, columns, r1 - r0, format, type, data.subarray(r0 * columns * per, r1 * columns * per));
+        };
+        band(textures[0], gl.RED, gl.FLOAT, packed.depth, 1);
+        band(textures[1], gl.RGBA, gl.UNSIGNED_BYTE, packed.color, 4);
+        band(textures[2], gl.RGBA, gl.UNSIGNED_BYTE, packed.normal, 4);
+        upload.row = r1;
+        if (r1 < next.rows)
+          return false;
         release(vistaTextures);
-        vistaTextures = [
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.R32F, format: gl.RED, type: gl.FLOAT, data: packed.depth, filter: gl.NEAREST }),
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.color, filter: gl.NEAREST }),
-          texture(gl, { width: next.columns, height: next.rows, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: packed.normal, filter: gl.NEAREST })
-        ];
+        vistaTextures = textures;
         vista = next;
         vistaSize = [next.columns, next.rows];
         vistaRowScale = next.rowScale;
+        upload = null;
+        return true;
+      },
+      settled(frame) {
+        var _a2, _b2;
+        const name = frame.forest ? "forest" : frame.rim ? "clouds" : frame.far ? "city" : null;
+        if (name === "forest" && !canopyBake.done)
+          return false;
+        return !name || Boolean(((_a2 = variants[name]) == null ? void 0 : _a2.prog) || ((_b2 = variants[name]) == null ? void 0 : _b2.failed)) || name === "forest" && canopyBake.failed;
       },
       vistaState() {
         return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale };
@@ -10034,90 +10397,112 @@ void main() {
         cloudTextures = { color, lightning };
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
-      draw(frame, weather, { time, width, height, aurora }) {
-        var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l;
-        if (frame.forest && !canopyBake.done)
+      draw(frame, weather, { time, width, height, aurora, allowCompile = true }) {
+        var _a2, _b2, _c2, _d, _e, _f;
+        if (frame.forest && !canopyBake.done && allowCompile)
           bakeCanopy();
-        const forest = frame.forest && !canopyBake.failed;
-        ({ prog, U } = forest && variant("forest", "FOREST") || frame.rim && variant("clouds", "CLOUDS") || frame.far && variant("city", "CITY") || base);
-        gl.useProgram(prog);
-        gl.bindVertexArray(vao);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform2f(U.uResolution, width, height);
-        gl.uniform1f(U.uPixel, frame.pixel);
-        gl.uniform1f(U.uPlane, frame.plane);
-        gl.uniform3fv(U.uForward, frame.forward);
-        gl.uniform3fv(U.uRight, frame.right);
-        gl.uniform3fv(U.uUp, frame.up);
-        gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
-        gl.uniform3fv(U.uSun, frame.sun);
-        gl.uniform3fv(U.uGiant, frame.giant);
-        gl.uniform3fv(U.uPrime, frame.prime);
-        gl.uniform3fv(U.uEast, frame.east);
-        gl.uniform3fv(U.uNorth, frame.north);
-        gl.uniform1f(U.uCloudRotation, cloudRotation(time));
-        gl.uniform2i(U.uCloudSize, cloudSize[0], cloudSize[1]);
-        gl.uniform2i(U.uLightningSize, cloudSize[2], cloudSize[3]);
-        gl.uniform1f(U.uWeatherPhase, wrap(2 * weather.seconds, tau));
-        gl.uniform1f(U.uChurnSeconds, weather.seconds % CLOCK_WRAP);
-        gl.uniform1f(U.uSize, frame.size);
-        {
-          const range2 = giantRadius / frame.size;
-          const sunRadius2 = (_d = (_c2 = (_b2 = frame.reading) == null ? void 0 : _b2.solar) == null ? void 0 : _c2.radius) != null ? _d : 0.265 * Math.PI / 180;
-          gl.uniform4f(U.uMoonShadow, -(moonRadius + ((_e = frame.observerHeight) != null ? _e : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
-        }
-        gl.uniform1f(U.uGiantLimit, frame.giantLimit);
-        gl.uniform1f(U.uExactLimb, frame.exactLimb);
-        gl.uniform1f(U.uSunLimit, frame.sunLimit);
-        gl.uniform1f(U.uSinLimit, frame.sinLimit);
-        gl.uniform1f(U.uGlareFalloff, frame.glareFalloff);
-        gl.uniform1f(U.uGlareBrightness, frame.glareBrightness);
-        gl.uniform1f(U.uDay, frame.day);
-        gl.uniform1f(U.uBlush, frame.blush);
-        gl.uniform1f(U.uCoverage, frame.coverage);
-        gl.uniform1f(U.uFarSkylight, frame.farSkylight);
-        gl.uniform1f(U.uFloralNight, frame.floralNight);
-        gl.uniform1f(U.uSeaHorizon, frame.seaHorizon);
-        gl.uniform3fv(U.uSkyColor, frame.skyColor);
-        gl.uniform3fv(U.uLowColor, frame.lowColor);
-        gl.uniform1i(U.uRim, frame.rim ? 1 : 0);
-        gl.uniform1i(U.uFarSite, frame.far ? 1 : 0);
-        gl.uniform1f(U.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2);
-        gl.uniform1i(U.uPolar, frame.polar ? 1 : 0);
-        gl.uniform1i(U.uForest, forest ? 1 : 0);
-        gl.uniform4fv(U.uGiantGround, giantGround2);
-        gl.uniform1i(U.uOne, 1);
-        gl.uniform1i(U.uHasVista, vista ? 1 : 0);
-        gl.uniform2i(U.uVistaSize, vistaSize[0], vistaSize[1]);
-        gl.uniform1f(U.uVistaRowScale, vistaRowScale);
+        const forest = frame.forest && canopyBake.done && !canopyBake.failed;
+        ({ prog, U } = forest && variant("forest", "FOREST", allowCompile) || frame.rim && variant("clouds", "CLOUDS", allowCompile) || frame.far && variant("city", "CITY", allowCompile) || base);
         const sheets = flattenLightning(weather.lightningSheet), forks = flattenLightning(weather.lightningFork);
-        gl.uniform1fv(U.uFork, forks);
         const layers = new Float32Array(90);
-        (_f = weather.lightningLayers) == null ? void 0 : _f.forEach((row, variant2) => row.forEach((value, k) => {
+        (_a2 = weather.lightningLayers) == null ? void 0 : _a2.forEach((row, variant2) => row.forEach((value, k) => {
           layers[(variant2 * 10 + Math.floor(k / 3)) * 3 + k % 3] = value;
         }));
-        gl.uniform3fv(U.uLayers, layers);
-        const bolt = flattenLightning((_g = weather.lightningBolt) != null ? _g : [[], [], []]);
-        const boltSeed = flattenLightning((_h = weather.lightningBoltSeed) != null ? _h : [[], [], []]);
-        gl.uniform2fv(U.uBolt, Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]));
-        gl.uniform1f(U.uBolting, Math.max(...bolt));
-        gl.uniform1f(U.uFlashing, Math.max(...sheets, ...forks, ...((_i = weather.lightningBolt) != null ? _i : []).flatMap((row) => [...row])));
-        gl.uniform3fv(U.uFoot, Float32Array.from(aurora.footDirections.flat()));
-        gl.uniform1f(U.uAuroraI, aurora.intensity);
-        gl.uniform1f(U.uFootFlash, (_j = aurora.footFlash) != null ? _j : 0);
+        const bolt = flattenLightning((_b2 = weather.lightningBolt) != null ? _b2 : [[], [], []]);
+        const boltSeed = flattenLightning((_c2 = weather.lightningBoltSeed) != null ? _c2 : [[], [], []]);
+        const boltPairs = Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]);
+        const flashing = Math.max(...sheets, ...forks, ...((_d = weather.lightningBolt) != null ? _d : []).flatMap((row) => [...row]));
+        const cloudTurn = cloudRotation(time);
+        const footDirections = Float32Array.from(aurora.footDirections.flat());
+        const setUniforms = (U2) => {
+          var _a3, _b3, _c3, _d2, _e2, _f2;
+          gl.uniform2f(U2.uResolution, width, height);
+          gl.uniform1f(U2.uPixel, frame.pixel);
+          gl.uniform1f(U2.uPlane, frame.plane);
+          gl.uniform3fv(U2.uForward, frame.forward);
+          gl.uniform3fv(U2.uRight, frame.right);
+          gl.uniform3fv(U2.uUp, frame.up);
+          gl.uniform1f(U2.uPanini, (_a3 = frame.panini) != null ? _a3 : 0);
+          gl.uniform3fv(U2.uSun, frame.sun);
+          gl.uniform3fv(U2.uGiant, frame.giant);
+          gl.uniform3fv(U2.uPrime, frame.prime);
+          gl.uniform3fv(U2.uEast, frame.east);
+          gl.uniform3fv(U2.uNorth, frame.north);
+          gl.uniform1f(U2.uCloudRotation, cloudTurn);
+          gl.uniform2i(U2.uCloudSize, cloudSize[0], cloudSize[1]);
+          gl.uniform2i(U2.uLightningSize, cloudSize[2], cloudSize[3]);
+          gl.uniform1f(U2.uWeatherPhase, wrap(2 * weather.seconds, tau));
+          gl.uniform1f(U2.uChurnSeconds, weather.seconds % CLOCK_WRAP);
+          gl.uniform1f(U2.uSize, frame.size);
+          {
+            const range2 = giantRadius / frame.size;
+            const sunRadius2 = (_d2 = (_c3 = (_b3 = frame.reading) == null ? void 0 : _b3.solar) == null ? void 0 : _c3.radius) != null ? _d2 : 0.265 * Math.PI / 180;
+            gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e2 = frame.observerHeight) != null ? _e2 : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
+          }
+          gl.uniform1f(U2.uGiantLimit, frame.giantLimit);
+          gl.uniform1f(U2.uExactLimb, frame.exactLimb);
+          gl.uniform1f(U2.uSunLimit, frame.sunLimit);
+          gl.uniform1f(U2.uSinLimit, frame.sinLimit);
+          gl.uniform1f(U2.uGlareFalloff, frame.glareFalloff);
+          gl.uniform1f(U2.uGlareBrightness, frame.glareBrightness);
+          gl.uniform1f(U2.uDay, frame.day);
+          gl.uniform1f(U2.uBlush, frame.blush);
+          gl.uniform1f(U2.uCoverage, frame.coverage);
+          gl.uniform1f(U2.uFarSkylight, frame.farSkylight);
+          gl.uniform1f(U2.uFloralNight, frame.floralNight);
+          gl.uniform1f(U2.uSeaHorizon, frame.seaHorizon);
+          gl.uniform3fv(U2.uSkyColor, frame.skyColor);
+          gl.uniform3fv(U2.uLowColor, frame.lowColor);
+          gl.uniform1i(U2.uRim, frame.rim ? 1 : 0);
+          gl.uniform1i(U2.uFarSite, frame.far ? 1 : 0);
+          gl.uniform1f(U2.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2);
+          gl.uniform1i(U2.uPolar, frame.polar ? 1 : 0);
+          gl.uniform1i(U2.uForest, forest ? 1 : 0);
+          gl.uniform4fv(U2.uGiantGround, giantGround2);
+          gl.uniform1i(U2.uOne, 1);
+          gl.uniform1i(U2.uHasVista, vista ? 1 : 0);
+          gl.uniform2i(U2.uVistaSize, vistaSize[0], vistaSize[1]);
+          gl.uniform1f(U2.uVistaRowScale, vistaRowScale);
+          gl.uniform1fv(U2.uFork, forks);
+          gl.uniform3fv(U2.uLayers, layers);
+          gl.uniform2fv(U2.uBolt, boltPairs);
+          gl.uniform1f(U2.uBolting, Math.max(...bolt));
+          gl.uniform1f(U2.uFlashing, flashing);
+          gl.uniform3fv(U2.uFoot, footDirections);
+          gl.uniform1f(U2.uAuroraI, aurora.intensity);
+          gl.uniform1f(U2.uFootFlash, (_f2 = aurora.footFlash) != null ? _f2 : 0);
+        };
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
-        const bakedCanopy = (_k = canopyBake.textures) != null ? _k : [vistaTextures[0], vistaTextures[0]];
-        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_l = farRing == null ? void 0 : farRing.texture) != null ? _l : vistaTextures[1]];
+        const bakedCanopy = (_e = canopyBake.textures) != null ? _e : [vistaTextures[0], vistaTextures[0]];
+        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_f = farRing == null ? void 0 : farRing.texture) != null ? _f : vistaTextures[1]];
         bound.forEach((tex, unit2) => {
           gl.activeTexture(gl.TEXTURE0 + unit2);
           gl.bindTexture(gl.TEXTURE_2D, tex);
         });
+        gl.bindVertexArray(vao);
+        sizeDisc(width, height);
+        gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uDisc);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
+        gl.disable(gl.BLEND);
+        gl.useProgram(drakon.prog);
+        setUniforms(drakon.U);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, disc2.texture);
+        gl.useProgram(prog);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        setUniforms(U);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindVertexArray(null);
       },
       destroy() {
         release([...vistaTextures, cloudTextures.color, ...cloudTextures.lightning, flow, ...farRing ? [farRing.texture] : []]);
+        if (upload)
+          release(upload.textures);
+        if (canopyBake.pending)
+          gl.deleteProgram(canopyBake.pending.prog);
         if (canopyBake.textures)
           release(canopyBake.textures);
         if (canopyBake.framebuffer)
@@ -10126,6 +10511,11 @@ void main() {
           gl.deleteProgram(canopyBake.program);
         gl.deleteVertexArray(vao);
         gl.deleteProgram(base.prog);
+        gl.deleteProgram(drakon.prog);
+        if (disc2.texture)
+          gl.deleteTexture(disc2.texture);
+        if (disc2.framebuffer)
+          gl.deleteFramebuffer(disc2.framebuffer);
         for (const entry of Object.values(variants)) {
           if (entry.prog)
             gl.deleteProgram(entry.prog);
@@ -10150,13 +10540,13 @@ void main() {
   var INTENSITY_FLOOR = 1e-3;
   var GIANT_RADIUS_KM = giantRadius;
   function observerLocal(point2, { moon, frame, location: location2 }) {
-    const offset = moonRadius + location2.height;
+    const offset2 = moonRadius + location2.height;
     const relative = frame.toBody(point2.map((value, i) => value - moon[i]));
-    return location2.local(relative.map((value, i) => value - offset * location2.zenith[i]));
+    return location2.local(relative.map((value, i) => value - offset2 * location2.zenith[i]));
   }
   var PULSES = 8;
-  var pulseHash = (n2) => {
-    const x = Math.sin(n2 * 127.1) * 43758.5453;
+  var pulseHash = (n3) => {
+    const x = Math.sin(n3 * 127.1) * 43758.5453;
     return x - Math.floor(x);
   };
   function tubePulses(seconds, surge2) {
@@ -10194,7 +10584,7 @@ void main() {
     return {
       intensity: auroraIntensity(time, wallSeconds) * auroraDaylight(day),
       giant,
-      arcs: [tube.north, tube.south].map((arc) => arc.map(local)),
+      arcs: [tube.north, tube.south].map((arc2) => arc2.map(local)),
       footDirections,
       surge: surgeLevel(time),
       seconds: wallSeconds,
@@ -10202,25 +10592,25 @@ void main() {
       footFlash: footFlash(pulses)
     };
   }
-  function refineArc(arc) {
-    const last = arc.length - 1;
+  function refineArc(arc2) {
+    const last = arc2.length - 1;
     const out = [];
     for (let i = 0; i < last; i++) {
-      const p0 = arc[Math.max(i - 1, 0)], p1 = arc[i], p2 = arc[i + 1], p3 = arc[Math.min(i + 2, last)];
+      const p0 = arc2[Math.max(i - 1, 0)], p1 = arc2[i], p2 = arc2[i + 1], p3 = arc2[Math.min(i + 2, last)];
       for (let k = 0; k < RIBBON_SUBDIVISIONS; k++) {
         const t = k / RIBBON_SUBDIVISIONS, t2 = t * t, t3 = t2 * t;
         out.push([0, 1, 2].map((c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
       }
     }
-    out.push(arc[last]);
+    out.push(arc2[last]);
     return out;
   }
   function ribbonVertices(arcs) {
     const out = new Float32Array(arcs.length * VERTICES_PER_ARC * STRIDE_FLOATS);
-    arcs.map(refineArc).forEach((arc, a) => {
-      const last = arc.length - 1;
-      arc.forEach((point2, i) => {
-        const before = arc[Math.max(i - 1, 0)], after = arc[Math.min(i + 1, last)];
+    arcs.map(refineArc).forEach((arc2, a) => {
+      const last = arc2.length - 1;
+      arc2.forEach((point2, i) => {
+        const before = arc2[Math.max(i - 1, 0)], after = arc2[Math.min(i + 1, last)];
         const run = after.map((value, k) => value - before[k]);
         const runLength = Math.hypot(...run);
         const tangent = runLength > 0 ? run.map((value) => value / runLength) : [0, 0, 0];
@@ -10403,10 +10793,10 @@ void main() {
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, arcBytes(), gl.DYNAMIC_DRAW);
-      for (const [name, size, offset] of [["aPos", 3, 0], ["aS", 1, 12], ["aAlong", 1, 16]]) {
+      for (const [name, size, offset2] of [["aPos", 3, 0], ["aS", 1, 12], ["aAlong", 1, 16]]) {
         const index = gl.getAttribLocation(prog, name);
         gl.enableVertexAttribArray(index);
-        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES, offset);
+        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES, offset2);
       }
       gl.bindVertexArray(null);
       gl.useProgram(prog);
@@ -10440,8 +10830,8 @@ void main() {
           gl.uniform1f(U.uVistaRowScale, vista.rowScale);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, vista.texture);
-          for (let arc = 0; arc < u.arcs.length; arc++) {
-            gl.drawArrays(gl.TRIANGLE_STRIP, arc * VERTICES_PER_ARC, VERTICES_PER_ARC);
+          for (let arc2 = 0; arc2 < u.arcs.length; arc2++) {
+            gl.drawArrays(gl.TRIANGLE_STRIP, arc2 * VERTICES_PER_ARC, VERTICES_PER_ARC);
           }
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           gl.bindVertexArray(null);
@@ -10685,7 +11075,7 @@ void main() {
     {
       const others = flowers.slice();
       const placed = [];
-      const clear = (east, north) => others.every(({ position: [e, n2] }) => Math.hypot(e - east, n2 - north) >= SINGULAR_CLEAR_KM) && placed.every(([e, n2]) => Math.hypot(e - east, n2 - north) >= SINGULAR_SPACING_KM);
+      const clear = (east, north) => others.every(({ position: [e, n3] }) => Math.hypot(e - east, n3 - north) >= SINGULAR_CLEAR_KM) && placed.every(([e, n3]) => Math.hypot(e - east, n3 - north) >= SINGULAR_SPACING_KM);
       const place = (east, north, size, phase) => {
         const under = ground(east, north);
         if (under.water || underShrine(east, north))
@@ -10719,10 +11109,10 @@ void main() {
       for (const [east, north, order] of candidates) {
         if (placed.length > SINGULAR_MORE)
           break;
-        const e = east + (hash(Math.floor(order * 1e6), 1503) - 0.5) * step, n2 = north + (hash(Math.floor(order * 1e6), 1505) - 0.5) * step;
-        if (!clear(e, n2))
+        const e = east + (hash(Math.floor(order * 1e6), 1503) - 0.5) * step, n3 = north + (hash(Math.floor(order * 1e6), 1505) - 0.5) * step;
+        if (!clear(e, n3))
           continue;
-        place(e, n2, 4e-3 + 3e-3 * hash(Math.floor(order * 1e6), 1507), tau * order);
+        place(e, n3, 4e-3 + 3e-3 * hash(Math.floor(order * 1e6), 1507), tau * order);
       }
     }
     const reach2 = POOL_RADIUS_KM * POOL_RADIUS_KM;
@@ -11329,9 +11719,9 @@ void main() {
       const instances = gl.createBuffer();
       built.push(() => gl.deleteBuffer(instances));
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-      for (const [index, size, offset] of INSTANCE_ATTRIBUTES) {
+      for (const [index, size, offset2] of INSTANCE_ATTRIBUTES) {
         gl.enableVertexAttribArray(index);
-        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES2, offset);
+        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES2, offset2);
         gl.vertexAttribDivisor(index, 1);
       }
       gl.bindVertexArray(null);
@@ -11619,10 +12009,12 @@ void main() {
     fragColor = vec4(col + behind * through, 1.);
     return;
   }
-  solid(r, PLINTH, 0, best, normal, part);
-  solid(r, SHAFT, 1, best, normal, part);
-  solid(r, CORBEL, 2, best, normal, part);
-  solid(r, FLOOR, 3, best, normal, part);
+  // The four solids in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into every place
+  // it is called (2026-12-10, for compile time). Same order, so the nearest hit wins as before.
+  for (int k = 0; k < 4 * uOne; k++) {
+    vec4 p = k == 0 ? PLINTH : (k == 1 ? SHAFT : (k == 2 ? CORBEL : FLOOR));
+    solid(r, p, k, best, normal, part);
+  }
 ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner prism's.
   float oIn, oOut, iIn, iOut; vec3 onIn, onOut, inIn, inOut;
   if (prism(r, PARAPET_OUT, oIn, oOut, onIn, onOut)) {
@@ -11720,6 +12112,9 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     "uBehind",
     "uBlurPx"
   ];
+  function shrineShaderSources() {
+    return { vertex: vertexSource4, fragment: fragmentSource4(TOWER) };
+  }
   function createShrine(gl) {
     const built = [];
     try {
@@ -11817,8 +12212,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var SPARK_BELOW = 0.015;
   var LONG_NIGHT_MIDDLE = newYearTotality + 230.5;
   var longNightIndex = (time) => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear) || 0;
-  var birthMask = BIRTH.reduce((mask, n2) => mask | 1 << n2, 0);
-  var surviveMask = SURVIVE.reduce((mask, n2) => mask | 1 << n2, 0);
+  var birthMask = BIRTH.reduce((mask, n3) => mask | 1 << n3, 0);
+  var surviveMask = SURVIVE.reduce((mask, n3) => mask | 1 << n3, 0);
   function stepLife(cells, mask, width, height) {
     const next = new Uint8Array(cells.length);
     for (let y = 0; y < height; y++) {
@@ -11826,7 +12221,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         const i = y * width + x;
         if (!mask[i])
           continue;
-        let n2 = 0;
+        let n3 = 0;
         for (let dy = -1; dy <= 1; dy++) {
           const yy = y + dy;
           if (yy < 0 || yy >= height)
@@ -11834,10 +12229,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           for (let dx = -1; dx <= 1; dx++) {
             const xx = x + dx;
             if ((dx || dy) && xx >= 0 && xx < width)
-              n2 += cells[yy * width + xx];
+              n3 += cells[yy * width + xx];
           }
         }
-        next[i] = cells[i] ? surviveMask >> n2 & 1 : birthMask >> n2 & 1;
+        next[i] = cells[i] ? surviveMask >> n3 & 1 : birthMask >> n3 & 1;
       }
     }
     return next;
@@ -11884,10 +12279,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     return patches;
   }
   function sprinkle(cells, patch, seed, density, disc2 = null) {
-    const n2 = patch.cells;
-    for (let y = 0; y < n2; y++) {
-      for (let x = 0; x < n2; x++) {
-        const i = y * n2 + x;
+    const n3 = patch.cells;
+    for (let y = 0; y < n3; y++) {
+      for (let x = 0; x < n3; x++) {
+        const i = y * n3 + x;
         if (!patch.mask[i])
           continue;
         if (disc2 && Math.hypot(x - disc2.x, y - disc2.y) > disc2.r)
@@ -12278,23 +12673,23 @@ void main() {
     }
   }
   function blur(map) {
-    const n2 = LIGHT_MAP_SIZE, tmp = new Float32Array(map.length);
+    const n3 = LIGHT_MAP_SIZE, tmp = new Float32Array(map.length);
     for (let pass = 0; pass < BLUR_PASSES; pass++) {
       for (const [src, dst, horizontal] of [[map, tmp, true], [tmp, map, false]]) {
-        for (let y = 0; y < n2; y++) {
-          for (let x = 0; x < n2; x++) {
+        for (let y = 0; y < n3; y++) {
+          for (let x = 0; x < n3; x++) {
             let r = 0, g = 0, b = 0, count = 0;
             for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
               const xx = horizontal ? x + k : x, yy = horizontal ? y : y + k;
-              if (xx < 0 || yy < 0 || xx >= n2 || yy >= n2)
+              if (xx < 0 || yy < 0 || xx >= n3 || yy >= n3)
                 continue;
-              const i = (yy * n2 + xx) * 3;
+              const i = (yy * n3 + xx) * 3;
               r += src[i];
               g += src[i + 1];
               b += src[i + 2];
               count++;
             }
-            const o = (y * n2 + x) * 3;
+            const o = (y * n3 + x) * 3;
             dst[o] = r / count;
             dst[o + 1] = g / count;
             dst[o + 2] = b / count;
@@ -12728,6 +13123,17 @@ float tierAt(float y, out int idx, out float t){
 float faceU(vec2 xz, out float fa){ float a = atan(xz.y, xz.x); fa = floor(a / (PI / 4.) + .5) * (PI / 4.); return -sin(fa) * xz.x + cos(fa) * xz.y; }
 
 float shaft(vec3 p){
+#ifdef LAB_NO_FLUTES
+  if (true) {
+    float d = 1e9;
+    for (int i = 0; i < 6 * uOne; i++) {
+      if (i >= gN) break;
+      float t = clamp((p.y - tierY[i]) / (tierY[i + 1] - tierY[i]), 0., 1.);
+      d = min(d, prism(p, tierR[i] * (1. - uTaper * t), tierY[i], tierY[i + 1]));
+    }
+    return d;
+  }
+#endif
   float d = 1e9;
   for (int i = 0; i < 6 * uOne; i++) {
     if (i >= gN) break;
@@ -12762,6 +13168,9 @@ float fins(vec3 p){
   return d;
 }
 float talons(vec3 p){
+#ifdef LAB_NO_CROWN
+  return 1e9;
+#endif
   if (uTalons < 1.) return 1e9;
   float sec = 2. * PI / uTalons;
   float a = atan(p.z, p.x) - PI / 8.; a = mod(a + sec * .5, sec) - sec * .5;
@@ -12798,11 +13207,17 @@ float shard(vec3 p, int s){
   return max(sdOct(l.xy, sRad[s] * (1. - .9 * t)), max(-l.z, l.z - sLen[s])) * .7;
 }
 float crystal(vec3 p){
+#ifdef LAB_NO_CROWN
+  return 1e9;
+#endif
   float m1, m2; float d = crystalCore(p, m1, m2);
   for (int s = 0; s < 3 * uOne; s++) d = min(d, shard(p, s));
   return d;
 }
 float spire(vec3 p, int j){
+#ifdef LAB_NO_SPIRES
+  return 1e9;
+#endif
   vec3 lp = p - spPos[j]; float h = spH[j], r = spR[j];
   float d = prism(lp, r, 0., h * .45);
   d = min(d, prism(lp, r * .74, h * .45, h * .66));
@@ -12839,13 +13254,29 @@ vec2 map(vec3 p){
   }
   return res;
 }
+// The four tetrahedral samples in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into
+// every place it is called, so four calls made four more copies of the whole map (2026-12-10, for compile time). The
+// offsets are the same (1,-1,-1), (-1,-1,1), (-1,1,-1), (1,1,1), in the same order. LAB_OLD_NORMAL (shader lab only)
+// brings the four calls back, to measure the difference.
 vec3 normalAt(vec3 p, float e){
+#ifdef LAB_OLD_NORMAL
   const vec2 k = vec2(1., -1.);
   return normalize(k.xyy * map(p + k.xyy * e).x + k.yyx * map(p + k.yyx * e).x + k.yxy * map(p + k.yxy * e).x + k.xxx * map(p + k.xxx * e).x);
+#else
+  vec3 n = vec3(0.);
+  for (int i = 0; i < 4 * uOne; i++) {
+    vec3 k = 2. * vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.;
+    n += k * map(p + k * e).x;
+  }
+  return normalize(n);
+#endif
 }
 // Soft shadows from the tower onto itself and the spires (the spires' own shadows are left out: they are small and
 // mostly behind the treeline), in steps that lengthen with the distance travelled.
 float sunShadow(vec3 p, vec3 nrm){
+#ifdef LAB_NO_SHADOW
+  return 1.;
+#endif
   if (gSun.y < -.02) return 0.;
   vec3 tp = p - vec3(0., 0., uDist) + nrm * 1.5;
   float res = 1., t = 2.;
@@ -12869,6 +13300,9 @@ vec3 hazeColour(){ return uSkyColor + uLowColor * .35; }
 // The sky a glossy face reflects: the haze at the horizon to the sky's colour overhead.
 vec3 skyReflection(vec3 r){ return mix(hazeColour(), uSkyColor * .9, smoothstep(0., .5, r.y)); }
 vec3 crackMask(vec3 tp, out float mask){
+#ifdef LAB_NO_CRACKS
+  mask = 0.; return vec3(0.);
+#endif
   float m1, m2; crystalCore(tp, m1, m2);
   float edge = 1. - smoothstep(0., gRc * .035, m1 - m2);
   vec3 q = tp / (gRc * .8) + (noise3(tp / (gRc * .3)) - .5) * .8;
@@ -12917,6 +13351,9 @@ vec3 halo(vec3 rd){
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
 }
 vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
+#ifdef LAB_FLAT_SHADE
+  return MARBLE * max(dot(nrm, gSun), .2);
+#endif
   vec3 tp = p - vec3(0., 0., uDist);
   float fp = t * gPixA;
   float sh = sunShadow(p, nrm);
@@ -13088,16 +13525,21 @@ void main() {
   }
   var GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"];
   var shaderSeconds = (seconds) => seconds;
+  function whiteTowerShaderSources(tower = WHITE_TOWER) {
+    return { vertex: vertexSource7, fragment: fragmentSource7(tower) };
+  }
   function createWhiteTower(gl, tower = WHITE_TOWER) {
     const built = [];
     try {
-      let ready = function() {
+      let ready = function(allowCompile = true) {
         if (prog)
           return true;
         if (failed)
           return false;
         if (!pending) {
-          pending = startProgram(gl, vertexSource7, fragmentSource7(tower));
+          if (!allowCompile)
+            return false;
+          pending = startProgram(gl, vertexSource7, fragmentSource7(tower), "White Tower");
           return false;
         }
         if (!programReady(gl, pending))
@@ -13137,8 +13579,12 @@ void main() {
         get drawing() {
           return Boolean(prog);
         },
+        get settled() {
+          return Boolean(prog) || failed;
+        },
         draw(frame, u) {
-          if (u.site !== "pole" || !ready())
+          var _a2;
+          if (u.site !== "pole" || !ready((_a2 = u.allowCompile) != null ? _a2 : true))
             return;
           gl.bindVertexArray(vao);
           if (u.lights > 0) {
@@ -13463,8 +13909,8 @@ void main() {
           const a = j / segments * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
           const r = r0 * (ends ? 1 : 1 + rough * (tuft(seed, i, j % segments) - 0.5));
           positions.push(x + r * s, y + r * c, ground + z);
-          const n2 = [s, c, -slope], len = Math.hypot(...n2);
-          normals.push(n2[0] / len, n2[1] / len, n2[2] / len);
+          const n3 = [s, c, -slope], len = Math.hypot(...n3);
+          normals.push(n3[0] / len, n3[1] / len, n3[2] / len);
           local.push(a * 4, z * 1e3, kind);
           shadow.push(0);
         }
@@ -13778,8 +14224,8 @@ void main() {
   function shortestPaths(count, adjacency, start) {
     const best = new Float64Array(count).fill(Infinity);
     const heap = [];
-    const push = (d, n2) => {
-      heap.push([d, n2]);
+    const push = (d, n3) => {
+      heap.push([d, n3]);
       let i = heap.length - 1;
       while (i > 0) {
         const p = i - 1 >> 1;
@@ -13809,16 +14255,16 @@ void main() {
       }
       return top;
     };
-    for (const [n2, d] of start)
-      if (d < best[n2]) {
-        best[n2] = d;
-        push(d, n2);
+    for (const [n3, d] of start)
+      if (d < best[n3]) {
+        best[n3] = d;
+        push(d, n3);
       }
     while (heap.length) {
-      const [d, n2] = pop();
-      if (d > best[n2])
+      const [d, n3] = pop();
+      if (d > best[n3])
         continue;
-      const edges = adjacency[n2];
+      const edges = adjacency[n3];
       for (let e = 0; e < edges.length; e += 2) {
         const to = edges[e], nd = d + edges[e + 1];
         if (nd < best[to]) {
@@ -13868,9 +14314,9 @@ void main() {
           link(nodeAt(k, x, y), nodeAt(l, x, y), 0);
       }
     const start = /* @__PURE__ */ new Map();
-    const seed = (n2, d) => {
-      if (!(start.get(n2) <= d))
-        start.set(n2, d);
+    const seed = (n3, d) => {
+      if (!(start.get(n3) <= d))
+        start.set(n3, d);
     };
     const sluices = [];
     for (const pool of irisPools) {
@@ -13893,10 +14339,10 @@ void main() {
             const side = (t) => hyp(sx + dir[0] * len * t - O.c[0], sy + dir[1] * len * t - O.c[1]) - O.r;
             let last = side(0);
             for (let q = 1; q <= 32; q++) {
-              const now = side(q / 32);
-              if (now * last < 0)
+              const now2 = side(q / 32);
+              if (now2 * last < 0)
                 return true;
-              last = now;
+              last = now2;
             }
             return false;
           });
@@ -13961,9 +14407,9 @@ void main() {
       return id;
     };
     const edgeKeys = /* @__PURE__ */ new Set(), edges = [];
-    const n2 = Math.ceil(radius / (S * 0.8)) + 2;
-    for (let i = -n2; i <= n2; i++)
-      for (let j = -n2; j <= n2; j++) {
+    const n3 = Math.ceil(radius / (S * 0.8)) + 2;
+    for (let i = -n3; i <= n3; i++)
+      for (let j = -n3; j <= n3; j++) {
         const px = i * a1[0] + j * a2[0], py = i * a1[1] + j * a2[1];
         if (hyp(px, py) > inner + hexR)
           continue;
@@ -14161,8 +14607,8 @@ void main() {
         if (du * du + dv * dv > (L.half + foot + 0.03) ** 2)
           continue;
         const t = clamp2((du * L.ca + dv * L.sa) / L.half, -1, 1);
-        const n3 = Math.abs(-du * L.sa + dv * L.ca);
-        if (n3 - (1 - t * t) * L.wid / 2 < foot + 0.02)
+        const n4 = Math.abs(-du * L.sa + dv * L.ca);
+        if (n4 - (1 - t * t) * L.wid / 2 < foot + 0.02)
           return false;
       }
       for (const [cu, cv, pr] of sigilPools)
@@ -14177,14 +14623,14 @@ void main() {
     };
     const S = ROSETTE_SPACING;
     const a1 = [S * Math.cos(30 * deg), S * Math.sin(30 * deg)], a2 = [0, S];
-    const n2 = Math.ceil(radius / (S * 0.8)) + 2;
+    const n3 = Math.ceil(radius / (S * 0.8)) + 2;
     const rand = (i, j, k) => {
       let h = i * 374761393 + j * 668265263 + k * 2246822519 >>> 0;
       h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
       return ((h ^ h >>> 16) >>> 0) / 4294967296;
     };
-    for (let i = -n2; i <= n2; i++)
-      for (let j = -n2; j <= n2; j++) {
+    for (let i = -n3; i <= n3; i++)
+      for (let j = -n3; j <= n3; j++) {
         const cx = i * a1[0] + j * a2[0], cy = i * a1[1] + j * a2[1];
         if (hyp(cx, cy) > radius)
           continue;
@@ -14232,9 +14678,9 @@ void main() {
         }
         spirals.push({ path, width: 0.01, thickness: 0.014, flange: true, gnosis: { type: GNOSIS_PART.helix, index: spire, along: path.map((_, k) => k / 240) } });
       }
-      for (const [count, length, rise, lift, spread, offset] of [[12, 0.21, 0.1, 0, 0.11, 0], [8, 0.12, 0.09, 0.035, 0.17, 0.4]]) {
+      for (const [count, length, rise, lift, spread, offset2] of [[12, 0.21, 0.1, 0, 0.11, 0], [8, 0.12, 0.09, 0.035, 0.17, 0.4]]) {
         for (let k = 0; k < count; k++) {
-          const a0 = (k + offset) / count * 2 * Math.PI + i;
+          const a0 = (k + offset2) / count * 2 * Math.PI + i;
           const path = [], alongs = [];
           for (let m = 0; m <= 60; m++) {
             const u = m / 60, along = u < 0.5 ? 2 * u : 2 - 2 * u, side = u < 0.5 ? -1 : 1;
@@ -14271,11 +14717,11 @@ void main() {
       const corner = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
       const hl = len / 2, hd = dep / 2;
       const q = [corner(-hl, -hd), corner(hl, -hd), corner(hl, hd), corner(-hl, hd)];
-      const face = (pts, n2) => {
+      const face = (pts, n3) => {
         const base = positions.length / 3;
         for (const p of pts) {
           positions.push(...p);
-          normals.push(...n2);
+          normals.push(...n3);
           kinds.push(kind);
           gnosis.push(part[0], part[1] < 0 ? Math.min(1, p[2] / CONFLUENCE_TOP) : part[1], part[2]);
         }
@@ -14288,12 +14734,12 @@ void main() {
       }
       face(q.map(([x, y]) => [x, y, z1]), [0, 0, 1]);
     };
-    const quad = (a, b, c, d, n2, kind, along = [0, 0]) => {
+    const quad = (a, b, c, d, n3, kind, along = [0, 0]) => {
       const base = positions.length / 3;
       const at = [along[0], along[1], along[1], along[0]];
       [a, b, c, d].forEach((p, k) => {
         positions.push(...p);
-        normals.push(...n2);
+        normals.push(...n3);
         kinds.push(kind);
         gnosis.push(part[0], at[k], part[2]);
       });
@@ -14872,11 +15318,11 @@ void main() {
     };
   }
   function simplifyIndices(points, stride, tol) {
-    const n2 = points.length / stride;
-    const keep = new Uint8Array(n2);
+    const n3 = points.length / stride;
+    const keep = new Uint8Array(n3);
     keep[0] = 1;
-    keep[n2 - 1] = 1;
-    const stack = [[0, n2 - 1]];
+    keep[n3 - 1] = 1;
+    const stack = [[0, n3 - 1]];
     while (stack.length) {
       const [i0, i1] = stack.pop();
       if (i1 <= i0 + 1)
@@ -14898,7 +15344,7 @@ void main() {
       }
     }
     const out = [];
-    for (let i = 0; i < n2; i++)
+    for (let i = 0; i < n3; i++)
       if (keep[i])
         out.push(i);
     return out;
@@ -14914,9 +15360,9 @@ void main() {
     const rings = [];
     const ring = (crown, fn, z) => {
       const pts = [];
-      const n2 = Math.ceil(2 * Math.PI / 4e-3);
-      for (let i = 0; i <= n2; i++) {
-        const [x, y] = fn(2 * Math.PI * i / n2);
+      const n3 = Math.ceil(2 * Math.PI / 4e-3);
+      for (let i = 0; i <= n3; i++) {
+        const [x, y] = fn(2 * Math.PI * i / n3);
         pts.push(x, y, z, 0);
       }
       const all = new Float32Array(pts), keep = simplifyIndices(all, 4, FILIGREE_TOLERANCE);
@@ -14962,8 +15408,8 @@ void main() {
   var hslToRgb = (h, s, l) => {
     s /= 100;
     l /= 100;
-    const k = (n2) => (n2 + h / 30) % 12, a = s * Math.min(l, 1 - l);
-    return [0, 8, 4].map((n2) => l - a * Math.max(-1, Math.min(k(n2) - 3, Math.min(9 - k(n2), 1))));
+    const k = (n3) => (n3 + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n3) => l - a * Math.max(-1, Math.min(k(n3) - 3, Math.min(9 - k(n3), 1))));
   };
   var AGE_RGB = AGE_STOPS.map(([t, h, s, l]) => [t, ...hslToRgb(h, s, l)]);
   var f3 = (v) => v.toFixed(4);
@@ -15172,7 +15618,7 @@ void main() {
     const circle = cityCircle(key);
     const slots = new Array(MAX_STRANDS).fill(null);
     const pending = /* @__PURE__ */ new Map();
-    let nextId = 1, seed = null, now = 0;
+    let nextId = 1, seed = null, now2 = 0;
     const nextPulse = [Infinity, Infinity, Infinity, Infinity];
     const pulses = [0, 0, 0, 0];
     let open = [false, false, false, false], lastCall = false;
@@ -15186,10 +15632,10 @@ void main() {
         return { crown, count: points.length / 4 };
       });
     };
-    const inFlight = () => slots.reduce((n2, s) => n2 + (s && now - s.born < s.travel ? 1 : 0), 0);
+    const inFlight = () => slots.reduce((n3, s) => n3 + (s && now2 - s.born < s.travel ? 1 : 0), 0);
     const ask = (spec, slot = null) => {
       const id = nextId++;
-      pending.set(id, { spec, asked: now, slot });
+      pending.set(id, { spec, asked: now2, slot });
       trace(__spreadValues({ id, seed }, spec));
     };
     const clear = () => {
@@ -15209,21 +15655,21 @@ void main() {
       let slot = wait.slot;
       if (slot !== null && (!slots[slot] || slots[slot].id !== wait.spec.replaces))
         return;
-      if (slot !== null && now - slots[slot].born > wait.spec.summonAt)
+      if (slot !== null && now2 - slots[slot].born > wait.spec.summonAt)
         return;
       if (slot === null) {
         slot = slots.indexOf(null);
         if (slot < 0) {
           let oldest = -Infinity;
           slots.forEach((s, i) => {
-            const gone = now - s.born - s.travel;
+            const gone = now2 - s.born - s.travel;
             if (gone > oldest) {
               oldest = gone;
               slot = i;
             }
           });
         }
-        slots[slot] = __spreadValues({ id, born: now, travel, count, end }, wait.spec);
+        slots[slot] = __spreadValues({ id, born: now2, travel, count, end }, wait.spec);
       } else {
         Object.assign(slots[slot], { travel, count, end, summoned: true });
       }
@@ -15242,7 +15688,7 @@ void main() {
         setRings(s);
       }
       for (const [id, w] of pending)
-        if (now - w.asked > TRACE_TIMEOUT)
+        if (now2 - w.asked > TRACE_TIMEOUT)
           pending.delete(id);
       const night = gnosisState(frame);
       const wasOpen = open.some(Boolean);
@@ -15260,8 +15706,8 @@ void main() {
             return;
           }
           if (nextPulse[crown] === Infinity)
-            nextPulse[crown] = now + crown * 0.3;
-          while (now >= nextPulse[crown]) {
+            nextPulse[crown] = now2 + crown * 0.3;
+          while (now2 >= nextPulse[crown]) {
             const { count, wait } = pulsePlan(alive, settings, Math.random());
             for (let index = 0; index < count; index++) {
               ask({ crown, pulse: pulses[crown], index, speed: settings.speed });
@@ -15269,46 +15715,46 @@ void main() {
             }
             pulses[crown]++;
             if (count)
-              pulsedAt[crown] = now;
+              pulsedAt[crown] = now2;
             nextPulse[crown] += wait;
           }
         });
       } else if (wasOpen && !lastCall) {
         lastCall = true;
-        lastCallAt = now;
+        lastCallAt = now2;
         slots.forEach((st, slot) => {
-          if (!st || st.summoned || now - st.born >= st.travel)
+          if (!st || st.summoned || now2 - st.born >= st.travel)
             return;
-          ask({ crown: st.crown, pulse: st.pulse, index: st.index, speed: st.speed, summonAt: now - st.born + SUMMON_AHEAD, replaces: st.id }, slot);
+          ask({ crown: st.crown, pulse: st.pulse, index: st.index, speed: st.speed, summonAt: now2 - st.born + SUMMON_AHEAD, replaces: st.id }, slot);
         });
       }
       slots.forEach((st, i) => {
         if (!st)
           return;
-        if (!st.eaten && now - st.born >= st.travel && st.end !== null && st.end !== void 0) {
+        if (!st.eaten && now2 - st.born >= st.travel && st.end !== null && st.end !== void 0) {
           st.eaten = true;
           arrivals.push({ vortex: st.end, at: st.born + st.travel });
         }
         const life = lastCallAt === null ? settings.fade : Math.min(settings.fade, Math.max(0, lastCallAt - st.born - st.travel) + settings.lastCallFade);
-        if (now - st.born > st.travel + life)
+        if (now2 - st.born > st.travel + life)
           slots[i] = null;
       });
-      const dt = lastUpdate === null ? 0 : Math.max(0, now - lastUpdate);
+      const dt = lastUpdate === null ? 0 : Math.max(0, now2 - lastUpdate);
       heartCharge *= Math.exp(-dt * HEART_FADE);
       for (const a of arrivals) {
         const reach = a.at + DRAIN_S;
-        if (reach <= now && reach > now - dt) {
+        if (reach <= now2 && reach > now2 - dt) {
           heartCharge += 1;
           fed = true;
         }
       }
-      lastUpdate = now;
-      arrivals = arrivals.filter((a) => now - a.at < DRAIN_S + 1 / FLARE_FADE * 6);
+      lastUpdate = now2;
+      arrivals = arrivals.filter((a) => now2 - a.at < DRAIN_S + 1 / FLARE_FADE * 6);
     }
     function drain() {
       const drops = [], flare = [0, 0];
       for (const a of arrivals) {
-        const age = now - a.at;
+        const age = now2 - a.at;
         if (age < 0)
           continue;
         flare[a.vortex] += Math.exp(-age * FLARE_FADE);
@@ -15330,7 +15776,7 @@ void main() {
             clear();
           return;
         }
-        now = seconds;
+        now2 = seconds;
         update(frame, time);
         const night = gnosisState(frame);
         const glow = night.brightness;
@@ -15358,7 +15804,7 @@ void main() {
         gl.uniform2f(U.uBloomCentre, 0, 0);
         gl.uniform1f(U.uBloom, 1);
         gl.uniform1f(U.uBoost, 1);
-        gl.uniform1f(U.uCallAge, lastCallAt === null ? -1 : now - lastCallAt);
+        gl.uniform1f(U.uCallAge, lastCallAt === null ? -1 : now2 - lastCallAt);
         gl.uniform1f(U.uCallFade, settings.lastCallFade);
         gl.uniform1f(U.uWidthKm, WIDTH_KM);
         gl.enable(gl.DEPTH_TEST);
@@ -15372,7 +15818,7 @@ void main() {
           const base = slot * FILIGREE_MAX_POINTS * 16;
           gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, base);
           gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, base + 16);
-          gl.uniform1f(U.uAge, now - st.born);
+          gl.uniform1f(U.uAge, now2 - st.born);
           gl.uniform1f(U.uTravel, st.travel);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, st.count - 1);
         });
@@ -15388,14 +15834,14 @@ void main() {
           gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, base + 16);
           gl.uniform2fv(U.uBloomCentre, FILIGREE_CROWNS[crown]);
           gl.uniform1f(U.uBloom, bloom);
-          gl.uniform1f(U.uBoost, RING_REST * (1 + RING_FLARE * Math.exp(-(now - pulsedAt[crown]) * 2)));
+          gl.uniform1f(U.uBoost, RING_REST * (1 + RING_FLARE * Math.exp(-(now2 - pulsedAt[crown]) * 2)));
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count - 1);
         });
-        let n2 = 0;
+        let n3 = 0;
         slots.forEach((st) => {
           if (!st || !st.points)
             return;
-          const age = now - st.born, pts = st.points, count = pts.length / 4;
+          const age = now2 - st.born, pts = st.points, count = pts.length / 4;
           if (age <= 0 || age >= st.travel)
             return;
           let lo = 0, hi = count - 1;
@@ -15408,15 +15854,15 @@ void main() {
           }
           const t0 = pts[lo * 4 + 3], t1 = pts[hi * 4 + 3], k = Math.min(1, Math.max(0, (age - t0) / (t1 - t0 || 1)));
           for (let c = 0; c < 3; c++)
-            heads[n2 * 4 + c] = pts[lo * 4 + c] + (pts[hi * 4 + c] - pts[lo * 4 + c]) * k;
-          heads[n2 * 4 + 3] = st.id % 997 + Math.min(1, age / st.travel) * 0.999;
-          n2++;
+            heads[n3 * 4 + c] = pts[lo * 4 + c] + (pts[hi * 4 + c] - pts[lo * 4 + c]) * k;
+          heads[n3 * 4 + 3] = st.id % 997 + Math.min(1, age / st.travel) * 0.999;
+          n3++;
         });
-        if (n2) {
+        if (n3) {
           gl.useProgram(headProg);
           gl.bindVertexArray(headVao);
           gl.bindBuffer(gl.ARRAY_BUFFER, headBuffer);
-          gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads.subarray(0, n2 * 4));
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, heads.subarray(0, n3 * 4));
           gl.uniform3fv(HU.uForward, frame.forward);
           gl.uniform3fv(HU.uRight, frame.right);
           gl.uniform3fv(HU.uUp, frame.up);
@@ -15428,8 +15874,8 @@ void main() {
           gl.uniform2f(HU.uResolution, width, height);
           gl.uniform1f(HU.uGlow, glow);
           gl.uniform1f(HU.uDay, frame.day);
-          gl.uniform1f(HU.uSeconds, now);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n2);
+          gl.uniform1f(HU.uSeconds, now2);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n3);
         }
         gl.depthMask(true);
         gl.disable(gl.DEPTH_TEST);
@@ -15749,6 +16195,7 @@ void main() {
     "uHeart",
     ...SHADOW_UNIFORMS
   ];
+  var CITY_BAND_ROWS = 256;
   function createCityFloor(gl, key = "near") {
     const prog = program(gl, vertexSource12, fragmentSource12);
     const U = Object.fromEntries(UNIFORMS4.map((name) => [name, gl.getUniformLocation(prog, name)]));
@@ -15768,51 +16215,71 @@ void main() {
     const count = mesh.indices.length;
     let tex = null;
     let net = null;
+    const uploads = [];
     const lensData = new Float32Array(LENSES.flat());
     return {
       setTexture({ size, data }) {
-        if (tex)
-          gl.deleteTexture(tex);
-        tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
-        if (aniso)
-          gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-        gl.bindTexture(gl.TEXTURE_2D, null);
+        uploads.push({ size, data, mip: true, row: 0, tex: null, done: (next) => {
+          if (tex)
+            gl.deleteTexture(tex);
+          tex = next;
+        } });
       },
       setGnosis({ size, masks, distance: distance2, scale, maxCost, silverScale }) {
-        if (net) {
-          gl.deleteTexture(net.mask);
-          gl.deleteTexture(net.distance);
+        const pending = { mask: null, distance: null };
+        const finish = () => {
+          if (!pending.mask || !pending.distance)
+            return;
+          if (net) {
+            gl.deleteTexture(net.mask);
+            gl.deleteTexture(net.distance);
+          }
+          net = { mask: pending.mask, distance: pending.distance, scale, maxCost, silverScale };
+        };
+        uploads.push({ size, data: masks, mip: true, row: 0, tex: null, done: (t) => {
+          pending.mask = t;
+          finish();
+        } });
+        uploads.push({ size, data: distance2, mip: false, row: 0, tex: null, done: (t) => {
+          pending.distance = t;
+          finish();
+        } });
+      },
+      pump(rows = CITY_BAND_ROWS) {
+        const job = uploads[0];
+        if (!job)
+          return;
+        const { size } = job;
+        if (!job.tex) {
+          job.tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, job.tex);
+          gl.texStorage2D(gl.TEXTURE_2D, job.mip ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size);
         }
-        const mask = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, mask);
+        gl.bindTexture(gl.TEXTURE_2D, job.tex);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, masks);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
-        if (aniso)
-          gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-        const dist = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, dist);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, distance2);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        const r0 = job.row, r1 = Math.min(size, r0 + rows);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, size, r1 - r0, gl.RGBA, gl.UNSIGNED_BYTE, job.data.subarray(r0 * size * 4, r1 * size * 4));
+        job.row = r1;
+        if (r1 < size) {
+          gl.bindTexture(gl.TEXTURE_2D, null);
+          return;
+        }
+        if (job.mip) {
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+          if (aniso)
+            gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        } else {
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        }
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.bindTexture(gl.TEXTURE_2D, null);
-        net = { mask, distance: dist, scale, maxCost, silverScale };
+        uploads.shift();
+        job.done(job.tex);
       },
       draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
         var _a2, _b2, _c2, _d;
@@ -15881,6 +16348,9 @@ void main() {
         gl.bindVertexArray(null);
       },
       destroy() {
+        for (const job of uploads)
+          if (job.tex)
+            gl.deleteTexture(job.tex);
         if (tex)
           gl.deleteTexture(tex);
         if (net) {
@@ -15893,6 +16363,446 @@ void main() {
         gl.deleteProgram(prog);
       }
     };
+  }
+
+  // js/oikoumene/sim/egregore.js
+  var EGREGORE = {
+    heightKm: 4,
+    baseKm: 1.5,
+    turnDays: 4,
+    dwellDays: 4,
+    lingerKm: [12, 25]
+  };
+  var DOCK_DAY = 360;
+  var SITES_ROUND = ["near", "alsos", "rim", "far"];
+  var POLE_EVERY = 4;
+  var TARGET_KM_PER_DAY = 115;
+  var MIN_KM_PER_DAY = 60;
+  var MAX_KM_PER_DAY = 170;
+  var WAYPOINT_KM = 1400;
+  var MAX_MEANDER_KM = 2400;
+  var toVector = (lat, lon) => {
+    const p = lat * rad2, l = lon * rad2;
+    return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+  };
+  var toLatLon = (v) => [Math.asin(clamp2(v[2], -1, 1)) / rad2, Math.atan2(v[1], v[0]) / rad2];
+  var arc = (a, b) => Math.acos(clamp2(dot2(a, b), -1, 1));
+  function slerp(a, b, f5) {
+    const w = arc(a, b);
+    if (w < 1e-9)
+      return a.slice();
+    const s = Math.sin(w), ka = Math.sin((1 - f5) * w) / s, kb = Math.sin(f5 * w) / s;
+    return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
+  }
+  function generator(seed) {
+    let t = seed * 2654435761 >>> 0;
+    return () => {
+      t = t + 1831565813 >>> 0;
+      let r = Math.imul(t ^ t >>> 15, 1 | t);
+      r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r;
+      return ((r ^ r >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function landTest(maps) {
+    if (!maps)
+      return () => true;
+    return (v) => {
+      const [lat, lon] = toLatLon(v);
+      const x = wrap(Math.floor((lon / 360 + 0.5) * maps.width), maps.width);
+      const y = clamp2(Math.floor((0.5 - lat / 180) * maps.height), 0, maps.height - 1);
+      return maps.elevation[y * maps.width + x] > 0;
+    };
+  }
+  var DOCK = toVector(-90, 0);
+  var siteVector = (key) => toVector(sites[key].lat, sites[key].lon);
+  function offset(v, bearing, km) {
+    let east = cross2([0, 0, 1], v);
+    east = Math.hypot(...east) > 1e-9 ? unit(east) : [0, 1, 0];
+    const north = cross2(v, east), b = bearing * rad2, a = km / moonRadius;
+    return unit(v.map((c, i) => c * Math.cos(a) + (east[i] * Math.sin(b) + north[i] * Math.cos(b)) * Math.sin(a)));
+  }
+  function tourStops(year) {
+    const rng = generator(year * 7919 + 13);
+    const start = year * 2 % SITES_ROUND.length;
+    const chosen = [SITES_ROUND[start], SITES_ROUND[(start + 1) % SITES_ROUND.length]];
+    if (rng() < 0.4)
+      chosen.push(SITES_ROUND[(start + 2) % SITES_ROUND.length]);
+    const east = rng() < 0.5;
+    chosen.sort((a, b) => (east ? 1 : -1) * (sites[a].lon - sites[b].lon));
+    if (year % POLE_EVERY === POLE_EVERY - 1)
+      chosen.splice(Math.ceil(chosen.length / 2), 0, "pole");
+    const [near, far] = EGREGORE.lingerKm;
+    const stops = chosen.map((key) => ({ key, v: offset(siteVector(key), rng() * 360, near + (far - near) * rng()) }));
+    return [{ key: "dock", v: DOCK }, ...stops, { key: "dock", v: DOCK }];
+  }
+  function legPath(a, b, meander, rng, land) {
+    const length = arc(a, b) * moonRadius;
+    const steps = Math.max(1, Math.round(length / WAYPOINT_KM));
+    const points = [a];
+    for (let i = 1; i < steps; i++) {
+      const on = slerp(a, b, i / steps);
+      const axis = cross2(a, b);
+      const side = Math.hypot(...axis) > 1e-9 ? unit(axis) : unit(cross2(on, [1, 0, 0]));
+      let pick = on;
+      for (let tries = 0; tries < 6; tries++) {
+        const push = (rng() * 2 - 1) * meander / moonRadius;
+        const candidate = unit(on.map((c, k) => c * Math.cos(push) + side[k] * Math.sin(push)));
+        pick = candidate;
+        if (land(candidate))
+          break;
+      }
+      points.push(pick);
+    }
+    points.push(b);
+    return points;
+  }
+  var pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + arc(points[i], p), 0) * moonRadius;
+  function buildTour(year, maps = null) {
+    const land = landTest(maps);
+    const stops = tourStops(year);
+    const dwell = EGREGORE.dwellDays * (stops.length - 2);
+    const travelDays = DOCK_DAY - dwell;
+    const legsFor = (meander) => {
+      const rng = generator(year * 104729 + 7);
+      return stops.slice(1).map((stop, i) => legPath(stops[i].v, stop.v, meander, rng, land));
+    };
+    let low = 0, high = MAX_MEANDER_KM, paths = legsFor(0);
+    const total = (ps) => ps.reduce((sum, p) => sum + pathLength(p), 0);
+    if (total(paths) / travelDays < TARGET_KM_PER_DAY) {
+      for (let i = 0; i < 14; i++) {
+        const mid = (low + high) / 2, ps = legsFor(mid);
+        if (total(ps) / travelDays < TARGET_KM_PER_DAY) {
+          low = mid;
+          paths = ps;
+        } else
+          high = mid;
+      }
+    }
+    const km = total(paths);
+    const kmPerDay = clamp2(km / travelDays, MIN_KM_PER_DAY, MAX_KM_PER_DAY);
+    let day = 0;
+    const legs = [], visits = [];
+    paths.forEach((points, i) => {
+      const lengths = [0];
+      for (let k = 1; k < points.length; k++)
+        lengths.push(lengths[k - 1] + arc(points[k - 1], points[k]) * moonRadius);
+      const days = travelDays * lengths[lengths.length - 1] / km;
+      legs.push({ from: stops[i].key, to: stops[i + 1].key, points, lengths, start: day, end: day + days });
+      day += days;
+      if (i < paths.length - 1) {
+        visits.push({ key: stops[i + 1].key, v: stops[i + 1].v, arrive: day, leave: day + EGREGORE.dwellDays });
+        day += EGREGORE.dwellDays;
+      }
+    });
+    return { year, legs, visits, kmPerDay };
+  }
+  var EASE_DAYS = 1.5;
+  function alongLeg(leg, days) {
+    const T = leg.end - leg.start, L = leg.lengths[leg.lengths.length - 1];
+    const r = Math.min(EASE_DAYS, T / 4), v = L / (T - r), t = clamp2(days, 0, T);
+    const s = t < r ? v * t * t / (2 * r) : t > T - r ? L - v * (T - t) * (T - t) / (2 * r) : v * (t - r / 2);
+    let k = 1;
+    while (k < leg.lengths.length - 1 && leg.lengths[k] < s)
+      k++;
+    const a = leg.lengths[k - 1], b = leg.lengths[k];
+    return slerp(leg.points[k - 1], leg.points[k], b > a ? (s - a) / (b - a) : 0);
+  }
+  function createItinerary(maps = null) {
+    const tours = /* @__PURE__ */ new Map();
+    const tour = (year) => {
+      if (!tours.has(year))
+        tours.set(year, buildTour(year, maps));
+      return tours.get(year);
+    };
+    function at(time) {
+      var _a2;
+      const inRound = wrap(time, calendarRound);
+      const year = Math.floor(inRound / solarYear), day = inRound - year * solarYear;
+      const turn = wrap(tau * time / EGREGORE.turnDays, tau);
+      let vector = DOCK, docked = day >= DOCK_DAY, over = null;
+      if (!docked) {
+        const t = tour(year);
+        const visit = t.visits.find((v) => day >= v.arrive && day < v.leave);
+        if (visit) {
+          over = visit.key;
+          vector = visit.v;
+        } else {
+          const leg = (_a2 = t.legs.find((l) => day >= l.start && day < l.end)) != null ? _a2 : t.legs[t.legs.length - 1];
+          vector = alongLeg(leg, day - leg.start);
+        }
+      }
+      const [lat, lon] = toLatLon(vector);
+      return { vector, lat, lon, turn, docked, over };
+    }
+    function visitsBetween(from, to) {
+      const out = [];
+      for (let start = Math.floor(from / solarYear) * solarYear; start < to; start += solarYear) {
+        const year = Math.floor(wrap(start, calendarRound) / solarYear);
+        for (const v of tour(year).visits) {
+          const arrive = start + v.arrive, leave = start + v.leave;
+          if (leave > from && arrive < to)
+            out.push({ key: v.key, arrive, leave });
+        }
+      }
+      return out;
+    }
+    return { at, tour, visitsBetween };
+  }
+  function egregoreFrom(where, position) {
+    const centreKm = moonRadius + EGREGORE.baseKm + EGREGORE.heightKm / 2;
+    const body = position.vector.map((c) => c * centreKm);
+    const eye = where.zenith.map((c) => {
+      var _a2;
+      return c * (moonRadius + ((_a2 = where.height) != null ? _a2 : 0));
+    });
+    const local = where.local(body.map((c, i) => c - eye[i]));
+    return { local, distance: Math.hypot(...local) };
+  }
+
+  // js/oikoumene/gl/egregore.js
+  var EGREGORE_LOOK = {
+    refract: 0.88,
+    scramble: 1,
+    flip: 0.85,
+    dispersion: 0.2,
+    waves: 0.2,
+    waveSpeed: 0.67,
+    reflect: 0.61,
+    sheen: 0.9,
+    ghosts: 0.25,
+    tint: 1,
+    glow: 1.3,
+    glowHue: 0.12,
+    edges: 2,
+    haze: 400
+  };
+  var EGREGORE_RANGE_KM = 320;
+  var vertexSource13 = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var n2 = (value) => Number(value).toFixed(5);
+  function fragmentSource13(look) {
+    return `#version 300 es
+// Egregore
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+out vec4 fragColor;
+uniform vec2 uResolution;
+uniform float uPixel, uDay, uSeconds, uTurn, uHalf;
+uniform vec3 uForward, uRight, uUp, uCentre, uHaze;
+uniform sampler2D uFrame, uVistaDepth;
+uniform ivec2 uVistaSize;
+uniform float uVistaRowScale;
+uniform int uOne;
+const float REFRACT = ${n2(look.refract)}, SCRAMBLE = ${n2(look.scramble)}, FLIP = ${n2(look.flip)};
+const float DISPERSION = ${n2(look.dispersion)}, WAVES = ${n2(look.waves)}, WAVE_SPEED = ${n2(look.waveSpeed)};
+const float REFLECT = ${n2(look.reflect)}, SHEEN = ${n2(look.sheen)}, GHOSTS = ${n2(look.ghosts)}, TINT = ${n2(look.tint)};
+const float GLOW = ${n2(look.glow)}, GLOW_HUE = ${n2(look.glowHue)}, EDGES = ${n2(look.edges)}, HAZE_KM = ${n2(look.haze)};
+const float PI = 3.14159265;
+${PROJECTION_GLSL}
+${VISTA_TEXEL_GLSL}
+
+float hash1(float x) { return fract(sin(x) * 43758.5453123); }
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
+mat2 rot(float a) { return mat2(cos(a), -sin(a), sin(a), cos(a)); }
+// The sketch's tone curve and its inverse: the copied frame is display values; the crystal composes in linear light.
+vec3 toDisplay(vec3 x) { return pow(1. - exp(-max(x, 0.) * 1.25), vec3(1. / 2.2)); }
+vec3 fromDisplay(vec3 c) { return -log(1. - min(pow(max(c, 0.), vec3(2.2)), vec3(.995))) / 1.25; }
+// Where a view direction lands on the screen (0\u20131): the inverse of paniniRay. Behind the view: (-1, -1).
+vec2 screenOf(vec3 d) {
+  float x = dot(d, uRight), y = dot(d, uUp), z = dot(d, uForward);
+  float w = uPanini * length(vec2(x, z)) + z;
+  if (w <= 1e-4) return vec2(-1.);
+  vec2 plane = (uPanini + 1.) * vec2(x, y) / w;
+  return (plane / uPixel + .5 * uResolution) / uResolution;
+}
+vec2 mirrored(vec2 uv) { vec2 m = mod(uv, 2.); return mix(m, 2. - m, step(1., m)); }
+vec3 behind(vec2 uv) { return fromDisplay(texture(uFrame, mirrored(uv)).rgb); }
+// The octahedron |x| + |y| + |z| <= s (y up, its points on the axes) as four slabs: entry and exit, with normals.
+bool octahedron(vec3 ro, vec3 rd, float s, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
+  tIn = -1e9; tOut = 1e9; nIn = vec3(0., 1., 0.); nOut = vec3(0., 1., 0.);
+  for (int k = 0; k < 4 * uOne; k++) {
+    vec3 m = k == 0 ? vec3(1, 1, 1) : k == 1 ? vec3(1, 1, -1) : k == 2 ? vec3(1, -1, 1) : vec3(1, -1, -1);
+    float d = dot(m, rd), o = dot(m, ro);
+    if (abs(d) < 1e-7) { if (abs(o) > s) return false; continue; }
+    float t1 = (-s - o) / d, t2 = (s - o) / d;
+    vec3 n1 = -m, n2 = m;
+    if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; vec3 nn = n1; n1 = n2; n2 = nn; }
+    if (t1 > tIn) { tIn = t1; nIn = n1; }
+    if (t2 < tOut) { tOut = t2; nOut = n2; }
+  }
+  nIn = normalize(nIn); nOut = normalize(nOut);
+  return tIn < tOut && tIn > 0.;
+}
+float facetId(vec3 nn) { return (nn.x > 0. ? 1. : 0.) + (nn.y > 0. ? 2. : 0.) + (nn.z > 0. ? 4. : 0.); }
+
+void main() {
+  vec2 here = gl_FragCoord.xy / uResolution;
+  vec3 r = paniniRay((gl_FragCoord.xy - .5 * uResolution) * uPixel);
+  // Only near the crystal (its circumscribed sphere, with a margin).
+  float dist = length(uCentre);
+  if (dot(r, uCentre / dist) < cos(asin(min(1., uHalf * 1.05 / dist)))) discard;
+  // Into the crystal's frame: x and z across (turned about the vertical), y up; the eye at ro (km).
+  vec2 c = vec2(cos(uTurn), sin(uTurn));
+  vec3 ax = vec3(c.x, c.y, 0.), az = vec3(-c.y, c.x, 0.);
+  vec3 ro = -vec3(dot(uCentre, ax), uCentre.z, dot(uCentre, az));
+  vec3 rd = vec3(dot(r, ax), r.z, dot(r, az));
+  float s = uHalf, tIn, tOut; vec3 nIn, nOut;
+  if (!octahedron(ro, rd, s, tIn, tOut, nIn, nOut)) discard;
+  // Terrain in front of it (vista depth, km; 0 is no hit).
+  float terrain = texelFetch(uVistaDepth, vistaTexel(r), 0).r;
+  if (terrain > 0. && terrain < tIn) discard;
+  vec3 pIn = ro + rd * tIn, pOut = ro + rd * tOut;
+  float fIn = facetId(nIn), fOut = facetId(nOut);
+  // Waves across the faces.
+  vec3 fa = normalize(cross(nIn, vec3(0., 1., 0.))), fb = cross(nIn, fa);
+  vec2 fc = vec2(dot(pIn, fa), dot(pIn, fb)) / s;
+  float tw = uSeconds * WAVE_SPEED;
+  vec2 wave = vec2(noise2(fc * 3. + vec2(tw * .3, fIn * 13.)) - .5, noise2(fc * 3. + vec2(fIn * 7., -tw * .25)) - .5)
+    + .125 * vec2(sin(fc.x * 9. + fc.y * 4. + tw * 1.3), sin(fc.y * 8. - fc.x * 3. - tw));
+  vec3 nn = normalize(nIn + WAVES * .35 * (fa * wave.x + fb * wave.y));
+  // The normal back in the eye's frame.
+  vec3 nW = ax * nn.x + az * nn.z + vec3(0., 0., nn.y);
+  vec2 centreUV = screenOf(uCentre / dist);
+  float aspect = uResolution.x / uResolution.y;
+  // Transmission: the real scene behind, refracted, then scrambled per pair of facets crossed; dispersed per colour.
+  vec2 refr = (screenOf(normalize(refract(r, nW, 1. / 1.6))) - here) * REFRACT * 2.;
+  float pair = fIn * 8. + fOut;
+  float angle = (hash1(pair * 3.1 + 1.) - .5) * 2. * PI * SCRAMBLE;
+  bool flipped = hash1(pair * 5.7 + 2.) < FLIP;
+  vec2 shift = (vec2(hash1(pair * 7.3), hash1(pair * 9.1)) - .5) * .25 * SCRAMBLE;
+  vec3 through;
+  for (int k = 0; k < 3 * uOne; k++) {
+    float spread = 1. + DISPERSION * (float(k) - 1.) * .12;
+    vec2 rel = rot(angle * spread) * ((here - centreUV) * vec2(aspect, 1.));
+    if (flipped) rel.x = -rel.x;
+    through[k] = behind(centreUV + rel / vec2(aspect, 1.) + (shift + refr) * spread)[k];
+  }
+  float thick = clamp((tOut - tIn) / (2. * s), 0., 1.);
+  through *= mix(vec3(1.), vec3(.62, .64, .68), TINT) * (1. - .25 * TINT * thick);
+  // Reflection, with a thin-film sheen.
+  vec2 rUV = screenOf(reflect(r, nW));
+  if (rUV.x < 0.) rUV = here + nW.xy * .2;
+  float cosv = max(dot(-r, nW), 0.);
+  float fresnel = .04 + .96 * pow(1. - cosv, 5.);
+  vec3 film = .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + cosv * 2.2 + (wave.x + wave.y) * 1.5 + fIn * .37));
+  vec3 reflected = behind(rUV + wave * .03) * mix(vec3(1.), film * 1.4, SHEEN);
+  vec3 crystal = mix(through, reflected, clamp(fresnel * (1. + 2. * REFLECT) + REFLECT * .15, 0., .95));
+  // Glimpses inside, only at grazing angles, flickering.
+  vec3 mid = (pIn + pOut) * .5 / s;
+  float floors = sin(mid.y * 40. + sin(mid.x * 7.) * 2.) * sin(mid.x * 33. + mid.z * 29.);
+  crystal += vec3(.75, .78, .85) * GHOSTS * pow(1. - cosv, 3.) * max(floors, 0.) * (.5 + .5 * sin(uSeconds * .7 + pair)) * .5;
+  // The amphilyke's faint glow, stronger on the edges and by night.
+  float night = 1. - uDay;
+  vec3 glowColour = mix(vec3(.62, .72, 1.), vec3(1., .82, .62), GLOW_HUE);
+  float edgeD = min(abs(pIn.x), min(abs(pIn.y), abs(pIn.z))) / s;
+  float edge = exp(-edgeD / .02) + .4 * exp(-edgeD / .08);
+  crystal += glowColour * (GLOW * .06 * (.4 + .6 * night) + EDGES * .12 * edge * (.25 + .75 * night));
+  // Its own aerial perspective, toward the scene's haze.
+  crystal = mix(crystal, fromDisplay(uHaze), (1. - exp(-tIn / HAZE_KM)) * .8);
+  fragColor = vec4(toDisplay(crystal), 1.);
+}`;
+  }
+  var UNIFORMS5 = [
+    "uResolution",
+    "uPixel",
+    "uDay",
+    "uSeconds",
+    "uTurn",
+    "uHalf",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uCentre",
+    "uHaze",
+    "uFrame",
+    "uVistaDepth",
+    "uVistaSize",
+    "uVistaRowScale",
+    "uOne",
+    "uPanini"
+  ];
+  function createEgregore(gl, { vistaDepth }) {
+    const built = [];
+    try {
+      let copyFrame = function(width, height) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, frameTexture);
+        if (size[0] !== width || size[1] !== height) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          size = [width, height];
+        }
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+      };
+      const prog = program(gl, vertexSource13, fragmentSource13(EGREGORE_LOOK));
+      built.push(() => gl.deleteProgram(prog));
+      const vao = fullscreenTriangle(gl);
+      built.push(() => gl.deleteVertexArray(vao));
+      const frameTexture = gl.createTexture();
+      built.push(() => gl.deleteTexture(frameTexture));
+      const U = Object.fromEntries(UNIFORMS5.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      let size = [0, 0];
+      return {
+        draw(frame, u) {
+          var _a2;
+          if (!u.centre)
+            return;
+          const distance2 = Math.hypot(...u.centre);
+          if (!(distance2 < EGREGORE_RANGE_KM))
+            return;
+          const vista = vistaDepth();
+          if (!(vista == null ? void 0 : vista.texture))
+            return;
+          copyFrame(u.width, u.height);
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.disable(gl.BLEND);
+          gl.uniform2f(U.uResolution, u.width, u.height);
+          gl.uniform1f(U.uPixel, frame.pixel);
+          gl.uniform1f(U.uDay, frame.day);
+          gl.uniform1f(U.uSeconds, u.seconds);
+          gl.uniform1f(U.uTurn, u.turn);
+          gl.uniform1f(U.uHalf, EGREGORE.heightKm / 2);
+          gl.uniform3fv(U.uForward, frame.forward);
+          gl.uniform3fv(U.uRight, frame.right);
+          gl.uniform3fv(U.uUp, frame.up);
+          gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+          gl.uniform3fv(U.uCentre, u.centre);
+          gl.uniform3fv(U.uHaze, frame.hazeTarget);
+          gl.uniform1i(U.uOne, 1);
+          gl.uniform1i(U.uFrame, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, vista.texture);
+          gl.uniform1i(U.uVistaDepth, 1);
+          gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
+          gl.uniform1f(U.uVistaRowScale, vista.rowScale);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindVertexArray(null);
+          gl.activeTexture(gl.TEXTURE0);
+        },
+        destroy() {
+          gl.deleteTexture(frameTexture);
+          gl.deleteVertexArray(vao);
+          gl.deleteProgram(prog);
+        }
+      };
+    } catch (error) {
+      for (const release of built.reverse()) {
+        try {
+          release();
+        } catch (releaseError) {
+          console.error(releaseError);
+        }
+      }
+      throw error;
+    }
   }
 
   // js/oikoumene/camera.js
@@ -16331,9 +17241,9 @@ void main() {
   var rgba = (colour, alpha) => `rgba(${colour[0]},${colour[1]},${colour[2]},${alpha})`;
   function auroraSegments(arcs, depth) {
     const back = [], front = [];
-    for (const arc of arcs) {
-      for (let i = 1; i < arc.length; i++) {
-        const segment = [arc[i - 1], arc[i], (i - 0.5) / (arc.length - 1)];
+    for (const arc2 of arcs) {
+      for (let i = 1; i < arc2.length; i++) {
+        const segment = [arc2[i - 1], arc2[i], (i - 0.5) / (arc2.length - 1)];
         (depth(segment[0]) + depth(segment[1]) <= 0 ? back : front).push(segment);
       }
     }
@@ -16367,7 +17277,7 @@ void main() {
     const project = (vector) => [center[0] + scale * dot2(vector, right), center[1] - scale * dot2(vector, up)];
     const depth = (vector) => dot2(vector, view);
     const glow = (aurora == null ? void 0 : aurora.tube) && aurora.intensity > auroraFloor ? aurora : null;
-    const arcs = glow ? [glow.tube.north, glow.tube.south].map((arc) => arc.map((point2) => geometry.toSolarPlane(point2.map((value) => value / distance)))) : [];
+    const arcs = glow ? [glow.tube.north, glow.tube.south].map((arc2) => arc2.map((point2) => geometry.toSolarPlane(point2.map((value) => value / distance)))) : [];
     const segments = glow ? auroraSegments(arcs, depth) : null;
     const circle = Array.from({ length: 81 }, (_, i) => {
       const a = i * tau / 80;
@@ -16381,9 +17291,9 @@ void main() {
       const x = sx / projection, y = sy / projection;
       const inset = Math.min(width, height) * 0.09;
       const limit = Math.min((width / 2 - inset) / Math.abs(x), (height / 2 - inset) / Math.abs(y));
-      const offset = Math.min(scale * 1.9, limit);
+      const offset2 = Math.min(scale * 1.9, limit);
       ctx.globalAlpha = smooth(0.08, 0.28, projection);
-      drawEschara(ctx, [center[0] + x * offset, center[1] + y * offset], 6.5 / geometry.solar.range);
+      drawEschara(ctx, [center[0] + x * offset2, center[1] + y * offset2], 6.5 / geometry.solar.range);
       ctx.globalAlpha = 1;
     }
     strokePath(ctx, circle.map(project), "#a490b495", [3, 4]);
@@ -16402,8 +17312,8 @@ void main() {
     }
     if (glow) {
       strokeAuroraSegments(ctx, segments.front, project, glow);
-      for (const arc of arcs) {
-        const foot = arc[arc.length - 1];
+      for (const arc2 of arcs) {
+        const foot = arc2[arc2.length - 1];
         if (depth(foot) >= 0)
           disc(ctx, project(foot), auroraFootprint.radius, rgba(tubeRGB(1), auroraAlpha(auroraFootprint.factor, glow.intensity)));
       }
@@ -16667,11 +17577,11 @@ void main() {
   var resetView = { yaw: 0, pitch: 14 };
   var auroraFloor2 = 1e-3;
   var auroraInterval = 33;
-  var vertexSource13 = `#version 300 es
+  var vertexSource14 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource13(mapWidth2, mapHeight2) {
+  function fragmentSource14(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -16699,7 +17609,14 @@ uniform float uMoonRadius;      // km
 uniform vec3 uGlobeLight[4];
 uniform vec3 uAuroraEntry[2];   // unit body-frame entry directions (north, south)
 uniform float uAuroraI;         // intensity, 0 when there is no glow
+// The Egregore (sim/egregore.js): its direction (body frame, unit; w 1 when shown) and its trail, newest first.
+uniform vec4 uEgregore;
+uniform vec3 uTrail[${EGREGORE_TRAIL}];
 // The tube's colour where it enters the moon: its teal end (sim/aurora.js tubeColour).
+const int EGREGORE_TRAIL = ${EGREGORE_TRAIL};
+// Its colours: the amphilyke's cool glow, a lit face and a shaded one.
+const vec3 EGREGORE_GLOW = vec3(.68, .76, .98);
+const vec3 EGREGORE_LIT = vec3(.86, .89, .95), EGREGORE_SHADE = vec3(.46, .5, .6);
 const vec3 AURORA_COLOR = vec3(${TUBE_TEAL.map((value) => value.toFixed(3)).join(", ")});
 
 const float TAU = 6.283185307179586;
@@ -16768,11 +17685,45 @@ int surfaceLightState(vec3 n, vec3 sun, vec3 giant, float radius, float sineRadi
   return cover >= 0.999 ? 3 : (cover > 0.001 ? 2 : 1);
 }
 
+// The Egregore's marker: a small diamond (an octahedron, point down, one side lit) hovering at its position, with a soft
+// glow; nothing when it is round the back of the globe. Returns colour and coverage.
+vec4 egregoreMarker() {
+  if (uEgregore.w < .5 || dot(uEgregore.xyz, uView) < .05) return vec4(0.);
+  vec3 at = uEgregore.xyz * (uOuter + .01);
+  vec2 centre = uCentrePx + vec2(dot(at, uRight), dot(at, uUp)) * uRadiusPx;
+  float size = max(8., uRadiusPx * .06);
+  vec2 d = (gl_FragCoord.xy - centre) / size;
+  float shape = abs(d.x) / .62 + abs(d.y);
+  float body = 1. - smoothstep(.92, 1.02, shape);
+  float glow = exp(-max(shape - 1., 0.) * 3.) * .45;
+  vec3 face = mix(EGREGORE_SHADE, EGREGORE_LIT, step(d.x, 0.)) * (d.y > 0. ? 1. : .85);
+  // The waist (its widest edge) catches the glow.
+  face += EGREGORE_GLOW * .35 * (1. - smoothstep(0., .08, abs(d.y))) * body;
+  return vec4(mix(EGREGORE_GLOW * glow, face, body), max(body, glow));
+}
+// The Egregore's trail on the surface at n: faint, fading toward its oldest end; 0\u20131.
+float egregoreTrail(vec3 n) {
+  if (uEgregore.w < .5) return 0.;
+  float width = 1.6 / uRadiusPx, best = 0.;
+  for (int i = 0; i < (EGREGORE_TRAIL - 1) * uOne; i++) {
+    vec3 a = uTrail[i], b = uTrail[i + 1], ab = b - a;
+    float l2 = dot(ab, ab);
+    if (l2 < 1e-12) continue;
+    float t = clamp(dot(n - a, ab) / l2, 0., 1.);
+    float d = length(n - (a + ab * t));
+    float age = (float(i) + t) / float(EGREGORE_TRAIL - 1);
+    best = max(best, (1. - smoothstep(width * .5, width * 1.5, d)) * (1. - age) * .7);
+  }
+  return best;
+}
+
 void main() {
+  vec4 marker = egregoreMarker();
+  if (marker.a > .98) { fragColor = vec4(marker.rgb, 1.); return; }
   vec2 uv = (gl_FragCoord.xy - uCentrePx) / uRadiusPx;
   float s2 = dot(uv, uv);
   float Ro = uOuter;
-  if (s2 >= Ro * Ro) discard;
+  if (s2 >= Ro * Ro) { if (marker.a > .01) { fragColor = vec4(marker.rgb, marker.a); return; } discard; }
   vec3 p = uv.x * uRight + uv.y * uUp;
   float nearD = sqrt(Ro * Ro - s2);
   float farD = s2 < 1.0 ? sqrt(1.0 - s2) : -nearD;
@@ -16789,7 +17740,7 @@ void main() {
     if (under(p, s2, d, lat, lon)) { belowD = d; hit = true; break; }
     aboveD = d;
   }
-  if (!hit) discard;
+  if (!hit) { if (marker.a > .01) { fragColor = vec4(marker.rgb, marker.a); return; } discard; }
   for (int k = 0; k < 5; k++) {
     float m = 0.5 * (aboveD + belowD);
     if (under(p, s2, m, lat, lon)) belowD = m; else aboveD = m;
@@ -16814,10 +17765,13 @@ void main() {
     float w = acos(clamp(dot(n, uAuroraEntry[i]), -1.0, 1.0)) / 0.09;
     col += AURORA_COLOR * uAuroraI * 1.4 * exp(-w * w);
   }
+  col = mix(col, EGREGORE_GLOW, egregoreTrail(n));
+  col = mix(col, marker.rgb, marker.a);
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
   }
+  var EGREGORE_TRAIL = 24;
   var uniformNames = [
     "uOne",
     "uRelief",
@@ -16838,10 +17792,12 @@ void main() {
     "uMoonRadius",
     "uGlobeLight",
     "uAuroraEntry",
-    "uAuroraI"
+    "uAuroraI",
+    "uEgregore",
+    "uTrail"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource13, fragmentSource13(maps.width, maps.height));
+    made.prog = program(gl, vertexSource14, fragmentSource14(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -16961,7 +17917,7 @@ void main() {
       if (staticLabel != null)
         canvas2.setAttribute("aria-label", staticLabel);
     });
-    function render({ time, reading, frame, siteKey, tube = null, aurora = 0 }, ratio) {
+    function render({ time, reading, frame, siteKey, tube = null, aurora = 0, egregore = null }, ratio) {
       var _a2, _b2, _c2, _d;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
       if (!cssWidth || !cssHeight)
@@ -16992,6 +17948,8 @@ void main() {
       const entries = tube ? [bodyFrame.toBody(tube.entry.north), bodyFrame.toBody(tube.entry.south)] : [[0, 0, 0], [0, 0, 0]];
       gl2.uniform3fv(uniforms.uAuroraEntry, [...entries[0], ...entries[1]]);
       gl2.uniform1f(uniforms.uAuroraI, glowing ? aurora : 0);
+      gl2.uniform4f(uniforms.uEgregore, ...egregore ? egregore.vector : [0, 0, 1], egregore ? 1 : 0);
+      gl2.uniform3fv(uniforms.uTrail, egregore ? egregore.trail.flat() : new Float32Array(EGREGORE_TRAIL * 3));
       gl2.uniform3fv(uniforms.uSun, sun);
       gl2.uniform3fv(uniforms.uGiant, giant);
       gl2.uniform1f(uniforms.uSolarRadius, solar.radius);
@@ -17085,9 +18043,9 @@ void main() {
       const ratio = currentRatio();
       const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
       const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
-      const now = (_d = args.now) != null ? _d : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
+      const now2 = (_d = args.now) != null ? _d : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
       if (glowing) {
-        if (!dirty && now - renderedAt < auroraInterval)
+        if (!dirty && now2 - renderedAt < auroraInterval)
           return;
       } else if (!dirty && key === renderedKey && !renderedGlowing) {
         return;
@@ -17095,7 +18053,7 @@ void main() {
       if (render(args, ratio)) {
         dirty = false;
         renderedKey = key;
-        renderedAt = now;
+        renderedAt = now2;
         renderedGlowing = glowing;
       }
     }
@@ -17206,8 +18164,8 @@ void main() {
   var centerWindow = (day, span) => clamp2(day - span / 2, 0, calendarRound - span);
   var isNewYear = (civil) => Math.abs(civil - Math.round(civil / eclipseYear) * eclipseYear) < 1e-8;
   function scrubKeyTarget(key, { day, shiftKey, windowStart, windowSpan, trackWidth }) {
-    const offset = windowSpan / Math.max(100, trackWidth);
-    const arrow = shiftKey ? 1 / 1440 : Math.max(offset, 1 / 1440);
+    const offset2 = windowSpan / Math.max(100, trackWidth);
+    const arrow = shiftKey ? 1 / 1440 : Math.max(offset2, 1 / 1440);
     switch (key) {
       case "ArrowLeft":
       case "ArrowDown":
@@ -17755,6 +18713,9 @@ void main() {
   function createOikoumene(root) {
     var _a2, _b2, _c2, _d, _e, _f;
     const cleanups = [];
+    const loadTrace = createLoadTrace();
+    setShaderListener((event) => loadTrace.shader(event));
+    cleanups.push(() => setShaderListener(null));
     let destroyed = false;
     const listen = (element, type, fn, options) => {
       element.addEventListener(type, fn, options);
@@ -17766,19 +18727,26 @@ void main() {
     const fallback = root.querySelector("[data-fallback]");
     const message = root.querySelector("[data-message]");
     let failureShown = false;
-    const showMessage = (key) => {
-      var _a3;
+    const showMessage = (key, busy = false) => {
+      var _a3, _b3, _c3;
       if (!message)
         return;
-      if (key === "labelFailed")
+      if (key === "labelFailed") {
         failureShown = true;
+        loadTrace.end("failed");
+      }
       message.textContent = (_a3 = message.dataset[key]) != null ? _a3 : "";
+      if (busy && key !== "labelFailed")
+        (_b3 = message.setAttribute) == null ? void 0 : _b3.call(message, "data-busy", "");
+      else
+        (_c3 = message.removeAttribute) == null ? void 0 : _c3.call(message, "data-busy");
       message.hidden = false;
     };
     const hideMessage = () => {
-      if (message && !failureShown)
+      if (message && !failureShown && !focusing)
         message.hidden = true;
     };
+    let focusing = false, focusFrames = 0;
     const showFallback = () => {
       if (fallback)
         fallback.hidden = false;
@@ -17858,6 +18826,7 @@ void main() {
     let logReadyHook = null;
     let cloudApplied = false;
     let vistaOnGPU = null;
+    let vistaWanted = null;
     let vistaWorker = null;
     let stars2 = null;
     let sceneGL = null;
@@ -17868,6 +18837,8 @@ void main() {
     let mistGL = null;
     let treelineGL = null;
     let whiteTowerGL = null;
+    let egregoreGL = null;
+    let itinerary = null;
     let parkTreesGL = null;
     let cityFloorGL = null;
     let academyGL = null;
@@ -17963,9 +18934,10 @@ void main() {
         cloudApplied = true;
       }
       const wanted = vistas.has(site) ? site : null;
-      if (wanted !== vistaOnGPU) {
+      if (wanted !== vistaWanted) {
         sceneGL.setVista(wanted === null ? null : vistas.get(wanted));
-        vistaOnGPU = wanted;
+        vistaWanted = wanted;
+        vistaOnGPU = null;
       }
       applyFlowers();
     }
@@ -17985,12 +18957,14 @@ void main() {
         return;
       pendingVistas.add(key);
       vistaRequested.set(key, performance.now());
+      loadTrace.note(`vista ${key} requested`);
       vistaWorker.postMessage({ type: "vista", key });
     }
-    function receiveVista(key, vista, source = "worker") {
+    function receiveVista(key, vista, source = "worker", timings = null) {
       var _a3;
       pendingVistas.delete(key);
-      console.info(`[observatory] vista ${key} from the ${source}: ${Math.round(performance.now() - ((_a3 = vistaRequested.get(key)) != null ? _a3 : 0))} ms after its request`);
+      const worker = Object.entries(timings != null ? timings : {}).map(([step, ms2]) => `${step} ${Math.round(ms2)} ms`).join(", ");
+      loadTrace.note(`vista ${key} received from the ${source}, ${Math.round(performance.now() - ((_a3 = vistaRequested.get(key)) != null ? _a3 : 0))} ms after its request${worker ? ` (in the worker: ${worker})` : ""}`);
       if (key !== site)
         return;
       vistas.set(key, vista);
@@ -18014,7 +18988,7 @@ void main() {
         if (destroyed)
           return;
         if (data.type === "vista") {
-          receiveVista(data.key, data.vista, data.source);
+          receiveVista(data.key, data.vista, data.source, data.timings);
           return;
         } else if (data.type === "treeline") {
           treelineMask = data.mask;
@@ -18041,6 +19015,7 @@ void main() {
     let cityRequested = false;
     let cityBuildQueued = false;
     function receiveCity(data) {
+      loadTrace.note(`city ${data.type === "cityFloor" ? `floor texture (${data.source})` : "gnosis textures"} received`);
       if (data.type === "cityFloor") {
         cityFloorTexture = data.texture;
         cityFloorGL == null ? void 0 : cityFloorGL.setTexture(cityFloorTexture);
@@ -18068,6 +19043,27 @@ void main() {
       const d = root.dataset;
       vistaWorker.postMessage({ type: "cityFloor", baked: d.cityMeta ? { meta: d.cityMeta, floor: d.cityFloor, masks: d.cityMasks, canals: d.cityCanals, silver: d.citySilver } : null });
     }
+    function startShaderLab() {
+      const parallel = Boolean(gl.getExtension("KHR_parallel_shader_compile"));
+      loadTrace.setContext(`renderer ${gl.getParameter(gl.RENDERER)}; shaders compile in the background: ${parallel ? "yes" : "no"}`);
+      const scene = sceneShaderSources();
+      const variant = (define2) => () => ({ vertex: scene.vertex, fragment: withDefines(scene.fragment, [define2]) });
+      const lab = createShaderLab(gl, __spreadProps(__spreadValues({
+        scene: () => ({ vertex: scene.vertex, fragment: scene.fragment })
+      }, Object.fromEntries(Object.entries(scene.variants).map(([name, define2]) => [name, variant(define2)]))), {
+        drakon: variant("DRAKON_PASS"),
+        canopyBake: () => ({ vertex: scene.vertex, fragment: scene.canopyBake }),
+        whiteTower: () => whiteTowerShaderSources(),
+        pillarTower: () => shrineShaderSources()
+      }));
+      if (typeof window === "undefined")
+        return;
+      window.observatoryShaderLab = lab;
+      cleanups.push(() => {
+        if (window.observatoryShaderLab === lab)
+          delete window.observatoryShaderLab;
+      });
+    }
     function startGL(sky, background, starAtlasImage) {
       if (!gl)
         return;
@@ -18079,26 +19075,8 @@ void main() {
         built.push(() => scene.destroy());
         const ribbons = createAurora(gl, { vistaDepth: () => scene.vistaState() });
         built.push(() => ribbons.destroy());
-        const flowers = createFlowers(gl, { vistaDepth: () => scene.vistaState() });
-        built.push(() => flowers.destroy());
         const shrine = createShrine(gl);
         built.push(() => shrine.destroy());
-        const moss = createMoss(gl, { vistaDepth: () => scene.vistaState() });
-        built.push(() => moss.destroy());
-        const mist = createMist(gl, { vistaDepth: () => scene.vistaState() });
-        built.push(() => mist.destroy());
-        const treeline = createTreeline(gl);
-        built.push(() => treeline.destroy());
-        const whiteTower = createWhiteTower(gl);
-        built.push(() => whiteTower.destroy());
-        const parkTrees = createParkTrees(gl);
-        built.push(() => parkTrees.destroy());
-        const cityFloor = createCityFloor(gl);
-        built.push(() => cityFloor.destroy());
-        const academy = createAcademy(gl);
-        built.push(() => academy.destroy());
-        const filigree = createFiligree(gl, { trace: (spec) => eventsWorker == null ? void 0 : eventsWorker.postMessage(__spreadValues({ type: "filigree" }, spec)) });
-        built.push(() => filigree.destroy());
         stars2 = starLayer;
         sceneGL = scene;
         if (maps)
@@ -18106,24 +19084,10 @@ void main() {
         if (maps)
           scene.setFarRing(buildFarRing("rim", maps));
         auroraGL = ribbons;
-        flowersGL = flowers;
         shrineGL = shrine;
-        mossGL = moss;
-        mistGL = mist;
-        treelineGL = treeline;
-        whiteTowerGL = whiteTower;
-        parkTreesGL = parkTrees;
-        cityFloorGL = cityFloor;
-        academyGL = academy;
-        filigreeGL = filigree;
-        if (cityFloorTexture)
-          cityFloorGL.setTexture(cityFloorTexture);
-        if (cityGnosis)
-          cityFloorGL.setGnosis(cityGnosis);
-        if (treelineMask)
-          treelineGL.setMask(treelineMask);
         applySurface();
         cleanups.push(...built);
+        startShaderLab();
       } catch (error) {
         console.error(error);
         stars2 = null;
@@ -18135,6 +19099,7 @@ void main() {
         mistGL = null;
         treelineGL = null;
         whiteTowerGL = null;
+        egregoreGL = null;
         parkTreesGL = null;
         cityFloorGL = null;
         academyGL = null;
@@ -18149,9 +19114,69 @@ void main() {
         showFallback();
       }
     }
+    const SITE_RENDERERS = {
+      pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
+      near: ["cityFloor", "academy", "filigree"],
+      far: ["parkTrees"]
+    };
+    const rendererState = {};
+    function buildRenderer(name) {
+      if (rendererState[name] || !sceneGL)
+        return;
+      const vistaDepth = () => sceneGL.vistaState();
+      try {
+        let made;
+        if (name === "flowers")
+          made = flowersGL = createFlowers(gl, { vistaDepth });
+        else if (name === "moss")
+          made = mossGL = createMoss(gl, { vistaDepth });
+        else if (name === "mist")
+          made = mistGL = createMist(gl, { vistaDepth });
+        else if (name === "treeline") {
+          made = treelineGL = createTreeline(gl);
+          if (treelineMask)
+            treelineGL.setMask(treelineMask);
+        } else if (name === "whiteTower")
+          made = whiteTowerGL = createWhiteTower(gl);
+        else if (name === "egregore")
+          made = egregoreGL = createEgregore(gl, { vistaDepth });
+        else if (name === "parkTrees")
+          made = parkTreesGL = createParkTrees(gl);
+        else if (name === "cityFloor") {
+          made = cityFloorGL = createCityFloor(gl);
+          if (cityFloorTexture)
+            cityFloorGL.setTexture(cityFloorTexture);
+          if (cityGnosis)
+            cityFloorGL.setGnosis(cityGnosis);
+        } else if (name === "academy")
+          made = academyGL = createAcademy(gl);
+        else if (name === "filigree")
+          made = filigreeGL = createFiligree(gl, { trace: (spec) => eventsWorker == null ? void 0 : eventsWorker.postMessage(__spreadValues({ type: "filigree" }, spec)) });
+        rendererState[name] = "built";
+        cleanups.push(() => made.destroy());
+      } catch (error) {
+        console.error(error);
+        rendererState[name] = "failed";
+      }
+    }
+    function buildSiteRenderers(key) {
+      var _a3;
+      const names = (_a3 = SITE_RENDERERS[key]) != null ? _a3 : [];
+      if (names.every((name) => rendererState[name]))
+        return;
+      for (const name of names)
+        buildRenderer(name);
+      if (key === "pole")
+        applyFlowers();
+    }
+    const siteRenderersReady = (key) => {
+      var _a3;
+      return ((_a3 = SITE_RENDERERS[key]) != null ? _a3 : []).every((name) => rendererState[name]);
+    };
     function chooseSite(key) {
       if (!sites[key])
         return;
+      loadTrace.begin(`site ${key}`);
       site = key;
       for (const other of [...vistas.keys()])
         if (other !== key)
@@ -18163,6 +19188,38 @@ void main() {
       requestVista(key);
       requestCity();
       applySurface();
+      if (!failureShown) {
+        showMessage("labelFocusing", true);
+        focusing = true;
+        focusFrames = 0;
+      }
+    }
+    function settled2(f5) {
+      return vistaOnGPU === site && Boolean(sceneGL == null ? void 0 : sceneGL.settled(f5)) && siteRenderersReady(site) && (site !== "pole" || (whiteTowerGL == null ? void 0 : whiteTowerGL.settled) !== false);
+    }
+    let prefetchStarted = false;
+    function startPrefetch() {
+      if (prefetchStarted || destroyed || !maps)
+        return;
+      prefetchStarted = true;
+      let prefetcher;
+      try {
+        prefetcher = new Worker(root.dataset.worker);
+      } catch (error) {
+        console.error(error);
+        return;
+      }
+      cleanups.push(() => prefetcher.terminate());
+      prefetcher.onmessage = ({ data }) => {
+        if (data.type === "prefetched")
+          loadTrace.note(`vista ${data.key} prepared ahead`);
+      };
+      prefetcher.onerror = (event) => {
+        var _a3;
+        return console.error((_a3 = event == null ? void 0 : event.error) != null ? _a3 : event);
+      };
+      prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice() });
+      prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter((key) => key !== site) });
     }
     function sendEvents(siteKey, year) {
       if (!eventsWorker)
@@ -18259,8 +19316,17 @@ void main() {
         panini: f5.panini
       });
       const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f5.frame, location: location2, day: f5.day });
+      if (sceneGL == null ? void 0 : sceneGL.pumpVista()) {
+        vistaOnGPU = vistaWanted;
+        applyFlowers();
+        loadTrace.note(`vista ${vistaOnGPU} all on the GPU`);
+      }
+      cityFloorGL == null ? void 0 : cityFloorGL.pump();
+      const allowCompile = !focusing || focusFrames >= 2;
+      if (allowCompile)
+        buildSiteRenderers(site);
       if (surfaceReady())
-        sceneGL.draw(f5, weather, { time, width, height, aurora });
+        sceneGL.draw(f5, weather, { time, width, height, aurora, allowCompile });
       if (surfaceReady()) {
         auroraGL.draw(__spreadProps(__spreadValues({}, aurora), {
           forward: f5.forward,
@@ -18271,6 +19337,14 @@ void main() {
           seaHorizon: f5.seaHorizon,
           panini: f5.panini
         }));
+      }
+      if (surfaceReady() && itinerary && vistaOnGPU === site) {
+        const position = itinerary.at(time);
+        const { local } = egregoreFrom(locationFor(sites[site].lat, sites[site].lon, 0), position);
+        local[2] -= eyeAboveGroundKm(site);
+        if (!egregoreGL && allowCompile && Math.hypot(...local) < EGREGORE_RANGE_KM)
+          buildRenderer("egregore");
+        egregoreGL == null ? void 0 : egregoreGL.draw(f5, { width, height, seconds: weather.seconds, centre: local, turn: position.turn });
       }
       const waves = site === "pole" ? activeWaves(weather.seconds) : [];
       const wavesPacked = packWaves(waves);
@@ -18328,7 +19402,7 @@ void main() {
         mistGL.draw(f5, { site, seconds: weather.seconds, width, height });
       }
       if (surfaceReady() && whiteTowerGL)
-        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, seconds: weather.seconds });
+        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, seconds: weather.seconds, allowCompile });
       if (surfaceReady() && treelineGL)
         treelineGL.draw(f5, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f5.floralNight : 0 });
       if (flowersOn && open[KIND.SINGULAR] > 0)
@@ -18373,27 +19447,32 @@ void main() {
       savedText = text;
       persistence.save(snapshot());
     }
-    function drawPanels(now) {
+    function drawPanels(now2) {
       const bodyFrame = moonFrame(time);
       const tube = fluxTube(bodyFrame, time);
       const aurora = auroraIntensity(time, weather.seconds);
       if (diagrams && (panels.eschara || panels.drakon)) {
-        if (diagramsDirty || now - diagramAt >= DIAGRAM_INTERVAL_MS) {
+        if (diagramsDirty || now2 - diagramAt >= DIAGRAM_INTERVAL_MS) {
           const reading = skyAt(time, location2, bodyFrame);
           diagrams.draw({ time, reading, geometry: orbitGeometry(time, reading.solar), location: location2, cloud: cloud2, weather, tube, aurora });
           diagramsDirty = false;
-          diagramAt = now;
+          diagramAt = now2;
         }
       }
-      globe == null ? void 0 : globe.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now });
+      const egregore = itinerary ? {
+        vector: itinerary.at(time).vector,
+        trail: Array.from({ length: EGREGORE_TRAIL }, (_, k) => itinerary.at(time - k).vector)
+      } : null;
+      globe == null ? void 0 : globe.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now: now2, egregore });
     }
-    function frame(now) {
-      frameNow = now;
+    function frame(now2) {
+      frameNow = now2;
       raf = requestAnimationFrame(frame);
+      loadTrace.frame(now2);
       if (epoch === null)
-        epoch = now;
-      const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now - last);
-      last = now;
+        epoch = now2;
+      const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now2 - last);
+      last = now2;
       if (playbackRate() > 0) {
         time += dt / 1e3 * playbackRate();
         if (time >= cycle) {
@@ -18403,20 +19482,20 @@ void main() {
       }
       timeBar.update();
       saveIfChanged();
-      weather.update((now - epoch) / 1e3);
+      weather.update((now2 - epoch) / 1e3);
       if (site === "pole" && mossField) {
         const night = longNightIndex(time);
         if (mossField.night !== night) {
           mossField.reseed(night);
           mossGL == null ? void 0 : mossGL.upload();
-          mossSteppedAt = now;
-        } else if (mossSteppedAt === null || now - mossSteppedAt >= MOSS_STEP_MS) {
+          mossSteppedAt = now2;
+        } else if (mossSteppedAt === null || now2 - mossSteppedAt >= MOSS_STEP_MS) {
           const progress = longNightProgress(time);
           mossField.step(progress > 0 && progress < 1);
           mossGL == null ? void 0 : mossGL.upload();
-          mossSteppedAt = now;
+          mossSteppedAt = now2;
         }
-        mossFrac = clamp2((now - mossSteppedAt) / MOSS_STEP_MS, 0, 1);
+        mossFrac = clamp2((now2 - mossSteppedAt) / MOSS_STEP_MS, 0, 1);
       }
       if (site === "pole") {
         const target = eclipseBloomAt(time, location2);
@@ -18437,8 +19516,20 @@ void main() {
       const f5 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
       if (f5 && glReady())
         drawFrame(f5, localStarMatrix(f5));
+      if (focusing && f5 && glReady()) {
+        focusFrames++;
+        if (focusFrames === 2)
+          loadTrace.note("loading message painted: heavy compiles may start");
+        if (cloud2 && settled2(f5)) {
+          focusing = false;
+          hideMessage();
+          loadTrace.end("settled");
+        }
+      }
+      if (!focusing && !prefetchStarted && vistaOnGPU === site)
+        startPrefetch();
       drawOverlay(f5);
-      drawPanels(now);
+      drawPanels(now2);
     }
     raf = requestAnimationFrame(frame);
     cleanups.push(() => cancelAnimationFrame(raf));
@@ -18446,9 +19537,10 @@ void main() {
       loadState = maps ? "ready" : "failed";
       startEventsWorker();
     };
-    showMessage("labelLoading");
-    const loadStart = performance.now();
-    const timing = (label) => console.info(`[observatory] ${label}: ${Math.round(performance.now() - loadStart)} ms`);
+    showMessage("labelLoading", true);
+    focusing = true;
+    loadTrace.begin(`first load (site ${site})`);
+    const timing = (label) => loadTrace.note(label);
     let readyLogged = false;
     const logReady = () => {
       if (!readyLogged && cloud2 && vistas.has(site)) {
@@ -18484,13 +19576,13 @@ void main() {
       timing("sky, star atlas and maps loaded");
       const elevation = decodeHeightmapRG(heightmap.data);
       maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data };
+      itinerary = createItinerary(maps);
       location2 = siteLocation(site, maps);
       overlayRenderer = createOverlay();
       cleanups.push(() => overlayRenderer.destroy());
       startWorker(root.dataset.worker, elevation, colours.data);
-      const glStart = performance.now();
       startGL(sky, background, starAtlasImage);
-      timing(`shaders built (${Math.round(performance.now() - glStart)} ms of it)`);
+      timing("renderers built");
       globe = createGlobe({
         canvas: globeCanvas,
         spots: [...root.querySelectorAll("[data-site]")],
@@ -19802,13 +20894,13 @@ void main() {
       const hidden = document.hidden;
       if (cues.web && hidden && typeof window.Notification !== "undefined" && Notification.permission === "granted") {
         try {
-          const n2 = new Notification(notifTitle, { body: notifBody, tag: source, renotify: false, data: { url: p.url } });
-          n2.onclick = (ev) => {
+          const n3 = new Notification(notifTitle, { body: notifBody, tag: source, renotify: false, data: { url: p.url } });
+          n3.onclick = (ev) => {
             ev.preventDefault();
             window.focus();
             if (p.url)
               window.location = p.url;
-            n2.close();
+            n3.close();
           };
         } catch (_e) {
           this.toast(contextLine, headline, body, p.url, source);
@@ -20612,10 +21704,10 @@ void main() {
       };
       this.lineTippy = window.tippy ? window.tippy(document.createElement("div"), { trigger: "manual", placement: "top", offset: [0, 12], allowHTML: false }) : null;
       this._hoveredConnId = null;
-      const sampleBezier = (g, n2 = 20) => {
+      const sampleBezier = (g, n3 = 20) => {
         const pts = [];
-        for (let i = 0; i <= n2; i++) {
-          const t = i / n2, mt = 1 - t;
+        for (let i = 0; i <= n3; i++) {
+          const t = i / n3, mt = 1 - t;
           pts.push([
             mt * mt * mt * g.sx + 3 * mt * mt * t * g.c1x + 3 * mt * t * t * g.c2x + t * t * t * g.ex,
             mt * mt * mt * g.sy + 3 * mt * mt * t * g.c1y + 3 * mt * t * t * g.c2y + t * t * t * g.ey
@@ -21017,7 +22109,7 @@ void main() {
     const newR = clamp3(r + randomOffset());
     const newG = clamp3(g + randomOffset());
     const newB = clamp3(b + randomOffset());
-    const toHex = (n2) => n2.toString(16).padStart(2, "0");
+    const toHex = (n3) => n3.toString(16).padStart(2, "0");
     return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
   }
   Hooks2.RumorDetailPanel = {
