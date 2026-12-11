@@ -103,10 +103,12 @@ export const CANOPY_NEAR_M = 1, CANOPY_NEAR_HALF = 1024
 export const CANOPY_FAR_M = 6, CANOPY_FAR_HALF = 6144
 export const CANOPY_BAKE_TOP = 64
 // The Alsos's air (step 6, 2026-11-30): aerial perspective (ALSOS_HAZE per km of view distance: each ridge paler and
-// bluer than the one before, which is what makes rolling hills read) and mist pooling in the valleys below the
-// pillar's foot (from VALLEY_MIST_TOP down to VALLEY_MIST_FULL km below it), stronger at a distance, wispy, drifting
-// on wall-clock time, thicker and warm-lit when the sun is low.
+// bluer than the one before, which is what makes rolling hills read) and mist pooling in the valleys below a level
+// that changes through the day (sim/alsos-mist.js, uMist; 2026-12-10), wispy, drifting on wall-clock time, thicker and
+// warm-lit when the sun is low.
 export const ALSOS_HAZE = .05
+// The summer's blue haze, per km of view distance at full strength (sim/alsos-mist.js CLIMATE haze).
+export const ALSOS_BLUE_HAZE = .25
 // Theoria's cloud deck (sim/sites.js, the rim style's clouds).
 const RIM_CLOUDS = surfaceTerrainStyles.rim.clouds
 const RIM_PLUME = surfaceTerrainStyles.rim.plume
@@ -136,8 +138,8 @@ const TERA_VENTS = (() => {
   }
   return vents
 })()
-export const VALLEY_MIST_TOP = .025
-export const VALLEY_MIST_FULL = -.035
+// The fog's top is soft over this depth (km): fully fog this far below the level sim/alsos-mist.js gives (uMist).
+export const MIST_SOFT_KM = .06
 export const STORM_WALL = [1, .55, .45, .55, .45, .55, .45, .5, .45, .45]
 export const FLOW_WIDTH = 144
 export const FLOW_HEIGHT = 73
@@ -224,6 +226,13 @@ uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, 
 uniform sampler2D uFarRing;
 // Drakon's surface, drawn this frame by the Drakon pass (DRAKON_PASS, below) at this same pixel.
 uniform sampler2D uDisc;
+// The Alsos's fog (sim/alsos-mist.js): its top (km from the pillar's foot), how much shows (0–1).
+uniform vec4 uMist;
+// The Alsos's season: x the day of the solar year (0–365), y rime on the crowns (0–1).
+uniform vec4 uSeason;
+// The breeze it rolls on: the way it blows (xy, unit, east and north); z the season's blue haze (0–1); w the fog's
+// character (−1 cold to 1 wet).
+uniform vec4 uMistWind;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
@@ -1002,6 +1011,33 @@ float giantShade(vec2 at, float z) {
   return shade;
 }
 
+// The canopy through the solar year (Alsos seasons step 6, 2026-12-10): a broadleaf's (or aspen's) colour and (w) how
+// leafy it is (0 bare – 1 full) on day d of the solar year (its own date: the real one shifted per crown, per patch and
+// by height). Bare until Selason's red bud haze, Auxesis's pale green-up deepening to the summer colour by Koralloessa,
+// dulling through the harvests, Phyllokrypta's autumn colour, browning and thinning in Omichlokrypta, bare again.
+vec4 leafSeason(vec3 summer, float d, vec3 autumn, vec3 bare) {
+  d = mod(d, 365.);
+  vec3 c = mix(bare, vec3(.36, .15, .11), smoothstep(40., 52., d));
+  float leaf = .12 * smoothstep(40., 52., d);
+  c = mix(c, vec3(.40, .50, .18), smoothstep(54., 66., d));
+  leaf = mix(leaf, .6, smoothstep(54., 66., d));
+  c = mix(c, vec3(.24, .42, .15), smoothstep(68., 90., d));
+  leaf = mix(leaf, 1., smoothstep(68., 90., d));
+  c = mix(c, summer, smoothstep(100., 170., d));
+  c = mix(c, summer * vec3(1.3, 1.12, .75), smoothstep(245., 290., d));
+  c = mix(c, autumn, smoothstep(292., 308., d));
+  c = mix(c, vec3(.33, .22, .13), smoothstep(318., 332., d));
+  leaf = mix(leaf, .45, smoothstep(320., 336., d));
+  c = mix(c, bare, smoothstep(334., 348., d));
+  leaf = mix(leaf, 0., smoothstep(334., 350., d));
+  return vec4(c, leaf);
+}
+const vec3 BARE_BROADLEAF = vec3(.22, .19, .16), BARE_ASPEN = vec3(.46, .45, .41), ASPEN_GOLD = vec3(.78, .6, .12);
+// A broadleaf's autumn colour by its pick (0–1): red, orange or yellow.
+vec3 autumnColour(float pick) {
+  return pick < .3 ? vec3(.56, .11, .07) : (pick < .65 ? vec3(.64, .30, .06) : vec3(.62, .49, .09));
+}
+
 // The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
 // hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
 vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
@@ -1017,6 +1053,22 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   float patchA = noise(m / 160. + 3.1), patchB = noise(m / 95. - 7.4);
   vec3 tone = mix(mix(FOREST_DEEP, FOREST_BLUE, smoothstep(.35, .7, patchA)), FOREST_OLIVE, smoothstep(.55, .85, patchB) * .8);
   float mottle = .8 + .4 * noise(m / 55. + 11.);
+  // The season (uSeason.x, the day of the solar year). The ground's height (km from the pillar's foot) sets a lead:
+  // in spring the green climbs from the valleys (high crowns lag), in autumn the colour comes down from the ridges
+  // (high crowns lead); and each patch keeps its own date, so whole hillsides turn together, unevenly.
+  float elevation = r.z / horizontal * depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+    + ${(surfaceTerrainStyles.alsos.curvature ?? 1).toFixed(2)} * depth * depth / (2. * 6371.);
+  float lead = clamp(elevation, -.6, 1.) * 30. * (2. * smoothstep(150., 210., uSeason.x) - 1.);
+  float patchDay = uSeason.x + lead + (patchA - .5) * 12.;
+  float winter = max(smoothstep(330., 350., uSeason.x), 1. - smoothstep(45., 70., uSeason.x));
+  // Blossom in Anthoessa; rime on the crowns on cold foggy mornings (uSeason.y).
+  float blossom = smoothstep(136., 142., uSeason.x) * (1. - smoothstep(156., 164., uSeason.x));
+  vec3 summerTone = tone;   // the crowns start from this; the far average (tone) takes the season below
+  vec4 farSeason = leafSeason(tone, patchDay, autumnColour(patchB), BARE_BROADLEAF);
+  // The far average: broadleaves about two thirds of it, conifers (darker in winter) the rest.
+  tone = mix(tone * mix(1., .82, winter), farSeason.rgb * (.85 + .15 * farSeason.w), .68);
+  tone = mix(tone, vec3(.75, .62, .66), blossom * .06);
+  tone = mix(tone, vec3(.74, .79, .85), uSeason.y * .45);
 
   // Crowns, in depth: the ray steps down into the canopy's height field (parallax occlusion) until it meets a crown or
   // the floor, so crowns hide what lies behind them, gaps are holes, and the surface shifts with the view. Shown while
@@ -1033,9 +1085,15 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   vec3 albedo = tone * mottle * .7;   // the far average: crowns, shaded sides, shadows and gaps together
   forestTilt = vec3(0.);
   forestGlow = vec3(0.);
+  // The ground's slope under the hit (its rise per metre east and north, from the vista's normal): the crowns are
+  // draped on it (step 2 of the Alsos seasons plan, 2026-12-10), the canopy's heights measured above the slope's plane
+  // rather than level ground, so the march neither enters too early on a slope facing the view nor too late on one
+  // falling away (which streaked the crowns on the hills).
+  vec2 grade = -normal.xy / max(normal.z, .3);
   if (crownShown > 0.) {
     vec3 dir = r / length(r);
-    float sink = max(-dir.z, .01);
+    // How fast the ray closes on the slope's plane, per unit of its length.
+    float sink = max(-dir.z + dot(grade, dir.xy), .01);
     // (Where crowns are too small to march, the march still runs but its hit is replaced by the giant's, below.)
     // Where the view grazes, the canopy is flattened (scale) so the march spans at most a few crowns: ten steps over
     // hundreds of metres skipped whole crowns and smeared them into streaks.
@@ -1080,7 +1138,8 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     if (uSun.z > 0. && sunAcross > 1e-3) {
 #endif
       vec2 toward = sunFlat / sunAcross;
-      float rise = uSun.z / sunAcross;
+      // The sun's ray rises above the slope's plane, not level ground.
+      float rise = uSun.z / sunAcross - dot(grade, toward);
       vec4 unused;
       // Steps lengthening from 4 m to about 48 m, so the giants' shadows reach across the canopy.
       for (int k = 1; k <= (6) * uOne; k++) {
@@ -1094,11 +1153,22 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     shadow = max(shadow, giantShade(at, -length(m) * (-dir.z / max(length(dir.xy), 1e-5)) + here));
     float dome = clamp(1. - dot(info.zw, info.zw), 0., 1.);
     float big = mod(info.y, 2.), species = floor(info.y / 2.);
-    vec3 own = tone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
+    vec3 own = summerTone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
     // The species' colours: conifers darker blue-green, aspens a lighter yellow-green.
     vec3 speciesTone = species == 1. ? FOREST_CONIFER : FOREST_ASPEN;
     own = mix(own, speciesTone * (.85 + .3 * forestHash(vec2(info.x * 17.3, 5.))), species > 0. ? .65 : 0.);
     own = mix(own, FOREST_OLD, big * (species == 0. ? 1. : 0.) * step(.96, info.x) * .6);
+    // The crown's season: its own date about a week either side of its patch's.
+    float crownPick = forestHash(vec2(info.x * 37.1, info.y + 11.));
+    float crownDay = patchDay + (crownPick - .5) * 12.;
+    float leafy = 1.;
+    if (species == 0.) {
+      vec4 season = leafSeason(own, crownDay, autumnColour(crownPick), BARE_BROADLEAF);
+      own = season.rgb; leafy = season.w;
+    } else if (species == 2.) {
+      vec4 season = leafSeason(own, crownDay + 6., ASPEN_GOLD * (.9 + .2 * crownPick), BARE_ASPEN);
+      own = season.rgb; leafy = season.w;
+    } else own *= mix(1., .82, winter);
     // Leaf texture: clusters about a metre across, each a small dome lit on its sunward side, with dark crevices between
     // and a fine grain. On a crown's side the texture wraps around the crown and runs down it (laid flat on the ground
     // it stretched into stripes there).
@@ -1117,11 +1187,24 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     // branches radiating from the leader (strong radiating stripes running down the steep cone read as a cactus's ribs).
     if (species == 1.) leaves *= (.5 + .5 * smoothstep(.1, .55, fract((here - below) / 2.4 + info.x * 3.)))
                                * (.92 + .08 * sin(atan(info.w, info.z) * 22. + info.x * 40.));
-    if (species == 2.) leaves *= .88 + .24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.);
+    if (species == 2.) leaves *= 1. + leafy * (.24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.) - .12);
     float clumps = mix(.8, leaves, leafShown);
+    // Bare crowns: a fine tangle of twigs instead of leaf clusters.
+    float twigs = noise(leafAt / .16 + info.x * 13.);
+    clumps = mix(mix(.75, .5 + .65 * twigs, leafShown), clumps, leafy);
     // Lower crowns sit in the gloom of their taller neighbours.
     float gloom = .5 + .5 * smoothstep(0., CANOPY_M, here);
     vec3 crownColour = own * clumps * (.6 + .4 * dome) * gloom * exp(-below / 7.);
+    // Bare crowns let the dark below show through.
+    crownColour = mix(FOREST_GAP * 2., crownColour, .55 + .45 * leafy);
+    // Anthoessa's blossom: white and pink flecks on about three crowns in ten.
+    if (species == 0. && blossom > 0. && crownPick > .7) {
+      float fleck = smoothstep(.7, .85, noise(leafAt / .35 + info.x * 7.)) * leafShown;
+      crownColour = mix(crownColour, mix(vec3(.92, .9, .88), vec3(.9, .62, .72), fract(crownPick * 7.)) * (.6 + .4 * dome),
+                        fleck * blossom * .85);
+    }
+    // Rime on the crowns' tops.
+    crownColour = mix(crownColour, vec3(.8, .85, .9) * (.7 + .3 * dome), uSeason.y * dome * .65);
     // A giant's trunk: bark, furrowed lengthwise.
     if (giantTier < -1.5) crownColour = GIANT_BARK * (.65 + .5 * noise(vec2(atan(giantDir.y, giantDir.x) * 9., here * .4)));
     vec3 near = mix(crownColour, FOREST_GAP, floorHit) * (1. - .7 * shadow);
@@ -2184,30 +2267,67 @@ void main() {
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
       col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);
+      // The hot months' blue haze (step 5, 2026-12-10; uMistWind.z from the climate, sim/alsos-mist.js): the
+      // Smokies' "smoke", a soft blue veil thickening with distance, by day, so each ridge behind is bluer still.
+      float blueHaze = uMistWind.z * (1. - exp(-h.depth * ${ALSOS_BLUE_HAZE.toFixed(4)})) * smoothstep(.05, .45, uDay) * aerialGain;
+      col = mix(col, mix(uSkyColor, vec3(.34, .5, .76), .7) * (.45 + .55 * uDay), blueHaze * .9);
+      // The fog's character (uMistWind.w, the climate's tone): cold (crisp silver-white, a sharp top) or wet (heavy
+      // grey low cloud, a soft deep top, a grey veil over the far ridges).
+      float cold = max(-uMistWind.w, 0.), wet = max(uMistWind.w, 0.);
+      col = mix(col, vec3(.5, .53, .57) * (.25 + .75 * uDay) + uFarSkylight,
+                wet * (1. - exp(-h.depth * .08)) * (.25 + .45 * uMist.y) * aerialGain);
       // Valley mist, below the pillar's foot. The hit's height relative to that foot (km), with the diorama's upward
       // curve taken back out (sim/sites.js curvature) so far valleys pool too.
       float across = max(length(r.xy), 1e-4);
       float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
         + ${(surfaceTerrainStyles.alsos.curvature ?? 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       vec2 where = r.xy / across * h.depth;
-      // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
-      // the ground's contours.
-      vec2 drift = vec2(uChurnSeconds * .0025, uChurnSeconds * .0015);
-      above += (noise(where / .4 + drift) - .5) * .03 + (noise(where / .13 - drift * 1.7 + 3.) - .5) * .012;
+      // Rolling (step 4, 2026-12-10), on wall-clock time: the fog's pattern carried on the breeze (uMist.zw, the drift
+      // in km; uMistWind.xy, the way it blows, sim/alsos-mist.js), its shapes billowing (a warped domain), its top
+      // heaving 20–30 m in slow swells that travel with the wind, so it spills over saddles and sinks back, and
+      // tendrils streaming up off its edge along the wind.
+      // The billows' warp drifts at under half the body's pace, so the shapes churn as they go rather than slide as
+      // one; the fine wisps ride the gusts at about twice it. Detail finer than a vista column (each column has one
+      // depth, so finer noise hung off the far ridges in one-column drips) fades out.
+      vec2 wind = uMistWind.xy, side = vec2(-wind.y, wind.x);
+      float column = h.depth * 6.2832 / float(uVistaSize.x);
+      float fine = 1. - smoothstep(.25, .6, column / .07), mid = 1. - smoothstep(.25, .6, column / .15);
+      vec2 flow = where - uMist.zw;
+      vec2 billowAt = (where - uMist.zw * .4) / .9;
+      vec2 billow = vec2(noise(billowAt + 1.3), noise(billowAt - 7.1)) - .5;
+      vec2 swirl = flow + billow * .4;
+      vec2 gusted = where - uMist.zw * 2.1 + billow * .25;
+      // Swells every 48 s (a whole number of them in CLOCK_WRAP, so the wrap doesn't show).
+      float heave = sin(uChurnSeconds * ${(2 * Math.PI / 48).toFixed(5)} + noise(swirl / 1.6) * 6.283) * .016
+                  + (noise(swirl / .5) - .5) * .03 + (noise(gusted / .15 + 3.) - .5) * .012 * mid;
+      float streak = mix(.5, noise(vec2(dot(gusted, wind) / .6, dot(gusted, side) / .07) + 11.), fine);
+      above -= heave + .03 * streak * streak * streak * fine;
       // Pooled by height (far valleys and the mountains' feet), and in the hills' own valleys near at hand, unevenly.
-      float valleyPool = h.valley * clamp(.6 + .8 * (noise(where / .3 + drift + 9.) - .3), 0., 1.);
-      float pool = max(smoothstep(${VALLEY_MIST_TOP.toFixed(4)}, ${VALLEY_MIST_FULL.toFixed(4)}, above), valleyPool);
+      float valleyPool = h.valley * clamp(.6 + .8 * (noise(swirl / .3 + 9.) - .3), 0., 1.);
+      // The fog's top through the day (sim/alsos-mist.js, uMist.x km from the pillar's foot), soft over MIST_SOFT_KM
+      // below it; and how much of it shows (uMist.y), the valleys' own pooling with it.
+      valleyPool *= uMist.y;
+      float pool = max(smoothstep(uMist.x, uMist.x - ${MIST_SOFT_KM.toFixed(4)} * (1. + 1.5 * wet - .5 * cold), above), valleyPool);
       // Treetops poking through where the mist is thin (near its top), crown-sized; faded out with distance before
       // they would shrink to speckle.
       float tops = smoothstep(.55, .8, noise(where / .022 + 5.)) * (1. - smoothstep(3., 9., h.depth));
       pool *= 1. - .75 * tops * (1. - smoothstep(.35, .8, pool));
-      float reach = smoothstep(.25, 3., h.depth) * (1. - smoothstep(30., 60., h.depth));
-      float wisp = .55 + .45 * noise(where / .7 + vec2(uChurnSeconds * .004, -uChurnSeconds * .003))
-                 * (.6 + .4 * noise(where / .25 - vec2(uChurnSeconds * .006, 0.)));
+      // Near at hand too, since the hills (2026-12-10) put valleys close below the pillar; not on the gallery's own
+      // crowns.
+      float reach = smoothstep(.08, .6, h.depth) * (1. - smoothstep(30., 60., h.depth));
+      // Thin and thick in the moving pattern, and torn along the wind at its edge (where it is neither full nor gone).
+      float wisp = .55 + .45 * noise(swirl / .7) * (.6 + .4 * mix(.5, noise(gusted / .25 + 4.), mid));
+      wisp *= mix(1., .45 + 1.1 * streak, 4. * pool * (1. - pool) * fine);
+      wisp = mix(wisp, 1., .45 * wet);   // wet fog: dense and even
       float lowSun = 1. - smoothstep(.06, .4, uSun.z);
       // Not over the sea: it is the lowest ground of all, and pooled full it ran on from the misty valleys unbroken.
-      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun), 0., .85);
-      vec3 mistLight = mix(vec3(.66, .71, .78), vec3(.98, .8, .64), lowSun * smoothstep(-.04, .08, uSun.z));
+      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun + .3 * wet) * uMist.y, 0., .85 + .1 * wet);
+      // Cold fog silver-white, keeping a little of the low sun's rose-gold; wet fog grey, under an overcast that
+      // takes most of the gold.
+      vec3 mistBase = mix(mix(vec3(.66, .71, .78), vec3(.84, .9, .99), cold), vec3(.55, .58, .61), wet);
+      vec3 mistLight = mix(mistBase, vec3(.98, .8, .64) * mix(1., 1.05, cold),
+                           lowSun * smoothstep(-.04, .08, uSun.z) * (1. - .6 * cold - .8 * wet));
+      mistLight *= 1. + .15 * cold - .1 * wet;
       // By night the mist holds a pale blue-grey: often the brightest thing in a moonless forest.
       float mistNight = 1. - smoothstep(0., .5, uDay);
       mistLight = mix(mistLight, vec3(.55, .64, .78), mistNight);
@@ -2359,7 +2479,7 @@ const UNIFORM_NAMES = [
   "uGlareFalloff", "uGlareBrightness", "uDay", "uBlush", "uCoverage", "uFarSkylight", "uFloralNight",
   "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uFarSite", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
-  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini", "uDisc",
+  "uFlow", "uFork", "uLayers", "uFlashing", "uGiantGround", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini", "uDisc", "uMist", "uMistWind", "uSeason",
 ]
 const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 }
 
@@ -2685,7 +2805,7 @@ export function createSurface(gl) {
       cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight]
     },
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
-    draw(frame, weather, { time, width, height, aurora, allowCompile = true }) {
+    draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null }) {
       if (frame.forest && !canopyBake.done && allowCompile) bakeCanopy()
       // Until the canopy is baked, or if it can't be, the Alsos is drawn as plain ground.
       const forest = frame.forest && canopyBake.done && !canopyBake.failed
@@ -2762,6 +2882,9 @@ export function createSurface(gl) {
         gl.uniform3fv(U.uFoot, footDirections)
         gl.uniform1f(U.uAuroraI, aurora.intensity)
         gl.uniform1f(U.uFootFlash, aurora.footFlash ?? 0)
+        gl.uniform4f(U.uMist, mist?.level ?? -1, mist?.amount ?? 0, mist?.drift?.[0] ?? 0, mist?.drift?.[1] ?? 0)
+        gl.uniform4f(U.uSeason, mist?.solarDay ?? 200, mist?.rime ?? 0, 0, 0)
+        gl.uniform4f(U.uMistWind, mist?.direction?.[0] ?? 1, mist?.direction?.[1] ?? 0, mist?.haze ?? 0, mist?.tone ?? 0)
       }
 
       updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow })

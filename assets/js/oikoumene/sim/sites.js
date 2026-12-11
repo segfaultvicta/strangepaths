@@ -44,7 +44,12 @@ export const surfaceTerrainStyles={
   // `ridges` (0–1); snow lies
   // above `line` km, full by `full`, thinner on steep slopes.
   alsos:{compression:14,start:5,end:35,base:.6,exaggeration:2.1,roughness:.15,stone:null,
-    reliefScale:1,canopyRelief:false,hills:{height:.26,width:3.2,reach:45,knoll:.45,gullies:.25},
+    reliefScale:1,canopyRelief:false,hills:{height:.2,width:3.2,reach:45,knoll:.45,gullies:.25,
+      // Smoky-Mountain ridges (2026-12-10, docs/design-plans/2026-12-10-alsos-seasons.md step 1): crest to bottom,
+      // spacing, spur spacing (km), and how far the domain is warped (km) so the crests branch and wander, growing to
+      // `far.height` km by `far.to` km out (layered ridges toward the horizon); the pillar
+      // on a summit (within `reach` km, nothing rises above a ceiling `grade` km per km above its ground, met over `soft` km).
+      ridges:{height:.52,width:3.6,spurWidth:1.4,warp:2.2,far:{height:1.1,from:2.5,to:14}},summit:{grade:.06,soft:.06,reach:3}},
     maxDistance:100,curvature:-4,mountains:{from:.8,lift:8,near:15,far:35,ridges:1},
     // Theoria Hypsiste on its true bearing (112°, east-south-east), placed `range` km out in the diorama, `radius` km
     // across its base and `height` km tall; the range's crest rises toward it (from `crestLow` of full height

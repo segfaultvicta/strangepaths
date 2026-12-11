@@ -65,6 +65,37 @@ export function makeTerrainSampler(key, maps){
   let summitTop=null;   // the summit's own height (km), for a site with a summit massif (style.summit)
   let rangeTop=null;    // the real range's crest height where the summit's ridge meets it
   let parkLevel=null;   // the park's ground height (km), for a site with a park (style.park)
+  // The Alsos's hills (style.hills): { height (km), slope (0–1, for the gullies: 0 in the bottoms, 1 on the crests),
+  // valley (0–1, how far down a valley, for the mist) } at a point (km east and north of the pillar). Broad swells
+  // (`height`, `width` km) and, where `ridges` is given, Smoky-Mountain ridges: ridged noise (1 − |2n − 1|) on a
+  // warped domain, so the crests branch and wander, rounded at the top and falling into V-valleys, `ridges.height` km
+  // from bottom to crest, `ridges.width` km apart, with spurs `ridges.spurWidth` km apart off their flanks.
+  const hillShape=(east,north)=>{
+    const {height:hillHeight,width:hillWidth,ridges}=style.hills;
+    const swell=noise(east/hillWidth+41,north/hillWidth-17);
+    const bump=noise(east/(hillWidth*.38)-8,north/(hillWidth*.38)+23);
+    // Value noise mostly stays near its middle, so its contrast is stretched before the rounding.
+    const shape=clamp((swell*.75+bump*.25-.5)*2.4+.5,0,1);
+    const rounded=shape*shape*(3-2*shape);
+    let height=hillHeight*(rounded-.5);
+    if(!ridges) return {height,slope:rounded,valley:1-smooth(.18,.5,rounded)};
+    const warp=ridges.warp;
+    const we=east+warp*(noise(east/6.3+3,north/6.3-5)-.5), wn=north+warp*(noise(east/6.3-9,north/6.3+11)-.5);
+    const crest=n=>1-Math.abs(2*n-1);
+    const main=crest(noise(we/ridges.width+12,wn/ridges.width-31));
+    const spur=crest(noise(we/ridges.spurWidth-4,wn/ridges.spurWidth+19));
+    // Broad rounded crests and narrow V-valleys (the ridged value's complement raised to a power: wide near the top,
+    // pinched at the bottom), spurs strongest on the main ridges' upper flanks.
+    const ridge=1-(1-main)**2.2;
+    const lifted=clamp(ridge*.8+.32*spur*spur*smooth(.15,.7,main),0,1);
+    // Taller with distance (ridges.far: `height` km by `to` km out, from `from`), so the ridges stand in layers
+    // toward the horizon, as from a Smoky Mountain lookout; near the pillar they are folds.
+    const range=Math.hypot(east,north);
+    const ridgeHeight=ridges.far?mix(ridges.height,ridges.far.height,smooth(ridges.far.from,ridges.far.to,range)):ridges.height;
+    height+=ridgeHeight*(lifted-.45);
+    return {height,slope:lifted,valley:Math.max(1-smooth(.12,.42,lifted),.6*(1-smooth(.18,.5,rounded)))};
+  };
+  const pillarHills=style.hills?hillShape(0,0).height:0;
   const sampler=(east,north)=>{
     const range=Math.hypot(east,north);
     const distanceScale=1+style.compression*smooth(style.start,style.end,range);
@@ -177,39 +208,49 @@ export function makeTerrainSampler(key, maps){
       relief+=ash*((ridges-.5)*.075+(seams-.5)*.018);
       tint+=ash*((ridges-.5)*22+(seams-.5)*11);
     }
-    // Gentle rolling hills (the Alsos): two octaves of smooth noise, rounded, on land, fading out with distance (where
-    // the compressed far ground would only alias them).
+    // Rolling hills (the Alsos): broad swells of smooth noise and, since 2026-12-10, Smoky-Mountain ridges (the user:
+    // the ground round the pillar felt artificially flat; the canopy looks best on terrain that isn't): a branching
+    // network of rounded crests and V-valleys with spurs off them (alsosHills), gullies down their slopes, the pillar on
+    // a summit that nothing near rises above. All fading out with distance, where the compressed far ground would only
+    // alias them.
     let valley=0;
     if(style.hills && regionalHeight>0){
-      const {height:hillHeight,width:hillWidth,reach,knoll:rise=0}=style.hills;
+      const {height:hillHeight,reach,knoll:rise=0}=style.hills;
       const fade=(1-smooth(reach*.6,reach,range))*smooth(.02,.12,regionalHeight);
       if(fade>0){
-        const swell=noise(east/hillWidth+41,north/hillWidth-17);
-        const bump=noise(east/(hillWidth*.38)-8,north/(hillWidth*.38)+23);
-        // Value noise mostly stays near its middle, so its contrast is stretched before the rounding.
-        const shape=clamp((swell*.75+bump*.25-.5)*2.4+.5,0,1);
-        const rounded=shape*shape*(3-2*shape);
-        relief+=fade*hillHeight*(rounded-.5);
-        // Gullies and spurs down the slopes (so a hill isn't one smooth swell): ridged noise stretched along the
-        // slope's fall line, so its creases run downhill, about 500 m apart; strongest mid-slope, none on the tops and
-        // bottoms. And faint benches across the slopes.
+        const here=hillShape(east,north);
+        let hills=here.height;
+        // Gullies and spurs down the slopes (so a slope isn't one smooth face): ridged noise stretched along the fall
+        // line, so its creases run downhill, about 500 m apart; strongest mid-slope, none on the crests and in the
+        // bottoms. And faint benches across the slopes. (Brought in to about 150 m of the pillar, 2026-12-10; they
+        // were kept past 1.2 km while the crowns streaked on slopes.)
         if(style.hills.gullies){
           const e=.05;
-          const fall=[noise((east+e)/hillWidth+41,north/hillWidth-17)-swell,noise(east/hillWidth+41,(north+e)/hillWidth-17)-swell];
+          const fall=[hillShape(east+e,north).height-here.height,hillShape(east,north+e).height-here.height];
           const length=Math.hypot(fall[0],fall[1])||1;
           const dx=fall[0]/length, dy=fall[1]/length;
           const across=(east*-dy+north*dx)/.5, down=(east*dx+north*dy)/2.2;
           const crease=1-Math.abs(2*noise(across+5,down-3)-1);
-          // Kept gentle and away from the pillar: the crowns are drawn as if on nearly level ground, and on steep
-          // slopes (90 m creases 350 m apart, the first try) they stretched into long streaks.
-          const slope=4*rounded*(1-rounded)*smooth(.4,1.2,range);
-          relief-=fade*hillHeight*style.hills.gullies*slope*(crease**3-.15);
-          relief+=fade*hillHeight*.03*slope*Math.sin(rounded*Math.PI*7);
+          const slope=4*here.slope*(1-here.slope)*smooth(.15,.6,range);
+          hills-=hillHeight*style.hills.gullies*slope*(crease**3-.15);
+          hills+=hillHeight*.03*slope*Math.sin(here.slope*Math.PI*7);
         }
-        // How far down a valley this is (0 on the slopes and tops, 1 in the bottoms), for the mist.
-        valley=fade*(1-smooth(.18,.5,rounded));
+        // The pillar on a summit: nothing near rises above a ceiling climbing `summit.grade` km per km from the
+        // pillar's own ground, met softly (a smooth minimum), so the far view stays open over the near ridges.
+        // Only near the pillar (`summit.reach` km, faded out over the next as much again): further out the ridges keep
+        // their own rounded crests (a ceiling there flattened them into mesas).
+        if(style.hills.summit){
+          const {grade,soft,reach:summitReach}=style.hills.summit;
+          const ceiling=pillarHills+grade*range;
+          const k=soft, h=clamp(.5+.5*(ceiling-hills)/k,0,1);
+          const capped=mix(ceiling,hills,h)-k*h*(1-h);
+          hills=mix(capped,hills,smooth(summitReach,summitReach*2,range));
+        }
+        relief+=fade*hills;
+        // How far down a valley this is (0 on the slopes and crests, 1 in the bottoms), for the mist.
+        valley=fade*here.valley;
       }
-      // The pillar stands on a knoll (so the taller hills around don't hide the view).
+      // The pillar stands on a knoll (so the hills around don't hide the view).
       if(rise) relief+=hillHeight*rise*Math.exp(-((range/.9)**2));
     }
     let canopy=0;

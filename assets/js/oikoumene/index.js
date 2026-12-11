@@ -23,6 +23,7 @@ import { createEgregore, EGREGORE_RANGE_KM } from "./gl/egregore.js"
 import { createItinerary, egregoreFrom } from "./sim/egregore.js"
 import { eyeAboveGroundKm } from "./sim/shrine.js"
 import { buildLightMap } from "./sim/mist.js"
+import { createFogClock, createMistWind } from "./sim/alsos-mist.js"
 import { activeWaves, packWaves } from "./sim/waves.js"
 import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
 import { buildMeadow, kindOpenness, longNightProgress, surgeBloom, eclipseBloomAt, newYearBloom, KIND } from "./sim/flowers.js"
@@ -86,6 +87,34 @@ export function createOikoumene(root) {
   // Load instrumentation (perf.js): a trace per load and per site switch, printed to the console once the site settles,
   // with every shader's compile timings.
   const loadTrace = createLoadTrace()
+  const alsosFog = createFogClock()
+  const alsosWind = createMistWind()
+  // TEMPORARY (Alsos mist tuning, 2026-12-10): with ?heading in the URL, a corner readout of the view's compass
+  // bearing and the Alsos's fog and breeze, so the user can report what they see. Remove when the Alsos work is done.
+  const headingReadout = /[?&]heading\b/.test(globalThis.location?.search ?? "") ? document.createElement("div") : null
+  let headingShown = 0
+  if (headingReadout) {
+    headingReadout.style.cssText = "position:absolute;top:8px;left:8px;z-index:50;pointer-events:none;padding:4px 8px;" +
+      "font:12px monospace;color:#dde;background:rgba(0,0,0,.55);border-radius:3px;white-space:pre"
+    root.appendChild(headingReadout)
+    cleanups.push(() => headingReadout.remove())
+  }
+  const compass = degrees => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(((degrees % 360) + 360) % 360 / 22.5) % 16]
+  function showHeading(mist) {
+    const now = performance.now()
+    if (now - headingShown < 250) return
+    headingShown = now
+    const { bearing, altitude, fieldOfView } = camera.state
+    const deg = x => x * 180 / Math.PI
+    const b = ((deg(bearing) % 360) + 360) % 360
+    let text = `looking ${b.toFixed(0)}° ${compass(b)} · ${deg(altitude).toFixed(0)}° up · fov ${deg(fieldOfView).toFixed(0)}°`
+    if (mist) {
+      const toward = ((deg(Math.atan2(mist.direction[0], mist.direction[1])) % 360) + 360) % 360
+      text += `\nfog top ${(mist.level * 1000).toFixed(0)} m · showing ${mist.amount.toFixed(2)} · wind toward ${toward.toFixed(0)}° ${compass(toward)} ${(mist.speed * 1000).toFixed(1)} m/s`
+      text += `\nclimate ${mist.climate.name} · spell ${mist.spell.toFixed(2)} · haze ${mist.haze.toFixed(2)} · tone ${mist.tone.toFixed(2)} · floor ${mist.climate.floor.toFixed(2)}${mist.high ? " · HIGH DAY" : ""}`
+    }
+    headingReadout.textContent = text
+  }
   setShaderListener(event => loadTrace.shader(event))
   cleanups.push(() => setShaderListener(null))
   let destroyed = false
@@ -719,7 +748,11 @@ export function createOikoumene(root) {
     // Heavy compiles wait until a loading message has painted (two frames).
     const allowCompile = !focusing || focusFrames >= 2
     if (allowCompile) buildSiteRenderers(site)
-    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile })
+    // The Alsos's fog through the day (sim/alsos-mist.js), from the simulation clock.
+    const fog = site === "alsos" ? alsosFog(time) : null
+    const mist = fog ? { ...fog, ...alsosWind(weather.seconds, fog.climate) } : null
+    if (headingReadout) showHeading(mist)
+    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.
     // Like the scene, they wait for the cloud map: until then there is no giant to hide behind.
     if (surfaceReady()) {

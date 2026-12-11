@@ -5912,20 +5912,20 @@ within:
     const b = Math.acos(clamp2((separation ** 2 + large ** 2 - small ** 2) / (2 * separation * large), -1, 1));
     return clamp2((small ** 2 * (a - Math.sin(a) * Math.cos(a)) + large ** 2 * (b - Math.sin(b) * Math.cos(b))) / (Math.PI * small ** 2), 0, 1);
   }
-  function giantAt(frame, where) {
+  function giantAt(frame, where2) {
     var _a2;
     const center = frame.toBody(frame.moon);
-    const observerRadius = moonRadius + ((_a2 = where.height) != null ? _a2 : 0);
-    const offset2 = center.map((value, i) => -distance * value - observerRadius * where.zenith[i]);
+    const observerRadius = moonRadius + ((_a2 = where2.height) != null ? _a2 : 0);
+    const offset2 = center.map((value, i) => -distance * value - observerRadius * where2.zenith[i]);
     const range2 = Math.hypot(...offset2);
-    const giant = where.local(offset2.map((value) => value / range2));
+    const giant = where2.local(offset2.map((value) => value / range2));
     const size = giantRadius / range2;
     return { giant, size, radius: Math.asin(size) };
   }
-  function skyAt(time, where, frame = moonFrame(time)) {
-    const { giant, size, radius } = giantAt(frame, where);
+  function skyAt(time, where2, frame = moonFrame(time)) {
+    const { giant, size, radius } = giantAt(frame, where2);
     const solar = solarOrbitAt(time);
-    const sun = where.local(starAt(time, frame, solar));
+    const sun = where2.local(starAt(time, frame, solar));
     const alignment = clamp2(dot2(sun, giant), -1, 1);
     const separation = Math.acos(alignment);
     return { sun, giant, size, radius, separation, solar, phase: (1 - alignment) / 2, coverage: covered(separation, radius, solar.radius) };
@@ -6954,7 +6954,15 @@ void main() {
       stone: null,
       reliefScale: 1,
       canopyRelief: false,
-      hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
+      hills: {
+        height: 0.2,
+        width: 3.2,
+        reach: 45,
+        knoll: 0.45,
+        gullies: 0.25,
+        ridges: { height: 0.52, width: 3.6, spurWidth: 1.4, warp: 2.2, far: { height: 1.1, from: 2.5, to: 14 } },
+        summit: { grade: 0.06, soft: 0.06, reach: 3 }
+      },
       maxDistance: 100,
       curvature: -4,
       mountains: { from: 0.8, lift: 8, near: 15, far: 35, ridges: 1 },
@@ -7159,8 +7167,30 @@ void main() {
     let summitTop = null;
     let rangeTop = null;
     let parkLevel = null;
+    const hillShape = (east, north) => {
+      const { height: hillHeight, width: hillWidth, ridges } = style.hills;
+      const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
+      const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
+      const shape = clamp2((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
+      const rounded = shape * shape * (3 - 2 * shape);
+      let height = hillHeight * (rounded - 0.5);
+      if (!ridges)
+        return { height, slope: rounded, valley: 1 - smooth(0.18, 0.5, rounded) };
+      const warp = ridges.warp;
+      const we = east + warp * (noise(east / 6.3 + 3, north / 6.3 - 5) - 0.5), wn = north + warp * (noise(east / 6.3 - 9, north / 6.3 + 11) - 0.5);
+      const crest = (n3) => 1 - Math.abs(2 * n3 - 1);
+      const main = crest(noise(we / ridges.width + 12, wn / ridges.width - 31));
+      const spur = crest(noise(we / ridges.spurWidth - 4, wn / ridges.spurWidth + 19));
+      const ridge = 1 - (1 - main) ** 2.2;
+      const lifted = clamp2(ridge * 0.8 + 0.32 * spur * spur * smooth(0.15, 0.7, main), 0, 1);
+      const range2 = Math.hypot(east, north);
+      const ridgeHeight = ridges.far ? mix(ridges.height, ridges.far.height, smooth(ridges.far.from, ridges.far.to, range2)) : ridges.height;
+      height += ridgeHeight * (lifted - 0.45);
+      return { height, slope: lifted, valley: Math.max(1 - smooth(0.12, 0.42, lifted), 0.6 * (1 - smooth(0.18, 0.5, rounded))) };
+    };
+    const pillarHills = style.hills ? hillShape(0, 0).height : 0;
     const sampler = (east, north) => {
-      var _a2, _b2, _c2, _d, _e, _f, _g, _h;
+      var _a2, _b2, _c2, _d2, _e, _f, _g, _h;
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
@@ -7254,26 +7284,31 @@ void main() {
       }
       let valley = 0;
       if (style.hills && regionalHeight > 0) {
-        const { height: hillHeight, width: hillWidth, reach, knoll: rise = 0 } = style.hills;
+        const { height: hillHeight, reach, knoll: rise = 0 } = style.hills;
         const fade = (1 - smooth(reach * 0.6, reach, range2)) * smooth(0.02, 0.12, regionalHeight);
         if (fade > 0) {
-          const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
-          const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
-          const shape = clamp2((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
-          const rounded = shape * shape * (3 - 2 * shape);
-          relief += fade * hillHeight * (rounded - 0.5);
+          const here = hillShape(east, north);
+          let hills = here.height;
           if (style.hills.gullies) {
             const e = 0.05;
-            const fall = [noise((east + e) / hillWidth + 41, north / hillWidth - 17) - swell, noise(east / hillWidth + 41, (north + e) / hillWidth - 17) - swell];
+            const fall = [hillShape(east + e, north).height - here.height, hillShape(east, north + e).height - here.height];
             const length = Math.hypot(fall[0], fall[1]) || 1;
             const dx = fall[0] / length, dy = fall[1] / length;
             const across = (east * -dy + north * dx) / 0.5, down = (east * dx + north * dy) / 2.2;
             const crease = 1 - Math.abs(2 * noise(across + 5, down - 3) - 1);
-            const slope = 4 * rounded * (1 - rounded) * smooth(0.4, 1.2, range2);
-            relief -= fade * hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
-            relief += fade * hillHeight * 0.03 * slope * Math.sin(rounded * Math.PI * 7);
+            const slope = 4 * here.slope * (1 - here.slope) * smooth(0.15, 0.6, range2);
+            hills -= hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
+            hills += hillHeight * 0.03 * slope * Math.sin(here.slope * Math.PI * 7);
           }
-          valley = fade * (1 - smooth(0.18, 0.5, rounded));
+          if (style.hills.summit) {
+            const { grade, soft, reach: summitReach } = style.hills.summit;
+            const ceiling = pillarHills + grade * range2;
+            const k = soft, h = clamp2(0.5 + 0.5 * (ceiling - hills) / k, 0, 1);
+            const capped = mix(ceiling, hills, h) - k * h * (1 - h);
+            hills = mix(capped, hills, smooth(summitReach, summitReach * 2, range2));
+          }
+          relief += fade * hills;
+          valley = fade * here.valley;
         }
         if (rise)
           relief += hillHeight * rise * Math.exp(-((range2 / 0.9) ** 2));
@@ -7352,7 +7387,7 @@ void main() {
           crestWeight = flank;
         }
       }
-      if ((_d = style.summit) == null ? void 0 : _d.crag) {
+      if ((_d2 = style.summit) == null ? void 0 : _d2.crag) {
         const near = (1 - smooth(5, 12, range2)) * smooth(0.02, 0.3, range2);
         const sharp = 1 - smooth(1, 4, range2);
         const octave = (n3) => mix(1 - (2 * n3 - 1) ** 2, 1 - Math.abs(2 * n3 - 1), sharp) - 0.6;
@@ -7775,6 +7810,7 @@ void main() {
   var CANOPY_FAR_HALF = 6144;
   var CANOPY_BAKE_TOP = 64;
   var ALSOS_HAZE = 0.05;
+  var ALSOS_BLUE_HAZE = 0.25;
   var RIM_CLOUDS = surfaceTerrainStyles.rim.clouds;
   var RIM_PLUME = surfaceTerrainStyles.rim.plume;
   var TERA = surfaceTerrainStyles.far.volcano;
@@ -7802,8 +7838,7 @@ void main() {
     }
     return vents;
   })();
-  var VALLEY_MIST_TOP = 0.025;
-  var VALLEY_MIST_FULL = -0.035;
+  var MIST_SOFT_KM = 0.06;
   var STORM_WALL = [1, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.5, 0.45, 0.45];
   var FLOW_WIDTH = 144;
   var FLOW_HEIGHT = 73;
@@ -7845,7 +7880,7 @@ ivec2 vistaTexel(vec3 r) {
   var vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var _a, _b, _c;
+  var _a, _b, _c, _d;
   var fragmentSource = `#version 300 es
 precision highp float;
 precision highp int;
@@ -7876,6 +7911,13 @@ uniform float uDay, uBlush, uCoverage, uFarSkylight, uFloralNight, uSeaHorizon, 
 uniform sampler2D uFarRing;
 // Drakon's surface, drawn this frame by the Drakon pass (DRAKON_PASS, below) at this same pixel.
 uniform sampler2D uDisc;
+// The Alsos's fog (sim/alsos-mist.js): its top (km from the pillar's foot), how much shows (0\u20131).
+uniform vec4 uMist;
+// The Alsos's season: x the day of the solar year (0\u2013365), y rime on the crowns (0\u20131).
+uniform vec4 uSeason;
+// The breeze it rolls on: the way it blows (xy, unit, east and north); z the season's blue haze (0\u20131); w the fog's
+// character (\u22121 cold to 1 wet).
+uniform vec4 uMistWind;
 uniform vec3 uSkyColor, uLowColor;
 uniform bool uRim, uPolar, uForest, uHasVista, uFarSite;
 uniform ivec2 uVistaSize;
@@ -8654,6 +8696,33 @@ float giantShade(vec2 at, float z) {
   return shade;
 }
 
+// The canopy through the solar year (Alsos seasons step 6, 2026-12-10): a broadleaf's (or aspen's) colour and (w) how
+// leafy it is (0 bare \u2013 1 full) on day d of the solar year (its own date: the real one shifted per crown, per patch and
+// by height). Bare until Selason's red bud haze, Auxesis's pale green-up deepening to the summer colour by Koralloessa,
+// dulling through the harvests, Phyllokrypta's autumn colour, browning and thinning in Omichlokrypta, bare again.
+vec4 leafSeason(vec3 summer, float d, vec3 autumn, vec3 bare) {
+  d = mod(d, 365.);
+  vec3 c = mix(bare, vec3(.36, .15, .11), smoothstep(40., 52., d));
+  float leaf = .12 * smoothstep(40., 52., d);
+  c = mix(c, vec3(.40, .50, .18), smoothstep(54., 66., d));
+  leaf = mix(leaf, .6, smoothstep(54., 66., d));
+  c = mix(c, vec3(.24, .42, .15), smoothstep(68., 90., d));
+  leaf = mix(leaf, 1., smoothstep(68., 90., d));
+  c = mix(c, summer, smoothstep(100., 170., d));
+  c = mix(c, summer * vec3(1.3, 1.12, .75), smoothstep(245., 290., d));
+  c = mix(c, autumn, smoothstep(292., 308., d));
+  c = mix(c, vec3(.33, .22, .13), smoothstep(318., 332., d));
+  leaf = mix(leaf, .45, smoothstep(320., 336., d));
+  c = mix(c, bare, smoothstep(334., 348., d));
+  leaf = mix(leaf, 0., smoothstep(334., 350., d));
+  return vec4(c, leaf);
+}
+const vec3 BARE_BROADLEAF = vec3(.22, .19, .16), BARE_ASPEN = vec3(.46, .45, .41), ASPEN_GOLD = vec3(.78, .6, .12);
+// A broadleaf's autumn colour by its pick (0\u20131): red, orange or yellow.
+vec3 autumnColour(float pick) {
+  return pick < .3 ? vec3(.56, .11, .07) : (pick < .65 ? vec3(.64, .30, .06) : vec3(.62, .49, .09));
+}
+
 // The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
 // hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
 vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
@@ -8669,6 +8738,22 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   float patchA = noise(m / 160. + 3.1), patchB = noise(m / 95. - 7.4);
   vec3 tone = mix(mix(FOREST_DEEP, FOREST_BLUE, smoothstep(.35, .7, patchA)), FOREST_OLIVE, smoothstep(.55, .85, patchB) * .8);
   float mottle = .8 + .4 * noise(m / 55. + 11.);
+  // The season (uSeason.x, the day of the solar year). The ground's height (km from the pillar's foot) sets a lead:
+  // in spring the green climbs from the valleys (high crowns lag), in autumn the colour comes down from the ridges
+  // (high crowns lead); and each patch keeps its own date, so whole hillsides turn together, unevenly.
+  float elevation = r.z / horizontal * depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+    + ${((_a = surfaceTerrainStyles.alsos.curvature) != null ? _a : 1).toFixed(2)} * depth * depth / (2. * 6371.);
+  float lead = clamp(elevation, -.6, 1.) * 30. * (2. * smoothstep(150., 210., uSeason.x) - 1.);
+  float patchDay = uSeason.x + lead + (patchA - .5) * 12.;
+  float winter = max(smoothstep(330., 350., uSeason.x), 1. - smoothstep(45., 70., uSeason.x));
+  // Blossom in Anthoessa; rime on the crowns on cold foggy mornings (uSeason.y).
+  float blossom = smoothstep(136., 142., uSeason.x) * (1. - smoothstep(156., 164., uSeason.x));
+  vec3 summerTone = tone;   // the crowns start from this; the far average (tone) takes the season below
+  vec4 farSeason = leafSeason(tone, patchDay, autumnColour(patchB), BARE_BROADLEAF);
+  // The far average: broadleaves about two thirds of it, conifers (darker in winter) the rest.
+  tone = mix(tone * mix(1., .82, winter), farSeason.rgb * (.85 + .15 * farSeason.w), .68);
+  tone = mix(tone, vec3(.75, .62, .66), blossom * .06);
+  tone = mix(tone, vec3(.74, .79, .85), uSeason.y * .45);
 
   // Crowns, in depth: the ray steps down into the canopy's height field (parallax occlusion) until it meets a crown or
   // the floor, so crowns hide what lies behind them, gaps are holes, and the surface shifts with the view. Shown while
@@ -8685,9 +8770,15 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   vec3 albedo = tone * mottle * .7;   // the far average: crowns, shaded sides, shadows and gaps together
   forestTilt = vec3(0.);
   forestGlow = vec3(0.);
+  // The ground's slope under the hit (its rise per metre east and north, from the vista's normal): the crowns are
+  // draped on it (step 2 of the Alsos seasons plan, 2026-12-10), the canopy's heights measured above the slope's plane
+  // rather than level ground, so the march neither enters too early on a slope facing the view nor too late on one
+  // falling away (which streaked the crowns on the hills).
+  vec2 grade = -normal.xy / max(normal.z, .3);
   if (crownShown > 0.) {
     vec3 dir = r / length(r);
-    float sink = max(-dir.z, .01);
+    // How fast the ray closes on the slope's plane, per unit of its length.
+    float sink = max(-dir.z + dot(grade, dir.xy), .01);
     // (Where crowns are too small to march, the march still runs but its hit is replaced by the giant's, below.)
     // Where the view grazes, the canopy is flattened (scale) so the march spans at most a few crowns: ten steps over
     // hundreds of metres skipped whole crowns and smeared them into streaks.
@@ -8732,7 +8823,8 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     if (uSun.z > 0. && sunAcross > 1e-3) {
 #endif
       vec2 toward = sunFlat / sunAcross;
-      float rise = uSun.z / sunAcross;
+      // The sun's ray rises above the slope's plane, not level ground.
+      float rise = uSun.z / sunAcross - dot(grade, toward);
       vec4 unused;
       // Steps lengthening from 4 m to about 48 m, so the giants' shadows reach across the canopy.
       for (int k = 1; k <= (6) * uOne; k++) {
@@ -8746,11 +8838,22 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     shadow = max(shadow, giantShade(at, -length(m) * (-dir.z / max(length(dir.xy), 1e-5)) + here));
     float dome = clamp(1. - dot(info.zw, info.zw), 0., 1.);
     float big = mod(info.y, 2.), species = floor(info.y / 2.);
-    vec3 own = tone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
+    vec3 own = summerTone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
     // The species' colours: conifers darker blue-green, aspens a lighter yellow-green.
     vec3 speciesTone = species == 1. ? FOREST_CONIFER : FOREST_ASPEN;
     own = mix(own, speciesTone * (.85 + .3 * forestHash(vec2(info.x * 17.3, 5.))), species > 0. ? .65 : 0.);
     own = mix(own, FOREST_OLD, big * (species == 0. ? 1. : 0.) * step(.96, info.x) * .6);
+    // The crown's season: its own date about a week either side of its patch's.
+    float crownPick = forestHash(vec2(info.x * 37.1, info.y + 11.));
+    float crownDay = patchDay + (crownPick - .5) * 12.;
+    float leafy = 1.;
+    if (species == 0.) {
+      vec4 season = leafSeason(own, crownDay, autumnColour(crownPick), BARE_BROADLEAF);
+      own = season.rgb; leafy = season.w;
+    } else if (species == 2.) {
+      vec4 season = leafSeason(own, crownDay + 6., ASPEN_GOLD * (.9 + .2 * crownPick), BARE_ASPEN);
+      own = season.rgb; leafy = season.w;
+    } else own *= mix(1., .82, winter);
     // Leaf texture: clusters about a metre across, each a small dome lit on its sunward side, with dark crevices between
     // and a fine grain. On a crown's side the texture wraps around the crown and runs down it (laid flat on the ground
     // it stretched into stripes there).
@@ -8769,11 +8872,24 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     // branches radiating from the leader (strong radiating stripes running down the steep cone read as a cactus's ribs).
     if (species == 1.) leaves *= (.5 + .5 * smoothstep(.1, .55, fract((here - below) / 2.4 + info.x * 3.)))
                                * (.92 + .08 * sin(atan(info.w, info.z) * 22. + info.x * 40.));
-    if (species == 2.) leaves *= .88 + .24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.);
+    if (species == 2.) leaves *= 1. + leafy * (.24 * sin(uChurnSeconds * (5. + 4. * leaf.y) + leaf.y * 60.) - .12);
     float clumps = mix(.8, leaves, leafShown);
+    // Bare crowns: a fine tangle of twigs instead of leaf clusters.
+    float twigs = noise(leafAt / .16 + info.x * 13.);
+    clumps = mix(mix(.75, .5 + .65 * twigs, leafShown), clumps, leafy);
     // Lower crowns sit in the gloom of their taller neighbours.
     float gloom = .5 + .5 * smoothstep(0., CANOPY_M, here);
     vec3 crownColour = own * clumps * (.6 + .4 * dome) * gloom * exp(-below / 7.);
+    // Bare crowns let the dark below show through.
+    crownColour = mix(FOREST_GAP * 2., crownColour, .55 + .45 * leafy);
+    // Anthoessa's blossom: white and pink flecks on about three crowns in ten.
+    if (species == 0. && blossom > 0. && crownPick > .7) {
+      float fleck = smoothstep(.7, .85, noise(leafAt / .35 + info.x * 7.)) * leafShown;
+      crownColour = mix(crownColour, mix(vec3(.92, .9, .88), vec3(.9, .62, .72), fract(crownPick * 7.)) * (.6 + .4 * dome),
+                        fleck * blossom * .85);
+    }
+    // Rime on the crowns' tops.
+    crownColour = mix(crownColour, vec3(.8, .85, .9) * (.7 + .3 * dome), uSeason.y * dome * .65);
     // A giant's trunk: bark, furrowed lengthwise.
     if (giantTier < -1.5) crownColour = GIANT_BARK * (.65 + .5 * noise(vec2(atan(giantDir.y, giantDir.x) * 9., here * .4)));
     vec3 near = mix(crownColour, FOREST_GAP, floorHit) * (1. - .7 * shadow);
@@ -8873,7 +8989,7 @@ const float DECK_SIZE = ${RIM_CLOUDS.size.toFixed(2)};
 const float DECK_TOWERS = ${RIM_CLOUDS.towers.toFixed(2)};
 const float DECK_GAPS = ${RIM_CLOUDS.gaps.toFixed(2)};
 const vec3 DECK_HAZE = vec3(${RIM_CLOUDS.haze.map((v) => v.toFixed(2)).join(", ")});
-const float DECK_BOWL = ${(-((_a = surfaceTerrainStyles.rim.curvature) != null ? _a : 1) / (2 * 6371)).toExponential(6)};
+const float DECK_BOWL = ${(-((_b = surfaceTerrainStyles.rim.curvature) != null ? _b : 1) / (2 * 6371)).toExponential(6)};
 // Where the ray (rise per km across) meets the surface z0 + DECK_BOWL\xB7d\xB2 (km across; the stable root).
 float deckCross(float rise, float z0) {
   return -2. * z0 / (sqrt(max(rise * rise - 4. * DECK_BOWL * z0, 0.)) - rise);
@@ -9838,35 +9954,72 @@ void main() {
       // Thinner air up high: the haze thins over the high peaks (km above the pillar's foot, the diorama's bowl taken
       // out), so Theoria and the high crests keep their rock, snow and shading at a distance.
       float altitude = r.z / max(length(r.xy), 1e-4) * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_b = surfaceTerrainStyles.alsos.curvature) != null ? _b : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_c = surfaceTerrainStyles.alsos.curvature) != null ? _c : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       aerialGain *= mix(1., .35, smoothstep(1., 7., altitude));
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
       col = mix(col, uSkyColor + uLowColor * .45, aerial * (.5 + .35 * uDay) * aerialGain);
+      // The hot months' blue haze (step 5, 2026-12-10; uMistWind.z from the climate, sim/alsos-mist.js): the
+      // Smokies' "smoke", a soft blue veil thickening with distance, by day, so each ridge behind is bluer still.
+      float blueHaze = uMistWind.z * (1. - exp(-h.depth * ${ALSOS_BLUE_HAZE.toFixed(4)})) * smoothstep(.05, .45, uDay) * aerialGain;
+      col = mix(col, mix(uSkyColor, vec3(.34, .5, .76), .7) * (.45 + .55 * uDay), blueHaze * .9);
+      // The fog's character (uMistWind.w, the climate's tone): cold (crisp silver-white, a sharp top) or wet (heavy
+      // grey low cloud, a soft deep top, a grey veil over the far ridges).
+      float cold = max(-uMistWind.w, 0.), wet = max(uMistWind.w, 0.);
+      col = mix(col, vec3(.5, .53, .57) * (.25 + .75 * uDay) + uFarSkylight,
+                wet * (1. - exp(-h.depth * .08)) * (.25 + .45 * uMist.y) * aerialGain);
       // Valley mist, below the pillar's foot. The hit's height relative to that foot (km), with the diorama's upward
       // curve taken back out (sim/sites.js curvature) so far valleys pool too.
       float across = max(length(r.xy), 1e-4);
       float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_c = surfaceTerrainStyles.alsos.curvature) != null ? _c : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_d = surfaceTerrainStyles.alsos.curvature) != null ? _d : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       vec2 where = r.xy / across * h.depth;
-      // A ragged top: the mist's surface swells and sags about 15 m, drifting slowly, so its edge doesn't follow
-      // the ground's contours.
-      vec2 drift = vec2(uChurnSeconds * .0025, uChurnSeconds * .0015);
-      above += (noise(where / .4 + drift) - .5) * .03 + (noise(where / .13 - drift * 1.7 + 3.) - .5) * .012;
+      // Rolling (step 4, 2026-12-10), on wall-clock time: the fog's pattern carried on the breeze (uMist.zw, the drift
+      // in km; uMistWind.xy, the way it blows, sim/alsos-mist.js), its shapes billowing (a warped domain), its top
+      // heaving 20\u201330 m in slow swells that travel with the wind, so it spills over saddles and sinks back, and
+      // tendrils streaming up off its edge along the wind.
+      // The billows' warp drifts at under half the body's pace, so the shapes churn as they go rather than slide as
+      // one; the fine wisps ride the gusts at about twice it. Detail finer than a vista column (each column has one
+      // depth, so finer noise hung off the far ridges in one-column drips) fades out.
+      vec2 wind = uMistWind.xy, side = vec2(-wind.y, wind.x);
+      float column = h.depth * 6.2832 / float(uVistaSize.x);
+      float fine = 1. - smoothstep(.25, .6, column / .07), mid = 1. - smoothstep(.25, .6, column / .15);
+      vec2 flow = where - uMist.zw;
+      vec2 billowAt = (where - uMist.zw * .4) / .9;
+      vec2 billow = vec2(noise(billowAt + 1.3), noise(billowAt - 7.1)) - .5;
+      vec2 swirl = flow + billow * .4;
+      vec2 gusted = where - uMist.zw * 2.1 + billow * .25;
+      // Swells every 48 s (a whole number of them in CLOCK_WRAP, so the wrap doesn't show).
+      float heave = sin(uChurnSeconds * ${(2 * Math.PI / 48).toFixed(5)} + noise(swirl / 1.6) * 6.283) * .016
+                  + (noise(swirl / .5) - .5) * .03 + (noise(gusted / .15 + 3.) - .5) * .012 * mid;
+      float streak = mix(.5, noise(vec2(dot(gusted, wind) / .6, dot(gusted, side) / .07) + 11.), fine);
+      above -= heave + .03 * streak * streak * streak * fine;
       // Pooled by height (far valleys and the mountains' feet), and in the hills' own valleys near at hand, unevenly.
-      float valleyPool = h.valley * clamp(.6 + .8 * (noise(where / .3 + drift + 9.) - .3), 0., 1.);
-      float pool = max(smoothstep(${VALLEY_MIST_TOP.toFixed(4)}, ${VALLEY_MIST_FULL.toFixed(4)}, above), valleyPool);
+      float valleyPool = h.valley * clamp(.6 + .8 * (noise(swirl / .3 + 9.) - .3), 0., 1.);
+      // The fog's top through the day (sim/alsos-mist.js, uMist.x km from the pillar's foot), soft over MIST_SOFT_KM
+      // below it; and how much of it shows (uMist.y), the valleys' own pooling with it.
+      valleyPool *= uMist.y;
+      float pool = max(smoothstep(uMist.x, uMist.x - ${MIST_SOFT_KM.toFixed(4)} * (1. + 1.5 * wet - .5 * cold), above), valleyPool);
       // Treetops poking through where the mist is thin (near its top), crown-sized; faded out with distance before
       // they would shrink to speckle.
       float tops = smoothstep(.55, .8, noise(where / .022 + 5.)) * (1. - smoothstep(3., 9., h.depth));
       pool *= 1. - .75 * tops * (1. - smoothstep(.35, .8, pool));
-      float reach = smoothstep(.25, 3., h.depth) * (1. - smoothstep(30., 60., h.depth));
-      float wisp = .55 + .45 * noise(where / .7 + vec2(uChurnSeconds * .004, -uChurnSeconds * .003))
-                 * (.6 + .4 * noise(where / .25 - vec2(uChurnSeconds * .006, 0.)));
+      // Near at hand too, since the hills (2026-12-10) put valleys close below the pillar; not on the gallery's own
+      // crowns.
+      float reach = smoothstep(.08, .6, h.depth) * (1. - smoothstep(30., 60., h.depth));
+      // Thin and thick in the moving pattern, and torn along the wind at its edge (where it is neither full nor gone).
+      float wisp = .55 + .45 * noise(swirl / .7) * (.6 + .4 * mix(.5, noise(gusted / .25 + 4.), mid));
+      wisp *= mix(1., .45 + 1.1 * streak, 4. * pool * (1. - pool) * fine);
+      wisp = mix(wisp, 1., .45 * wet);   // wet fog: dense and even
       float lowSun = 1. - smoothstep(.06, .4, uSun.z);
       // Not over the sea: it is the lowest ground of all, and pooled full it ran on from the misty valleys unbroken.
-      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun), 0., .85);
-      vec3 mistLight = mix(vec3(.66, .71, .78), vec3(.98, .8, .64), lowSun * smoothstep(-.04, .08, uSun.z));
+      float mist = h.material == 1 ? 0. : clamp(pool * reach * wisp * (.55 + .4 * lowSun + .3 * wet) * uMist.y, 0., .85 + .1 * wet);
+      // Cold fog silver-white, keeping a little of the low sun's rose-gold; wet fog grey, under an overcast that
+      // takes most of the gold.
+      vec3 mistBase = mix(mix(vec3(.66, .71, .78), vec3(.84, .9, .99), cold), vec3(.55, .58, .61), wet);
+      vec3 mistLight = mix(mistBase, vec3(.98, .8, .64) * mix(1., 1.05, cold),
+                           lowSun * smoothstep(-.04, .08, uSun.z) * (1. - .6 * cold - .8 * wet));
+      mistLight *= 1. + .15 * cold - .1 * wet;
       // By night the mist holds a pale blue-grey: often the brightest thing in a moonless forest.
       float mistNight = 1. - smoothstep(0., .5, uDay);
       mistLight = mix(mistLight, vec3(.55, .64, .78), mistNight);
@@ -10074,7 +10227,10 @@ void main() {
     "uAuroraI",
     "uFootFlash",
     "uPanini",
-    "uDisc"
+    "uDisc",
+    "uMist",
+    "uMistWind",
+    "uSeason"
   ];
   var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 };
   var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
@@ -10397,8 +10553,8 @@ void main() {
         cloudTextures = { color, lightning };
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
-      draw(frame, weather, { time, width, height, aurora, allowCompile = true }) {
-        var _a2, _b2, _c2, _d, _e, _f;
+      draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null }) {
+        var _a2, _b2, _c2, _d2, _e, _f;
         if (frame.forest && !canopyBake.done && allowCompile)
           bakeCanopy();
         const forest = frame.forest && canopyBake.done && !canopyBake.failed;
@@ -10411,11 +10567,11 @@ void main() {
         const bolt = flattenLightning((_b2 = weather.lightningBolt) != null ? _b2 : [[], [], []]);
         const boltSeed = flattenLightning((_c2 = weather.lightningBoltSeed) != null ? _c2 : [[], [], []]);
         const boltPairs = Float32Array.from({ length: 60 }, (_, k) => (k % 2 ? boltSeed : bolt)[k >> 1]);
-        const flashing = Math.max(...sheets, ...forks, ...((_d = weather.lightningBolt) != null ? _d : []).flatMap((row) => [...row]));
+        const flashing = Math.max(...sheets, ...forks, ...((_d2 = weather.lightningBolt) != null ? _d2 : []).flatMap((row) => [...row]));
         const cloudTurn = cloudRotation(time);
         const footDirections = Float32Array.from(aurora.footDirections.flat());
         const setUniforms = (U2) => {
-          var _a3, _b3, _c3, _d2, _e2, _f2;
+          var _a3, _b3, _c3, _d3, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t;
           gl.uniform2f(U2.uResolution, width, height);
           gl.uniform1f(U2.uPixel, frame.pixel);
           gl.uniform1f(U2.uPlane, frame.plane);
@@ -10436,7 +10592,7 @@ void main() {
           gl.uniform1f(U2.uSize, frame.size);
           {
             const range2 = giantRadius / frame.size;
-            const sunRadius2 = (_d2 = (_c3 = (_b3 = frame.reading) == null ? void 0 : _b3.solar) == null ? void 0 : _c3.radius) != null ? _d2 : 0.265 * Math.PI / 180;
+            const sunRadius2 = (_d3 = (_c3 = (_b3 = frame.reading) == null ? void 0 : _b3.solar) == null ? void 0 : _c3.radius) != null ? _d3 : 0.265 * Math.PI / 180;
             gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e2 = frame.observerHeight) != null ? _e2 : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
           }
           gl.uniform1f(U2.uGiantLimit, frame.giantLimit);
@@ -10471,6 +10627,9 @@ void main() {
           gl.uniform3fv(U2.uFoot, footDirections);
           gl.uniform1f(U2.uAuroraI, aurora.intensity);
           gl.uniform1f(U2.uFootFlash, (_f2 = aurora.footFlash) != null ? _f2 : 0);
+          gl.uniform4f(U2.uMist, (_g = mist == null ? void 0 : mist.level) != null ? _g : -1, (_h = mist == null ? void 0 : mist.amount) != null ? _h : 0, (_j = (_i = mist == null ? void 0 : mist.drift) == null ? void 0 : _i[0]) != null ? _j : 0, (_l = (_k = mist == null ? void 0 : mist.drift) == null ? void 0 : _k[1]) != null ? _l : 0);
+          gl.uniform4f(U2.uSeason, (_m = mist == null ? void 0 : mist.solarDay) != null ? _m : 200, (_n = mist == null ? void 0 : mist.rime) != null ? _n : 0, 0, 0);
+          gl.uniform4f(U2.uMistWind, (_p = (_o = mist == null ? void 0 : mist.direction) == null ? void 0 : _o[0]) != null ? _p : 1, (_r = (_q = mist == null ? void 0 : mist.direction) == null ? void 0 : _q[1]) != null ? _r : 0, (_s = mist == null ? void 0 : mist.haze) != null ? _s : 0, (_t = mist == null ? void 0 : mist.tone) != null ? _t : 0);
         };
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
         const bakedCanopy = (_e = canopyBake.textures) != null ? _e : [vistaTextures[0], vistaTextures[0]];
@@ -10803,7 +10962,7 @@ void main() {
       gl.uniform1i(U.uVistaDepth, 0);
       return {
         draw(u) {
-          var _a2, _b2, _c2, _d, _e, _f;
+          var _a2, _b2, _c2, _d2, _e, _f;
           if (!(u.intensity >= INTENSITY_FLOOR))
             return;
           const vista = vistaDepth();
@@ -10823,7 +10982,7 @@ void main() {
           gl.uniform1f(U.uIntensity, u.intensity);
           gl.uniform1f(U.uSeconds, (_b2 = u.seconds) != null ? _b2 : 0);
           gl.uniform1f(U.uSurge, (_c2 = u.surge) != null ? _c2 : 0);
-          gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d = u.seconds) != null ? _d : 0, (_e = u.surge) != null ? _e : 0));
+          gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d2 = u.seconds) != null ? _d2 : 0, (_e = u.surge) != null ? _e : 0));
           gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
           gl.uniform3fv(U.uGiant, u.giant);
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
@@ -11739,7 +11898,7 @@ void main() {
           count = meadow.flowers.length;
         },
         draw(u) {
-          var _a2, _b2, _c2, _d, _e, _f, _g;
+          var _a2, _b2, _c2, _d2, _e, _f, _g;
           const glowing = u.floralNight > NIGHT_FLOOR || ((_b2 = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b2 : 0) > 1e-3;
           const budding = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || budding))
@@ -11758,7 +11917,7 @@ void main() {
           gl.uniform1f(U.uNight, u.floralNight);
           gl.uniform1f(U.uSeconds, u.seconds);
           gl.uniform1f(U.uDay, u.day);
-          gl.uniform1fv(U.uOpen, Float32Array.from((_d = u.open) != null ? _d : new Array(KIND_COUNT).fill(1)));
+          gl.uniform1fv(U.uOpen, Float32Array.from((_d2 = u.open) != null ? _d2 : new Array(KIND_COUNT).fill(1)));
           gl.uniform1i(U.uOnlyKind, (_e = u.onlyKind) != null ? _e : -1);
           gl.uniform1i(U.uSkipKind, (_f = u.skipKind) != null ? _f : -1);
           gl.uniform4fv(U.uWaves, (_g = u.waves) != null ? _g : new Float32Array(MAX_WAVES * 4));
@@ -16282,7 +16441,7 @@ void main() {
         job.done(job.tex);
       },
       draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
-        var _a2, _b2, _c2, _d;
+        var _a2, _b2, _c2, _d2;
         if (site !== key || !tex || eye === void 0)
           return;
         gl.useProgram(prog);
@@ -16326,7 +16485,7 @@ void main() {
         gl.uniform2f(U.uBendB, circle.east + BENDS[1][0], circle.north + BENDS[1][1]);
         gl.uniform2f(U.uHeartAt, circle.east, circle.north);
         gl.uniform2fv(U.uVortexFlare, (_c2 = drain == null ? void 0 : drain.flare) != null ? _c2 : [0, 0]);
-        gl.uniform1f(U.uHeart, (_d = drain == null ? void 0 : drain.heart) != null ? _d : 0);
+        gl.uniform1f(U.uHeart, (_d2 = drain == null ? void 0 : drain.heart) != null ? _d2 : 0);
         gl.uniform1f(U.uNetOn, net ? 1 : 0);
         if (net) {
           gl.activeTexture(gl.TEXTURE2);
@@ -16548,14 +16707,14 @@ void main() {
     }
     return { at, tour, visitsBetween };
   }
-  function egregoreFrom(where, position) {
+  function egregoreFrom(where2, position) {
     const centreKm = moonRadius + EGREGORE.baseKm + EGREGORE.heightKm / 2;
     const body = position.vector.map((c) => c * centreKm);
-    const eye = where.zenith.map((c) => {
+    const eye = where2.zenith.map((c) => {
       var _a2;
-      return c * (moonRadius + ((_a2 = where.height) != null ? _a2 : 0));
+      return c * (moonRadius + ((_a2 = where2.height) != null ? _a2 : 0));
     });
-    const local = where.local(body.map((c, i) => c - eye[i]));
+    const local = where2.local(body.map((c, i) => c - eye[i]));
     return { local, distance: Math.hypot(...local) };
   }
 
@@ -16803,6 +16962,202 @@ void main() {
       }
       throw error;
     }
+  }
+
+  // js/oikoumene/sim/calendar.js
+  var eclipseSigns = [
+    "Warp-and-Weft",
+    "Key-and-Gate",
+    "Lantern-and-Eye",
+    "Beating Heart",
+    "Duelist\u2019s Mask",
+    "Unburnt Book",
+    "Sundered Wolf",
+    "Hollow Skull",
+    "Golden Lion",
+    "Fiend Engine",
+    "Soldier-and-Brother",
+    "Falling Leaf",
+    "Dreaming Serpent"
+  ];
+  var solarMonths = [
+    "Pachnon",
+    "Glaukon",
+    "Selason",
+    "Auxesis",
+    "Epiklysis",
+    "Ardeusis",
+    "Ombroessa",
+    "Anthoessa",
+    "Koralloessa",
+    "Eschareion",
+    "Typheion",
+    "Kaumateion",
+    "Sykophoria",
+    "Botryophoria",
+    "Stachyophoria",
+    "Phyllokrypta",
+    "Omichlokrypta",
+    "Spodokrypta"
+  ];
+  var yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
+  var yearEndDays = ["Ken\u014Dsis", "Anapsis", "Z\u0113t\u0113sis", "Euthyna", "Nostos"];
+  var monthLength = 20;
+  function formatDate(time) {
+    const minutes = Math.floor((time + 1e-8) * 1440);
+    const dayInRound = Math.floor(minutes / 1440) % calendarRound;
+    const eclipseSign = eclipseSigns[dayInRound % eclipseSigns.length];
+    const solarDay = dayInRound % solarYear;
+    const month = solarMonths[Math.floor(solarDay / monthLength)];
+    const solarDate = month ? solarDay % monthLength + 1 + " " + month : yearEndDays[solarDay - solarMonths.length * monthLength];
+    const solarYearIndex = Math.floor(dayInRound / solarYear);
+    const eclipseYearIndex = Math.floor(dayInRound / eclipseYear);
+    const yearDirection = yearDirections[solarYearIndex % yearDirections.length];
+    const yearNumbers = solarYearIndex + 1 + ":" + (eclipseYearIndex + 1);
+    const hours = String(Math.floor(minutes % 1440 / 60)).padStart(2, "0");
+    const minute = String(minutes % 60).padStart(2, "0");
+    return {
+      date: eclipseSign + " " + solarDate + ", " + yearDirection + " " + yearNumbers,
+      clock: hours + ":" + minute
+    };
+  }
+  var civilDayAt = (time) => clamp2(time - newYearTotality, 0, calendarRound);
+
+  // js/oikoumene/sim/alsos-mist.js
+  var FOG_BUILD_PER_HOUR = 0.22;
+  var FOG_BURN_PER_HOUR = 0.9;
+  var FOG_HISTORY_HOURS = 30;
+  var FOG_STEP_HOURS = 0.25;
+  var FOG_ECLIPSE_BOOST = 2.5;
+  var FOG_LOW_KM = -0.45;
+  var HIGH_DAY_TOP_KM = 0.035;
+  var alsos = sites.alsos;
+  var where = locationFor(alsos.lat, alsos.lon, 0);
+  var CLIMATE = [
+    ["Pachnon", 0.8, 1.4, -0.12, 0, 3, 0.3, 5e-3, 0.25, -1],
+    ["Glaukon", 0.8, 1.3, -0.1, 0.05, 3.5, 0.35, 5e-3, 0.2, -0.9],
+    ["Selason", 0.9, 1.1, -0.08, 0.1, 4, 0.4, 0.01, 0.12, -0.6],
+    ["Auxesis", 1, 1, -0.06, 0.2, 4.5, 0.45, 0.015, 0.05, -0.1],
+    ["Epiklysis", 1.3, 0.55, -0.035, 0.25, 5.5, 0.65, 0.03, 0, 0.8],
+    ["Ardeusis", 1.3, 0.55, -0.035, 0.35, 5, 0.6, 0.03, 0, 0.9],
+    ["Ombroessa", 1.35, 0.5, -0.03, 0.3, 6.5, 0.75, 0.04, 0, 1],
+    ["Anthoessa", 1, 0.8, -0.05, 0.55, 4, 0.45, 0.01, 0, 0.4],
+    ["Koralloessa", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
+    ["Eschareion", 0.35, 1.4, -0.13, 1, 3, 0.35, 0, 0, 0],
+    ["Typheion", 0.4, 1.3, -0.12, 1, 4, 0.5, 0, 0, 0],
+    ["Kaumateion", 0.35, 1.4, -0.13, 0.95, 3, 0.35, 0, 0, 0],
+    ["Sykophoria", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
+    ["Botryophoria", 0.8, 1, -0.07, 0.6, 4, 0.45, 0.01, 0, 0.1],
+    ["Stachyophoria", 1, 0.9, -0.06, 0.45, 4.5, 0.5, 0.015, 0, 0.2],
+    ["Phyllokrypta", 1.25, 0.7, -0.04, 0.3, 3.5, 0.4, 0.06, 0.15, 0.3],
+    ["Omichlokrypta", 1.5, 0.5, -0.025, 0.2, 1.8, 0.15, 0.3, 0.35, 0.5],
+    ["Spodokrypta", 1.3, 0.65, -0.04, 0.1, 2.5, 0.25, 0.08, 0.3, -0.4],
+    ["year-end", 1.3, 0.6, -0.035, 0.05, 1.5, 0.15, 0.08, 0.3, -0.5]
+  ].map(([name, fog, burn, top, haze, wind, gust, high, floor, tone]) => ({ name, fog, burn, top, haze, wind, gust, high, floor, tone }));
+  var CLIMATE_KEYS = ["fog", "burn", "top", "haze", "wind", "gust", "high", "floor", "tone"];
+  var CLIMATE_DAYS = CLIMATE.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : solarMonths.length * monthLength + (solarYear - solarMonths.length * monthLength) / 2);
+  function climateAt(time) {
+    const day = (time % solarYear + solarYear) % solarYear;
+    let i = CLIMATE_DAYS.findIndex((d) => d > day) - 1;
+    if (i === -2)
+      i = CLIMATE.length - 1;
+    const from = i < 0 ? CLIMATE.length - 1 : i, to = (from + 1) % CLIMATE.length;
+    const start = CLIMATE_DAYS[from] - (i < 0 ? solarYear : 0);
+    const end = CLIMATE_DAYS[to] + (to === 0 && i >= 0 ? solarYear : 0);
+    const f5 = smooth(0, 1, (day - start) / (end - start));
+    const out = { name: f5 < 0.5 ? CLIMATE[from].name : CLIMATE[to].name };
+    for (const key of CLIMATE_KEYS)
+      out[key] = mix(CLIMATE[from][key], CLIMATE[to][key], f5);
+    return out;
+  }
+  function spellAt(time) {
+    return 0.35 + 1.3 * clamp2(0.7 * noise(time / 3.2, 17.3) + 0.3 * noise(time / 1.1, -4.1), 0, 1);
+  }
+  var LOCAL_NOON = (() => {
+    let best = -2, at = 0;
+    for (let m = 0; m < 1440; m += 5) {
+      const z = skyAt(newYearTotality + 100 + m / 1440, where).sun[2];
+      if (z > best) {
+        best = z;
+        at = m / 1440;
+      }
+    }
+    return ((newYearTotality + 100 + at) % 1 + 1) % 1;
+  })();
+  function highDayAt(time) {
+    const night = Math.floor(time - LOCAL_NOON);
+    return hash(night, 9157) < climateAt(night + LOCAL_NOON + 0.5).high ? 1 : 0;
+  }
+  function burning(sky) {
+    var _a2;
+    return smooth(0, 0.57, sky.sun[2]) * (1 - clamp2((_a2 = sky.coverage) != null ? _a2 : 0, 0, 1));
+  }
+  function fogAt(time, sky = (t) => skyAt(t, where)) {
+    var _a2;
+    let fog = 0;
+    for (let hours = FOG_HISTORY_HOURS; hours > 0; hours -= FOG_STEP_HOURS) {
+      const s = sky(time - hours / 24);
+      const night = 1 - smooth(-0.06, 0.05, s.sun[2]);
+      const eclipse = Math.max(0, clamp2((_a2 = s.coverage) != null ? _a2 : 0, 0, 1) - night);
+      const at = time - hours / 24;
+      const climate = climateAt(at), spell = spellAt(at);
+      const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6);
+      const build = FOG_BUILD_PER_HOUR * readiness * (night + FOG_ECLIPSE_BOOST * eclipse);
+      fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - climate.floor));
+      fog = clamp2(fog, 0, 1);
+    }
+    return fog;
+  }
+  function fogState(fog, time) {
+    const climate = climateAt(time);
+    const spell = spellAt(time);
+    const high = highDayAt(time);
+    const top = high ? HIGH_DAY_TOP_KM : climate.top + 0.02 * (spell - 1);
+    return {
+      level: mix(FOG_LOW_KM, top, Math.pow(fog, 0.8)),
+      amount: smooth(0.02, 0.3, fog),
+      haze: climate.haze * clamp2(1.25 - 0.5 * spell, 0, 1),
+      tone: climate.tone,
+      climate,
+      spell,
+      high,
+      solarDay: (time % solarYear + solarYear) % solarYear,
+      rime: clamp2(-1.5 * climate.tone - 0.5, 0, 1) * smooth(0.45, 0.85, fog)
+    };
+  }
+  function createFogClock(sky) {
+    let lastTime = null, last = null;
+    return (time) => {
+      if (time !== lastTime) {
+        lastTime = time;
+        last = fogState(fogAt(time, sky), time);
+      }
+      return last;
+    };
+  }
+  var MIST_WIND_HEADING = 0.6;
+  var MIST_WIND_SWING = 0.45;
+  var MIST_WIND_SPEED = 45e-4;
+  var MIST_DRIFT_WRAP = 2e3;
+  function windAt(seconds, climate = null) {
+    var _a2;
+    const gust = (_a2 = climate == null ? void 0 : climate.gust) != null ? _a2 : 0.4;
+    const mean = climate ? climate.wind / 1e3 : MIST_WIND_SPEED;
+    const heading = MIST_WIND_HEADING + MIST_WIND_SWING * (0.5 + gust) / 0.9 * 2 * (noise(seconds / 700, 3.1) - 0.5);
+    const speed = mean * (1 - gust + 2 * gust * noise(seconds / 90, 7.7));
+    return { direction: [Math.cos(heading), Math.sin(heading)], speed };
+  }
+  function createMistWind() {
+    let last = null;
+    const drift = [0, 0];
+    return (seconds, climate = null) => {
+      const wind = windAt(seconds, climate);
+      const dt = last === null ? 0 : clamp2(seconds - last, 0, 0.25);
+      last = seconds;
+      drift[0] = (drift[0] + wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      drift[1] = (drift[1] + wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      return { drift: [drift[0], drift[1]], direction: wind.direction, speed: wind.speed };
+    };
   }
 
   // js/oikoumene/camera.js
@@ -17918,7 +18273,7 @@ void main() {
         canvas2.setAttribute("aria-label", staticLabel);
     });
     function render({ time, reading, frame, siteKey, tube = null, aurora = 0, egregore = null }, ratio) {
-      var _a2, _b2, _c2, _d;
+      var _a2, _b2, _c2, _d2;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
       if (!cssWidth || !cssHeight)
         return false;
@@ -17985,7 +18340,7 @@ void main() {
       const selected = (_c2 = spotData.find(({ button }) => button.dataset.site === siteKey)) == null ? void 0 : _c2.button;
       const centreState = surfaceLight(basis.view[0], basis.view[1], basis.view[2], sun, giant, solar.radius, sineRadius);
       const stateText = canvas2.dataset.labelStates.split("|")[centreState];
-      const siteName = selected ? (_d = selected.getAttribute("aria-label")) != null ? _d : "" : "";
+      const siteName = selected ? (_d2 = selected.getAttribute("aria-label")) != null ? _d2 : "" : "";
       const visibilityText = canvas2.dataset.labelVisibility.split("|")[!selected || selected.hidden ? 1 : 0];
       canvas2.setAttribute("aria-label", canvas2.dataset.labelTemplate.split("{state}").join(stateText).split("{site}").join(siteName).split("{visibility}").join(visibilityText));
       return true;
@@ -18036,14 +18391,14 @@ void main() {
       });
     }
     function draw(args) {
-      var _a2, _b2, _c2, _d;
+      var _a2, _b2, _c2, _d2;
       if (destroyed || !gpu || !visible)
         return;
       last = args;
       const ratio = currentRatio();
       const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
       const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
-      const now2 = (_d = args.now) != null ? _d : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
+      const now2 = (_d2 = args.now) != null ? _d2 : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
       if (glowing) {
         if (!dirty && now2 - renderedAt < auroraInterval)
           return;
@@ -18084,65 +18439,6 @@ void main() {
       }
     };
   }
-
-  // js/oikoumene/sim/calendar.js
-  var eclipseSigns = [
-    "Warp-and-Weft",
-    "Key-and-Gate",
-    "Lantern-and-Eye",
-    "Beating Heart",
-    "Duelist\u2019s Mask",
-    "Unburnt Book",
-    "Sundered Wolf",
-    "Hollow Skull",
-    "Golden Lion",
-    "Fiend Engine",
-    "Soldier-and-Brother",
-    "Falling Leaf",
-    "Dreaming Serpent"
-  ];
-  var solarMonths = [
-    "Pachnon",
-    "Glaukon",
-    "Selason",
-    "Auxesis",
-    "Epiklysis",
-    "Ardeusis",
-    "Ombroessa",
-    "Anthoessa",
-    "Koralloessa",
-    "Eschareion",
-    "Typheion",
-    "Kaumateion",
-    "Sykophoria",
-    "Botryophoria",
-    "Stachyophoria",
-    "Phyllokrypta",
-    "Omichlokrypta",
-    "Spodokrypta"
-  ];
-  var yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
-  var yearEndDays = ["Ken\u014Dsis", "Anapsis", "Z\u0113t\u0113sis", "Euthyna", "Nostos"];
-  var monthLength = 20;
-  function formatDate(time) {
-    const minutes = Math.floor((time + 1e-8) * 1440);
-    const dayInRound = Math.floor(minutes / 1440) % calendarRound;
-    const eclipseSign = eclipseSigns[dayInRound % eclipseSigns.length];
-    const solarDay = dayInRound % solarYear;
-    const month = solarMonths[Math.floor(solarDay / monthLength)];
-    const solarDate = month ? solarDay % monthLength + 1 + " " + month : yearEndDays[solarDay - solarMonths.length * monthLength];
-    const solarYearIndex = Math.floor(dayInRound / solarYear);
-    const eclipseYearIndex = Math.floor(dayInRound / eclipseYear);
-    const yearDirection = yearDirections[solarYearIndex % yearDirections.length];
-    const yearNumbers = solarYearIndex + 1 + ":" + (eclipseYearIndex + 1);
-    const hours = String(Math.floor(minutes % 1440 / 60)).padStart(2, "0");
-    const minute = String(minutes % 60).padStart(2, "0");
-    return {
-      date: eclipseSign + " " + solarDate + ", " + yearDirection + " " + yearNumbers,
-      clock: hours + ":" + minute
-    };
-  }
-  var civilDayAt = (time) => clamp2(time - newYearTotality, 0, calendarRound);
 
   // js/oikoumene/timeline.js
   var rateCurveScale = 0.015;
@@ -18711,9 +19007,37 @@ void main() {
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c2, _d, _e, _f;
+    var _a2, _b2, _c2, _d2, _e, _f, _g, _h;
     const cleanups = [];
     const loadTrace = createLoadTrace();
+    const alsosFog = createFogClock();
+    const alsosWind = createMistWind();
+    const headingReadout = /[?&]heading\b/.test((_b2 = (_a2 = globalThis.location) == null ? void 0 : _a2.search) != null ? _b2 : "") ? document.createElement("div") : null;
+    let headingShown = 0;
+    if (headingReadout) {
+      headingReadout.style.cssText = "position:absolute;top:8px;left:8px;z-index:50;pointer-events:none;padding:4px 8px;font:12px monospace;color:#dde;background:rgba(0,0,0,.55);border-radius:3px;white-space:pre";
+      root.appendChild(headingReadout);
+      cleanups.push(() => headingReadout.remove());
+    }
+    const compass = (degrees2) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round((degrees2 % 360 + 360) % 360 / 22.5) % 16];
+    function showHeading(mist) {
+      const now2 = performance.now();
+      if (now2 - headingShown < 250)
+        return;
+      headingShown = now2;
+      const { bearing, altitude, fieldOfView: fieldOfView3 } = camera.state;
+      const deg3 = (x) => x * 180 / Math.PI;
+      const b = (deg3(bearing) % 360 + 360) % 360;
+      let text = `looking ${b.toFixed(0)}\xB0 ${compass(b)} \xB7 ${deg3(altitude).toFixed(0)}\xB0 up \xB7 fov ${deg3(fieldOfView3).toFixed(0)}\xB0`;
+      if (mist) {
+        const toward = (deg3(Math.atan2(mist.direction[0], mist.direction[1])) % 360 + 360) % 360;
+        text += `
+fog top ${(mist.level * 1e3).toFixed(0)} m \xB7 showing ${mist.amount.toFixed(2)} \xB7 wind toward ${toward.toFixed(0)}\xB0 ${compass(toward)} ${(mist.speed * 1e3).toFixed(1)} m/s`;
+        text += `
+climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mist.haze.toFixed(2)} \xB7 tone ${mist.tone.toFixed(2)} \xB7 floor ${mist.climate.floor.toFixed(2)}${mist.high ? " \xB7 HIGH DAY" : ""}`;
+      }
+      headingReadout.textContent = text;
+    }
     setShaderListener((event) => loadTrace.shader(event));
     cleanups.push(() => setShaderListener(null));
     let destroyed = false;
@@ -18723,7 +19047,7 @@ void main() {
     };
     const surface = root.querySelector("[data-surface]");
     const overlay = root.querySelector("[data-overlay]");
-    const octx = (_b2 = (_a2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a2.call(overlay, "2d")) != null ? _b2 : null;
+    const octx = (_d2 = (_c2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _c2.call(overlay, "2d")) != null ? _d2 : null;
     const fallback = root.querySelector("[data-fallback]");
     const message = root.querySelector("[data-message]");
     let failureShown = false;
@@ -18767,7 +19091,7 @@ void main() {
     const resizer = new ResizeObserver(resize);
     resizer.observe(root);
     cleanups.push(() => resizer.disconnect());
-    const player = (_c2 = root.ownerDocument) == null ? void 0 : _c2.getElementById("music-player");
+    const player = (_e = root.ownerDocument) == null ? void 0 : _e.getElementById("music-player");
     if (player) {
       const fitAbovePlayer = () => {
         root.style.bottom = `${player.offsetHeight}px`;
@@ -18779,7 +19103,7 @@ void main() {
     }
     let gl = null;
     try {
-      gl = (_d = surface == null ? void 0 : surface.getContext("webgl2", CONTEXT_OPTIONS)) != null ? _d : null;
+      gl = (_f = surface == null ? void 0 : surface.getContext("webgl2", CONTEXT_OPTIONS)) != null ? _f : null;
     } catch (error) {
       console.error(error);
       gl = null;
@@ -18798,7 +19122,7 @@ void main() {
     } else {
       showFallback();
     }
-    const narrow = Boolean((_f = (_e = globalThis.matchMedia) == null ? void 0 : _e.call(globalThis, NARROW_QUERY)) == null ? void 0 : _f.matches);
+    const narrow = Boolean((_h = (_g = globalThis.matchMedia) == null ? void 0 : _g.call(globalThis, NARROW_QUERY)) == null ? void 0 : _h.matches);
     const persistence = createPersistence();
     cleanups.push(() => persistence.destroy());
     const state = restoreState(persistence.read(), { narrow });
@@ -19295,7 +19619,7 @@ void main() {
       });
     }
     function drawFrame(f5, starMatrix2) {
-      var _a3, _b3, _c3, _d2;
+      var _a3, _b3, _c3, _d3;
       const width = surface.width, height = surface.height;
       const scale = dpr();
       gl.viewport(0, 0, width, height);
@@ -19325,8 +19649,12 @@ void main() {
       const allowCompile = !focusing || focusFrames >= 2;
       if (allowCompile)
         buildSiteRenderers(site);
+      const fog = site === "alsos" ? alsosFog(time) : null;
+      const mist = fog ? __spreadValues(__spreadValues({}, fog), alsosWind(weather.seconds, fog.climate)) : null;
+      if (headingReadout)
+        showHeading(mist);
       if (surfaceReady())
-        sceneGL.draw(f5, weather, { time, width, height, aurora, allowCompile });
+        sceneGL.draw(f5, weather, { time, width, height, aurora, allowCompile, mist });
       if (surfaceReady()) {
         auroraGL.draw(__spreadProps(__spreadValues({}, aurora), {
           forward: f5.forward,
@@ -19417,7 +19745,7 @@ void main() {
       if (surfaceReady() && academyGL)
         academyGL.draw(f5, { site, width, height, eye: (_c3 = vistas.get(site)) == null ? void 0 : _c3.eye, seconds: weather.seconds, drain });
       if (surfaceReady() && filigreeGL)
-        filigreeGL.draw(f5, { site, width, height, eye: (_d2 = vistas.get(site)) == null ? void 0 : _d2.eye, seconds: weather.seconds, time });
+        filigreeGL.draw(f5, { site, width, height, eye: (_d3 = vistas.get(site)) == null ? void 0 : _d3.eye, seconds: weather.seconds, time });
       if (surfaceReady() && shrineGL)
         shrineGL.draw(f5, { site, width, height });
     }

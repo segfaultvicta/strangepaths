@@ -313,7 +313,15 @@
       stone: null,
       reliefScale: 1,
       canopyRelief: false,
-      hills: { height: 0.26, width: 3.2, reach: 45, knoll: 0.45, gullies: 0.25 },
+      hills: {
+        height: 0.2,
+        width: 3.2,
+        reach: 45,
+        knoll: 0.45,
+        gullies: 0.25,
+        ridges: { height: 0.52, width: 3.6, spurWidth: 1.4, warp: 2.2, far: { height: 1.1, from: 2.5, to: 14 } },
+        summit: { grade: 0.06, soft: 0.06, reach: 3 }
+      },
       maxDistance: 100,
       curvature: -4,
       mountains: { from: 0.8, lift: 8, near: 15, far: 35, ridges: 1 },
@@ -469,6 +477,28 @@
     let summitTop = null;
     let rangeTop = null;
     let parkLevel = null;
+    const hillShape = (east, north) => {
+      const { height: hillHeight, width: hillWidth, ridges } = style.hills;
+      const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
+      const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
+      const shape = clamp((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
+      const rounded = shape * shape * (3 - 2 * shape);
+      let height = hillHeight * (rounded - 0.5);
+      if (!ridges)
+        return { height, slope: rounded, valley: 1 - smooth(0.18, 0.5, rounded) };
+      const warp = ridges.warp;
+      const we = east + warp * (noise(east / 6.3 + 3, north / 6.3 - 5) - 0.5), wn = north + warp * (noise(east / 6.3 - 9, north / 6.3 + 11) - 0.5);
+      const crest = (n) => 1 - Math.abs(2 * n - 1);
+      const main = crest(noise(we / ridges.width + 12, wn / ridges.width - 31));
+      const spur = crest(noise(we / ridges.spurWidth - 4, wn / ridges.spurWidth + 19));
+      const ridge = 1 - (1 - main) ** 2.2;
+      const lifted = clamp(ridge * 0.8 + 0.32 * spur * spur * smooth(0.15, 0.7, main), 0, 1);
+      const range = Math.hypot(east, north);
+      const ridgeHeight = ridges.far ? mix(ridges.height, ridges.far.height, smooth(ridges.far.from, ridges.far.to, range)) : ridges.height;
+      height += ridgeHeight * (lifted - 0.45);
+      return { height, slope: lifted, valley: Math.max(1 - smooth(0.12, 0.42, lifted), 0.6 * (1 - smooth(0.18, 0.5, rounded))) };
+    };
+    const pillarHills = style.hills ? hillShape(0, 0).height : 0;
     const sampler = (east, north) => {
       var _a2, _b2, _c, _d, _e, _f, _g, _h;
       const range = Math.hypot(east, north);
@@ -564,26 +594,31 @@
       }
       let valley = 0;
       if (style.hills && regionalHeight > 0) {
-        const { height: hillHeight, width: hillWidth, reach, knoll: rise = 0 } = style.hills;
+        const { height: hillHeight, reach, knoll: rise = 0 } = style.hills;
         const fade = (1 - smooth(reach * 0.6, reach, range)) * smooth(0.02, 0.12, regionalHeight);
         if (fade > 0) {
-          const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
-          const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
-          const shape = clamp((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
-          const rounded = shape * shape * (3 - 2 * shape);
-          relief += fade * hillHeight * (rounded - 0.5);
+          const here = hillShape(east, north);
+          let hills = here.height;
           if (style.hills.gullies) {
             const e = 0.05;
-            const fall = [noise((east + e) / hillWidth + 41, north / hillWidth - 17) - swell, noise(east / hillWidth + 41, (north + e) / hillWidth - 17) - swell];
+            const fall = [hillShape(east + e, north).height - here.height, hillShape(east, north + e).height - here.height];
             const length = Math.hypot(fall[0], fall[1]) || 1;
             const dx = fall[0] / length, dy = fall[1] / length;
             const across = (east * -dy + north * dx) / 0.5, down = (east * dx + north * dy) / 2.2;
             const crease = 1 - Math.abs(2 * noise(across + 5, down - 3) - 1);
-            const slope = 4 * rounded * (1 - rounded) * smooth(0.4, 1.2, range);
-            relief -= fade * hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
-            relief += fade * hillHeight * 0.03 * slope * Math.sin(rounded * Math.PI * 7);
+            const slope = 4 * here.slope * (1 - here.slope) * smooth(0.15, 0.6, range);
+            hills -= hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
+            hills += hillHeight * 0.03 * slope * Math.sin(here.slope * Math.PI * 7);
           }
-          valley = fade * (1 - smooth(0.18, 0.5, rounded));
+          if (style.hills.summit) {
+            const { grade, soft, reach: summitReach } = style.hills.summit;
+            const ceiling = pillarHills + grade * range;
+            const k = soft, h = clamp(0.5 + 0.5 * (ceiling - hills) / k, 0, 1);
+            const capped = mix(ceiling, hills, h) - k * h * (1 - h);
+            hills = mix(capped, hills, smooth(summitReach, summitReach * 2, range));
+          }
+          relief += fade * hills;
+          valley = fade * here.valley;
         }
         if (rise)
           relief += hillHeight * rise * Math.exp(-((range / 0.9) ** 2));
