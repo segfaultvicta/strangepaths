@@ -8,6 +8,7 @@ import { skyAt, locationFor, solarYear, newYearTotality } from "./core.js"
 import { monthLength, solarMonths } from "./calendar.js"
 import { sites } from "./sites.js"
 import { clamp, smooth, mix, noise, hash } from "./maths.js"
+import { roundDay, roundPeriodic } from "./round.js"
 
 // The fog's budget: how fast it builds in full darkness and burns under a high sun (per hour, as a share of what is
 // left to build or burn), how far back it is integrated, and the step (hours).
@@ -80,7 +81,8 @@ export function climateAt(time) {
 
 // Weather spells: how readily fog forms, varying slowly over days (runs of misty and clear days), 0.35–1.65.
 export function spellAt(time) {
-  return .35 + 1.3 * clamp(.7 * noise(time / 3.2, 17.3) + .3 * noise(time / 1.1, -4.1), 0, 1)
+  // Repeats over the Round (sim/round.js), so the spells meet their start when the clock wraps.
+  return roundPeriodic(t => .35 + 1.3 * clamp(.7 * noise(t / 3.2, 17.3) + .3 * noise(t / 1.1, -4.1), 0, 1), time)
 }
 
 // The Alsos's local noon as a fraction of the calendar day (the clock is not the Alsos's), so a night's key runs from
@@ -97,7 +99,7 @@ const LOCAL_NOON = (() => {
 // Whether the night before a time (days) brings a high day: 0 or 1, by a hash of the night and the month's chance.
 export function highDayAt(time) {
   const night = Math.floor(time - LOCAL_NOON)
-  return hash(night, 9157) < climateAt(night + LOCAL_NOON + .5).high ? 1 : 0
+  return hash(roundDay(night, LOCAL_NOON), 9157) < climateAt(night + LOCAL_NOON + .5).high ? 1 : 0
 }
 
 // How strongly the sun burns the fog (0–1): nothing at the horizon, full once it is about 35° up; none while covered.
@@ -137,7 +139,7 @@ export function snowAt(time) {
   const latest = Math.floor(time - LOCAL_NOON)
   for (let night = latest; night > latest - 4; night--) {
     const chance = SNOW_CHANCE[climateAt(night + LOCAL_NOON + .5).name] ?? 0
-    if (!(hash(night, 4421) < chance)) continue
+    if (!(hash(roundDay(night, LOCAL_NOON), 4421) < chance)) continue
     const age = time - (night + LOCAL_NOON + SNOW_FALLS)
     lying = Math.max(lying, age < 0 ? smooth(-.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS))
   }

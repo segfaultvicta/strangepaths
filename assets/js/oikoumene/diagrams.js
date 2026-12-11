@@ -389,7 +389,7 @@ export function createDiagrams({
 
   function setTracking(active) {
     followingMoon = active;
-    followButton.setAttribute("aria-pressed", String(active));
+    followButton?.setAttribute("aria-pressed", String(active));
   }
 
   function turnView(id, yaw, pitch) {
@@ -428,12 +428,14 @@ export function createDiagrams({
     });
   }
 
-  listen(followButton, "click", () => {
-    setTracking(!followingMoon);
-    redraw("moonOrbit");
-    onChange();
-  });
-  followButton.setAttribute("aria-pressed", String(followingMoon));
+  if (followButton) {
+    listen(followButton, "click", () => {
+      setTracking(!followingMoon);
+      redraw("moonOrbit");
+      onChange();
+    });
+    followButton.setAttribute("aria-pressed", String(followingMoon));
+  }
 
   for (const button of resetButtons) {
     const id = button.dataset.reset;

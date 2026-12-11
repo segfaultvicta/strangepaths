@@ -1,5 +1,6 @@
 // Offline bake for the Oikoumene observatory. Usage: npm run bake:oikoumene --prefix assets -- --seed N
 // Synydron's city textures alone (a few seconds): npm run bake:oikoumene --prefix assets -- --only city
+// The Round's eclipses alone (about 25 s): npm run bake:oikoumene --prefix assets -- --only eclipses
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { bakeCity } from "./lib/city-bake.mjs"
@@ -7,8 +8,10 @@ import { readPNG, writePNG } from "./lib/png.mjs"
 import { heightmapToRG } from "./lib/maps-bake.mjs"
 import { bakeSky, poleDistance } from "./lib/sky-bake.mjs"
 import { bakeClouds } from "./lib/clouds-bake.mjs"
+import { bakeEclipses } from "./lib/eclipse-bake.mjs"
+import { decodeHeightmapRG } from "../js/oikoumene/sim/terrain.js"
 
-const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city)"
+const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only eclipses)"
 const repo = new URL("../../", import.meta.url)
 const repoPath = p => fileURLToPath(new URL(p, repo))
 const outDir = repoPath("priv/static/images/oikoumene/")
@@ -16,12 +19,28 @@ const outDir = repoPath("priv/static/images/oikoumene/")
 // The arguments are checked before anything is written, so a mistyped command can't overwrite the committed bake.
 const onlyIndex = process.argv.indexOf("--only")
 const only = onlyIndex === -1 ? undefined : process.argv[onlyIndex + 1]
-const cityOnly = only === "city"
+const cityOnly = only === "city", eclipsesOnly = only === "eclipses"
 const seedIndex = process.argv.indexOf("--seed")
 const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
-if ((only !== undefined && !cityOnly) || (!cityOnly && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
+if ((only !== undefined && !cityOnly && !eclipsesOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
   console.error(usage)
   process.exit(1)
+}
+
+// The Round's eclipses for every site (sim/eclipse-table.js), with each observer placed on the heightmap exactly as
+// the page places it: on the baked heightmap-rg.png (the full bake runs this after rewriting it).
+function bakeEclipseTable() {
+  const started = Date.now()
+  const png = readPNG(readFileSync(outDir + "heightmap-rg.png"))
+  const maps = { width: png.width, height: png.height, elevation: decodeHeightmapRG(png.data, png.width, png.height, png.channels) }
+  const table = bakeEclipses(maps)
+  writeFileSync(outDir + "eclipse-events.json", JSON.stringify(table) + "\n")
+  const seen = Object.entries(table.sites).map(([key, site]) => `${key} ${site.best.length}`).join(", ")
+  console.log(`eclipses ${table.count} (seen: ${seen}) (${((Date.now() - started) / 1000).toFixed(1)} s)`)
+}
+if (eclipsesOnly) {
+  bakeEclipseTable()
+  process.exit(0)
 }
 
 // Synydron's city textures: its floor and its gnosis network (sim/city.js), which the page would otherwise build in
@@ -49,6 +68,7 @@ const heightmap = readPNG(readFileSync(repoPath("docs/reference/oikoumene/assets
 writeFileSync(outDir + "heightmap-rg.png", writePNG(heightmapToRG(heightmap)))
 copyFileSync(repoPath("docs/reference/oikoumene/assets/oikoumene-surface-colors.png"), outDir + "surface-colors.png")
 copyFileSync(repoPath("priv/static/images/observatory/star-atlas.png"), outDir + "star-atlas.png")
+bakeEclipseTable()
 
 // The giant's cloud colour (supersampled, at twice the runtime size) and its lightning maps (stacked vertically).
 const started = Date.now()

@@ -1,7 +1,6 @@
 // Oikoumene background worker. Runs the slow pure builds (per-site surface vistas, the treeline mask) off the main
 // thread. No DOM access. (The giant's cloud map is baked offline now: scripts/lib/clouds-bake.mjs.)
 import { buildSurfaceVista } from "./sim/terrain.js"
-import { eclipseEvents, locationFor } from "./sim/core.js"
 import { buildTreeline } from "./sim/treeline.js"
 import { createVistaCache } from "./vista-cache.js"
 import { cityFloorTexture, cityGnosisTexture, assembleCityTextures } from "./sim/city.js"
@@ -124,9 +123,5 @@ self.onmessage = ({ data }) => {
     if (!filigreeNightCache || filigreeNightCache.seed !== data.seed) filigreeNightCache = filigreeNight(data.seed)
     const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: data.summonAt ?? Infinity, speed: data.speed })
     self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer])
-  } else if (data.type === "events") {
-    // Observer location is sent as numbers because functions cannot cross postMessage.
-    const where = locationFor(data.lat, data.lon, data.height)
-    self.postMessage({ type: "events", site: data.site, year: data.year, events: eclipseEvents(data.year, where) })
   }
 }

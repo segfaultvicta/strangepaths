@@ -216,7 +216,9 @@ export function eclipseEvents(year, where) {
     const alignment = skyAt(t,globalView);
     const moonDisc = Math.asin(moonRadius*alignment.size/giantRadius);
     if (t<start-.0001 || t>=end || alignment.separation>alignment.radius+moonDisc+alignment.solar.radius) continue;
-    events.push({day:Math.max(t,start)-newYearTotality, visible:visibleNear(guess,where)!==null});
+    // best: the civil day of the best view from `where` (visibleNear), or null when it can't be seen from there.
+    const best = visibleNear(guess,where);
+    events.push({day:Math.max(t,start)-newYearTotality, visible:best!==null, best:best===null?null:best-newYearTotality});
   }
   return events;
 }

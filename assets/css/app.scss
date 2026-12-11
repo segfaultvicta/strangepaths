@@ -2805,18 +2805,6 @@ $oik-gold: #f6c58d;
     }
 }
 
-.oikoumene-panel-tools {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 6px;
-
-    button {
-        font-size: .73rem;
-        padding: .2rem .45rem;
-    }
-}
-
 .oikoumene-diagram {
     display: block;
     width: 100%;
@@ -2924,172 +2912,323 @@ $oik-gold: #f6c58d;
     }
 }
 
-.oikoumene-timebar {
-    position: absolute;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(760px, calc(100% - 24px));
-    z-index: 3;
-    background: rgba($oik-card, .88);
-    border: 1px solid $oik-line;
-    border-radius: 8px;
-    padding: 10px 14px;
+// The calendar astrolabe (assets/js/oikoumene/astrolabe.js): the device in the lower left, its drum plaque along the
+// bottom edge beside it. --oik-astrolabe-height sizes the device (its drawing is 1400 × 1060).
+.oikoumene-astrolabe {
+    --oik-astrolabe-height: min(42vh, 480px);
+    --oik-astrolabe-width: calc(var(--oik-astrolabe-height) * 1400 / 1060);
+    // The readout's axle telescopes out on screens wider than 1440 px, so the readout sits nearer the middle.
+    --oik-telescope: max(0px, (100vw - 1440px) * .3);
+    --oik-brass: #c89a52;
+    --oik-brass-pale: #f4dfa6;
 }
 
-.oikoumene-calendar {
-    background: #121019;
-    border-radius: 5px;
-    padding: 6px 10px;
-    margin-bottom: 8px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 12px;
+.oikoumene-astrolabe-device {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 3;
+    height: var(--oik-astrolabe-height);
+    width: var(--oik-astrolabe-width);
+    pointer-events: none;   // only the drawn device takes the pointer, not the corners of its box
+}
 
-    b {
-        font-weight: 600;
+.oikoumene-astrolabe-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .55));
+
+    > * {
+        pointer-events: auto;
     }
 }
 
-.oikoumene-clock {
-    color: $oik-muted;
+.oikoumene-astrolabe-ring {
+    cursor: grab;
+    outline: none;
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    .oikoumene-astrolabe-focus {
+        display: none;
+    }
+
+    &:focus-visible > .oikoumene-astrolabe-focus,
+    &:focus-visible > g > .oikoumene-astrolabe-focus {
+        display: inline;
+    }
+}
+
+.oikoumene-astrolabe-lever {
+    cursor: grab;
+    outline: none;
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    &:focus-visible {
+        stroke: #9fd6ea;
+        stroke-width: 3;
+    }
+}
+
+.oikoumene-astrolabe-pusher {
+    cursor: pointer;
+    outline: none;
+
+    &:focus-visible .oikoumene-astrolabe-cap {
+        stroke: #9fd6ea;
+        stroke-width: 3;
+    }
+}
+
+// The readout: brass tubes on one axle (astrolabe.js), running out of the case near 6 o'clock. It starts at x 292 of
+// the device's drawing (-500..900 across) and centres on its axle line, y 440 (-560..500 down), so the axle joins the
+// stub drawn on the case; its type is sized from the device, so the two scale together.
+.oikoumene-readout {
+    --oik-axle: calc(var(--oik-astrolabe-height) * 12 / 1060);
+    position: absolute;
+    left: calc(8px + var(--oik-astrolabe-width) * 792 / 1400);
+    bottom: calc(8px + var(--oik-astrolabe-height) * 60 / 1060);
+    transform: translateY(50%);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .55em;
+    padding-right: .9em;
+    font: 400 calc(var(--oik-astrolabe-height) * .04)/1 "Poiret One", sans-serif;
+    color: var(--oik-brass-pale);
+    white-space: nowrap;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .55));
+
+    // The axle, through every tube, ending in a finial.
+    &::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: .5em;
+        top: 50%;
+        height: var(--oik-axle);
+        transform: translateY(-50%);
+        background: linear-gradient(#5a3f17, #f6e3ac 35%, #c89a52 60%, #4d3612);
+        z-index: -1;
+    }
+
+    &::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        top: 50%;
+        width: .7em;
+        height: .7em;
+        transform: translateY(-50%);
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #fff6d6, #c89a52 45%, #5a3f17);
+        z-index: -1;
+    }
+}
+
+// A tube: a brass cylinder seen side-on, with a raised collar at each end and a window cut in its middle.
+.oikoumene-drum {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    padding: .3em .48em;
+    border-radius: .18em / .3em;
+    background: linear-gradient(#2c1f0a, #8a6428 8%, #e2c27e 20%, #fff6d6 28%, #e2c27e 36%, #b98a45 55%, #8a6428 75%, #4d3612 90%, #2c1f0a);
+    box-shadow: inset 0 0 0 1px rgba(58, 42, 16, .8);
+
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        top: -.16em;
+        bottom: -.16em;
+        width: .22em;
+        border-radius: .07em;
+        background: linear-gradient(#3a2a10, #c89a52 15%, #fff1c4 32%, #c89a52 58%, #7c5a27 82%, #2c1f0a);
+        box-shadow: 0 0 0 1px rgba(44, 31, 10, .7);
+    }
+
+    &::before {
+        left: -.05em;
+    }
+
+    &::after {
+        right: -.05em;
+    }
+}
+
+.oikoumene-drum-window {
+    position: relative;
+    display: block;
+    height: 1.5em;
+    overflow: hidden;
+    border-radius: .08em;
+    background: linear-gradient(#05070f, #141a30 30%, #1b2240 50%, #141a30 70%, #05070f);
+    box-shadow: inset 0 2px 4px #000, inset 0 -2px 4px #000, 0 0 0 1px #3a2a10;
+}
+
+.oikoumene-drum-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-variant-numeric: tabular-nums;
 }
 
-.oikoumene-timeline {
-    position: relative;
-    margin: 0 0 10px;
+.oikoumene-drum-next {
+    visibility: hidden;
 }
 
-.oikoumene-track {
+.oikoumene-drum-clock {
+    color: var(--oik-brass);
+}
+
+// Measures the drums' widest values (astrolabe.js); never seen.
+.oikoumene-drum-probe {
     position: absolute;
-    inset: 7px;
-    overflow: hidden;
-    border-radius: 3px;
-    background: #2c2539;
-    pointer-events: none;
-
-    span {
-        position: absolute;
-    }
-
-    .season {
-        top: 0;
-        bottom: 0;
-        background: #553864;
-    }
-
-    .event {
-        top: 0;
-        bottom: 52%;
-        width: 2px;
-        transform: translateX(-50%);
-        background: #e7aafa;
-
-        &.visible {
-            bottom: 0;
-            background: #ffd191;
-        }
-    }
-
-    .yearmark {
-        top: 0;
-        bottom: 0;
-        border-left: 1px dashed #fff;
-    }
-}
-
-.oikoumene-scrub {
-    display: block;
-    position: relative;
-    appearance: none;
-    width: 100%;
-    height: 34px;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    cursor: ew-resize;
-
-    &::-webkit-slider-runnable-track {
-        height: 24px;
-        background: transparent;
-    }
-
-    &::-moz-range-track {
-        height: 24px;
-        background: transparent;
-    }
-
-    &::-webkit-slider-thumb {
-        appearance: none;
-        width: 14px;
-        height: 24px;
-        background: #fff;
-        border: 2px solid #252030;
-        border-radius: 4px;
-    }
-
-    &::-moz-range-thumb {
-        box-sizing: border-box;
-        width: 14px;
-        height: 24px;
-        background: #fff;
-        border: 2px solid #252030;
-        border-radius: 4px;
-    }
-}
-
-.oikoumene-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    align-items: center;
-}
-
-.oikoumene-slider {
-    flex: 1 1 140px;
-
-    label {
-        display: flex;
-        justify-content: space-between;
-        gap: 0 6px;
-        color: $oik-muted;
-        font-size: .78rem;
-    }
-
-    output {
-        color: $oik-ink;
-        font-variant-numeric: tabular-nums;
-    }
-
-    input {
-        width: 100%;
-        display: block;
-        margin: 3px 0 0;
-        cursor: ew-resize;
-    }
-}
-
-.oikoumene-site {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: $oik-muted;
-    font-size: .78rem;
-}
-
-.oikoumene-toggles {
+    visibility: hidden;
     display: inline-flex;
-    gap: 4px;
+    align-items: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.oikoumene-root .oikoumene-toggle {
-    width: 34px;
-    height: 34px;
+// The telescoping part of the axle (empty up to 1440 px wide): a sleeve from the case, a collar where the thinner axle
+// slides out of it. The negative margin cancels the row's gap, so an empty telescope changes nothing.
+.oikoumene-readout-telescope {
+    position: relative;
+    flex: none;
+    width: var(--oik-telescope);
+    height: 1em;
+    margin-right: -.55em;
+    overflow: hidden;
+
+    &::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        width: 55%;
+        top: 50%;
+        height: calc(var(--oik-axle) * 1.8);
+        transform: translateY(-50%);
+        background: linear-gradient(#4d3612, #c89a52 25%, #fff1c4 40%, #c89a52 62%, #3a2a10);
+    }
+
+    &::after {
+        content: "";
+        position: absolute;
+        left: calc(55% - .12em);
+        width: .24em;
+        top: 50%;
+        height: calc(var(--oik-axle) * 2.8);
+        transform: translateY(-50%);
+        border-radius: .06em;
+        background: linear-gradient(#3a2a10, #c89a52 15%, #fff1c4 32%, #c89a52 58%, #7c5a27 82%, #2c1f0a);
+    }
+}
+
+// Between the date and the clock: a longer stretch of bare axle.
+.oikoumene-readout-gap {
+    width: .6em;
+    flex: none;
+}
+
+// The punctuation rides the axle: the interpunct is a brass bead, the colon two brass spheres on stems from it.
+.oikoumene-readout-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    line-height: 1;
+    font-weight: 700;
+}
+
+.oikoumene-readout-dot {
+    width: .62em;
+    height: .62em;
+    margin: 0 -.25em;
+    border-radius: 50%;
+    color: transparent;
+    overflow: hidden;
+    background: radial-gradient(circle at 35% 30%, #fff6d6, #e2c27e 35%, #9b7434 70%, #4d3612);
+    box-shadow: 0 0 0 1px rgba(44, 31, 10, .7);
+}
+
+.oikoumene-readout-colon {
+    position: relative;
+    height: 1.36em;
+    width: .5em;
+    margin: 0 -.2em;
+    color: transparent;
+    overflow: visible;
+    // The two stems, from the axle up and down to the spheres.
+    background: linear-gradient(90deg, transparent calc(50% - .045em), #5a3f17 calc(50% - .045em),
+        #e2c27e 50%, #7c5a27 calc(50% + .045em), transparent calc(50% + .045em)) center / 100% 72% no-repeat;
+
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        width: .42em;
+        height: .42em;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #fff6d6, #e2c27e 35%, #9b7434 70%, #4d3612);
+        box-shadow: 0 0 0 1px rgba(44, 31, 10, .6);
+    }
+
+    &::before {
+        top: 0;
+    }
+
+    &::after {
+        bottom: 0;
+    }
+}
+
+// A bar-and-dot numeral beside a value (or alone in its window).
+.oikoumene-glyph {
+    width: 1.15em;
+    height: 1.15em;
+    margin-right: .32em;
+    flex: none;
+
+    &:only-child {
+        margin-right: 0;
+    }
+
+    &.oikoumene-glyph-after {
+        margin-right: 0;
+        margin-left: .32em;
+    }
+}
+
+// The panels' glyph: narrow screens only (wider ones always show the panels).
+.oikoumene-root .oikoumene-panels-glyph {
+    display: none;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+    width: 38px;
+    height: 38px;
     padding: 0;
-    display: grid;
     place-items: center;
+    border-radius: 50%;
+    background: rgba($oik-card, .7);
 }
 
 .oikoumene-fallback,
@@ -3142,17 +3281,42 @@ $oik-gold: #f6c58d;
 }
 
 @media (max-width: 640px) {
-    .oikoumene-timebar {
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: auto;
-        transform: none;
-        border-radius: 0;
+    // Phones aren't a target (user decision 2026-12-11); this only makes the device and its readout smaller.
+    .oikoumene-astrolabe {
+        --oik-astrolabe-height: min(30vh, 240px);
     }
 
+    .oikoumene-root .oikoumene-panels-glyph {
+        display: grid;
+    }
+
+    // Shown, the panels make one scrolling column under the glyph: the globe first (it chooses the site), then the
+    // two orbits.
     .oikoumene-panel-stack,
     .oikoumene-globe-panel {
-        width: calc(100% - 24px);
+        position: static;
+        width: auto;
+    }
+
+    .oikoumene-globe-panel {
+        order: -1;
+    }
+
+    .oikoumene-panels {
+        position: absolute;
+        top: 56px;
+        left: 12px;
+        right: 12px;
+        bottom: calc(min(30vh, 240px) + 56px);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        z-index: 2;
+        pointer-events: none;
+
+        > * {
+            pointer-events: auto;
+        }
     }
 }

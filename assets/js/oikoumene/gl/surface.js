@@ -1159,17 +1159,28 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped, float valley) {
       mossPatch = mix(mossPatch, snakes, witch);
     }
     float ripple = .5 + .5 * sin(noise(at / 14. + 2.) * 11. + dot(at, vec2(.045, .03)) - uChurnSeconds * .5);
-    // (Flecks finer than a pixel blend to their average share, or they speckle.)
-    float lichenFleck = mix(smoothstep(.68 - .12 * witch, .9, noise(leafAt / .45 + 7.)), .12 + .1 * witch,
-                            smoothstep(.15, .5, footprint));
-    float lichen = lichenFleck * mix(wall * smoothstep(2., 8., below), 1., .35 * witch);
+    // Ordinary nights: small flecks low on the crowns' sides (flecks finer than a pixel blend to their average share,
+    // or they speckle).
+    float lichenFleck = mix(smoothstep(.68, .9, noise(leafAt / .45 + 7.)), .12, smoothstep(.15, .5, footprint));
+    float lichen = lichenFleck * wall * smoothstep(2., 8., below);
     // The witching days: the lichen's purple pulses in waves passing from tree to tree (timed by each crown's centre,
     // so a tree lights whole): fronts about 80 m apart, every 12 s, bent and ragged by noise.
     vec2 crownCentre = at - info.zw * CROWN_M * (.35 + .25 * big);
     float wavePhase = dot(crownCentre, vec2(.6, .8)) / 80. * 6.2832 + noise(crownCentre / 90. + 2.2) * 9. + crownPick * .8
                     - uChurnSeconds * ${(2 * Math.PI / 12).toFixed(6)};
     float lichenPulse = pow(max(0., sin(wavePhase)), 6.);
-    lichen *= 1. + witch * (.5 + 2.5 * lichenPulse);
+    // Then the lichen grows in soft patches about 2 m across over each crown (placed by position on the crown, not by
+    // the leaf texture, and blended to their average where a pixel is wider than about a metre), and as a wave passes
+    // the whole crown glows too, shaped by its dome, so a tree flares as one shape. Both follow the crown the ray is in,
+    // not whether it met a twig, a hole or the floor (the bare crowns' porosity speckled the flecks).
+    if (witch > 0.) {
+      float lichenPatch = mix(smoothstep(.35, .75, noise(at / 2.2 + crownPick * 13.)), .4, smoothstep(.6, 1.6, footprint));
+      float witchLichen = lichenPatch * (.5 + .5 * dome) * (.6 + 1.6 * lichenPulse) + dome * 1.1 * lichenPulse;
+      // Near the crown's top: faded with depth below it (the bare crowns' twig columns have tall sides, which lit
+      // evenly read as a city of violet pillars), and faint on the floor seen through the holes.
+      witchLichen *= mix(exp(-below / 6.), .3, floorHit);
+      lichen = mix(lichen, witchLichen, witch);
+    }
     // Waking through twilight, patch by patch: each patch comes on at its own depth of the sun below the horizon
     // (sine 0 to .2, about 0° to 12°), fading up over a few degrees.
     float dusk = -uSun.z;

@@ -4,6 +4,7 @@
 // the weather state moved into createWeather(), and cloudRotation parameterised by time.
 import { tau, wrap, clamp, hash, mix, smooth, cloud, unit, cross } from "./maths.js"
 import { earthHoursPerDay } from "./core.js"
+import { ROUND } from "./round.js"
 
 const sin = Math.sin, cos = Math.cos, exp = Math.exp, hypot = Math.hypot
 
@@ -332,8 +333,11 @@ export function drakonAxes(frame, transform) {
   };
 }
 
-// The giant's clouds turn once every 14 hours of simulation time (handoff line 749).
-export const cloudRotation = time => tau * wrap(time * earthHoursPerDay / 14, 1)
+// The giant's clouds turn once every 14 hours of simulation time (handoff line 749), give or take: a whole number of
+// turns in the Round (32537, about 14 h 0.2 s each), so the giant and its flux tube are where they were when the
+// astrolabe wraps the clock at the Round's turn (sim/round.js).
+const GIANT_TURNS_PER_ROUND = Math.round(ROUND * earthHoursPerDay / 14)
+export const cloudRotation = time => tau * wrap(time * GIANT_TURNS_PER_ROUND / ROUND, 1)
 
 // Handoff lines 747–794, with the cloud rotation, cloud map and weather state passed in.
 export function drakonSurface(axes, sun, ambient, { rotation, cloud, weather }) {

@@ -16,44 +16,47 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert has_element?(view, "#oikoumene section[data-panel='eschara']")
     assert has_element?(view, "#oikoumene section[data-panel='drakon']")
     assert has_element?(view, "#oikoumene section[data-panel='oikoumene']")
-    assert has_element?(view, "#oikoumene [data-timebar]")
+    assert has_element?(view, "#oikoumene [data-astrolabe]")
 
     for path <-
           ~w(oikoumene-sky.json background-stars.bin star-atlas.png surface-colors.png heightmap-rg.png
              giant-clouds.png giant-lightning.png city-textures.json city-floor.png city-gnosis-masks.png
-             city-gnosis-canals.png city-gnosis-silver.png) do
+             city-gnosis-canals.png city-gnosis-silver.png eclipse-events.json) do
       assert html =~ "/images/oikoumene/#{path}"
     end
   end
 
-  test "the time bar renders its calendar, playback, site and panel controls", %{conn: conn} do
+  test "the astrolabe's mount carries its labels, and the globe its site buttons", %{conn: conn} do
     {:ok, view, html} = live(conn, @path)
-    assert has_element?(view, "#oikoumene [data-timebar]")
+    assert has_element?(view, "#oikoumene [data-astrolabe]")
 
     doc = Floki.parse_document!(html)
-    timebar = "[data-timebar]"
 
-    for selector <- [
-          "[data-calendar-date]",
-          "[data-calendar-clock]",
-          "[data-track]",
-          "input[data-scrub][aria-label=Time]",
-          "input[data-rate]",
-          "input[data-zoom]",
-          "select[data-site-select]"
-        ] do
-      assert Floki.find(doc, "#{timebar} #{selector}") != [],
-             "missing #{selector} in the time bar"
+    # The device and its plaque are drawn by the hook (astrolabe.js); the template holds their mounts and every label.
+    for selector <- ["[data-astrolabe]", "[data-readout][aria-hidden=true]", "[data-astrolabe-date]"] do
+      assert Floki.find(doc, "section.oikoumene-astrolabe #{selector}") != [], "missing #{selector}"
     end
 
-    assert length(Floki.find(doc, "#{timebar} button[data-toggle]")) == 3
+    [device] = Floki.find(doc, "[data-astrolabe]")
 
-    options = Floki.find(doc, "#{timebar} select[data-site-select] option")
+    for label <- ~w(device round solar eclipse day lever next previous) do
+      assert [text] = Floki.attribute(device, "data-label-#{label}")
+      assert text != ""
+    end
 
-    assert Enum.map(options, &(Floki.attribute(&1, "value") |> hd())) ==
+    # The time bar is gone (2026-12-11).
+    assert Floki.find(doc, "[data-timebar]") == []
+
+    # No site dropdown and no labelled panel toggles (2026-12-11): sites are chosen on the globe.
+    assert Floki.find(doc, "select[data-site-select]") == []
+    assert Floki.find(doc, "button[data-toggle]") == []
+
+    buttons = Floki.find(doc, "section[data-panel] button[data-site]")
+
+    assert Enum.map(buttons, &(Floki.attribute(&1, "data-site") |> hd())) ==
              ~w(near pole rim far alsos)
 
-    assert Enum.map(options, &Floki.text(&1)) == [
+    assert Enum.map(buttons, &(Floki.attribute(&1, "aria-label") |> hd())) == [
              "Synydron",
              "Telesterion",
              "Theoria Hypsiste",
@@ -61,8 +64,8 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
              "Alsos Machedatos"
            ]
 
-    assert [selected] = Enum.filter(options, &(Floki.attribute(&1, "selected") != []))
-    assert Floki.attribute(selected, "value") == ["near"]
+    assert [selected] = Enum.filter(buttons, &(Floki.attribute(&1, "aria-pressed") == ["true"]))
+    assert Floki.attribute(selected, "data-site") == ["near"]
   end
 
   test "every baked asset referenced by the hook root is served", %{conn: conn} do
@@ -75,8 +78,9 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
           String.starts_with?(value, "/images/"),
           do: value
 
-    # The sky, stars, atlas, maps, clouds and lightning (7), and Synydron's city textures (5: scripts/lib/city-bake.mjs).
-    assert length(paths) == 12
+    # The sky, stars, atlas, maps, clouds and lightning (7), Synydron's city textures (5: scripts/lib/city-bake.mjs)
+    # and the Round's eclipses (1: scripts/lib/eclipse-bake.mjs).
+    assert length(paths) == 13
 
     for path <- paths do
       assert conn |> get(path) |> response(200)
@@ -143,28 +147,14 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert length(Floki.find(connected_doc, "[aria-label]")) >= 10
   end
 
-  test "the three panel toggles start pressed, with their labels and icons and no visible text",
-       %{conn: conn} do
+  test "the panels have one glyph, with a label and icon and no visible text", %{conn: conn} do
     {:ok, _view, html} = live(conn, @path)
     doc = Floki.parse_document!(html)
 
-    toggles = Floki.find(doc, "[data-timebar] button[data-toggle]")
-
-    assert Enum.map(toggles, &(Floki.attribute(&1, "data-toggle") |> hd())) ==
-             ~w(eschara drakon oikoumene)
-
-    assert Enum.map(toggles, &(Floki.attribute(&1, "aria-pressed") |> hd())) == ~w(true true true)
-
-    assert Enum.map(toggles, &(Floki.attribute(&1, "aria-label") |> hd())) == [
-             "Sun and orbit",
-             "The giant and the moon",
-             "Globe"
-           ]
-
-    for toggle <- toggles do
-      assert Floki.find(toggle, "svg[aria-hidden='true']") != []
-      assert Floki.text(toggle) |> String.trim() == ""
-    end
+    assert [glyph] = Floki.find(doc, "button[data-panels-toggle]")
+    assert Floki.attribute(glyph, "aria-label") == ["Orbits and moon globe"]
+    assert Floki.find(glyph, "svg[aria-hidden='true']") != []
+    assert Floki.text(glyph) |> String.trim() == ""
 
     panels = Floki.find(doc, "section[data-panel]")
     assert length(panels) == 3

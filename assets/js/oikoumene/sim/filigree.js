@@ -7,6 +7,7 @@
 // Lengths are km from the city's centre (x east, y north); z is height above the city floor (km). A strand's points
 // are [x, y, z, t]: t the seconds after its birth at which its head passes there.
 import { SEED_R, OUTER_R, SPIRE_SEEDS } from "./city.js"
+import { roundDay } from "./round.js"
 
 const deg = Math.PI / 180
 const seedCentres = [0, 1, 2, 3, 4, 5].map(i => [SEED_R * Math.cos((30 + 60 * i) * deg), SEED_R * Math.sin((30 + 60 * i) * deg)])
@@ -59,7 +60,8 @@ export const FILIGREE_TOLERANCE = .0008
 export const FILIGREE_MAX_POINTS = 8192
 
 // The night's seed: it changes at local noon, never during a night (sim time is in days, noon at the half day).
-export const filigreeNightSeed = time => Math.floor(time - .5)
+// It repeats over the Round (sim/round.js), so the same night is drawn alike when the clock wraps.
+export const filigreeNightSeed = time => roundDay(Math.floor(time - .5), .5)
 
 // A small deterministic generator (mulberry32), the same on every machine.
 export function seededRandom(seed) {

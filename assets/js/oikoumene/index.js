@@ -31,14 +31,15 @@ import { fluxTube, auroraIntensity } from "./sim/aurora.js"
 import { createSurfaceCamera, siteDefaults } from "./camera.js"
 import { createDiagrams } from "./diagrams.js"
 import { createGlobe, EGREGORE_TRAIL } from "./gl/globe.js"
-import { createTimeBar, createPersistence, createPanelToggles } from "./ui.js"
+import { createSiteButtons, createPersistence, createPanelToggles } from "./ui.js"
+import { createAstrolabe } from "./astrolabe.js"
+import { decodeEclipseTable } from "./sim/eclipse-table.js"
 import { restoreState, serializeState } from "./state.js"
-import { rateFromSlider } from "./timeline.js"
 import { rad, clamp } from "./sim/maths.js"
-import { newYearTotality, cycle, locationFor, moonFrame, skyAt } from "./sim/core.js"
+import { newYearTotality, calendarRound, locationFor, moonFrame, skyAt } from "./sim/core.js"
 import { orbitGeometry } from "./sim/orbit-geometry.js"
 import { sites, siteOrder } from "./sim/sites.js"
-import { decodeHeightmapRG, siteLocation, observerHeightKm, mapWidth, mapHeight, buildFarRing } from "./sim/terrain.js"
+import { decodeHeightmapRG, siteLocation, mapWidth, mapHeight, buildFarRing } from "./sim/terrain.js"
 import { createWeather, cloudFromImages } from "./sim/weather.js"
 import { surfaceFrame } from "./sim/surface-frame.js"
 import { createOverlay } from "./overlay.js"
@@ -88,33 +89,6 @@ export function createOikoumene(root) {
   const loadTrace = createLoadTrace()
   const alsosFog = createFogClock()
   const alsosWind = createMistWind()
-  // TEMPORARY (Alsos mist tuning, 2026-12-10): with ?heading in the URL, a corner readout of the view's compass
-  // bearing and the Alsos's fog and breeze, so the user can report what they see. Remove when the Alsos work is done.
-  const headingReadout = /[?&]heading\b/.test(globalThis.location?.search ?? "") ? document.createElement("div") : null
-  let headingShown = 0
-  if (headingReadout) {
-    headingReadout.style.cssText = "position:absolute;top:8px;left:8px;z-index:50;pointer-events:none;padding:4px 8px;" +
-      "font:12px monospace;color:#dde;background:rgba(0,0,0,.55);border-radius:3px;white-space:pre"
-    root.appendChild(headingReadout)
-    cleanups.push(() => headingReadout.remove())
-  }
-  const compass = degrees => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(((degrees % 360) + 360) % 360 / 22.5) % 16]
-  function showHeading(mist) {
-    const now = performance.now()
-    if (now - headingShown < 250) return
-    headingShown = now
-    const { bearing, altitude, fieldOfView } = camera.state
-    const deg = x => x * 180 / Math.PI
-    const b = ((deg(bearing) % 360) + 360) % 360
-    let text = `looking ${b.toFixed(0)}° ${compass(b)} · ${deg(altitude).toFixed(0)}° up · fov ${deg(fieldOfView).toFixed(0)}°`
-    if (mist) {
-      const toward = ((deg(Math.atan2(mist.direction[0], mist.direction[1])) % 360) + 360) % 360
-      text += `\nfog top ${(mist.level * 1000).toFixed(0)} m · showing ${mist.amount.toFixed(2)} · wind toward ${toward.toFixed(0)}° ${compass(toward)} ${(mist.speed * 1000).toFixed(1)} m/s`
-      text += `\nclimate ${mist.climate.name} · spell ${mist.spell.toFixed(2)} · haze ${mist.haze.toFixed(2)} · tone ${mist.tone.toFixed(2)} · floor ${mist.climate.floor.toFixed(2)}${mist.high ? " · HIGH DAY" : ""}`
-      text += `\nday of year ${mist.solarDay.toFixed(1)} · rime ${mist.rime.toFixed(2)} · snow ${mist.snow.toFixed(2)}${mist.witching > 0 ? ` · WITCHING ${mist.witching.toFixed(2)}` : ""}`
-    }
-    headingReadout.textContent = text
-  }
   setShaderListener(event => loadTrace.shader(event))
   cleanups.push(() => setShaderListener(null))
   let destroyed = false
@@ -204,13 +178,13 @@ export function createOikoumene(root) {
   cleanups.push(() => persistence.destroy())
   const state = restoreState(persistence.read(), { narrow })
 
-  // ---- Simulation state. rateSlider and zoomSlider are the saved slider positions (0..1). ----
+  // ---- Simulation state. `time` is in sim days; the astrolabe keeps it, in civil days, and the Round wraps. ----
   let time = state.simDay
   let site = state.site
-  let rateSlider = state.rate
-  let zoomSlider = state.zoom
   const panels = state.panels
-  const playbackRate = () => rateFromSlider(rateSlider)
+  // The panels are always shown on wider screens: only narrow ones have the glyph to hide them (2026-12-11, the user
+  // asked for an interface without labelled controls).
+  if (!narrow) for (const key of Object.keys(panels)) panels[key] = true
   let location = locationFor(sites[site].lat, sites[site].lon, 0)
   const weather = createWeather()
   let epoch = null
@@ -272,11 +246,8 @@ export function createOikoumene(root) {
   // Built once the sky has loaded. It is pure CPU, so it runs with or without GL.
   let overlayRenderer = null
 
-  // Events come from a second worker, created once the maps have settled. Requests made before that
-  // are queued; loadState is "loading" until then, then "ready" or "failed" (no maps, height 0).
+  // A second worker (filigree strands and any city build), created once the maps have settled.
   let eventsWorker = null
-  let loadState = "loading"
-  const queuedEvents = []
   let raf = null
 
   // ---- Panels (Phase 7). diagrams and globe stay null until built; snapshot() reads the restored
@@ -288,37 +259,20 @@ export function createOikoumene(root) {
   let diagramsDirty = true
   let diagramAt = -Infinity
 
-  // ---- Time bar: works without GL, so it is built before the GL branch is needed ----
-  // seek and a non-zero speed both pause through pause(), so the speed slider and `rateSlider` agree.
-  function pause() {
-    rateSlider = 0
-    timeBar.setRateSlider(0)
-  }
-
-  const timeBar = createTimeBar(root, {
-    getTime: () => time,
-    seek(simTime) {
-      pause()
-      time = clamp(simTime, newYearTotality, cycle)
-      diagramsDirty = true
-    },
+  // ---- The astrolabe (astrolabe.js): the time control, built before the GL branch is needed (it works without GL).
+  // It keeps the time in civil days and wraps the Round; `time` follows it every frame. ----
+  let notch = state.notch
+  const astrolabe = createAstrolabe(root, {
+    civil: time - newYearTotality,
+    notch,
+    onNotch(value) { notch = value },
     getSiteKey: () => site,
-    onRate(slider) {
-      rateSlider = Number(slider.value)
-      // Speeding up from the end of the calendar round hands over to the next round's first day.
-      if (playbackRate() > 0 && time === cycle) {
-        time = newYearTotality
-        diagramsDirty = true
-      }
-    },
-    onZoom(slider) { zoomSlider = Number(slider.value) },
-    onSite: chooseSite,
-    requestEvents,
   })
-  cleanups.push(() => timeBar.destroy())
-  timeBar.setRateSlider(rateSlider)
-  timeBar.setZoomSlider(zoomSlider)
-  timeBar.syncSite(site)
+  cleanups.push(() => astrolabe.destroy())
+  const playbackRate = () => astrolabe.rate()
+  const siteButtons = createSiteButtons(root, { onSite: chooseSite })
+  cleanups.push(() => siteButtons.destroy())
+  siteButtons.sync(site)
 
   // The two diagrams are Canvas 2D, so they are built with or without GL. The globe needs the maps
   // and is built when they load. A panel restored as hidden is hidden before its first frame.
@@ -328,10 +282,9 @@ export function createOikoumene(root) {
   diagrams = createDiagrams({
     solarCanvas,
     moonCanvas,
-    followButton: root.querySelector("[data-follow-moon]"),
-    resetButtons: [...root.querySelectorAll("[data-reset]")],
+    // No reset or near-side buttons (2026-12-11): the panels are dragged, and the moon's view is always free.
     cameras: state.cameras,
-    followMoon: state.followMoon,
+    followMoon: false,
     onChange: () => saveIfChanged(),
     makeOffscreen: () => root.ownerDocument.createElement("canvas"),
   })
@@ -349,6 +302,13 @@ export function createOikoumene(root) {
     },
   })
   cleanups.push(() => toggles.destroy())
+  // A screen widening past narrow shows the panels (it has no glyph to bring them back).
+  const narrowQuery = globalThis.matchMedia?.(NARROW_QUERY)
+  if (narrowQuery?.addEventListener) {
+    const onNarrow = event => { if (!event.matches) toggles.showAll() }
+    narrowQuery.addEventListener("change", onNarrow)
+    cleanups.push(() => narrowQuery.removeEventListener("change", onNarrow))
+  }
 
   // A resized panel canvas redraws its diagram on the next frame. The globe keys its draw on size.
   const panelResizer = new ResizeObserver(() => { diagramsDirty = true })
@@ -622,7 +582,8 @@ export function createOikoumene(root) {
     for (const other of [...vistas.keys()]) if (other !== key) vistas.delete(other)
     location = maps ? siteLocation(key, maps) : locationFor(sites[key].lat, sites[key].lon, 0)
     camera.reset(key)
-    timeBar.syncSite(key)
+    siteButtons.sync(key)
+    astrolabe.syncSite()
     diagramsDirty = true
     requestVista(key)
     requestCity()
@@ -650,44 +611,26 @@ export function createOikoumene(root) {
     prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter(key => key !== site) })
   }
 
-  function sendEvents(siteKey, year) {
-    if (!eventsWorker) return
-    const { lat, lon } = sites[siteKey]
-    // The rim's height needs the heightmap; without it the observer is taken at sea level.
-    const height = maps ? observerHeightKm(siteKey, maps) : 0
-    eventsWorker.postMessage({ type: "events", site: siteKey, year, lat, lon, height })
-  }
-
-  function requestEvents(siteKey, year) {
-    if (loadState === "loading") queuedEvents.push([siteKey, year])
-    else sendEvents(siteKey, year)
-  }
-
   function startEventsWorker() {
     if (eventsWorker || destroyed) return
     try {
       eventsWorker = new Worker(root.dataset.worker)
     } catch (error) {
       console.error(error)
-      queuedEvents.length = 0
       return
     }
     cleanups.push(() => eventsWorker.terminate())
     eventsWorker.onmessage = ({ data }) => {
       if (destroyed) return
       if (data.type === "filigree") { filigreeGL?.receive(data); return }
-      if (data.type === "cityFloor" || data.type === "cityGnosis") { receiveCity(data); return }
-      if (data.type !== "events") return
-      timeBar.receiveEvents(data.site, data.year, data.events)
+      if (data.type === "cityFloor" || data.type === "cityGnosis") receiveCity(data)
     }
-    // A throw inside the worker reaches here, not onmessage, and the failed reply never comes. Log it,
-    // then release the requested keys so the time bar can ask again.
+    // A throw inside the worker reaches here, not onmessage, and the failed reply never comes. Log it, then release
+    // the city request so it can be asked again.
     eventsWorker.onerror = event => {
       console.error(event?.error ?? event)
-      timeBar.forgetPendingEvents()
       forgetCityRequest()
     }
-    for (const [siteKey, year] of queuedEvents.splice(0)) sendEvents(siteKey, year)
     if (cityBuildQueued) { cityBuildQueued = false; eventsWorker.postMessage({ type: "cityBuild" }) }
   }
 
@@ -749,7 +692,6 @@ export function createOikoumene(root) {
     // The Alsos's fog through the day (sim/alsos-mist.js), from the simulation clock.
     const fog = site === "alsos" ? alsosFog(time) : null
     const mist = fog ? { ...fog, ...alsosWind(weather.seconds, fog.climate, fog.witching) } : null
-    if (headingReadout) showHeading(mist)
     if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.
     // Like the scene, they wait for the cloud map: until then there is no giant to hide behind.
@@ -813,7 +755,7 @@ export function createOikoumene(root) {
       mistGL.draw(f, { site, seconds: weather.seconds, width, height })
     }
     // The White Tower and its city, opposite Drakon: after the mist, behind the treeline (which covers its foot).
-    if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, seconds: weather.seconds, allowCompile })
+    if (surfaceReady() && whiteTowerGL) whiteTowerGL.draw(f, { site, width, height, lights: f.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile })
     // The treeline on the horizon, after the mist (which otherwise thickens over it from the distant ground behind), over
     // the sky, terrain and aurora; the New Year's blooms and the tower are in front of it.
     if (surfaceReady() && treelineGL) treelineGL.draw(f, { site, seconds: weather.seconds, width, height, cityLights: whiteTowerGL?.drawing ? f.floralNight : 0 })
@@ -845,8 +787,7 @@ export function createOikoumene(root) {
       panels,
       site,
       simDay: time,
-      rate: rateSlider,
-      zoom: zoomSlider,
+      notch,
       view: { bearing: degrees(bearing), altitude: degrees(altitude), fieldOfView: degrees(fieldOfView) },
       cameras: {
         systemOrbit: roundCamera(diagrams ? diagrams.cameras.systemOrbit : state.cameras.systemOrbit),
@@ -905,14 +846,12 @@ export function createOikoumene(root) {
     if (epoch === null) epoch = now
     const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now - last)
     last = now
-    if (playbackRate() > 0) {
-      time += dt / 1000 * playbackRate()
-      if (time >= cycle) {
-        time = cycle
-        pause()
-      }
-    }
-    timeBar.update()
+    // The astrolabe runs time at its lever's speed and draws itself; the Round wraps (it repeats every 52 years). A
+    // move faster than playback alone (a ring dragged or stepped, a pusher, the wrap) redraws the panels at once.
+    const before = time
+    time = newYearTotality + astrolabe.step(dt / 1000, now)
+    const moved = Math.abs(time - before)
+    if (moved > Math.abs(playbackRate()) * dt / 1000 * 1.5 + 1e-6 && moved < calendarRound - 1) diagramsDirty = true
     saveIfChanged()
     weather.update((now - epoch) / 1000)
     // Glowmoss: a new Long Night reseeds it; otherwise it steps on wall-clock time, re-sparking dead patches while
@@ -935,11 +874,11 @@ export function createOikoumene(root) {
       const target = eclipseBloomAt(time, location)
       const rate = playbackRate()
       const rising = target > eclipseShown
-      const cap = rate > 0 ? 1000 * (rising ? ECLIPSE_SHOW_IN_DAYS : ECLIPSE_SHOW_OUT_DAYS) / rate : Infinity
+      const cap = rate !== 0 ? 1000 * (rising ? ECLIPSE_SHOW_IN_DAYS : ECLIPSE_SHOW_OUT_DAYS) / Math.abs(rate) : Infinity
       const tau = Math.max(1, Math.min(rising ? ECLIPSE_SHOW_IN_MS : ECLIPSE_SHOW_OUT_MS, cap))
       eclipseShown += (target - eclipseShown) * (1 - Math.exp(-dt / tau))
       const bloom = newYearBloom(time)
-      const bloomTau = Math.max(1, Math.min(bloom > singularShown ? SINGULAR_SHOW_IN_MS : SINGULAR_SHOW_OUT_MS, rate > 0 ? 1000 * .15 / rate : Infinity))
+      const bloomTau = Math.max(1, Math.min(bloom > singularShown ? SINGULAR_SHOW_IN_MS : SINGULAR_SHOW_OUT_MS, rate !== 0 ? 1000 * .15 / Math.abs(rate) : Infinity))
       singularShown += (bloom - singularShown) * (1 - Math.exp(-dt / bloomTau))
     } else {
       eclipseShown = 0
@@ -964,10 +903,7 @@ export function createOikoumene(root) {
   cleanups.push(() => cancelAnimationFrame(raf))
 
   // ---- Loading: the sky, the atlas, the colours and the heightmap, then the workers and GL ----
-  const settleLoading = () => {
-    loadState = maps ? "ready" : "failed"
-    startEventsWorker()
-  }
+  const settleLoading = () => startEventsWorker()
 
   showMessage("labelLoading", true)
   focusing = true
@@ -977,6 +913,14 @@ export function createOikoumene(root) {
   let readyLogged = false
   const logReady = () => { if (!readyLogged && cloud && vistas.has(site)) { readyLogged = true; timing("sky ready (message hidden)") } }
   logReadyHook = logReady
+  // The Round's eclipses for every site, baked offline (scripts/lib/eclipse-bake.mjs), for the astrolabe's seeds, disc
+  // and pushers. Without them the device simply shows no eclipses.
+  if (root.dataset.eclipses) {
+    fetch(root.dataset.eclipses)
+      .then(response => { if (!response.ok) throw new Error(`Failed to load ${root.dataset.eclipses}`); return response.json() })
+      .then(table => { if (!destroyed) astrolabe.setEclipses(decodeEclipseTable(table)) })
+      .catch(error => { if (!destroyed) console.error(error) })
+  }
   // The giant's cloud maps are baked offline (scripts/lib/clouds-bake.mjs) and load on their own, alongside the rest:
   // the surface draws once they and the GL are in (applySurface).
   Promise.all([fetchPixels(root.dataset.clouds), fetchPixels(root.dataset.lightning)]).then(([colour, lightning]) => {
@@ -1015,7 +959,6 @@ export function createOikoumene(root) {
       maps,
       camera: state.cameras.moonGlobe,
       onChange: () => saveIfChanged(),
-      resetButton: root.querySelector("[data-reset='moonGlobe']"),
     })
     cleanups.push(() => globe.destroy())
     globe.setVisible(panels.oikoumene)
@@ -1041,7 +984,8 @@ export function createOikoumene(root) {
     destroyed = true
   }
 
-  return { destroy }
+  // The astrolabe is returned for tests and the browser console (its rate, notch, ring keys and pushers).
+  return { destroy, astrolabe }
 }
 
 export const Oikoumene = {

@@ -2689,17 +2689,6 @@ a.library-folio-row-title:hover {
   display: none;
 }
 
-.oikoumene-panel-tools {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-.oikoumene-panel-tools button {
-  font-size: 0.73rem;
-  padding: 0.2rem 0.45rem;
-}
-
 .oikoumene-diagram {
   display: block;
   width: 100%;
@@ -2794,159 +2783,284 @@ a.library-folio-row-title:hover {
   pointer-events: none;
 }
 
-.oikoumene-timebar {
+.oikoumene-astrolabe {
+  --oik-astrolabe-height: min(42vh, 480px);
+  --oik-astrolabe-width: calc(var(--oik-astrolabe-height) * 1400 / 1060);
+  --oik-telescope: max(0px, (100vw - 1440px) * .3);
+  --oik-brass: #c89a52;
+  --oik-brass-pale: #f4dfa6;
+}
+
+.oikoumene-astrolabe-device {
   position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(760px, 100% - 24px);
+  left: 8px;
+  bottom: 8px;
   z-index: 3;
-  background: rgba(25, 22, 34, 0.88);
-  border: 1px solid #3b3049;
-  border-radius: 8px;
-  padding: 10px 14px;
-}
-
-.oikoumene-calendar {
-  background: #121019;
-  border-radius: 5px;
-  padding: 6px 10px;
-  margin-bottom: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-}
-.oikoumene-calendar b {
-  font-weight: 600;
-}
-
-.oikoumene-clock {
-  color: #c0b2c8;
-  font-variant-numeric: tabular-nums;
-}
-
-.oikoumene-timeline {
-  position: relative;
-  margin: 0 0 10px;
-}
-
-.oikoumene-track {
-  position: absolute;
-  inset: 7px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #2c2539;
+  height: var(--oik-astrolabe-height);
+  width: var(--oik-astrolabe-width);
   pointer-events: none;
 }
-.oikoumene-track span {
-  position: absolute;
-}
-.oikoumene-track .season {
-  top: 0;
-  bottom: 0;
-  background: #553864;
-}
-.oikoumene-track .event {
-  top: 0;
-  bottom: 52%;
-  width: 2px;
-  transform: translateX(-50%);
-  background: #e7aafa;
-}
-.oikoumene-track .event.visible {
-  bottom: 0;
-  background: #ffd191;
-}
-.oikoumene-track .yearmark {
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed #fff;
-}
 
-.oikoumene-scrub {
+.oikoumene-astrolabe-svg {
   display: block;
-  position: relative;
-  appearance: none;
   width: 100%;
-  height: 34px;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  cursor: ew-resize;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55));
 }
-.oikoumene-scrub::-webkit-slider-runnable-track {
-  height: 24px;
-  background: transparent;
-}
-.oikoumene-scrub::-moz-range-track {
-  height: 24px;
-  background: transparent;
-}
-.oikoumene-scrub::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 24px;
-  background: #fff;
-  border: 2px solid #252030;
-  border-radius: 4px;
-}
-.oikoumene-scrub::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 14px;
-  height: 24px;
-  background: #fff;
-  border: 2px solid #252030;
-  border-radius: 4px;
+.oikoumene-astrolabe-svg > * {
+  pointer-events: auto;
 }
 
-.oikoumene-controls {
+.oikoumene-astrolabe-ring {
+  cursor: grab;
+  outline: none;
+}
+.oikoumene-astrolabe-ring:active {
+  cursor: grabbing;
+}
+.oikoumene-astrolabe-ring .oikoumene-astrolabe-focus {
+  display: none;
+}
+.oikoumene-astrolabe-ring:focus-visible > .oikoumene-astrolabe-focus, .oikoumene-astrolabe-ring:focus-visible > g > .oikoumene-astrolabe-focus {
+  display: inline;
+}
+
+.oikoumene-astrolabe-lever {
+  cursor: grab;
+  outline: none;
+}
+.oikoumene-astrolabe-lever:active {
+  cursor: grabbing;
+}
+.oikoumene-astrolabe-lever:focus-visible {
+  stroke: #9fd6ea;
+  stroke-width: 3;
+}
+
+.oikoumene-astrolabe-pusher {
+  cursor: pointer;
+  outline: none;
+}
+.oikoumene-astrolabe-pusher:focus-visible .oikoumene-astrolabe-cap {
+  stroke: #9fd6ea;
+  stroke-width: 3;
+}
+
+.oikoumene-readout {
+  --oik-axle: calc(var(--oik-astrolabe-height) * 12 / 1060);
+  position: absolute;
+  left: calc(8px + var(--oik-astrolabe-width) * 792 / 1400);
+  bottom: calc(8px + var(--oik-astrolabe-height) * 60 / 1060);
+  transform: translateY(50%);
+  z-index: 3;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
   align-items: center;
+  gap: 0.55em;
+  padding-right: 0.9em;
+  font: 400 calc(var(--oik-astrolabe-height) * 0.04)/1 "Poiret One", sans-serif;
+  color: var(--oik-brass-pale);
+  white-space: nowrap;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+.oikoumene-readout::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0.5em;
+  top: 50%;
+  height: var(--oik-axle);
+  transform: translateY(-50%);
+  background: linear-gradient(#5a3f17, #f6e3ac 35%, #c89a52 60%, #4d3612);
+  z-index: -1;
+}
+.oikoumene-readout::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 0.7em;
+  height: 0.7em;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d6, #c89a52 45%, #5a3f17);
+  z-index: -1;
 }
 
-.oikoumene-slider {
-  flex: 1 1 140px;
+.oikoumene-drum {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  padding: 0.3em 0.48em;
+  border-radius: 0.18em/0.3em;
+  background: linear-gradient(#2c1f0a, #8a6428 8%, #e2c27e 20%, #fff6d6 28%, #e2c27e 36%, #b98a45 55%, #8a6428 75%, #4d3612 90%, #2c1f0a);
+  box-shadow: inset 0 0 0 1px rgba(58, 42, 16, 0.8);
 }
-.oikoumene-slider label {
+.oikoumene-drum::before, .oikoumene-drum::after {
+  content: "";
+  position: absolute;
+  top: -0.16em;
+  bottom: -0.16em;
+  width: 0.22em;
+  border-radius: 0.07em;
+  background: linear-gradient(#3a2a10, #c89a52 15%, #fff1c4 32%, #c89a52 58%, #7c5a27 82%, #2c1f0a);
+  box-shadow: 0 0 0 1px rgba(44, 31, 10, 0.7);
+}
+.oikoumene-drum::before {
+  left: -0.05em;
+}
+.oikoumene-drum::after {
+  right: -0.05em;
+}
+
+.oikoumene-drum-window {
+  position: relative;
+  display: block;
+  height: 1.5em;
+  overflow: hidden;
+  border-radius: 0.08em;
+  background: linear-gradient(#05070f, #141a30 30%, #1b2240 50%, #141a30 70%, #05070f);
+  box-shadow: inset 0 2px 4px #000, inset 0 -2px 4px #000, 0 0 0 1px #3a2a10;
+}
+
+.oikoumene-drum-face {
+  position: absolute;
+  inset: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 0 6px;
-  color: #c0b2c8;
-  font-size: 0.78rem;
-}
-.oikoumene-slider output {
-  color: #f6eef8;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
 }
-.oikoumene-slider input {
-  width: 100%;
-  display: block;
-  margin: 3px 0 0;
-  cursor: ew-resize;
+
+.oikoumene-drum-next {
+  visibility: hidden;
 }
 
-.oikoumene-site {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #c0b2c8;
-  font-size: 0.78rem;
+.oikoumene-drum-clock {
+  color: var(--oik-brass);
 }
 
-.oikoumene-toggles {
+.oikoumene-drum-probe {
+  position: absolute;
+  visibility: hidden;
   display: inline-flex;
-  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.oikoumene-root .oikoumene-toggle {
-  width: 34px;
-  height: 34px;
+.oikoumene-readout-telescope {
+  position: relative;
+  flex: none;
+  width: var(--oik-telescope);
+  height: 1em;
+  margin-right: -0.55em;
+  overflow: hidden;
+}
+.oikoumene-readout-telescope::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 55%;
+  top: 50%;
+  height: calc(var(--oik-axle) * 1.8);
+  transform: translateY(-50%);
+  background: linear-gradient(#4d3612, #c89a52 25%, #fff1c4 40%, #c89a52 62%, #3a2a10);
+}
+.oikoumene-readout-telescope::after {
+  content: "";
+  position: absolute;
+  left: calc(55% - 0.12em);
+  width: 0.24em;
+  top: 50%;
+  height: calc(var(--oik-axle) * 2.8);
+  transform: translateY(-50%);
+  border-radius: 0.06em;
+  background: linear-gradient(#3a2a10, #c89a52 15%, #fff1c4 32%, #c89a52 58%, #7c5a27 82%, #2c1f0a);
+}
+
+.oikoumene-readout-gap {
+  width: 0.6em;
+  flex: none;
+}
+
+.oikoumene-readout-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.oikoumene-readout-dot {
+  width: 0.62em;
+  height: 0.62em;
+  margin: 0 -0.25em;
+  border-radius: 50%;
+  color: transparent;
+  overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, #fff6d6, #e2c27e 35%, #9b7434 70%, #4d3612);
+  box-shadow: 0 0 0 1px rgba(44, 31, 10, 0.7);
+}
+
+.oikoumene-readout-colon {
+  position: relative;
+  height: 1.36em;
+  width: 0.5em;
+  margin: 0 -0.2em;
+  color: transparent;
+  overflow: visible;
+  background: linear-gradient(90deg, transparent calc(50% - 0.045em), #5a3f17 calc(50% - 0.045em), #e2c27e 50%, #7c5a27 calc(50% + 0.045em), transparent calc(50% + 0.045em)) center/100% 72% no-repeat;
+}
+.oikoumene-readout-colon::before, .oikoumene-readout-colon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0.42em;
+  height: 0.42em;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d6, #e2c27e 35%, #9b7434 70%, #4d3612);
+  box-shadow: 0 0 0 1px rgba(44, 31, 10, 0.6);
+}
+.oikoumene-readout-colon::before {
+  top: 0;
+}
+.oikoumene-readout-colon::after {
+  bottom: 0;
+}
+
+.oikoumene-glyph {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.32em;
+  flex: none;
+}
+.oikoumene-glyph:only-child {
+  margin-right: 0;
+}
+.oikoumene-glyph.oikoumene-glyph-after {
+  margin-right: 0;
+  margin-left: 0.32em;
+}
+
+.oikoumene-root .oikoumene-panels-glyph {
+  display: none;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
   padding: 0;
-  display: grid;
   place-items: center;
+  border-radius: 50%;
+  background: rgba(25, 22, 34, 0.7);
 }
 
 .oikoumene-fallback,
@@ -2999,17 +3113,35 @@ a.library-folio-row-title:hover {
 }
 
 @media (max-width: 640px) {
-  .oikoumene-timebar {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    transform: none;
-    border-radius: 0;
+  .oikoumene-astrolabe {
+    --oik-astrolabe-height: min(30vh, 240px);
+  }
+  .oikoumene-root .oikoumene-panels-glyph {
+    display: grid;
   }
   .oikoumene-panel-stack,
   .oikoumene-globe-panel {
-    width: calc(100% - 24px);
+    position: static;
+    width: auto;
+  }
+  .oikoumene-globe-panel {
+    order: -1;
+  }
+  .oikoumene-panels {
+    position: absolute;
+    top: 56px;
+    left: 12px;
+    right: 12px;
+    bottom: calc(min(30vh, 240px) + 56px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .oikoumene-panels > * {
+    pointer-events: auto;
   }
 }
 

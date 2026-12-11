@@ -1,7 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { eclipseEvents, locationFor } from "../../js/oikoumene/sim/core.js";
 
 // The worker keeps its maps and vista queue at module level, so each case imports a fresh instance
 // (the query string gives it its own module record). It posts through globalThis.self, which each
@@ -49,19 +48,6 @@ test("a vista requested before the maps is queued, then served once they arrive,
   assert.deepEqual(posted.map(message => message.key), ["near", "rim"]);
   assert.equal(posted[0].vista.columns, 3072);
   assert.equal(posted[0].vista.rows, 1200);
-});
-
-test("an events request posts the eclipse events for the observer location, without needing the maps", async () => {
-  const { posted, send } = await loadWorker();
-  const lat = -10, lon = 40, height = 0, year = 3;
-  send({ type: "events", site: "rim", year, lat, lon, height });
-  assert.equal(posted.length, 1, "events are posted synchronously and do not wait for the maps");
-  assert.deepEqual(posted[0], {
-    type: "events",
-    site: "rim",
-    year,
-    events: eclipseEvents(year, locationFor(lat, lon, height)),
-  });
 });
 
 test("a vista requested after the maps is served immediately", async () => {

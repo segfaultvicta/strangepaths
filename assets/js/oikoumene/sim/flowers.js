@@ -2,7 +2,7 @@
 // (overlay.js, makeTelesterionFlowers) with more stems per patch. Pure and DOM-free: it runs in Node and in
 // the worker, and the WebGL renderer (gl/flowers.js) reads it.
 import { tau, hash, clamp, wrap } from "./maths.js"
-import { moonRadius, seasonalLongitude, skyAt, newYearTotality, eclipseYear } from "./core.js"
+import { moonRadius, seasonalLongitude, skyAt, newYearTotality, eclipseYear, calendarRound } from "./core.js"
 import { makeTerrainSampler } from "./terrain.js"
 import { eyeAboveGroundKm, underShrine } from "./shrine.js"
 import { surge } from "./aurora.js"
@@ -108,8 +108,10 @@ export function kindOpenness({ floralNight, nightProgress = 1, surgeOpen = 0, ec
 // and has closed by morning (simulation time).
 // Not on the very first Eclipse New Year, the moment the simulation opens on: people have to go and find them.
 export function newYearBloom(time) {
+  // Not at the Round's turn, where a first visit opens: people have to find them. The astrolabe wraps the clock there
+  // (sim/round.js), so it is every Round's turn (the 73rd Eclipse New Year is the next Round's first), never a snap.
   const year = Math.round((time - newYearTotality) / eclipseYear)
-  if (year === 0) return 0
+  if (year % (calendarRound / eclipseYear) === 0) return 0
   const newYear = newYearTotality + year * eclipseYear
   const since = time - newYear
   return smoothstep(-.5, -.1, since) * (1 - smoothstep(.2, .45, since))

@@ -8,6 +8,7 @@
 // an irregular mask: moss grows only inside it, and cells outside are always dead.
 import { tau, hash, clamp } from "./maths.js"
 import { moonRadius, eclipseYear, newYearTotality } from "./core.js"
+import { ROUND, roundKey } from "./round.js"
 import { makeTerrainSampler } from "./terrain.js"
 import { eyeAboveGroundKm, underShrine } from "./shrine.js"
 
@@ -24,7 +25,10 @@ const LONG_NIGHT_MIDDLE = newYearTotality + 230.5
 
 // Which Long Night a simulation time belongs to (the one in progress, or the next one during the Long Day's second
 // half). Consecutive Long Nights have consecutive indices.
-export const longNightIndex = time => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear) || 0   // never -0
+// The index repeats over the Round (73 Long Nights; sim/round.js), so the moss is seeded alike each Round.
+const rawNightIndex = time => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear)
+const FIRST_NIGHT = rawNightIndex(newYearTotality)
+export const longNightIndex = time => roundKey(rawNightIndex(time), ROUND / eclipseYear, FIRST_NIGHT) || 0   // never -0
 
 const birthMask = BIRTH.reduce((mask, n) => mask | (1 << n), 0)
 const surviveMask = SURVIVE.reduce((mask, n) => mask | (1 << n), 0)

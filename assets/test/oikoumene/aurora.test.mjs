@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { dot, cross, unit, tau, wrap } from "../../js/oikoumene/sim/maths.js";
-import { moonFrame, newYearTotality, giantRadius, moonRadius, earthHoursPerDay } from "../../js/oikoumene/sim/core.js";
+import { moonFrame, newYearTotality, giantRadius, moonRadius, earthHoursPerDay, calendarRound } from "../../js/oikoumene/sim/core.js";
 import { civilDayAt, formatDate } from "../../js/oikoumene/sim/calendar.js";
 import { cloudRotation } from "../../js/oikoumene/sim/weather.js";
 import {
@@ -111,7 +111,8 @@ test("the dipole axis is tilted from the spin axis by DIPOLE_TILT at every sampl
 });
 
 test("the dipole azimuth relative to the moon turns with cloudRotation: DIPOLE_PHASE - cloudRotation(t)", () => {
-  const quarter = 14 / (4 * earthHoursPerDay);      // days for a quarter turn of the giant
+  // Days for a quarter turn of the giant: 14 hours, adjusted to a whole number of turns in the Round (sim/weather.js).
+  const quarter = calendarRound / Math.round(calendarRound * earthHoursPerDay / 14) / 4;
   const wrapSigned = delta => wrap(delta + Math.PI, tau) - Math.PI;
   const azimuthAt = time => {
     const frame = moonFrame(time);

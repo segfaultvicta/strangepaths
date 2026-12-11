@@ -62,8 +62,9 @@ uniform vec2 uBearing;
 uniform vec3 uBounds;
 // Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
 uniform int uOne;
-// The night: wall-clock seconds (wrapped) for flicker and pulses, and how far the lights are up (0–1).
-uniform float uSeconds, uLights;
+// The night: wall-clock seconds (wrapped) for flicker and pulses, and how far the lights are up (0–1). The crystal's
+// fire alone (0–1): the night's, or an eclipse's (the full lights don't come on for an eclipse, but the crystal burns).
+uniform float uSeconds, uLights, uCrystalFire;
 // Drakon: its light's strength (0–1) and direction (local frame), its centre's direction and the sine of its radius.
 uniform float uDrakon, uGiantSize;
 uniform vec3 uDrakonDir, uGiant;
@@ -397,7 +398,7 @@ vec3 drakonReflected(vec3 r){
 vec3 halo(vec3 rd){
   vec3 cw = vec3(0., gC.y - uEye, uDist);
   float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = gRc / length(cw);
-  return vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+  return vec3(1., .63, .2) * FIRE * uCrystalFire * haloFlicker(uSeconds)
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
 }
 vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
@@ -423,17 +424,19 @@ vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
     vec3 seen = skyReflection(r) * (1. - uLights * .7) + drakonReflected(r);
     vec3 black = vec3(.012) * light + seen * fresnel * .3 + sunColour * glint * 4. * uDay;
     vec3 goldLit = gold * light * .9 + sunColour * gold * pow(max(dot(r, gSun), 0.), 40.) * sh * uDay;
-    vec3 burning = fireColour(tp) * FIRE * 2.2 * uLights * mask + vec3(.5, .2, .05) * .04 * FIRE * uLights;
+    vec3 burning = fireColour(tp) * FIRE * 2.2 * uCrystalFire * mask + vec3(.5, .2, .05) * .04 * FIRE * uCrystalFire;
     return mix(black, goldLit, mask) + toDisplay(burning);
   }
   float mottle = noise3(p * .02) * .5 + noise3(p * .07) * .5;
   vec3 albedo = MARBLE * (.92 + .1 * mottle);
   float glance = pow(max(dot(reflect(rd, nrm), gSun), 0.), 30.) * .15 * sh * uDay;
   vec3 colour = albedo * light + sunColour * glance;
-  if (uLights <= 0.) return colour;
-  // The night's own light (the sketch's, linear): the crown's fire on nearby marble, then the lights by part.
+  if (max(uLights, uCrystalFire) <= 0.) return colour;
+  // The night's own light (the sketch's, linear): the crown's fire on nearby marble (with the crystal's fire), then the
+  // lights by part.
   vec3 L = gC - tp; float d2 = dot(L, L);
-  vec3 emit = albedo * fireColour(gC) * FIRE * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(nrm, normalize(L)), 0.) * .8 + .2);
+  vec3 fireLight = albedo * fireColour(gC) * FIRE * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(nrm, normalize(L)), 0.) * .8 + .2);
+  vec3 emit = vec3(0.);
   if (mat < 1.5) {
     int idx; float tt; float r = tierAt(tp.y, idx, tt);
     float onShaft = 1. - smoothstep(fp * 1.5, fp * 4. + 1., abs(sdOct(tp.xz, r)));
@@ -460,7 +463,7 @@ vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
     emit += albedo * vec3(1., .84, .6) * FLOOD * .4 * exp(-lp.y / (spH[j] * .25));
     emit += vec3(1., .7, .3) * RIBS * 2. * smoothstep(spH[j] * .93, spH[j], lp.y);
   }
-  return colour + toDisplay(emit * uLights);
+  return colour + toDisplay(emit * uLights + fireLight * uCrystalFire);
 }
 
 // Where a ray from the eye passes through an upright cylinder (centre c on the ground, radius r, height h): the
@@ -524,7 +527,7 @@ void main(){
 }
 
 const UNIFORM_NAMES = ["uResolution", "uPixel", "uDay", "uEye", "uForward", "uRight", "uUp", "uSun", "uSkyColor", "uLowColor",
-  "uBearing", "uBounds", "uOne", "uPanini", "uSeconds", "uLights", "uDrakon", "uDrakonDir", "uGiant", "uGiantSize"]
+  "uBearing", "uBounds", "uOne", "uPanini", "uSeconds", "uLights", "uCrystalFire", "uDrakon", "uDrakonDir", "uGiant", "uGiantSize"]
 
 // The glow pass: the city's skyglow and the crown's halo over the sky, additive, drawn before the tower (which covers
 // it where it stands, adding the halo over itself). Faded out below the horizon, over the near ground.
@@ -535,7 +538,7 @@ function glowSource(t) {
 precision highp float;
 out vec4 fragColor;
 uniform vec2 uResolution;
-uniform float uPixel, uEye, uLights, uSeconds;
+uniform float uPixel, uEye, uLights, uCrystalFire, uSeconds;
 uniform vec3 uForward, uRight, uUp;
 uniform vec2 uBearing;
 ${PROJECTION_GLSL}
@@ -549,7 +552,7 @@ void main() {
   float az = atan(rd.x, rd.z), el = asin(clamp(rd.y, -1., 1.));
   vec3 cw = vec3(0., CROWN - uEye, DIST);
   float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = CRYSTAL / length(cw);
-  vec3 halo = vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+  vec3 halo = vec3(1., .63, .2) * FIRE * uCrystalFire * haloFlicker(uSeconds)
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
   vec3 glow = (cityGlow(az, el, uLights) + halo) * smoothstep(-.035, 0., el);
   vec3 added = addedOverSky(glow);
@@ -557,13 +560,17 @@ void main() {
   fragColor = vec4(added, 0.);
 }`
 }
-const GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"]
+const GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uCrystalFire", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"]
 
 // Wall-clock seconds for the shaders: counted from page load, so they stay precise for days, and not wrapped (the fire's
 // noise and the halo's flicker don't repeat, so any wrap would show as a jump).
 const shaderSeconds = seconds => seconds
 
-// Returns { draw(frame, u), destroy() }, u = { site, width, height, lights (0–1, the glade's night), seconds }. Draws
+// The crystal's fire (0–1): the night's lights, or an eclipse's (u.eclipse), whichever is stronger.
+const crystalFire = u => Math.max(u.lights, u.eclipse ?? 0)
+
+// Returns { draw(frame, u), destroy() }, u = { site, width, height, lights (0–1, the glade's night), eclipse (0–1, the
+// eclipse-blooms' openness: the crystal burns for an eclipse, the other lights don't), seconds }. Draws
 // only at the pole: the glow over the sky, then the tower. The tower's program is heavy, so it is compiled in the
 // background (KHR_parallel_shader_compile) starting the first time the pole is drawn; until it is ready, or if it
 // fails, nothing is drawn. The glow's program is small and built at once.
@@ -617,6 +624,7 @@ export function createWhiteTower(gl, tower = WHITE_TOWER) {
       gl.uniform1f(L.uPanini, frame.panini ?? 0)
       gl.uniform2f(L.uBearing, Math.sin(bearing), Math.cos(bearing))
       gl.uniform1f(L.uLights, u.lights)
+      gl.uniform1f(L.uCrystalFire, crystalFire(u))
       gl.uniform1f(L.uSeconds, shaderSeconds(u.seconds))
     }
 
@@ -628,7 +636,7 @@ export function createWhiteTower(gl, tower = WHITE_TOWER) {
       draw(frame, u) {
         if (u.site !== "pole" || !ready(u.allowCompile ?? true)) return
         gl.bindVertexArray(vao)
-        if (u.lights > 0) {
+        if (u.lights > 0 || crystalFire(u) > 0) {
           gl.useProgram(glowProg)
           gl.enable(gl.BLEND)
           gl.blendFunc(gl.ONE, gl.ONE)

@@ -1,7 +1,7 @@
-import { newYearTotality, cycle, epochLongitude } from "./sim/core.js";
+import { newYearTotality, epochLongitude } from "./sim/core.js";
 import { siteOrder, defaultSite } from "./sim/sites.js";
-import { clamp, wrap, rad } from "./sim/maths.js";
-import { zoomFromSpan } from "./timeline.js";
+import { wrap, rad } from "./sim/maths.js";
+import { DEFAULT_NOTCH, NOTCH_MAX, wrapCivil } from "./astrolabe-model.js";
 import { siteViewDegrees } from "./camera.js";
 
 // A site's default view in degrees (camera.js: the handoff's table with the user's overrides, e.g. Synydron facing
@@ -14,7 +14,7 @@ export const DEFAULT_FOV = 62
 export const MAX_FOV = 78
 
 const isFiniteNumber = value => typeof value === "number" && Number.isFinite(value)
-const isUnit = value => isFiniteNumber(value) && value >= 0 && value <= 1
+const isNotch = value => Number.isInteger(value) && Math.abs(value) <= NOTCH_MAX
 const isPlainObject = value => value !== null && typeof value === "object" && !Array.isArray(value)
 
 // Panel cameras in degrees. The defaults are the handoff's viewDefaults (lines 1417–1421).
@@ -38,8 +38,7 @@ export function defaultState({ narrow = false } = {}) {
     panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
     site: defaultSite,
     simDay: newYearTotality,                       // simulation time in days (handoff `elapsed`)
-    rate: 0,                                       // Speed slider position, 0..1
-    zoom: zoomFromSpan(365),                       // timeline Zoom slider position, 0..1
+    notch: DEFAULT_NOTCH,                          // the astrolabe's lever, -9..9 (0 paused); first visit 1 s/s
     view: { bearing: site.bearing, altitude: site.altitude, fieldOfView: DEFAULT_FOV },  // degrees
     cameras: defaultCameras(),
     followMoon: false,
@@ -73,9 +72,9 @@ export function restoreState(raw, { narrow = false } = {}) {
       oikoumene: panelState("oikoumene"),
     },
     site,
-    simDay: isFiniteNumber(saved.simDay) ? clamp(saved.simDay, newYearTotality, cycle) : fallback.simDay,
-    rate: isUnit(saved.rate) ? saved.rate : fallback.rate,
-    zoom: isUnit(saved.zoom) ? saved.zoom : fallback.zoom,
+    // The Round repeats every 52 years, so a time outside it is wrapped in, not clamped.
+    simDay: isFiniteNumber(saved.simDay) ? newYearTotality + wrapCivil(saved.simDay - newYearTotality) : fallback.simDay,
+    notch: isNotch(saved.notch) ? saved.notch : fallback.notch,
     view: {
       bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : fallbackView.bearing,
       altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9

@@ -93,6 +93,37 @@ Surge dates printed by the AC3.5 test:
 | 8.7 | If needed, tune the constants at the top of `assets/js/oikoumene/sim/aurora.js` (`BASELINE`, `SURGE_*`, `RIBBON_WIDTH_KM`, `AURORA_COLOR`, `DAYLIGHT_FADE`). These are first guesses. | After any `SURGE_*` change, re-run `npm test --prefix assets` for new dates; AC3.4 must still pass. |
 | 8.8 | Pause with the globe visible and look at the Performance panel. | About 30 fps redraws continue. This is expected, because the aurora is always above its floor. Hiding the Globe stops it. |
 
+## Alsos seasons and the Telesterion crystal (2026-12-10)
+
+Design: `docs/design-plans/2026-12-10-alsos-seasons.md`. Automated: `assets/test/oikoumene/alsos-mist.test.mjs` (fog cycle, climate, high days, spells, winter floor, snow, witching span, breeze). Everything below is judged by eye. Dates are the time bar's date and clock, in a year chosen so every season is reached; any year works, since fog and weather follow the simulation clock (scrubbing back to a moment gives the same fog). Pause the clock (speed 0) at each moment; the mist still rolls on wall-clock time.
+
+**Mist through the day (Alsos, look west or east, about 6° down)**
+1. Sundered Wolf 11 Stachyophoria, Emberwise 3:4, 22:04 (just after sunrise): thick valley fog, golden-lit.
+2. Same day, 23:54: the fog thinning and lower, valleys still filled. Watch for half a minute: it rolls and billows, tendrils streaming downwind.
+3. Hollow Skull 12 Stachyophoria, 03:54: the fog burnt off; blue haze over the far hills.
+
+**Climate by month**
+4. Golden Lion 12 Omichlokrypta, Emberwise 3:5, 04:40 (sun near overhead): the winter floor; a thin fog still lies in the valleys, never fully gone.
+5. Falling Leaf 7 Ombroessa, Emberwise 3:4, 00:38: wet-month fog, grey and heavy; compare 6.
+6. Soldier-and-Brother 9 Pachnon, Emberwise 3:3, 23:10: cold-month fog, paler and bluer than 5; snow lies on the floor and limbs.
+7. Duelist's Mask 8 Omichlokrypta, Emberwise 3:5, 01:42: a high day; the fog stands far higher than usual.
+8. Soldier-and-Brother 4 Typheion, Emberwise 3:4, 10:02 to 10:32: an eclipse; the fog starts gathering in the darkness (only a little in summer).
+9. Across the year: the breeze differs by season (near still under the deep autumn fogs, brisk and gusty in the stormy months).
+
+**Canopy**
+10. Unburnt Book 17 Pachnon, Emberwise 3:3, 02:18: bare winter broadleaves, porous near at hand (limbs and twigs, leaf litter between), conifers dark among them; zoom the field of view in and out and no line or band moves with it.
+11. Warp-and-Weft 17 Auxesis, Emberwise 3:4, 02:40: pale green coming up from the valleys, high crowns still bare.
+12. Soldier-and-Brother 12 Anthoessa, 03:34: white and pink blossom flecks on some crowns.
+13. Sundered Wolf 4 Phyllokrypta, 02:22: autumn reds, oranges and yellows, aspens gold, the colour further on along the ridges.
+14. Fireflies show only on summer nights (Anthoessa to Sykophoria).
+
+**The witching days (the five year-end days, strongest on Zētēsis)**
+15. Warp-and-Weft Zētēsis, Emberwise 3:5, 16:10 (deep night), looking 20° down: luminous moss in snaking lines on the near forest floor; the near crowns' lichen in soft violet patches, trees flaring in turn as waves pass from tree to tree (every 12 s); will-o'-the-wisps over the valley bottoms, out to a few km.
+16. Same days by day: the mist never clears, creeps up the slopes toward the tower, swelling and ebbing, and drifts against the wind.
+
+**The Telesterion crystal**
+17. Telesterion, Beating Heart 3 Selason, Sunwise 1:1, 09:22, looking north about 11° up: during the eclipse the crystal atop the White Tower burns gold with its halo and lights the top of the shaft; the windows, floodlights, ribs and the city's skyglow stay dark. Earlier that morning (03:22, plain daylight) the crystal is dark. At night everything is lit as before.
+
 ## End-to-end scenarios
 
 **First-time narrow visitor, then a restored desktop session**

@@ -1,5 +1,6 @@
 import { dot, cross, unit, smooth, hash, rad, clamp } from "./maths.js";
-import { distance, giantRadius } from "./core.js";
+import { distance, giantRadius, newYearTotality } from "./core.js";
+import { ROUND, roundKey } from "./round.js";
 import { cloudRotation } from "./weather.js";
 
 // ---- Tuning constants -------------------------------------------------------------
@@ -61,17 +62,20 @@ export function fluxTube(frame, time) {
   };
 }
 
-// Seeded surge events, one chance per slot; same simulation day → same value.
+// Seeded surge events, one chance per slot; same simulation day → same value, and the same one Round apart.
+const SLOTS_PER_ROUND = Math.round(ROUND / SURGE_SLOT_DAYS)
+const FIRST_SLOT = Math.floor(newYearTotality / SURGE_SLOT_DAYS)
 export function surge(simDay) {
   const slot = Math.floor(simDay / SURGE_SLOT_DAYS)
   let total = 1
   for (let k = slot - 4; k <= slot; k++) {        // an event is cut off after 5·decay ≤ 30 h; it can start
                                                   // anywhere in its slot, so look back 4 half-day slots
-    if (hash(k, SURGE_SEED) >= SURGE_PROBABILITY) continue
-    const start = (k + hash(k, SURGE_SEED + 1)) * SURGE_SLOT_DAYS
-    const rise = lerp(SURGE_RISE_MINUTES, hash(k, SURGE_SEED + 2)) / 1440
-    const decay = lerp(SURGE_DECAY_HOURS, hash(k, SURGE_SEED + 3)) / 24
-    const peak = lerp(SURGE_PEAK, hash(k, SURGE_SEED + 4) ** 2)
+    const key = roundKey(k, SLOTS_PER_ROUND, FIRST_SLOT)   // the same surges every Round
+    if (hash(key, SURGE_SEED) >= SURGE_PROBABILITY) continue
+    const start = (k + hash(key, SURGE_SEED + 1)) * SURGE_SLOT_DAYS
+    const rise = lerp(SURGE_RISE_MINUTES, hash(key, SURGE_SEED + 2)) / 1440
+    const decay = lerp(SURGE_DECAY_HOURS, hash(key, SURGE_SEED + 3)) / 24
+    const peak = lerp(SURGE_PEAK, hash(key, SURGE_SEED + 4) ** 2)
     const t = simDay - start
     if (t < 0 || t > rise + 5 * decay) continue
     const envelope = t < rise ? smooth(0, rise, t) : Math.exp(-(t - rise) / decay)

@@ -22,8 +22,8 @@
     return a;
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-  var __commonJS = (cb, mod) => function __require() {
-    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  var __commonJS = (cb, mod3) => function __require() {
+    return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
   };
   var __copyProps = (to, from, except, desc) => {
     if (from && typeof from === "object" || typeof from === "function") {
@@ -33,7 +33,7 @@
     }
     return to;
   };
-  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target, mod));
+  var __toESM = (mod3, isNodeMode, target) => (target = mod3 != null ? __create(__getProtoOf(mod3)) : {}, __copyProps(isNodeMode || !mod3 || !mod3.__esModule ? __defProp(target, "default", { value: mod3, enumerable: true }) : target, mod3));
 
   // vendor/topbar.js
   var require_topbar = __commonJS({
@@ -642,12 +642,12 @@
       }
       return queryStr.join("&");
     }
-    static appendParams(url, params) {
+    static appendParams(url2, params) {
       if (Object.keys(params).length === 0) {
-        return url;
+        return url2;
       }
-      let prefix = url.match(/\?/) ? "&" : "?";
-      return `${url}${prefix}${this.serialize(params)}`;
+      let prefix = url2.match(/\?/) ? "&" : "?";
+      return `${url2}${prefix}${this.serialize(params)}`;
     }
   };
   var LongPoll = class {
@@ -2088,9 +2088,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       mounted() {
         this.ref = this.el.getAttribute("data-phx-entry-ref");
         this.inputEl = document.getElementById(this.el.getAttribute(PHX_UPLOAD_REF));
-        LiveUploader.getEntryDataURL(this.inputEl, this.ref, (url) => {
-          this.url = url;
-          this.el.src = url;
+        LiveUploader.getEntryDataURL(this.inputEl, this.ref, (url2) => {
+          this.url = url2;
+          this.el.src = url2;
         });
       },
       destroyed() {
@@ -3076,9 +3076,9 @@ within:
         return template.innerHTML;
       }
     }
-    createSpan(text, cid) {
+    createSpan(text2, cid) {
       let span = document.createElement("span");
-      span.innerText = text;
+      span.innerText = text2;
       span.setAttribute(PHX_COMPONENT, cid);
       return span;
     }
@@ -3405,7 +3405,7 @@ within:
     }
     connectParams() {
       let params = this.liveSocket.params(this.el);
-      let manifest = dom_default.all(document, `[${this.binding(PHX_TRACK_STATIC)}]`).map((node) => node.src || node.href).filter((url) => typeof url === "string");
+      let manifest = dom_default.all(document, `[${this.binding(PHX_TRACK_STATIC)}]`).map((node) => node.src || node.href).filter((url2) => typeof url2 === "string");
       if (manifest.length > 0) {
         params["_track_static"] = manifest;
       }
@@ -3814,8 +3814,8 @@ within:
     }
     onLiveRedirect(redir) {
       let { to, kind, flash } = redir;
-      let url = this.expandURL(to);
-      this.liveSocket.historyRedirect(url, kind, flash);
+      let url2 = this.expandURL(to);
+      this.liveSocket.historyRedirect(url2, kind, flash);
     }
     onLivePatch(redir) {
       let { to, kind } = redir;
@@ -4339,7 +4339,7 @@ within:
     }
   };
   var LiveSocket = class {
-    constructor(url, phxSocket, opts = {}) {
+    constructor(url2, phxSocket, opts = {}) {
       this.unloaded = false;
       if (!phxSocket || phxSocket.constructor.name === "Object") {
         throw new Error(`
@@ -4350,7 +4350,7 @@ within:
           let liveSocket = new LiveSocket("/live", Socket, {...})
       `);
       }
-      this.socket = new phxSocket(url, opts);
+      this.socket = new phxSocket(url2, opts);
       this.bindingPrefix = opts.bindingPrefix || BINDING_PREFIX;
       this.opts = opts;
       this.params = closure2(opts.params || {});
@@ -5106,12 +5106,12 @@ within:
   var clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   var wrapDeg = (d) => (d % 360 + 540) % 360 - 180;
   var easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  function loadImage(url) {
+  function loadImage(url2) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`Failed to load ${url}`));
-      img.src = url;
+      img.onerror = () => reject(new Error(`Failed to load ${url2}`));
+      img.src = url2;
     });
   }
   function createObservatory(root) {
@@ -5119,9 +5119,9 @@ within:
     const canvas2 = q("[data-sky]"), overlay = q("[data-overlay]"), message = q("[data-message]");
     const veil = q("[data-veil]"), zenithButton = q("[data-zenith]");
     const ctx = overlay.getContext("2d");
-    const showMessage = (text) => {
-      message.textContent = text;
-      message.hidden = !text;
+    const showMessage = (text2) => {
+      message.textContent = text2;
+      message.hidden = !text2;
     };
     let destroyed = false;
     const cleanups = [];
@@ -5861,14 +5861,14 @@ within:
       eccentric -= (eccentric - solarEccentricity * Math.sin(eccentric) - mean) / (1 - solarEccentricity * Math.cos(eccentric));
     }
     const anomaly = wrap(Math.atan2(Math.sqrt(1 - solarEccentricity ** 2) * Math.sin(eccentric), Math.cos(eccentric) - solarEccentricity), tau);
-    const range2 = 1 - solarEccentricity * Math.cos(eccentric);
+    const range3 = 1 - solarEccentricity * Math.cos(eccentric);
     return {
       anomaly,
-      range: range2,
+      range: range3,
       angularOffset: anomaly - mean,
       longitude: epochLongitude + tau * (newYearTotality - noonOffset) / solarYear + (anomaly - Math.PI),
-      radius: Math.asin(Math.sin(sunRadius) / range2),
-      flux: 1 / range2 ** 2
+      radius: Math.asin(Math.sin(sunRadius) / range3),
+      flux: 1 / range3 ** 2
     };
   }
   function seasonalLongitude(time, solar = solarOrbitAt(time)) {
@@ -5917,9 +5917,9 @@ within:
     const center = frame.toBody(frame.moon);
     const observerRadius = moonRadius + ((_a2 = where2.height) != null ? _a2 : 0);
     const offset2 = center.map((value, i) => -distance * value - observerRadius * where2.zenith[i]);
-    const range2 = Math.hypot(...offset2);
-    const giant = where2.local(offset2.map((value) => value / range2));
-    const size = giantRadius / range2;
+    const range3 = Math.hypot(...offset2);
+    const giant = where2.local(offset2.map((value) => value / range3));
+    const size = giantRadius / range3;
     return { giant, size, radius: Math.asin(size) };
   }
   function skyAt(time, where2, frame = moonFrame(time)) {
@@ -5965,32 +5965,15 @@ within:
     const wobble = solar.angularOffset - (contactLongitude(solar.radius) - epochContact);
     return { actual: mean + wobble, wobble };
   }
-  function eclipseSeasons(year) {
-    const start = newYearTotality + year * solarYear;
-    const seasons = [];
-    const threshold = Math.asin((giantRadius + moonRadius) / (distance * (1 - eccentricity)));
-    let bandStart = null;
-    for (let i = 0; i <= solarYear; i++) {
-      const solar = solarOrbitAt(start + i);
-      const inSeason = Math.abs(Math.sin(tilt) * Math.sin(seasonalLongitude(start + i, solar))) <= Math.sin(threshold + solar.radius);
-      if (inSeason && bandStart === null)
-        bandStart = i;
-      if (bandStart !== null && (!inSeason || i === solarYear)) {
-        seasons.push([year * solarYear + bandStart, year * solarYear + i]);
-        bandStart = null;
-      }
-    }
-    return seasons;
-  }
 
   // js/oikoumene/sky.js
   var leanCos2 = Math.cos(spinLean);
   var leanSin2 = Math.sin(spinLean);
   var celestialToOrbit = ([x, y, z]) => [leanCos2 * x + leanSin2 * z, y, -leanSin2 * x + leanCos2 * z];
-  async function fetchOk(url, type) {
-    const response = await fetch(url);
+  async function fetchOk(url2, type) {
+    const response = await fetch(url2);
     if (!response.ok)
-      throw new Error("Failed to load " + url);
+      throw new Error("Failed to load " + url2);
     return type === "json" ? response.json() : response.arrayBuffer();
   }
   async function loadSky({ skyUrl, backgroundUrl }) {
@@ -6158,15 +6141,15 @@ ${defines.map((define2) => `#define ${define2} 1
   // js/oikoumene/perf.js
   var STALL_MS = 50;
   var ms = (value) => `${Math.round(value)} ms`;
-  function createLoadTrace({ log = (text) => console.info(text), now: now2 = () => performance.now(), stallMs = STALL_MS } = {}) {
+  function createLoadTrace({ log = (text2) => console.info(text2), now: now2 = () => performance.now(), stallMs = STALL_MS } = {}) {
     let trace = null;
     let context = "";
-    function note(text) {
+    function note(text2) {
       if (!trace) {
-        log(`[observatory] ${text}`);
+        log(`[observatory] ${text2}`);
         return;
       }
-      trace.events.push({ t: now2(), text });
+      trace.events.push({ t: now2(), text: text2 });
     }
     function end(outcome = "settled") {
       if (!trace)
@@ -6190,8 +6173,8 @@ ${defines.map((define2) => `#define ${define2} 1
       get active() {
         return Boolean(trace);
       },
-      setContext(text) {
-        context = text;
+      setContext(text2) {
+        context = text2;
       },
       begin(label) {
         if (trace)
@@ -6233,7 +6216,7 @@ ${defines.map((define2) => `#define ${define2} 1
       return null;
     }
   };
-  function createShaderLab(gl, programs, { log = (text) => console.info(text), now: now2 = () => performance.now(), store = browserStore() } = {}) {
+  function createShaderLab(gl, programs, { log = (text2) => console.info(text2), now: now2 = () => performance.now(), store = browserStore() } = {}) {
     const readHistory = () => {
       var _a2;
       try {
@@ -6364,9 +6347,9 @@ vec3 paniniRay(vec2 at) {
   }
   function namedStarVertices(stars2) {
     const vertices = new Float32Array(stars2.length * CORNERS.length * NAMED_FLOATS);
-    stars2.forEach((star, index) => {
+    stars2.forEach((star, index2) => {
       CORNERS.forEach((corner, k) => {
-        const at = (index * CORNERS.length + k) * NAMED_FLOATS;
+        const at = (index2 * CORNERS.length + k) * NAMED_FLOATS;
         vertices.set([...star.direction, ...star.colour, star.radius, star.intensity, 0, ...corner, star.sprite], at);
       });
     });
@@ -6500,9 +6483,9 @@ void main() {
     gl.bindVertexArray(namedVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, namedBuffer);
     for (const [name, size, offset2] of [["aPos", 3, 0], ["aCol", 3, 12], ["aRadius", 1, 24], ["aIntensity", 1, 28], ["aCorner", 2, 36], ["aSprite", 1, 44]]) {
-      const index = gl.getAttribLocation(named, name);
-      gl.enableVertexAttribArray(index);
-      gl.vertexAttribPointer(index, size, gl.FLOAT, false, 48, offset2);
+      const index2 = gl.getAttribLocation(named, name);
+      gl.enableVertexAttribArray(index2);
+      gl.vertexAttribPointer(index2, size, gl.FLOAT, false, 48, offset2);
     }
     const backgroundBuffer = gl.createBuffer();
     built.push(() => gl.deleteBuffer(backgroundBuffer));
@@ -6571,6 +6554,18 @@ void main() {
     };
   }
 
+  // js/oikoumene/sim/round.js
+  var ROUND = calendarRound;
+  var mod = (x, m) => (x % m + m) % m;
+  var roundKey = (key, perRound, first) => first + mod(key - first, perRound);
+  var roundDay = (key, offset2 = 0) => roundKey(key, ROUND, Math.floor(newYearTotality - offset2));
+  function roundPeriodic(f5, time, blendDays = 6) {
+    const r = mod(time - newYearTotality, ROUND);
+    const now2 = f5(newYearTotality + r);
+    const w = smooth(ROUND - blendDays, ROUND, r);
+    return w > 0 ? mix(now2, f5(newYearTotality + r - ROUND), w) : now2;
+  }
+
   // js/oikoumene/sim/weather.js
   var sin = Math.sin;
   var cos = Math.cos;
@@ -6621,8 +6616,8 @@ void main() {
     const latitudeScale = Math.max(0.3, cos(latitude));
     for (let col = 0; col < flowWidth; col++) {
       const longitude = tau * (col / flowWidth - 0.5);
-      const index = row * flowWidth + col;
-      flowBands[index] = cos(latitude) ** 2 * sin(8 * latitude + 0.55 * sin(3 * longitude));
+      const index2 = row * flowWidth + col;
+      flowBands[index2] = cos(latitude) ** 2 * sin(8 * latitude + 0.55 * sin(3 * longitude));
       storms.forEach((eye, storm) => {
         const dx = wrap(longitude - eye.x + Math.PI, tau) - Math.PI;
         const dy = latitude - eye.y;
@@ -6631,7 +6626,7 @@ void main() {
           return;
         const weight = (1 - r2 / 2.9) ** 2;
         flowStorms[storm].push({
-          index: index * 2,
+          index: index2 * 2,
           weight,
           curlX: -dy * eye.w / (eye.h * latitudeScale) * weight,
           curlY: dx * eye.h * latitudeScale / eye.w * weight
@@ -6641,7 +6636,7 @@ void main() {
   }
   function createWeather() {
     const flow = new Float32Array(flowWidth * flowHeight * 2);
-    const stormLightning = storms.map((_, index) => ({ start: 1.5 + hash(index, 84) * 4, burst: 0 }));
+    const stormLightning = storms.map((_, index2) => ({ start: 1.5 + hash(index2, 84) * 4, burst: 0 }));
     const lightningSheet = strikeVariants.map(() => new Float32Array(storms.length));
     const lightningFork = strikeVariants.map(() => new Float32Array(storms.length));
     const lightningLayers = strikeVariants.map(() => new Float32Array(storms.length * 3));
@@ -6734,8 +6729,8 @@ void main() {
       }
     };
   }
-  function flowSample(flow, index, right, down, downRight, axis, u, v) {
-    return mix(mix(flow[index + axis], flow[right + axis], u), mix(flow[down + axis], flow[downRight + axis], u), v);
+  function flowSample(flow, index2, right, down, downRight, axis, u, v) {
+    return mix(mix(flow[index2 + axis], flow[right + axis], u), mix(flow[down + axis], flow[downRight + axis], u), v);
   }
   function drakonAxes(frame, transform) {
     const prime = unit(frame.moon);
@@ -6745,7 +6740,8 @@ void main() {
       north: transform([0, 0, 1])
     };
   }
-  var cloudRotation = (time) => tau * wrap(time * earthHoursPerDay / 14, 1);
+  var GIANT_TURNS_PER_ROUND = Math.round(ROUND * earthHoursPerDay / 14);
+  var cloudRotation = (time) => tau * wrap(time * GIANT_TURNS_PER_ROUND / ROUND, 1);
   function drakonSurface(axes, sun, ambient, { rotation, cloud: cloud2, weather }) {
     var _a2, _b2;
     const { prime, east, north } = axes;
@@ -6813,7 +6809,7 @@ void main() {
   var RIBBON_WIDTH_KM = 2e3;
   var TUBE_POINTS = 48;
   var DAYLIGHT_FADE = 0.55;
-  var lerp = (range2, t) => range2[0] + (range2[1] - range2[0]) * t;
+  var lerp = (range3, t) => range3[0] + (range3[1] - range3[0]) * t;
   function dipoleAxis(frame, time) {
     const north = [0, 0, 1], prime = unit(frame.moon), east = cross2(north, prime);
     const lon = DIPOLE_PHASE - cloudRotation(time);
@@ -6846,16 +6842,19 @@ void main() {
       entry: { north: tangent, south: tangent.map((value) => -value) }
     };
   }
+  var SLOTS_PER_ROUND = Math.round(ROUND / SURGE_SLOT_DAYS);
+  var FIRST_SLOT = Math.floor(newYearTotality / SURGE_SLOT_DAYS);
   function surge(simDay) {
     const slot = Math.floor(simDay / SURGE_SLOT_DAYS);
     let total = 1;
     for (let k = slot - 4; k <= slot; k++) {
-      if (hash(k, SURGE_SEED) >= SURGE_PROBABILITY)
+      const key = roundKey(k, SLOTS_PER_ROUND, FIRST_SLOT);
+      if (hash(key, SURGE_SEED) >= SURGE_PROBABILITY)
         continue;
-      const start = (k + hash(k, SURGE_SEED + 1)) * SURGE_SLOT_DAYS;
-      const rise = lerp(SURGE_RISE_MINUTES, hash(k, SURGE_SEED + 2)) / 1440;
-      const decay = lerp(SURGE_DECAY_HOURS, hash(k, SURGE_SEED + 3)) / 24;
-      const peak = lerp(SURGE_PEAK, hash(k, SURGE_SEED + 4) ** 2);
+      const start = (k + hash(key, SURGE_SEED + 1)) * SURGE_SLOT_DAYS;
+      const rise = lerp(SURGE_RISE_MINUTES, hash(key, SURGE_SEED + 2)) / 1440;
+      const decay = lerp(SURGE_DECAY_HOURS, hash(key, SURGE_SEED + 3)) / 24;
+      const peak = lerp(SURGE_PEAK, hash(key, SURGE_SEED + 4) ** 2);
       const t = simDay - start;
       if (t < 0 || t > rise + 5 * decay)
         continue;
@@ -7178,23 +7177,23 @@ void main() {
         return { height, slope: rounded, valley: 1 - smooth(0.18, 0.5, rounded) };
       const warp = ridges.warp;
       const we = east + warp * (noise(east / 6.3 + 3, north / 6.3 - 5) - 0.5), wn = north + warp * (noise(east / 6.3 - 9, north / 6.3 + 11) - 0.5);
-      const crest = (n3) => 1 - Math.abs(2 * n3 - 1);
-      const main = crest(noise(we / ridges.width + 12, wn / ridges.width - 31));
-      const spur = crest(noise(we / ridges.spurWidth - 4, wn / ridges.spurWidth + 19));
+      const crest2 = (n3) => 1 - Math.abs(2 * n3 - 1);
+      const main = crest2(noise(we / ridges.width + 12, wn / ridges.width - 31));
+      const spur = crest2(noise(we / ridges.spurWidth - 4, wn / ridges.spurWidth + 19));
       const ridge = 1 - (1 - main) ** 2.2;
       const lifted = clamp2(ridge * 0.8 + 0.32 * spur * spur * smooth(0.15, 0.7, main), 0, 1);
-      const range2 = Math.hypot(east, north);
-      const ridgeHeight = ridges.far ? mix(ridges.height, ridges.far.height, smooth(ridges.far.from, ridges.far.to, range2)) : ridges.height;
+      const range3 = Math.hypot(east, north);
+      const ridgeHeight = ridges.far ? mix(ridges.height, ridges.far.height, smooth(ridges.far.from, ridges.far.to, range3)) : ridges.height;
       height += ridgeHeight * (lifted - 0.45);
       return { height, slope: lifted, valley: Math.max(1 - smooth(0.12, 0.42, lifted), 0.6 * (1 - smooth(0.18, 0.5, rounded))) };
     };
     const pillarHills = style.hills ? hillShape(0, 0).height : 0;
     const sampler = (east, north) => {
       var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
-      const range2 = Math.hypot(east, north);
-      const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
-      const azimuthRadius = range2 * distanceScale / moonRadius;
-      const arc2 = range2 === 0 ? 0 : sin2(azimuthRadius) / range2;
+      const range3 = Math.hypot(east, north);
+      const distanceScale = 1 + style.compression * smooth(style.start, style.end, range3);
+      const azimuthRadius = range3 * distanceScale / moonRadius;
+      const arc2 = range3 === 0 ? 0 : sin2(azimuthRadius) / range3;
       const base = cos2(azimuthRadius);
       const globeX = base * zenith[0] + arc2 * (east * eastward[0] + north * northward[0]);
       const globeY = base * zenith[1] + arc2 * (east * eastward[1] + north * northward[1]);
@@ -7207,7 +7206,7 @@ void main() {
       let regionalHeight = mix(mix(maps.elevation[row + col], maps.elevation[row + next], u), mix(maps.elevation[lower + col], maps.elevation[lower + next], u), v) / 1e3;
       const far = style.farRelief;
       if (far == null ? void 0 : far.blur) {
-        const radius = far.blur * smooth(far.blurFrom, far.blurTo, range2);
+        const radius = far.blur * smooth(far.blurFrom, far.blurTo, range3);
         if (radius > 0.05) {
           const at = (px, py) => {
             const c = wrap(Math.floor(px), maps.width), c1 = (c + 1) % maps.width;
@@ -7225,10 +7224,10 @@ void main() {
         regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f5) / 1e3, polarWeight);
         polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f5));
       }
-      const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range2)) : 1);
+      const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range3)) : 1);
       let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
       if (style.mountains && regionalHeight > style.mountains.from) {
-        const { from, lift, near, far: far2, ridges = 0 } = style.mountains;
+        const { from, lift, near: near2, far: far2, ridges = 0 } = style.mountains;
         let shape = 1;
         if (ridges) {
           const broad = 1 - Math.abs(2 * noise(east / 3.1 + 71, north / 3.1 - 29) - 1);
@@ -7240,7 +7239,7 @@ void main() {
           const off = Math.abs(((Math.atan2(east, north) / rad2 - style.theoria.bearing) % 360 + 540) % 360 - 180);
           toward = mix(style.theoria.crestLow, 1, 1 - smooth(0, style.theoria.crestSpan, off));
         }
-        uplift += lift * (regionalHeight - from) * smooth(near, far2, range2) * shape * toward;
+        uplift += lift * (regionalHeight - from) * smooth(near2, far2, range3) * shape * toward;
       }
       let snowLift = 0;
       if (style.theoria) {
@@ -7257,7 +7256,7 @@ void main() {
           snowLift = Math.max(snowLift, (peak * 0.4 + 1.2 * (noise(dx / 2.5 - 6, dy / 2.5 + 2) - 0.5)) * (1 - smooth(0.8, 1, d)));
         }
       }
-      const detailWeight = (1 - smooth(1.1, 9, range2)) * smooth(0.025, 0.12, regionalHeight);
+      const detailWeight = (1 - smooth(1.1, 9, range3)) * smooth(0.025, 0.12, regionalHeight);
       let relief = 0, tint = 0;
       if (detailWeight > 0) {
         const along = east * 0.84 + north * 0.54;
@@ -7266,26 +7265,26 @@ void main() {
         const hollows = noise(along * 2.3 + rolling * 0.65 + 9, across * 0.93 - 13);
         const rock2 = noise(along * 17 + 4, across * 10.3 + hollows * 1.3 - 2);
         const crevices = noise(along * 94 - 6, across * 76 + 8);
-        const close = 1 - smooth(0.035, 0.18, range2);
+        const close = 1 - smooth(0.035, 0.18, range3);
         const broken = noise(along * 290 + 7, across * 205 + crevices * 0.8);
         const grit = noise(along * 860 + 3, across * 710 - 4);
-        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock2 - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range2)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
+        relief = style.roughness * detailWeight * ((rolling - 0.5) * 0.03 + (hollows - 0.5) * 0.012 + (rock2 - 0.5) * 26e-4 + (crevices - 0.5) * 65e-5 * (1 - smooth(0.2, 1.2, range3)) + close * ((broken - 0.5) * 72e-5 + (grit - 0.5) * 18e-5));
         tint = detailWeight * ((rolling - 0.5) * 13 + (hollows - 0.5) * 9 + (rock2 - 0.5) * 15 + (crevices - 0.5) * 6 + close * ((broken - 0.5) * 22 + (grit - 0.5) * 12));
         if (key === "pole" && style.hummocks !== false) {
           relief += detailWeight * 7e-3 * smooth(0.38, 0.74, rolling * 0.43 + hollows * 0.57);
         }
       }
-      if (key === "far" && regionalHeight > 0 && range2 < 65) {
+      if (key === "far" && regionalHeight > 0 && range3 < 65) {
         const ridges = cloud(east * 0.12 + 27, north * 0.24 - 13);
         const seams = noise(east * 0.77 + ridges * 0.9, north * 0.62 + 14);
-        const ash = (1 - smooth(40, 65, range2)) * smooth(0.4, 2.1, regionalHeight);
+        const ash = (1 - smooth(40, 65, range3)) * smooth(0.4, 2.1, regionalHeight);
         relief += ash * ((ridges - 0.5) * 0.075 + (seams - 0.5) * 0.018);
         tint += ash * ((ridges - 0.5) * 22 + (seams - 0.5) * 11);
       }
       let valley = 0;
       if (style.hills && regionalHeight > 0) {
         const { height: hillHeight, reach, knoll: rise = 0 } = style.hills;
-        const fade = (1 - smooth(reach * 0.6, reach, range2)) * smooth(0.02, 0.12, regionalHeight);
+        const fade = (1 - smooth(reach * 0.6, reach, range3)) * smooth(0.02, 0.12, regionalHeight);
         if (fade > 0) {
           const here = hillShape(east, north);
           let hills = here.height;
@@ -7296,22 +7295,22 @@ void main() {
             const dx = fall[0] / length, dy = fall[1] / length;
             const across = (east * -dy + north * dx) / 0.5, down = (east * dx + north * dy) / 2.2;
             const crease = 1 - Math.abs(2 * noise(across + 5, down - 3) - 1);
-            const slope = 4 * here.slope * (1 - here.slope) * smooth(0.15, 0.6, range2);
+            const slope = 4 * here.slope * (1 - here.slope) * smooth(0.15, 0.6, range3);
             hills -= hillHeight * style.hills.gullies * slope * (crease ** 3 - 0.15);
             hills += hillHeight * 0.03 * slope * Math.sin(here.slope * Math.PI * 7);
           }
           if (style.hills.summit) {
             const { grade, soft, reach: summitReach } = style.hills.summit;
-            const ceiling = pillarHills + grade * range2;
+            const ceiling = pillarHills + grade * range3;
             const k = soft, h = clamp2(0.5 + 0.5 * (ceiling - hills) / k, 0, 1);
             const capped = mix(ceiling, hills, h) - k * h * (1 - h);
-            hills = mix(capped, hills, smooth(summitReach, summitReach * 2, range2));
+            hills = mix(capped, hills, smooth(summitReach, summitReach * 2, range3));
           }
           relief += fade * hills;
           valley = fade * here.valley;
         }
         if (rise)
-          relief += hillHeight * rise * Math.exp(-((range2 / 0.9) ** 2));
+          relief += hillHeight * rise * Math.exp(-((range3 / 0.9) ** 2));
       }
       let canopy = 0;
       if (style.forest) {
@@ -7321,16 +7320,16 @@ void main() {
           const { height: topHeight, from, full } = style.forest.tops;
           const stands = noise(east / 0.3 + 5, north / 0.3 - 2);
           const lumps = noise(east / 0.016 + 3, north / 0.016 - 9);
-          relief += canopy * smooth(from, full, range2) * topHeight * (0.7 + 0.4 * stands + 0.5 * (lumps - 0.5));
+          relief += canopy * smooth(from, full, range3) * topHeight * (0.7 + 0.4 * stands + 0.5 * (lumps - 0.5));
         }
-      } else if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range2 < 8) {
+      } else if ((key === "pole" || key === "alsos") && regionalHeight > 0 && range3 < 8) {
         const gladeBearing = observer.azimuth * rad2;
         const along = east * sin2(gladeBearing) + north * cos2(gladeBearing);
         const across = east * cos2(gladeBearing) - north * sin2(gladeBearing);
         const boundary = across + 0.015 * (noise(along * 12 + 7, 3) - 0.5);
         const clearing = smooth(0.014, 0.052, Math.abs(boundary));
         const opening = along > 0 ? mix(key === "alsos" ? 0.08 : 0.22, 1, clearing) : 1;
-        const density = smooth(0.024, 0.061, range2) * opening * (1 - smooth(4, 8, range2));
+        const density = smooth(0.024, 0.061, range3) * opening * (1 - smooth(4, 8, range3));
         if (density > 0) {
           const patch = noise(east * 13 + 1, north * 11 - 4);
           const crown = noise(east * 136 + 77 + patch, north * 147 - 51);
@@ -7340,23 +7339,23 @@ void main() {
             relief += (key === "alsos" ? 8e-3 + 0.013 * patch : 0.012 + 0.015 * patch) * canopy;
         }
       }
-      if (key === "rim" && range2 < 12) {
-        const shoulder = 0.078 * (1 - exp(-range2 / 0.5)) * (1 - smooth(3, 12, range2));
-        relief = relief * smooth(0.012, 0.11, range2) - shoulder;
+      if (key === "rim" && range3 < 12) {
+        const shoulder = 0.078 * (1 - exp(-range3 / 0.5)) * (1 - smooth(3, 12, range3));
+        relief = relief * smooth(0.012, 0.11, range3) - shoulder;
       }
       let rock = 0;
       if (style.summit) {
         const { fall, scale, cliff, spurs, outTo } = style.summit;
-        const out = Math.max(0, range2 - 8e-3);
-        const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range2));
-        const bearing = Math.atan2(east, north) + 0.5 * (noise(range2 * 0.12 + 3, 7) - 0.5);
-        const n3 = noise(Math.cos(bearing) * 2 + range2 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
+        const out = Math.max(0, range3 - 8e-3);
+        const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range3));
+        const bearing = Math.atan2(east, north) + 0.5 * (noise(range3 * 0.12 + 3, 7) - 0.5);
+        const n3 = noise(Math.cos(bearing) * 2 + range3 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
         const spur = (1 - (2 * n3 - 1) ** 2) ** 3;
-        let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range2)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
+        let ground = -drop * (1 - spurs * spur * smooth(0.05, 0.6, range3)) + drop * 0.05 * (noise(east / 0.9 + 9, north / 0.9 - 4) - 0.5);
         relief += ground;
         rock = 1;
         if (summitTop !== null && style.snow)
-          snowLift = summitTop - style.summit.snowDepth + 0.25 * (noise(east / 1.7 - 6, north / 1.7 + 2) - 0.5) * 2 - style.snow.line - (rangeTop !== null && style.summit.ridge ? (summitTop - rangeTop) * smooth(0, style.summit.ridge.join, range2) : 0);
+          snowLift = summitTop - style.summit.snowDepth + 0.25 * (noise(east / 1.7 - 6, north / 1.7 + 2) - 0.5) * 2 - style.snow.line - (rangeTop !== null && style.summit.ridge ? (summitTop - rangeTop) * smooth(0, style.summit.ridge.join, range3) : 0);
       }
       let height = ((_a2 = style.reliefScale) != null ? _a2 : groundReliefScale) * Math.max(0, regionalHeight + uplift + relief);
       const ridge = (_b2 = style.summit) == null ? void 0 : _b2.ridge;
@@ -7375,25 +7374,25 @@ void main() {
           const fall = summitTop - rangeTop;
           const peaks = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
           const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
-          const near = 1 - smooth(6, 14, along);
+          const near2 = 1 - smooth(6, 14, along);
           const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
           const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
           const base2 = summitTop - fall * Math.pow(Math.max(f5, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
-          const detail = fall * smooth(0.5, 4, along) * (1 - f5 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
-          const crest = base2 + Math.min(detail, 0.75 * (summitTop - base2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f5 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near2 * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const crest2 = base2 + Math.min(detail, 0.75 * (summitTop - base2));
           const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
           height -= ((_c2 = ridge.prominence) != null ? _c2 : 0) * beside;
-          height = mix(height, crest, flank);
+          height = mix(height, crest2, flank);
           crestWeight = flank;
         }
       }
       if ((_d2 = style.summit) == null ? void 0 : _d2.crag) {
-        const near = (1 - smooth(5, 12, range2)) * smooth(0.02, 0.3, range2);
-        const sharp = 1 - smooth(1, 4, range2);
+        const near2 = (1 - smooth(5, 12, range3)) * smooth(0.02, 0.3, range3);
+        const sharp = 1 - smooth(1, 4, range3);
         const octave = (n3) => mix(1 - (2 * n3 - 1) ** 2, 1 - Math.abs(2 * n3 - 1), sharp) - 0.6;
-        const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range2)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
+        const crag = 0.55 * octave(noise(east / 0.6 + 3, north / 0.6 - 7)) + 0.3 * octave(noise(east / 0.25 - 9, north / 0.25 + 2)) + 0.15 * octave(noise(east / 0.1 + 5, north / 0.1 + 8)) + 0.05 * (1 - smooth(0.8, 1.6, range3)) * octave(noise(east / 0.04 - 2, north / 0.04 + 6));
         const offCrest = 1 - crestWeight;
-        height += near * style.summit.crag * crag * offCrest;
+        height += near2 * style.summit.crag * crag * offCrest;
         const { steps, towers: towerHeight } = style.summit;
         if (steps && summitTop !== null) {
           const below = Math.max(0, summitTop - height) / steps;
@@ -7403,12 +7402,12 @@ void main() {
         if (towerHeight) {
           const n3 = noise(east / 1.9 + 13, north / 1.9 - 21);
           const tower = Math.max(0, 1 - (2 * n3 - 1) ** 2) ** 5;
-          bare = Math.max(bare, smooth(0.25, 0.7, tower) * near * offCrest);
+          bare = Math.max(bare, smooth(0.25, 0.7, tower) * near2 * offCrest);
           const ribAround = Math.atan2(east, north);
-          const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range2 * 0.05 - 6, Math.sin(ribAround) * 3.2 + range2 * 0.04 + 2) - 1) ** 2;
+          const rib = 1 - (2 * noise(Math.cos(ribAround) * 3.2 + range3 * 0.05 - 6, Math.sin(ribAround) * 3.2 + range3 * 0.04 + 2) - 1) ** 2;
           const room = summitTop !== null ? Math.max(0, summitTop - height) : towerHeight;
           const lift = towerHeight * tower + towerHeight * 0.4 * (rib - 0.5);
-          height += near * smooth(0.4, 1.5, range2) * Math.min(lift, 0.75 * room) * offCrest;
+          height += near2 * smooth(0.4, 1.5, range3) * Math.min(lift, 0.75 * room) * offCrest;
         }
       }
       bare = Math.max(bare, crestWeight * 0.85);
@@ -7416,17 +7415,17 @@ void main() {
       const parkStyle = style.park;
       if (parkStyle && parkLevel !== null) {
         const { radius, calm } = parkStyle;
-        const settle = 1 - smooth(calm, calm * 2.2, range2);
+        const settle = 1 - smooth(calm, calm * 2.2, range3);
         height = mix(height, parkLevel + 15e-4 * (noise(east / 0.08 + 2, north / 0.08 - 5) - 0.5), settle);
-        park = 1 - smooth(radius * 0.85, radius, range2);
+        park = 1 - smooth(radius * 0.85, radius, range3);
         if (park > 0) {
           const bearing = Math.atan2(east, north);
           const spoke = Math.min(...[303, 33, 123, 213].map((b) => {
             const a = bearing - b * rad2;
-            return Math.abs(Math.sin(a)) * range2 + (Math.cos(a) < 0 ? 1 : 0);
+            return Math.abs(Math.sin(a)) * range3 + (Math.cos(a) < 0 ? 1 : 0);
           }));
-          const ring = Math.abs(range2 - radius * 0.45);
-          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring))) * smooth(0.012, 0.016, range2);
+          const ring = Math.abs(range3 - radius * 0.45);
+          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring))) * smooth(0.012, 0.016, range3);
         }
       }
       let way = 0, wayKerb = 0;
@@ -7464,7 +7463,7 @@ void main() {
         if (highlands)
           ruddy = Math.max(ruddy, 0.85 * (1 - park));
         if (highlands && parkLevel !== null) {
-          const rise = smooth(highlands.from, highlands.full, range2) * smooth(1, 1.7, dRaw);
+          const rise = smooth(highlands.from, highlands.full, range3) * smooth(1, 1.7, dRaw);
           if (rise > 0) {
             const sc = highlands.scale;
             const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
@@ -7537,12 +7536,12 @@ void main() {
         height = h;
         const around = Math.atan2(east, north);
         const shore = island.coast * (1 + island.ragged * (noise(Math.cos(around) * 2.5 + 7, Math.sin(around) * 2.5 - 3) - 0.5) * 2);
-        const out = smooth(shore * 0.9, shore, range2);
+        const out = smooth(shore * 0.9, shore, range3);
         height = mix(height, -0.05, out);
         sea = out > 0.5;
         dry = !sea;
         isleUp = up;
-        inland = shore - range2;
+        inland = shore - range3;
       }
       if (cityStyle) {
         const b = cityStyle.bearing * rad2;
@@ -7799,7 +7798,7 @@ void main() {
   var RIM_PLUME = surfaceTerrainStyles.rim.plume;
   var TERA = surfaceTerrainStyles.far.volcano;
   var TERA_PROFILE = volcanoProfile(TERA);
-  var TERA_TOWERS = surfaceTerrainStyles.far.towers.map(([bearing, range2, height, half, stages, lantern]) => [range2 * Math.sin(bearing * Math.PI / 180), range2 * Math.cos(bearing * Math.PI / 180), height, half, stages, lantern]);
+  var TERA_TOWERS = surfaceTerrainStyles.far.towers.map(([bearing, range3, height, half, stages, lantern]) => [range3 * Math.sin(bearing * Math.PI / 180), range3 * Math.cos(bearing * Math.PI / 180), height, half, stages, lantern]);
   var TERA_VENTS = (() => {
     const { shape } = TERA_PROFILE;
     const b = TERA.bearing * Math.PI / 180;
@@ -8829,17 +8828,28 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped, float valley) {
       mossPatch = mix(mossPatch, snakes, witch);
     }
     float ripple = .5 + .5 * sin(noise(at / 14. + 2.) * 11. + dot(at, vec2(.045, .03)) - uChurnSeconds * .5);
-    // (Flecks finer than a pixel blend to their average share, or they speckle.)
-    float lichenFleck = mix(smoothstep(.68 - .12 * witch, .9, noise(leafAt / .45 + 7.)), .12 + .1 * witch,
-                            smoothstep(.15, .5, footprint));
-    float lichen = lichenFleck * mix(wall * smoothstep(2., 8., below), 1., .35 * witch);
+    // Ordinary nights: small flecks low on the crowns' sides (flecks finer than a pixel blend to their average share,
+    // or they speckle).
+    float lichenFleck = mix(smoothstep(.68, .9, noise(leafAt / .45 + 7.)), .12, smoothstep(.15, .5, footprint));
+    float lichen = lichenFleck * wall * smoothstep(2., 8., below);
     // The witching days: the lichen's purple pulses in waves passing from tree to tree (timed by each crown's centre,
     // so a tree lights whole): fronts about 80 m apart, every 12 s, bent and ragged by noise.
     vec2 crownCentre = at - info.zw * CROWN_M * (.35 + .25 * big);
     float wavePhase = dot(crownCentre, vec2(.6, .8)) / 80. * 6.2832 + noise(crownCentre / 90. + 2.2) * 9. + crownPick * .8
                     - uChurnSeconds * ${(2 * Math.PI / 12).toFixed(6)};
     float lichenPulse = pow(max(0., sin(wavePhase)), 6.);
-    lichen *= 1. + witch * (.5 + 2.5 * lichenPulse);
+    // Then the lichen grows in soft patches about 2 m across over each crown (placed by position on the crown, not by
+    // the leaf texture, and blended to their average where a pixel is wider than about a metre), and as a wave passes
+    // the whole crown glows too, shaped by its dome, so a tree flares as one shape. Both follow the crown the ray is in,
+    // not whether it met a twig, a hole or the floor (the bare crowns' porosity speckled the flecks).
+    if (witch > 0.) {
+      float lichenPatch = mix(smoothstep(.35, .75, noise(at / 2.2 + crownPick * 13.)), .4, smoothstep(.6, 1.6, footprint));
+      float witchLichen = lichenPatch * (.5 + .5 * dome) * (.6 + 1.6 * lichenPulse) + dome * 1.1 * lichenPulse;
+      // Near the crown's top: faded with depth below it (the bare crowns' twig columns have tall sides, which lit
+      // evenly read as a city of violet pillars), and faint on the floor seen through the holes.
+      witchLichen *= mix(exp(-below / 6.), .3, floorHit);
+      lichen = mix(lichen, witchLichen, witch);
+    }
     // Waking through twilight, patch by patch: each patch comes on at its own depth of the sun below the horizon
     // (sine 0 to .2, about 0\xB0 to 12\xB0), fading up over a few degrees.
     float dusk = -uSun.z;
@@ -10341,20 +10351,20 @@ void main() {
     };
     const base = locate(program(gl, vertexSource, fragmentSource, "scene (base)"));
     const drakon = locate(program(gl, vertexSource, withDefines(fragmentSource, ["DRAKON_PASS"]), "Drakon"));
-    const disc2 = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) };
+    const disc3 = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) };
     function sizeDisc(width, height) {
       var _a2;
-      if (disc2.texture && disc2.width === width && disc2.height === height)
+      if (disc3.texture && disc3.width === width && disc3.height === height)
         return;
-      if (disc2.texture)
-        gl.deleteTexture(disc2.texture);
-      disc2.texture = texture(gl, disc2.float ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST } : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST });
-      (_a2 = disc2.framebuffer) != null ? _a2 : disc2.framebuffer = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc2.texture, 0);
+      if (disc3.texture)
+        gl.deleteTexture(disc3.texture);
+      disc3.texture = texture(gl, disc3.float ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST } : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST });
+      (_a2 = disc3.framebuffer) != null ? _a2 : disc3.framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, disc3.framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc3.texture, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      disc2.width = width;
-      disc2.height = height;
+      disc3.width = width;
+      disc3.height = height;
     }
     const variants = {};
     function variant(name, define2, allowCompile = true) {
@@ -10578,9 +10588,9 @@ void main() {
           gl.uniform1f(U2.uChurnSeconds, weather.seconds % CLOCK_WRAP);
           gl.uniform1f(U2.uSize, frame.size);
           {
-            const range2 = giantRadius / frame.size;
+            const range3 = giantRadius / frame.size;
             const sunRadius2 = (_d3 = (_c3 = (_b3 = frame.reading) == null ? void 0 : _b3.solar) == null ? void 0 : _c3.radius) != null ? _d3 : 0.265 * Math.PI / 180;
-            gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e3 = frame.observerHeight) != null ? _e3 : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
+            gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e3 = frame.observerHeight) != null ? _e3 : 0)) / range3, moonRadius / range3, Math.tan(sunRadius2), 0);
           }
           gl.uniform1f(U2.uGiantLimit, frame.giantLimit);
           gl.uniform1f(U2.uExactLimb, frame.exactLimb);
@@ -10628,13 +10638,13 @@ void main() {
         sizeDisc(width, height);
         gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uDisc);
         gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, disc3.framebuffer);
         gl.disable(gl.BLEND);
         gl.useProgram(drakon.prog);
         setUniforms(drakon.U);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.bindTexture(gl.TEXTURE_2D, disc2.texture);
+        gl.bindTexture(gl.TEXTURE_2D, disc3.texture);
         gl.useProgram(prog);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -10657,10 +10667,10 @@ void main() {
         gl.deleteVertexArray(vao);
         gl.deleteProgram(base.prog);
         gl.deleteProgram(drakon.prog);
-        if (disc2.texture)
-          gl.deleteTexture(disc2.texture);
-        if (disc2.framebuffer)
-          gl.deleteFramebuffer(disc2.framebuffer);
+        if (disc3.texture)
+          gl.deleteTexture(disc3.texture);
+        if (disc3.framebuffer)
+          gl.deleteFramebuffer(disc3.framebuffer);
         for (const entry of Object.values(variants)) {
           if (entry.prog)
             gl.deleteProgram(entry.prog);
@@ -10939,9 +10949,9 @@ void main() {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, arcBytes(), gl.DYNAMIC_DRAW);
       for (const [name, size, offset2] of [["aPos", 3, 0], ["aS", 1, 12], ["aAlong", 1, 16]]) {
-        const index = gl.getAttribLocation(prog, name);
-        gl.enableVertexAttribArray(index);
-        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES, offset2);
+        const index2 = gl.getAttribLocation(prog, name);
+        gl.enableVertexAttribArray(index2);
+        gl.vertexAttribPointer(index2, size, gl.FLOAT, false, STRIDE_BYTES, offset2);
       }
       gl.bindVertexArray(null);
       gl.useProgram(prog);
@@ -11061,7 +11071,7 @@ void main() {
   }
   function newYearBloom(time) {
     const year = Math.round((time - newYearTotality) / eclipseYear);
-    if (year === 0)
+    if (year % (calendarRound / eclipseYear) === 0)
       return 0;
     const newYear = newYearTotality + year * eclipseYear;
     const since = time - newYear;
@@ -11105,9 +11115,9 @@ void main() {
     const flowers = [];
     for (let patch = 0; patch < FLOWER_PATCHES; patch++) {
       const bearing = tau * (patch + 0.85 * hash(patch, 411)) / FLOWER_PATCHES;
-      const range2 = patch % 3 === 0 ? 6e-3 + hash(patch, 413) * 0.028 : patch % 3 === 1 ? 0.026 + hash(patch, 413) * 0.066 : 0.072 + hash(patch, 413) * 0.31;
-      const centerEast = sin3(bearing) * range2, centerNorth = cos3(bearing) * range2;
-      const spread = Math.max(range2 * 0.22, MIN_PATCH_SPREAD_KM);
+      const range3 = patch % 3 === 0 ? 6e-3 + hash(patch, 413) * 0.028 : patch % 3 === 1 ? 0.026 + hash(patch, 413) * 0.066 : 0.072 + hash(patch, 413) * 0.31;
+      const centerEast = sin3(bearing) * range3, centerNorth = cos3(bearing) * range3;
+      const spread = Math.max(range3 * 0.22, MIN_PATCH_SPREAD_KM);
       const palette = Math.floor(FLOWER_COLORS.length * hash(patch, 415));
       for (let stem = 0; stem < FLOWER_STEMS; stem++) {
         const seed = patch * FLOWER_STEMS + stem;
@@ -11120,7 +11130,7 @@ void main() {
           continue;
         const base = under.height - eye - (east * east + north * north) / (2 * moonRadius);
         const up = base + 22e-5 + 16e-4 * hash(seed, 421);
-        const size = (2e-4 + 47e-5 * hash(seed, 423)) * (range2 > 0.072 ? 2.2 : 1);
+        const size = (2e-4 + 47e-5 * hash(seed, 423)) * (range3 > 0.072 ? 2.2 : 1);
         const color = FLOWER_COLORS[(palette + (stem % 4 === 0 ? 1 : 0)) % FLOWER_COLORS.length];
         flowers.push({
           kind: KIND.LANTERN,
@@ -11137,12 +11147,12 @@ void main() {
     }
     for (let group = 0; group < VEILBELL_GROUPS; group++) {
       const bearing = tau * hash(group, 731);
-      const range2 = 0.015 + 0.245 * hash(group, 733) ** 1.4;
+      const range3 = 0.015 + 0.245 * hash(group, 733) ** 1.4;
       const stems = 1 + Math.floor(3 * hash(group, 735));
       for (let stem = 0; stem < stems; stem++) {
         const seed = 5e3 + group * 4 + stem;
-        const east = sin3(bearing) * range2 + (hash(seed, 737) - 0.5) * 4e-3;
-        const north = cos3(bearing) * range2 + (hash(seed, 739) - 0.5) * 4e-3;
+        const east = sin3(bearing) * range3 + (hash(seed, 737) - 0.5) * 4e-3;
+        const north = cos3(bearing) * range3 + (hash(seed, 739) - 0.5) * 4e-3;
         if (underShrine(east, north))
           continue;
         const under = ground(east, north);
@@ -11164,13 +11174,13 @@ void main() {
     }
     for (let drift = 0; drift < SURGE_DRIFTS; drift++) {
       const bearing = tau * (drift + 0.7 * hash(drift, 811)) / SURGE_DRIFTS;
-      const range2 = 0.02 + 0.18 * hash(drift, 813);
+      const range3 = 0.02 + 0.18 * hash(drift, 813);
       const spread = 0.025 + 0.02 * hash(drift, 815);
       const palette = Math.floor(SURGE_COLORS.length * hash(drift, 817));
       for (let stem = 0; stem < SURGE_PER_DRIFT; stem++) {
         const seed = 9e3 + drift * SURGE_PER_DRIFT + stem;
-        const east = sin3(bearing) * range2 + (hash(seed, 819) - 0.5) * spread;
-        const north = cos3(bearing) * range2 + (hash(seed, 821) - 0.5) * spread;
+        const east = sin3(bearing) * range3 + (hash(seed, 819) - 0.5) * spread;
+        const north = cos3(bearing) * range3 + (hash(seed, 821) - 0.5) * spread;
         if (underShrine(east, north))
           continue;
         const under = ground(east, north);
@@ -11192,12 +11202,12 @@ void main() {
     }
     for (let cluster = 0; cluster < ECLIPSE_CLUSTERS; cluster++) {
       const bearing = tau * (cluster + 0.8 * hash(cluster, 911)) / ECLIPSE_CLUSTERS + 1.3;
-      const range2 = 0.015 + 0.205 * hash(cluster, 913);
+      const range3 = 0.015 + 0.205 * hash(cluster, 913);
       const spread = 0.012 + 0.012 * hash(cluster, 915);
       for (let stem = 0; stem < ECLIPSE_PER_CLUSTER; stem++) {
         const seed = 12e3 + cluster * ECLIPSE_PER_CLUSTER + stem;
-        const east = sin3(bearing) * range2 + (hash(seed, 917) - 0.5) * spread;
-        const north = cos3(bearing) * range2 + (hash(seed, 919) - 0.5) * spread;
+        const east = sin3(bearing) * range3 + (hash(seed, 917) - 0.5) * spread;
+        const north = cos3(bearing) * range3 + (hash(seed, 919) - 0.5) * spread;
         if (underShrine(east, north))
           continue;
         const under = ground(east, north);
@@ -11244,8 +11254,8 @@ void main() {
       const step = 6e-3;
       for (let east = -SINGULAR_RANGE_KM[1]; east <= SINGULAR_RANGE_KM[1]; east += step) {
         for (let north = -SINGULAR_RANGE_KM[1]; north <= SINGULAR_RANGE_KM[1]; north += step) {
-          const range2 = Math.hypot(east, north);
-          if (range2 >= SINGULAR_RANGE_KM[0] && range2 <= SINGULAR_RANGE_KM[1])
+          const range3 = Math.hypot(east, north);
+          if (range3 >= SINGULAR_RANGE_KM[0] && range3 <= SINGULAR_RANGE_KM[1])
             candidates.push([east, north]);
         }
       }
@@ -11295,9 +11305,9 @@ void main() {
       if (age < 0 || age > WAVE_LIFE_S)
         continue;
       const angle = 6.283185307179586 * hash(j, 2103);
-      const range2 = WAVE_REACH_KM * Math.sqrt(hash(j, 2105));
+      const range3 = WAVE_REACH_KM * Math.sqrt(hash(j, 2105));
       const strength = (0.6 + 0.4 * hash(j, 2107)) * smooth2(0, 5, age) * (1 - smooth2(WAVE_LIFE_S * 0.5, WAVE_LIFE_S, age));
-      waves.push({ east: Math.sin(angle) * range2, north: Math.cos(angle) * range2, radius: age * WAVE_SPEED_KM_S, strength });
+      waves.push({ east: Math.sin(angle) * range3, north: Math.cos(angle) * range3, radius: age * WAVE_SPEED_KM_S, strength });
     }
     return waves;
   }
@@ -11864,10 +11874,10 @@ void main() {
       const instances = gl.createBuffer();
       built.push(() => gl.deleteBuffer(instances));
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-      for (const [index, size, offset2] of INSTANCE_ATTRIBUTES) {
-        gl.enableVertexAttribArray(index);
-        gl.vertexAttribPointer(index, size, gl.FLOAT, false, STRIDE_BYTES2, offset2);
-        gl.vertexAttribDivisor(index, 1);
+      for (const [index2, size, offset2] of INSTANCE_ATTRIBUTES) {
+        gl.enableVertexAttribArray(index2);
+        gl.vertexAttribPointer(index2, size, gl.FLOAT, false, STRIDE_BYTES2, offset2);
+        gl.vertexAttribDivisor(index2, 1);
       }
       gl.bindVertexArray(null);
       gl.useProgram(prog);
@@ -12356,7 +12366,9 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var SEED_DENSITY = 0.32;
   var SPARK_BELOW = 0.015;
   var LONG_NIGHT_MIDDLE = newYearTotality + 230.5;
-  var longNightIndex = (time) => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear) || 0;
+  var rawNightIndex = (time) => Math.round((time - LONG_NIGHT_MIDDLE) / eclipseYear);
+  var FIRST_NIGHT = rawNightIndex(newYearTotality);
+  var longNightIndex = (time) => roundKey(rawNightIndex(time), ROUND / eclipseYear, FIRST_NIGHT) || 0;
   var birthMask = BIRTH.reduce((mask, n3) => mask | 1 << n3, 0);
   var surviveMask = SURVIVE.reduce((mask, n3) => mask | 1 << n3, 0);
   function stepLife(cells, mask, width, height) {
@@ -12388,12 +12400,12 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     const patches = [];
     for (let p = 0; p < MOSS_PATCHES * 3 && patches.length < MOSS_PATCHES; p++) {
       const bearing = tau * hash(p, 1301);
-      const range2 = 0.015 + 0.335 * hash(p, 1303) ** 1.2;
-      const centre = [Math.sin(bearing) * range2, Math.cos(bearing) * range2];
+      const range3 = 0.015 + 0.335 * hash(p, 1303) ** 1.2;
+      const centre = [Math.sin(bearing) * range3, Math.cos(bearing) * range3];
       const cells = 40 + 2 * Math.floor(30 * hash(p, 1305) ** 1.5);
       const cellKm = 4e-4 + 2e-4 * hash(p, 1307);
       const half = cells * cellKm / 2;
-      if (underShrine(...centre) || range2 < half + 0.01)
+      if (underShrine(...centre) || range3 < half + 0.01)
         continue;
       if (ground(...centre).water)
         continue;
@@ -12423,14 +12435,14 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     }
     return patches;
   }
-  function sprinkle(cells, patch, seed, density, disc2 = null) {
+  function sprinkle(cells, patch, seed, density, disc3 = null) {
     const n3 = patch.cells;
     for (let y = 0; y < n3; y++) {
       for (let x = 0; x < n3; x++) {
         const i = y * n3 + x;
         if (!patch.mask[i])
           continue;
-        if (disc2 && Math.hypot(x - disc2.x, y - disc2.y) > disc2.r)
+        if (disc3 && Math.hypot(x - disc3.x, y - disc3.y) > disc3.r)
           continue;
         if (hash(seed * 131 + i, 1321) < density)
           cells[i] = 1;
@@ -12448,13 +12460,13 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     }));
     let night = null;
     let generation = 0;
-    function reseed(index) {
-      night = index;
+    function reseed(index2) {
+      night = index2;
       generation = 0;
       patches.forEach((patch, p) => {
         const s = state[p];
         s.cells.fill(0);
-        sprinkle(s.cells, patch, index * 977 + p | 0, SEED_DENSITY);
+        sprinkle(s.cells, patch, index2 * 977 + p | 0, SEED_DENSITY);
         for (let i = 0; i < s.cells.length; i++)
           s.bright[i] = s.cells[i] ? BRIGHT_LIVE : 0;
         s.prev.set(s.bright);
@@ -12479,8 +12491,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         if (sparking && alive < SPARK_BELOW * s.live) {
           const seed = (night * 977 + p) * 7919 + generation;
           const r = patch.cells * (0.2 + 0.15 * hash(seed, 1331));
-          const disc2 = { x: patch.cells * (0.3 + 0.4 * hash(seed, 1333)), y: patch.cells * (0.3 + 0.4 * hash(seed, 1335)), r };
-          sprinkle(s.cells, patch, seed, SEED_DENSITY + 0.1, disc2);
+          const disc3 = { x: patch.cells * (0.3 + 0.4 * hash(seed, 1333)), y: patch.cells * (0.3 + 0.4 * hash(seed, 1335)), r };
+          sprinkle(s.cells, patch, seed, SEED_DENSITY + 0.1, disc3);
         }
       });
     }
@@ -13157,8 +13169,9 @@ uniform vec2 uBearing;
 uniform vec3 uBounds;
 // Always 1: loop counts are multiplied by it so Direct3D's compiler cannot unroll them.
 uniform int uOne;
-// The night: wall-clock seconds (wrapped) for flicker and pulses, and how far the lights are up (0\u20131).
-uniform float uSeconds, uLights;
+// The night: wall-clock seconds (wrapped) for flicker and pulses, and how far the lights are up (0\u20131). The crystal's
+// fire alone (0\u20131): the night's, or an eclipse's (the full lights don't come on for an eclipse, but the crystal burns).
+uniform float uSeconds, uLights, uCrystalFire;
 // Drakon: its light's strength (0\u20131) and direction (local frame), its centre's direction and the sine of its radius.
 uniform float uDrakon, uGiantSize;
 uniform vec3 uDrakonDir, uGiant;
@@ -13492,7 +13505,7 @@ vec3 drakonReflected(vec3 r){
 vec3 halo(vec3 rd){
   vec3 cw = vec3(0., gC.y - uEye, uDist);
   float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = gRc / length(cw);
-  return vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+  return vec3(1., .63, .2) * FIRE * uCrystalFire * haloFlicker(uSeconds)
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
 }
 vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
@@ -13518,17 +13531,19 @@ vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
     vec3 seen = skyReflection(r) * (1. - uLights * .7) + drakonReflected(r);
     vec3 black = vec3(.012) * light + seen * fresnel * .3 + sunColour * glint * 4. * uDay;
     vec3 goldLit = gold * light * .9 + sunColour * gold * pow(max(dot(r, gSun), 0.), 40.) * sh * uDay;
-    vec3 burning = fireColour(tp) * FIRE * 2.2 * uLights * mask + vec3(.5, .2, .05) * .04 * FIRE * uLights;
+    vec3 burning = fireColour(tp) * FIRE * 2.2 * uCrystalFire * mask + vec3(.5, .2, .05) * .04 * FIRE * uCrystalFire;
     return mix(black, goldLit, mask) + toDisplay(burning);
   }
   float mottle = noise3(p * .02) * .5 + noise3(p * .07) * .5;
   vec3 albedo = MARBLE * (.92 + .1 * mottle);
   float glance = pow(max(dot(reflect(rd, nrm), gSun), 0.), 30.) * .15 * sh * uDay;
   vec3 colour = albedo * light + sunColour * glance;
-  if (uLights <= 0.) return colour;
-  // The night's own light (the sketch's, linear): the crown's fire on nearby marble, then the lights by part.
+  if (max(uLights, uCrystalFire) <= 0.) return colour;
+  // The night's own light (the sketch's, linear): the crown's fire on nearby marble (with the crystal's fire), then the
+  // lights by part.
   vec3 L = gC - tp; float d2 = dot(L, L);
-  vec3 emit = albedo * fireColour(gC) * FIRE * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(nrm, normalize(L)), 0.) * .8 + .2);
+  vec3 fireLight = albedo * fireColour(gC) * FIRE * 3. * gRc * gRc / (gRc * gRc + d2) * (max(dot(nrm, normalize(L)), 0.) * .8 + .2);
+  vec3 emit = vec3(0.);
   if (mat < 1.5) {
     int idx; float tt; float r = tierAt(tp.y, idx, tt);
     float onShaft = 1. - smoothstep(fp * 1.5, fp * 4. + 1., abs(sdOct(tp.xz, r)));
@@ -13555,7 +13570,7 @@ vec3 shade(vec3 p, vec3 nrm, vec3 rd, float mat, float t){
     emit += albedo * vec3(1., .84, .6) * FLOOD * .4 * exp(-lp.y / (spH[j] * .25));
     emit += vec3(1., .7, .3) * RIBS * 2. * smoothstep(spH[j] * .93, spH[j], lp.y);
   }
-  return colour + toDisplay(emit * uLights);
+  return colour + toDisplay(emit * uLights + fireLight * uCrystalFire);
 }
 
 // Where a ray from the eye passes through an upright cylinder (centre c on the ground, radius r, height h): the
@@ -13634,6 +13649,7 @@ void main(){
     "uPanini",
     "uSeconds",
     "uLights",
+    "uCrystalFire",
     "uDrakon",
     "uDrakonDir",
     "uGiant",
@@ -13646,7 +13662,7 @@ void main(){
 precision highp float;
 out vec4 fragColor;
 uniform vec2 uResolution;
-uniform float uPixel, uEye, uLights, uSeconds;
+uniform float uPixel, uEye, uLights, uCrystalFire, uSeconds;
 uniform vec3 uForward, uRight, uUp;
 uniform vec2 uBearing;
 ${PROJECTION_GLSL}
@@ -13660,7 +13676,7 @@ void main() {
   float az = atan(rd.x, rd.z), el = asin(clamp(rd.y, -1., 1.));
   vec3 cw = vec3(0., CROWN - uEye, DIST);
   float ang = acos(clamp(dot(rd, normalize(cw)), -1., 1.)), rho = CRYSTAL / length(cw);
-  vec3 halo = vec3(1., .63, .2) * FIRE * uLights * haloFlicker(uSeconds)
+  vec3 halo = vec3(1., .63, .2) * FIRE * uCrystalFire * haloFlicker(uSeconds)
     * (.35 * exp(-ang / (rho * 1.4)) + .08 * exp(-ang / (rho * 5.)) + .012 * exp(-ang / (rho * 18.)));
   vec3 glow = (cityGlow(az, el, uLights) + halo) * smoothstep(-.035, 0., el);
   vec3 added = addedOverSky(glow);
@@ -13668,8 +13684,12 @@ void main() {
   fragColor = vec4(added, 0.);
 }`;
   }
-  var GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"];
+  var GLOW_UNIFORMS = ["uResolution", "uPixel", "uEye", "uLights", "uCrystalFire", "uSeconds", "uForward", "uRight", "uUp", "uBearing", "uPanini"];
   var shaderSeconds = (seconds) => seconds;
+  var crystalFire = (u) => {
+    var _a2;
+    return Math.max(u.lights, (_a2 = u.eclipse) != null ? _a2 : 0);
+  };
   function whiteTowerShaderSources(tower = WHITE_TOWER) {
     return { vertex: vertexSource7, fragment: fragmentSource7(tower) };
   }
@@ -13709,6 +13729,7 @@ void main() {
         gl.uniform1f(L.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
         gl.uniform2f(L.uBearing, Math.sin(bearing), Math.cos(bearing));
         gl.uniform1f(L.uLights, u.lights);
+        gl.uniform1f(L.uCrystalFire, crystalFire(u));
         gl.uniform1f(L.uSeconds, shaderSeconds(u.seconds));
       };
       const vao = fullscreenTriangle(gl);
@@ -13732,7 +13753,7 @@ void main() {
           if (u.site !== "pole" || !ready((_a2 = u.allowCompile) != null ? _a2 : true))
             return;
           gl.bindVertexArray(vao);
-          if (u.lights > 0) {
+          if (u.lights > 0 || crystalFire(u) > 0) {
             gl.useProgram(glowProg);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE);
@@ -14514,7 +14535,7 @@ void main() {
     });
     const spires = SPIRE_SEEDS.map((i) => {
       const [x, y] = seedCentres[i], l = hyp(x, y), dir = [x / l, y / l];
-      const pool = irisPools.find((P) => Math.abs(P.c[0] - x / 2) < 1e-9 && Math.abs(P.c[1] - y / 2) < 1e-9);
+      const pool = irisPools.find((P2) => Math.abs(P2.c[0] - x / 2) < 1e-9 && Math.abs(P2.c[1] - y / 2) < 1e-9);
       const s0 = l / 2 + pool.r;
       return { x, y, sluice: { s: [dir[0] * s0, dir[1] * s0], dir, len: l - SPIRE_FOOT - s0 } };
     });
@@ -14588,11 +14609,11 @@ void main() {
         start.set(id, d);
     };
     const spill = [];
-    confluences.forEach(([cx, cy], index) => {
-      const random = seededRandom(9137 + index * 7919);
-      const near = edges.filter(([a, b]) => hyp((xs[a] + xs[b]) / 2 - cx, (ys[a] + ys[b]) / 2 - cy) < SPILL_START + SPILL_LENGTH + 0.2);
+    confluences.forEach(([cx, cy], index2) => {
+      const random = seededRandom(9137 + index2 * 7919);
+      const near2 = edges.filter(([a, b]) => hyp((xs[a] + xs[b]) / 2 - cx, (ys[a] + ys[b]) / 2 - cy) < SPILL_START + SPILL_LENGTH + 0.2);
       const catchAt = (x, y) => {
-        for (const [a, b] of near) {
+        for (const [a, b] of near2) {
           const dx = xs[b] - xs[a], dy = ys[b] - ys[a], l2 = dx * dx + dy * dy;
           const t = clamp2(((x - xs[a]) * dx + (y - ys[a]) * dy) / l2, 0, 1);
           if (hyp(x - xs[a] - t * dx, y - ys[a] - t * dy) < 5e-3)
@@ -14921,8 +14942,8 @@ void main() {
     for (const p of academyParts(key)) {
       part = ["core", "petal", "tower", "obelisk"].includes(p.kind) ? [GNOSIS_PART.woken, silverArrival(p.x - centre.east, p.y - centre.north, key), 0] : [GNOSIS_PART.none, 0, 0];
       if (p.kind === "confluence") {
-        const index = CONFLUENCE_ANGLES.findIndex((a) => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9);
-        const gold = [GNOSIS_PART.confluenceGold, -1, index], stone = [GNOSIS_PART.confluencePier, -1, index];
+        const index2 = CONFLUENCE_ANGLES.findIndex((a) => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9);
+        const gold = [GNOSIS_PART.confluenceGold, -1, index2], stone = [GNOSIS_PART.confluencePier, -1, index2];
         const c = Math.cos(p.angle), s = Math.sin(p.angle);
         const at = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c];
         const GOLD_KIND = KIND2.confluence + 100;
@@ -15451,7 +15472,7 @@ void main() {
   var CROWN_Z = 0.8;
   var FILIGREE_TOLERANCE = 8e-4;
   var FILIGREE_MAX_POINTS = 8192;
-  var filigreeNightSeed = (time) => Math.floor(time - 0.5);
+  var filigreeNightSeed = (time) => roundDay(Math.floor(time - 0.5), 0.5);
   function seededRandom2(seed) {
     let a = seed >>> 0;
     return () => {
@@ -15854,8 +15875,8 @@ void main() {
             nextPulse[crown] = now2 + crown * 0.3;
           while (now2 >= nextPulse[crown]) {
             const { count, wait } = pulsePlan(alive, settings, Math.random());
-            for (let index = 0; index < count; index++) {
-              ask({ crown, pulse: pulses[crown], index, speed: settings.speed });
+            for (let index2 = 0; index2 < count; index2++) {
+              ask({ crown, pulse: pulses[crown], index: index2, speed: settings.speed });
               alive++;
             }
             pulses[crown]++;
@@ -16576,8 +16597,8 @@ void main() {
     chosen.sort((a, b) => (east ? 1 : -1) * (sites[a].lon - sites[b].lon));
     if (year % POLE_EVERY === POLE_EVERY - 1)
       chosen.splice(Math.ceil(chosen.length / 2), 0, "pole");
-    const [near, far] = EGREGORE.lingerKm;
-    const stops = chosen.map((key) => ({ key, v: offset(siteVector(key), rng() * 360, near + (far - near) * rng()) }));
+    const [near2, far] = EGREGORE.lingerKm;
+    const stops = chosen.map((key) => ({ key, v: offset(siteVector(key), rng() * 360, near2 + (far - near2) * rng()) }));
     return [{ key: "dock", v: DOCK }, ...stops, { key: "dock", v: DOCK }];
   }
   function legPath(a, b, meander, rng, land) {
@@ -16989,25 +17010,6 @@ void main() {
   var yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
   var yearEndDays = ["Ken\u014Dsis", "Anapsis", "Z\u0113t\u0113sis", "Euthyna", "Nostos"];
   var monthLength = 20;
-  function formatDate(time) {
-    const minutes = Math.floor((time + 1e-8) * 1440);
-    const dayInRound = Math.floor(minutes / 1440) % calendarRound;
-    const eclipseSign = eclipseSigns[dayInRound % eclipseSigns.length];
-    const solarDay = dayInRound % solarYear;
-    const month = solarMonths[Math.floor(solarDay / monthLength)];
-    const solarDate = month ? solarDay % monthLength + 1 + " " + month : yearEndDays[solarDay - solarMonths.length * monthLength];
-    const solarYearIndex = Math.floor(dayInRound / solarYear);
-    const eclipseYearIndex = Math.floor(dayInRound / eclipseYear);
-    const yearDirection = yearDirections[solarYearIndex % yearDirections.length];
-    const yearNumbers = solarYearIndex + 1 + ":" + (eclipseYearIndex + 1);
-    const hours = String(Math.floor(minutes % 1440 / 60)).padStart(2, "0");
-    const minute = String(minutes % 60).padStart(2, "0");
-    return {
-      date: eclipseSign + " " + solarDate + ", " + yearDirection + " " + yearNumbers,
-      clock: hours + ":" + minute
-    };
-  }
-  var civilDayAt = (time) => clamp2(time - newYearTotality, 0, calendarRound);
 
   // js/oikoumene/sim/alsos-mist.js
   var FOG_BUILD_PER_HOUR = 0.22;
@@ -17057,7 +17059,7 @@ void main() {
     return out;
   }
   function spellAt(time) {
-    return 0.35 + 1.3 * clamp2(0.7 * noise(time / 3.2, 17.3) + 0.3 * noise(time / 1.1, -4.1), 0, 1);
+    return roundPeriodic((t) => 0.35 + 1.3 * clamp2(0.7 * noise(t / 3.2, 17.3) + 0.3 * noise(t / 1.1, -4.1), 0, 1), time);
   }
   var LOCAL_NOON = (() => {
     let best = -2, at = 0;
@@ -17072,7 +17074,7 @@ void main() {
   })();
   function highDayAt(time) {
     const night = Math.floor(time - LOCAL_NOON);
-    return hash(night, 9157) < climateAt(night + LOCAL_NOON + 0.5).high ? 1 : 0;
+    return hash(roundDay(night, LOCAL_NOON), 9157) < climateAt(night + LOCAL_NOON + 0.5).high ? 1 : 0;
   }
   function burning(sky) {
     var _a2;
@@ -17105,7 +17107,7 @@ void main() {
     const latest = Math.floor(time - LOCAL_NOON);
     for (let night = latest; night > latest - 4; night--) {
       const chance = (_a2 = SNOW_CHANCE[climateAt(night + LOCAL_NOON + 0.5).name]) != null ? _a2 : 0;
-      if (!(hash(night, 4421) < chance))
+      if (!(hash(roundDay(night, LOCAL_NOON), 4421) < chance))
         continue;
       const age = time - (night + LOCAL_NOON + SNOW_FALLS);
       lying = Math.max(lying, age < 0 ? smooth(-0.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS));
@@ -17418,13 +17420,13 @@ void main() {
       lon = Math.atan2(y, x);
       return r <= globeRadiusAt(lat, lon, maps) + 1e-7;
     };
-    const near = Math.sqrt(Ro * Ro - s2);
-    const far = s2 < 1 ? Math.sqrt(1 - s2) : -near;
+    const near2 = Math.sqrt(Ro * Ro - s2);
+    const far = s2 < 1 ? Math.sqrt(1 - s2) : -near2;
     const stepSize = s2 < 0.88 ? 0.036 : 0.018;
-    const steps = Math.max(4, Math.ceil((near - far) / stepSize));
-    let above = near, below = null;
+    const steps = Math.max(4, Math.ceil((near2 - far) / stepSize));
+    let above = near2, below = null;
     for (let i = 1; i <= steps; i++) {
-      const d = mix(near, far, i / steps);
+      const d = mix(near2, far, i / steps);
       if (under(d)) {
         below = d;
         break;
@@ -17797,7 +17799,7 @@ void main() {
     }
     function setTracking(active) {
       followingMoon = active;
-      followButton.setAttribute("aria-pressed", String(active));
+      followButton == null ? void 0 : followButton.setAttribute("aria-pressed", String(active));
     }
     function turnView(id, yaw, pitch) {
       if (id === "moonOrbit" && followingMoon)
@@ -17839,12 +17841,14 @@ void main() {
         turnView(id, step[0] * keyStep, step[1] * keyStep);
       });
     }
-    listen(followButton, "click", () => {
-      setTracking(!followingMoon);
-      redraw("moonOrbit");
-      onChange();
-    });
-    followButton.setAttribute("aria-pressed", String(followingMoon));
+    if (followButton) {
+      listen(followButton, "click", () => {
+        setTracking(!followingMoon);
+        redraw("moonOrbit");
+        onChange();
+      });
+      followButton.setAttribute("aria-pressed", String(followingMoon));
+    }
     for (const button of resetButtons) {
       const id = button.dataset.reset;
       if (!(id in viewDefaults))
@@ -17920,12 +17924,12 @@ void main() {
     const gx = giant[0] - moonRadius * nx;
     const gy = giant[1] - moonRadius * ny;
     const gz = giant[2] - moonRadius * nz;
-    const range2 = gx * gx + gy * gy + gz * gz;
+    const range22 = gx * gx + gy * gy + gz * gz;
     const towardSun = gx * sun[0] + gy * sun[1] + gz * sun[2];
     if (towardSun <= 0)
       return 1;
-    const range3 = Math.sqrt(range2);
-    const edge2 = range2 - towardSun * towardSun;
+    const range3 = Math.sqrt(range22);
+    const edge2 = range22 - towardSun * towardSun;
     const margin = range3 * sineRadius;
     if (edge2 < (giantRadius - margin) ** 2)
       return 3;
@@ -18454,54 +18458,127 @@ void main() {
     };
   }
 
-  // js/oikoumene/timeline.js
-  var rateCurveScale = 0.015;
-  var fastestRate = 12;
-  var rateFromSlider = (s) => s === 1 ? fastestRate : rateCurveScale * Math.expm1(s * Math.log1p(fastestRate / rateCurveScale));
-  function rateLabel(rate) {
-    let text = "0 \xB7 Paused";
-    if (rate > 0) {
-      const [amount, unit2] = rate >= 1 ? [rate, "days"] : rate >= 1 / 24 ? [rate * 24, "hours"] : rate >= 1 / 1440 ? [rate * 1440, "min"] : [rate * 86400, "sec"];
-      text = Number(amount.toPrecision(2)) + " " + unit2 + "/sec";
-    }
-    return text;
+  // js/oikoumene/astrolabe-model.js
+  var ROUND2 = calendarRound;
+  var MINUTE = 1 / 1440;
+  var mod2 = (x, m) => (x % m + m) % m;
+  var wrapCivil = (civil) => mod2(civil, ROUND2);
+  var RATES = [1 / 86400, 1 / 1440, 10 / 1440, 1 / 24, 6 / 24, 1, 5, 20, 60];
+  var NOTCH_MAX = RATES.length;
+  var DEFAULT_NOTCH = 1;
+  var clampNotch = (notch) => Math.max(-NOTCH_MAX, Math.min(NOTCH_MAX, Math.round(notch)));
+  var rateForNotch = (notch) => notch === 0 ? 0 : Math.sign(notch) * RATES[Math.abs(notch) - 1];
+  function rateText(rate) {
+    if (rate === 0)
+      return "Paused";
+    const a = Math.abs(rate), direction = rate > 0 ? "later" : "earlier";
+    const amount = a >= 1 ? `${a} day${a > 1 ? "s" : ""}` : a >= 1 / 24 ? `${Math.round(a * 24)} h` : a >= MINUTE ? `${Math.round(a * 1440)} min` : `${Math.round(a * 86400)} s`;
+    return `${amount} a second, ${direction}`;
   }
-  var spanFromZoom = (z) => calendarRound ** (1 - z);
-  var zoomFromSpan = (span) => 1 - Math.log(span) / Math.log(calendarRound);
-  function zoomLabel(span) {
-    return span === calendarRound ? "Full round \xB7 52 years" : span >= solarYear * 2 ? Number((span / solarYear).toPrecision(2)) + " years" : span === 1 ? "1 day" : span < 2 ? Number(span.toPrecision(2)) + " days" : Math.round(span) + " days";
-  }
-  var centerWindow = (day, span) => clamp2(day - span / 2, 0, calendarRound - span);
-  var isNewYear = (civil) => Math.abs(civil - Math.round(civil / eclipseYear) * eclipseYear) < 1e-8;
-  function scrubKeyTarget(key, { day, shiftKey, windowStart, windowSpan, trackWidth }) {
-    const offset2 = windowSpan / Math.max(100, trackWidth);
-    const arrow = shiftKey ? 1 / 1440 : Math.max(offset2, 1 / 1440);
-    switch (key) {
-      case "ArrowLeft":
-      case "ArrowDown":
-        return day - arrow;
-      case "ArrowRight":
-      case "ArrowUp":
-        return day + arrow;
-      case "Home":
-        return windowStart;
-      case "End":
-        return windowStart + windowSpan;
-      case "PageUp":
-        return (Math.ceil((day - 1e-8) / eclipseYear) - 1) * eclipseYear;
-      case "PageDown":
-        return (Math.floor((day + 1e-8) / eclipseYear) + 1) * eclipseYear;
-      default:
-        return null;
-    }
-  }
-  function newYearSnap(clickDay, { windowStart, windowSpan, trackWidth }) {
-    const pixelsPerDay = trackWidth / windowSpan;
-    if (pixelsPerDay * eclipseYear < 26)
+  var RING_PERIOD = { day: 0.5, eclipse: eclipseYear, solar: solarYear, round: ROUND2 };
+  function ringKeyTarget(ring, key, { civil, shiftKey = false }) {
+    const later = key === "ArrowUp" || key === "ArrowRight";
+    const earlier = key === "ArrowDown" || key === "ArrowLeft";
+    if (ring === "eclipse" && key === "PageUp")
+      return (Math.ceil((civil - 1e-8) / eclipseYear) - 1) * eclipseYear;
+    if (ring === "eclipse" && key === "PageDown")
+      return (Math.floor((civil + 1e-8) / eclipseYear) + 1) * eclipseYear;
+    if (!later && !earlier)
       return null;
-    const newYear = Math.round(clickDay / eclipseYear) * eclipseYear;
-    if (newYear >= windowStart - 1e-9 && newYear <= windowStart + windowSpan + 1e-9 && Math.abs(newYear - clickDay) * pixelsPerDay <= 5)
-      return newYear;
+    const step = { day: shiftKey ? MINUTE : 10 * MINUTE, eclipse: 1, solar: monthLength, round: solarYear }[ring];
+    return step === void 0 ? null : civil + (later ? step : -step);
+  }
+  var pad2 = (n3) => String(n3).padStart(2, "0");
+  function dateParts(civil) {
+    const minutes = Math.floor((wrapCivil(civil) + 1e-8) * 1440);
+    const dayInRound = Math.floor(minutes / 1440) % ROUND2;
+    const solarDay = dayInRound % solarYear, month = Math.floor(solarDay / monthLength);
+    const yearIndex = Math.floor(dayInRound / solarYear);
+    return {
+      sign: dayInRound % eclipseSigns.length,
+      day: month < solarMonths.length ? solarDay % monthLength : null,
+      month: month < solarMonths.length ? solarMonths[month] : yearEndDays[solarDay - solarMonths.length * monthLength],
+      bearer: yearIndex % eclipseSigns.length,
+      direction: yearDirections[yearIndex % yearDirections.length],
+      solarYear: yearIndex + 1,
+      eclipseYear: Math.floor(dayInRound / eclipseYear) + 1,
+      hours: pad2(Math.floor(minutes % 1440 / 60)),
+      minutes: pad2(minutes % 60)
+    };
+  }
+  function fullDate(civil) {
+    const p = dateParts(civil);
+    const solarDate = p.day === null ? p.month : `${p.day} ${p.month}`;
+    return `${eclipseSigns[p.sign]} ${solarDate}, ${p.direction} ${p.solarYear}\xB7${p.eclipseYear}, ${p.hours}:${p.minutes}`;
+  }
+  var near = (f5, widthDegrees) => Math.max(0, 1 - Math.min(f5, 1 - f5) * 360 / widthDegrees);
+  function realignment(civil) {
+    const t = wrapCivil(civil);
+    const lenses = [near(t / ROUND2, 1.2), near(mod2(t, solarYear) / solarYear, 2.5), near(mod2(t, eclipseYear) / eclipseYear, 3)];
+    return { lenses, line: Math.min(...lenses, near(mod2(t, 0.5) / 0.5, 4)) };
+  }
+  var LOG_TOP = Math.log1p(60 * 1440);
+  var governorLevel = (rate) => Math.log1p(Math.abs(rate) * 1440) / LOG_TOP;
+  var needleAt = (level) => Math.pow(Math.expm1(level * LOG_TOP) / 86400, 0.35);
+  var spinGoal = (rate) => rate ? Math.sign(rate) * Math.max(1 / 16, 2.6 * governorLevel(rate)) : 0;
+  function lowerBound(days, day) {
+    let lo = 0, hi = days.length;
+    while (lo < hi) {
+      const m = lo + hi >> 1;
+      if (days[m] < day)
+        lo = m + 1;
+      else
+        hi = m;
+    }
+    return lo;
+  }
+  function eventsIn(table, a, b) {
+    const out = [];
+    for (let k = Math.floor(a / ROUND2); k * ROUND2 < b; k++) {
+      const offset2 = k * ROUND2;
+      for (let i = lowerBound(table.days, a - offset2); i < table.count && table.days[i] + offset2 < b; i++) {
+        out.push({ index: i, day: table.days[i] + offset2 });
+      }
+    }
+    return out;
+  }
+  var BEST_MARGIN = 4 / 24;
+  var momentOf = (table, site, event) => site.seen[event.index] ? event.day + site.best[event.index] - table.days[event.index] : event.day;
+  function seenEclipse(table, siteKey, civil, direction, after = 15 * MINUTE) {
+    var _a2, _b2;
+    const site = table.sites[siteKey];
+    if (!site || !site.seen.includes(1))
+      return null;
+    const span = direction > 0 ? [civil - BEST_MARGIN, civil + ROUND2 + 1] : [civil - ROUND2 - 1, civil + BEST_MARGIN];
+    const events = eventsIn(table, span[0], span[1]).filter((event) => site.seen[event.index]);
+    const moments = events.map((event) => momentOf(table, site, event));
+    if (direction > 0)
+      return (_a2 = moments.find((moment) => moment > civil + after)) != null ? _a2 : null;
+    return (_b2 = moments.reverse().find((moment) => moment < civil)) != null ? _b2 : null;
+  }
+  function seeds(table, siteKey, civil) {
+    const site = table.sites[siteKey];
+    return eventsIn(table, civil - eclipseYear / 2, civil + eclipseYear / 2).map((event) => ({
+      angle: mod2(event.day, eclipseYear) / eclipseYear,
+      lit: Boolean(site == null ? void 0 : site.seen[event.index])
+    }));
+  }
+  var DISC_AHEAD = 11.5 / 24;
+  function disc2(table, siteKey, civil) {
+    const site = table.sites[siteKey];
+    if (!site)
+      return null;
+    for (const event of eventsIn(table, civil - BEST_MARGIN, civil + DISC_AHEAD + BEST_MARGIN)) {
+      const lit = Boolean(site.seen[event.index]), moment = momentOf(table, site, event), dt = moment - civil;
+      if (dt < -1 / 24 || dt > DISC_AHEAD)
+        continue;
+      return {
+        angle: mod2(moment, 0.5) / 0.5,
+        lit,
+        fade: dt < 0 ? 1 + dt * 24 : Math.min(1, (DISC_AHEAD - dt) * 48),
+        meet: Math.max(0, 1 - Math.abs(dt) * 1440 / 20)
+      };
+    }
     return null;
   }
 
@@ -18514,7 +18591,7 @@ void main() {
   var DEFAULT_FOV = 62;
   var MAX_FOV = 78;
   var isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
-  var isUnit = (value) => isFiniteNumber(value) && value >= 0 && value <= 1;
+  var isNotch = (value) => Number.isInteger(value) && Math.abs(value) <= NOTCH_MAX;
   var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   var defaultCameras = () => ({
     systemOrbit: { yaw: -90, pitch: 90 },
@@ -18533,8 +18610,7 @@ void main() {
       panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
       site: defaultSite,
       simDay: newYearTotality,
-      rate: 0,
-      zoom: zoomFromSpan(365),
+      notch: DEFAULT_NOTCH,
       view: { bearing: site.bearing, altitude: site.altitude, fieldOfView: DEFAULT_FOV },
       cameras: defaultCameras(),
       followMoon: false
@@ -18566,9 +18642,8 @@ void main() {
         oikoumene: panelState("oikoumene")
       },
       site,
-      simDay: isFiniteNumber(saved.simDay) ? clamp2(saved.simDay, newYearTotality, cycle) : fallback.simDay,
-      rate: isUnit(saved.rate) ? saved.rate : fallback.rate,
-      zoom: isUnit(saved.zoom) ? saved.zoom : fallback.zoom,
+      simDay: isFiniteNumber(saved.simDay) ? newYearTotality + wrapCivil(saved.simDay - newYearTotality) : fallback.simDay,
+      notch: isNotch(saved.notch) ? saved.notch : fallback.notch,
       view: {
         bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : fallbackView.bearing,
         altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9 ? view.altitude : fallbackView.altitude,
@@ -18586,9 +18661,6 @@ void main() {
 
   // js/oikoumene/ui.js
   var SAVE_DELAY_MS = 2e3;
-  var CLICK_SLOP_PX = 4;
-  var TRACK_EVENTS_MIN_PX_PER_DAY = 0.55;
-  var TRACK_SEASONS_MIN_PX = 25;
   function storageArea() {
     var _a2;
     try {
@@ -18643,240 +18715,777 @@ void main() {
       }
     };
   }
-  function createTimeBar(root, callbacks) {
-    const { getTime, seek, getSiteKey, onRate, onZoom, onSite, requestEvents } = callbacks;
-    const cleanups = [];
-    const listen = (element, type, fn) => {
-      element.addEventListener(type, fn);
-      cleanups.push(() => element.removeEventListener(type, fn));
+  function createSiteButtons(root, { onSite }) {
+    const buttons = [...root.querySelectorAll("[data-site]")];
+    const cleanups = buttons.map((button) => {
+      const fn = () => onSite(button.dataset.site);
+      button.addEventListener("click", fn);
+      return () => button.removeEventListener("click", fn);
+    });
+    return {
+      sync(key) {
+        for (const button of buttons)
+          button.setAttribute("aria-pressed", String(button.dataset.site === key));
+      },
+      destroy() {
+        while (cleanups.length)
+          cleanups.pop()();
+      }
     };
-    const dateElement = root.querySelector("[data-calendar-date]");
-    const clockElement = root.querySelector("[data-calendar-clock]");
-    const track = root.querySelector("[data-track]");
-    const scrub = root.querySelector("[data-scrub]");
-    const rate = root.querySelector("[data-rate]");
-    const rateValue = root.querySelector("[data-rate-value]");
-    const zoom = root.querySelector("[data-zoom]");
-    const zoomValue = root.querySelector("[data-zoom-value]");
-    const siteSelect = root.querySelector("[data-site-select]");
-    const siteButtons = [...root.querySelectorAll("[data-site]")];
-    let windowStart = 0;
-    let windowSpan = solarYear;
-    let timelineCache = null;
-    const seasonCache = /* @__PURE__ */ new Map();
-    const eventCache = /* @__PURE__ */ new Map();
-    const pendingEvents = /* @__PURE__ */ new Set();
-    const civilNow = () => civilDayAt(getTime());
-    const markTrack = (className, day, duration) => {
-      const mark = track.ownerDocument.createElement("span");
-      mark.className = className;
-      mark.style.left = (day - windowStart) / windowSpan * 100 + "%";
-      if (duration !== void 0)
-        mark.style.width = duration / windowSpan * 100 + "%";
-      return mark;
-    };
-    function eventsFor(site, year) {
-      const key = site + ":" + year;
-      if (eventCache.has(key))
-        return eventCache.get(key);
-      if (!pendingEvents.has(key)) {
-        pendingEvents.add(key);
-        requestEvents(site, year);
-      }
-      return void 0;
-    }
-    function renderTimeline() {
-      var _a2;
-      const width = track.clientWidth;
-      if (!width)
-        return;
-      const pixelsPerDay = width / windowSpan;
-      const showEvents = pixelsPerDay >= TRACK_EVENTS_MIN_PX_PER_DAY;
-      const showSeasons = pixelsPerDay * eclipseYear >= TRACK_SEASONS_MIN_PX;
-      const end = windowStart + windowSpan;
-      const site = getSiteKey();
-      if ((timelineCache == null ? void 0 : timelineCache.start) === windowStart && timelineCache.span === windowSpan && timelineCache.width === width && timelineCache.site === site)
-        return;
-      const firstYear = Math.floor(windowStart / solarYear);
-      const lastYear = Math.ceil(end / solarYear);
-      const marks = [];
-      if (showSeasons) {
-        for (let year = firstYear; year < lastYear; year++) {
-          if (!seasonCache.has(year))
-            seasonCache.set(year, eclipseSeasons(year));
-          for (const [start, stop] of seasonCache.get(year)) {
-            const left = Math.max(start, windowStart), right = Math.min(stop, end);
-            if (right > left)
-              marks.push(markTrack("season", left, right - left));
-          }
-        }
-      }
-      if (showEvents) {
-        for (let year = firstYear; year < lastYear; year++) {
-          for (const event of (_a2 = eventsFor(site, year)) != null ? _a2 : []) {
-            if (event.day >= windowStart && event.day <= end) {
-              marks.push(markTrack(event.visible ? "event visible" : "event", event.day));
-            }
-          }
-        }
-      }
-      for (let day = Math.ceil((windowStart - 1e-9) / eclipseYear) * eclipseYear; day <= end + 1e-9; day += eclipseYear) {
-        marks.push(markTrack("yearmark", day));
-      }
-      track.replaceChildren(...marks);
-      timelineCache = { start: windowStart, span: windowSpan, width, site };
-    }
-    let lastValueText = null;
-    function update() {
-      var _a2;
-      const civil = civilNow();
-      const { date, clock } = formatDate(civil);
-      if (dateElement.textContent !== date)
-        dateElement.textContent = date;
-      if (clockElement.textContent !== clock)
-        clockElement.textContent = clock;
-      if (civil < windowStart - 1e-9 || civil > windowStart + windowSpan + 1e-9) {
-        windowStart = centerWindow(civil, windowSpan);
-      }
-      const position = String(clamp2((civil - windowStart) / windowSpan, 0, 1));
-      if (scrub.value !== position)
-        scrub.value = position;
-      const newYearSuffix = isNewYear(civil) ? (_a2 = scrub.dataset.labelNewYear) != null ? _a2 : "" : "";
-      const valueText = date + ", " + clock + newYearSuffix;
-      if (lastValueText !== valueText) {
-        scrub.setAttribute("aria-valuetext", valueText);
-        lastValueText = valueText;
-      }
-      renderTimeline();
-    }
-    function showRate(playbackRate) {
-      const text = rateLabel(playbackRate);
-      rateValue.textContent = text;
-      rate.setAttribute("aria-valuetext", text);
-    }
-    function showZoom(span) {
-      const text = zoomLabel(span);
-      zoomValue.textContent = text;
-      zoom.setAttribute("aria-valuetext", text + " in view");
-    }
-    function setRateSlider(position) {
-      rate.value = String(position);
-      showRate(rateFromSlider(position));
-    }
-    function setZoomSlider(position) {
-      zoom.value = String(position);
-      windowSpan = spanFromZoom(position);
-      windowStart = centerWindow(civilNow(), windowSpan);
-      showZoom(windowSpan);
-    }
-    function syncSite(key) {
-      siteSelect.value = key;
-      for (const button of siteButtons) {
-        button.setAttribute("aria-pressed", String(button.dataset.site === key));
-      }
-    }
-    function receiveEvents(site, year, events) {
-      const key = site + ":" + year;
-      eventCache.set(key, events);
-      pendingEvents.delete(key);
-      timelineCache = null;
-      renderTimeline();
-    }
-    function forgetPendingEvents() {
-      pendingEvents.clear();
-    }
-    zoom.value = String(zoomFromSpan(solarYear));
-    showRate(rateFromSlider(Number(rate.value)));
-    showZoom(windowSpan);
-    listen(rate, "input", () => {
-      showRate(rateFromSlider(Number(rate.value)));
-      onRate(rate);
-    });
-    listen(zoom, "input", () => {
-      windowSpan = spanFromZoom(Number(zoom.value));
-      windowStart = centerWindow(civilNow(), windowSpan);
-      showZoom(windowSpan);
-      onZoom(zoom);
-      update();
-    });
-    listen(scrub, "input", () => {
-      seek(newYearTotality + windowStart + Number(scrub.value) * windowSpan);
-    });
-    listen(scrub, "keydown", (event) => {
-      const target = scrubKeyTarget(event.key, {
-        day: civilNow(),
-        shiftKey: event.shiftKey,
-        windowStart,
-        windowSpan,
-        trackWidth: track.clientWidth
-      });
-      if (target === null)
-        return;
-      event.preventDefault();
-      seek(newYearTotality + target);
-    });
-    let pointerStart;
-    listen(scrub, "pointerdown", (event) => {
-      pointerStart = event.clientX;
-    });
-    listen(scrub, "pointercancel", () => {
-      pointerStart = void 0;
-    });
-    listen(scrub, "pointerup", (event) => {
-      const wasClick = pointerStart !== void 0 && Math.abs(event.clientX - pointerStart) < CLICK_SLOP_PX;
-      pointerStart = void 0;
-      if (!wasClick)
-        return;
-      const pixelsPerDay = track.clientWidth / windowSpan;
-      const clickDay = windowStart + (event.clientX - track.getBoundingClientRect().left) / pixelsPerDay;
-      const snapped = newYearSnap(clickDay, { windowStart, windowSpan, trackWidth: track.clientWidth });
-      if (snapped !== null)
-        seek(newYearTotality + snapped);
-    });
-    listen(siteSelect, "change", () => onSite(siteSelect.value));
-    for (const button of siteButtons) {
-      listen(button, "click", () => onSite(button.dataset.site));
-    }
-    function destroy() {
-      while (cleanups.length)
-        cleanups.pop()();
-    }
-    return { update, setRateSlider, setZoomSlider, syncSite, receiveEvents, forgetPendingEvents, destroy };
   }
   function createPanelToggles(root, { panels, onToggle = () => {
   } }) {
     const cleanups = [];
     const sections = [...root.querySelectorAll("[data-panel]")];
-    const sectionFor = (key) => {
-      var _a2;
-      return (_a2 = sections.find((section) => section.dataset.panel === key)) != null ? _a2 : null;
+    const glyph2 = root.querySelector("[data-panels-toggle]");
+    const render = () => {
+      const shown = Object.values(panels).some(Boolean);
+      glyph2 == null ? void 0 : glyph2.setAttribute("aria-pressed", String(shown));
+      for (const section of sections)
+        section.hidden = !panels[section.dataset.panel];
     };
-    const render = (button, section, shown) => {
-      button.setAttribute("aria-pressed", String(shown));
-      if (section)
-        section.hidden = !shown;
-    };
-    for (const button of root.querySelectorAll("[data-toggle]")) {
-      const key = button.dataset.toggle;
-      const section = sectionFor(key);
-      render(button, section, panels[key]);
-      const onClick = () => {
+    function setAll(shown) {
+      if (!shown && sections.some((section) => {
         var _a2;
-        const shown = !panels[key];
-        if (!shown && (section == null ? void 0 : section.contains((_a2 = root.ownerDocument) == null ? void 0 : _a2.activeElement)))
-          button.focus();
+        return section.contains((_a2 = root.ownerDocument) == null ? void 0 : _a2.activeElement);
+      }))
+        glyph2 == null ? void 0 : glyph2.focus();
+      for (const key of Object.keys(panels)) {
+        if (panels[key] === shown)
+          continue;
         panels[key] = shown;
-        render(button, section, shown);
         onToggle(key, shown);
-      };
-      button.addEventListener("click", onClick);
-      cleanups.push(() => button.removeEventListener("click", onClick));
+      }
+      render();
+    }
+    render();
+    if (glyph2) {
+      const onClick = () => setAll(!Object.values(panels).some(Boolean));
+      glyph2.addEventListener("click", onClick);
+      cleanups.push(() => glyph2.removeEventListener("click", onClick));
     }
     function destroy() {
       while (cleanups.length)
         cleanups.pop()();
     }
-    return { destroy };
+    return { showAll: () => setAll(true), destroy };
+  }
+
+  // js/oikoumene/astrolabe.js
+  var SOLAR = 365;
+  var ECLIPSE = 260;
+  var FOLLOW_S = 0.09;
+  var GOVERNOR_S = 0.45;
+  var LEVER_S = 0.035;
+  var NOTCH_DEGREES = 8;
+  var PUSH_LEAD = 10 / 1440;
+  var PUSH_NOTCH = 2;
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var P = "oik-ast-";
+  var f22 = (x) => x.toFixed(2);
+  var pol = (r, deg3) => {
+    const a = deg3 * Math.PI / 180;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  };
+  var ang = (u) => u * 360 - 90;
+  var url = (id) => `url(#${P}${id})`;
+  function sector(r0, r1, u0, u1) {
+    const a0 = ang(u0), a1 = ang(u1), large = u1 - u0 > 0.5 ? 1 : 0;
+    const [x0, y0] = pol(r1, a0), [x1, y1] = pol(r1, a1), [x2, y2] = pol(r0, a1), [x3, y3] = pol(r0, a0);
+    return `M${f22(x0)} ${f22(y0)}A${r1} ${r1} 0 ${large} 1 ${f22(x1)} ${f22(y1)}L${f22(x2)} ${f22(y2)}A${r0} ${r0} 0 ${large} 0 ${f22(x3)} ${f22(y3)}Z`;
+  }
+  function radial(r0, r1, u, extra) {
+    const [x0, y0] = pol(r0, ang(u)), [x1, y1] = pol(r1, ang(u));
+    return `<line x1="${f22(x0)}" y1="${f22(y0)}" x2="${f22(x1)}" y2="${f22(y1)}" ${extra}/>`;
+  }
+  function lozenge(r, u, len, wid) {
+    const a = ang(u), [cx, cy] = pol(r, a), [ox, oy] = pol(len / 2, a), [px, py] = pol(wid / 2, a + 90);
+    return `<polygon points="${f22(cx + ox)},${f22(cy + oy)} ${f22(cx + px)},${f22(cy + py)} ${f22(cx - ox)},${f22(cy - oy)} ${f22(cx - px)},${f22(cy - py)}" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".8"/>`;
+  }
+  var DIRECTION = ["#e8cf8a", "#8fa9c9", "#c4643f", "#cf8a9c"];
+  var SEASON = ["#bcd3d9", "#93b07e", "#6fa3a0", "#cf8648", "#c9a24a", "#77708f"];
+  var defs = `<defs>
+<radialGradient id="${P}brass" cx="0" cy="0" r="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f4dfa6"/><stop offset=".55" stop-color="#c89a52"/><stop offset=".8" stop-color="#e2c27e"/><stop offset="1" stop-color="#7c5a27"/></radialGradient>
+<linearGradient id="${P}brassLin" x1="0" y1="-480" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f6e3ac"/><stop offset=".5" stop-color="#b98a45"/><stop offset="1" stop-color="#e9cc8c"/></linearGradient>
+<linearGradient id="${P}crystal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4feff" stop-opacity=".95"/><stop offset=".5" stop-color="#9fd6ea" stop-opacity=".8"/><stop offset="1" stop-color="#8a7de0" stop-opacity=".85"/></linearGradient>
+<linearGradient id="${P}lens" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dff8ff" stop-opacity=".1"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#b9e6f5" stop-opacity=".12"/><stop offset="1" stop-color="#a99cff" stop-opacity=".22"/></linearGradient>
+<radialGradient id="${P}lacquer" cx="0" cy="0" r="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#26304f"/><stop offset="1" stop-color="#0e1326"/></radialGradient>
+<radialGradient id="${P}shadow" cx="0" cy="0" r="290" gradientUnits="userSpaceOnUse"><stop offset=".7" stop-color="#1b2140"/><stop offset="1" stop-color="#2d2a55"/></radialGradient>
+<linearGradient id="${P}crownLin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c5a27"/><stop offset=".3" stop-color="#f6e3ac"/><stop offset=".55" stop-color="#c89a52"/><stop offset="1" stop-color="#5a3f17"/></linearGradient>
+<filter id="${P}glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>`;
+  var focusMark = (r) => `<circle class="oikoumene-astrolabe-focus" r="${r}" fill="none" stroke="#9fd6ea" stroke-width="6"/>`;
+  function roundRing() {
+    const o = [`<circle r="459" fill="${url("brass")}"/>`];
+    for (let k = 0; k < 52; k++) {
+      const u0 = k / 52, u1 = (k + 1) / 52, mid = (u0 + u1) / 2;
+      o.push(`<path d="${sector(421, 455, u0 + 15e-4, u1 - 15e-4)}" fill="${DIRECTION[k % 4]}" stroke="#4d3612" stroke-width="1.2"/>`);
+      const n3 = k % 13 + 1, bars = Math.floor(n3 / 5), dots = n3 % 5;
+      for (let b = 0; b < bars; b++) {
+        const r = 429 + b * 7, [x0, y0] = pol(r, ang(mid) - 1.9), [x1, y1] = pol(r, ang(mid) + 1.9);
+        o.push(`<line x1="${f22(x0)}" y1="${f22(y0)}" x2="${f22(x1)}" y2="${f22(y1)}" stroke="#2c1f0a" stroke-width="3.2" stroke-linecap="round"/>`);
+      }
+      const rd = 429 + bars * 7 + (bars ? 1 : 0);
+      for (let d = 0; d < dots; d++) {
+        const [x, y] = pol(rd, ang(mid) + (d - (dots - 1) / 2) * 1.25);
+        o.push(`<circle cx="${f22(x)}" cy="${f22(y)}" r="2.1" fill="#2c1f0a"/>`);
+      }
+    }
+    o.push(`<path d="${sector(398, 419, 0, 0.99999)}" fill="#20264a"/>`);
+    for (let j = 0; j < 73; j++)
+      o.push(lozenge(408.5, j / 73, 16, 4.2));
+    o.push(lozenge(426.5, 0, 60, 9));
+    return o.join("") + focusMark(459);
+  }
+  function solarRing() {
+    const o = [`<circle r="394" fill="#3a2a10"/><circle r="391" fill="${url("brass")}"/>`];
+    for (let s = 0; s < 6; s++)
+      o.push(`<path d="${sector(304, 370, s * 60 / SOLAR + 15e-4, (s + 1) * 60 / SOLAR - 15e-4)}" fill="${SEASON[s]}" stroke="#4d3612" stroke-width="1.4"/>`);
+    o.push(`<path d="${sector(300, 391, 360 / SOLAR, 0.99999)}" fill="#141a33" stroke="#4d3612" stroke-width="1.2"/>`);
+    for (let d = 0; d < 5; d++)
+      o.push(lozenge(347, (360 + d + 0.5) / SOLAR, 22, 3.6));
+    for (let m = 0; m <= 18; m++)
+      o.push(radial(300, 391, m * 20 / SOLAR, `stroke="#3a2a10" stroke-width="${m % 3 ? 1.2 : 2.4}"`));
+    for (let d = 0; d < 360; d++)
+      o.push(radial(d % 5 ? 382 : 375, 391, (d + 0.5) / SOLAR, `stroke="#4d3612" stroke-width=".8"`));
+    o.push(lozenge(345.5, 0, 92, 10));
+    return o.join("") + focusMark(394);
+  }
+  function eclipseRing() {
+    const o = [`<circle r="298" fill="#3a2a10"/><circle r="295" fill="${url("brass")}"/>`];
+    for (const [a, b] of [[0, 78], [130, 208]]) {
+      o.push(`<path d="${sector(214, 281, a / ECLIPSE, b / ECLIPSE)}" fill="${url("shadow")}" stroke="#9fd6ea" stroke-width=".8" stroke-opacity=".6"/>`);
+      for (let i = a + 6; i < b; i += 6)
+        o.push(radial(218, 277, i / ECLIPSE, `stroke="#9fd6ea" stroke-width=".5" opacity=".35"`));
+      o.push(lozenge(247.5, (a + 39) / ECLIPSE, 40, 9));
+    }
+    for (let d = 0; d < ECLIPSE; d++)
+      o.push(radial(d % 13 ? 286 : 279, 295, (d + 0.5) / ECLIPSE, `stroke="#4d3612" stroke-width="${d % 13 ? 0.7 : 1.4}"`));
+    o.push(`<path d="${sector(205, 212, 0, 0.99999)}" fill="#3a2a10"/>`);
+    o.push(lozenge(253.5, 0, 84, 10));
+    o.push(`<g data-part="seeds" pointer-events="none"></g>`);
+    return o.join("") + focusMark(298);
+  }
+  function dial() {
+    const o = [`<circle r="204" fill="#3a2a10"/><circle r="200" fill="${url("lacquer")}"/>`];
+    for (let i = 0; i < 48; i++) {
+      const u = i / 48, [x0, y0] = pol(60, ang(u) - 1.6), [x1, y1] = pol(60, ang(u) + 1.6), [x2, y2] = pol(i % 2 ? 150 : 176, ang(u));
+      o.push(`<polygon points="${f22(x0)},${f22(y0)} ${f22(x2)},${f22(y2)} ${f22(x1)},${f22(y1)}" fill="#c89a52" opacity="${i % 2 ? 0.18 : 0.32}"/>`);
+    }
+    for (let h = 0; h < 12; h++)
+      o.push(radial(h % 3 ? 184 : 174, 197, h / 12, `stroke="#e2c27e" stroke-width="${h % 3 ? 1.6 : 3}"`));
+    for (let m = 0; m < 60; m++)
+      if (m % 5)
+        o.push(radial(192, 197, m / 60, `stroke="#e2c27e" stroke-width=".8" opacity=".7"`));
+    o.push(`<circle cx="0" cy="118" r="26" fill="#3a2a10"/>`);
+    o.push(`<g data-part="day-window"><circle cx="0" cy="118" r="23" fill="#2f5d86"/><circle cx="0" cy="118" r="9" fill="#f6e3ac"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const [x0, y0] = pol(12, i * 45), [x1, y1] = pol(17, i * 45);
+      return `<line x1="${f22(x0)}" y1="${f22(118 + y0)}" x2="${f22(x1)}" y2="${f22(118 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`;
+    }).join("")}</g>`);
+    o.push(`<g data-part="night-window"><circle cx="0" cy="118" r="23" fill="#070a16"/>${[[-9, 110, 1.8], [6, 106, 1.3], [11, 122, 2], [-4, 128, 1.2], [1, 116, 1.5], [-13, 121, 1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#eafcff"/>`).join("")}</g>`);
+    o.push(`<circle cx="0" cy="118" r="23" fill="none" stroke="#e2c27e" stroke-width="1.5"/>`);
+    return o.join("");
+  }
+  function hand() {
+    const o = [
+      `<line x1="0" y1="30" x2="0" y2="-168" stroke="#f0d79a" stroke-width="5" stroke-linecap="round"/>`,
+      `<circle cx="0" cy="-168" r="11" fill="#f6e3ac" stroke="#7c5a27" stroke-width="2"/>`
+    ];
+    for (let i = 0; i < 12; i++) {
+      const [x0, y0] = pol(13, i * 30), [x1, y1] = pol(19, i * 30);
+      o.push(`<line x1="${f22(x0)}" y1="${f22(-168 + y0)}" x2="${f22(x1)}" y2="${f22(-168 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`);
+    }
+    return o.join("");
+  }
+  function bezel() {
+    const o = [`<circle r="482" fill="#5a3f17"/><circle r="478" fill="${url("brass")}"/><circle r="462" fill="#3a2a10"/>`];
+    for (let i = 0; i < 144; i++)
+      o.push(radial(465, 476, i / 144, `stroke="#7a5726" stroke-width="${i % 4 ? 1 : 2.2}"`));
+    o.push(`<circle r="470" fill="none" stroke="#f3dda0" stroke-width=".8" opacity=".6"/>`);
+    return o.join("");
+  }
+  var crest = `<polygon points="-70,-470 -52,-520 -30,-520 -22,-548 22,-548 30,-520 52,-520 70,-470" fill="${url("brassLin")}" stroke="#5a3f17" stroke-width="2"/>
+${[-1, 1].map((s) => [0, 1, 2, 3, 4].map((i) => `<line x1="0" y1="-476" x2="${s * (14 + i * 13)}" y2="-542" stroke="#6b4c1e" stroke-width="1.2"/>`).join("")).join("")}
+<polygon points="0,-560 10,-540 0,-526 -10,-540" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1" opacity=".6"/>`;
+  var AXLE_Y = 440;
+  var axle = `<g aria-hidden="true" pointer-events="none"><rect x="150" y="${AXLE_Y - 6}" width="160" height="12" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1"/><rect x="196" y="${AXLE_Y - 15}" width="16" height="30" rx="3" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.2"/><rect x="214" y="${AXLE_Y - 11}" width="8" height="22" rx="2" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1"/></g>`;
+  var LENSES2 = [[398, 457, 30], [300, 392, 34], [212, 296, 38]];
+  var index = `<rect x="-3" y="-470" width="6" height="250" fill="#5a3f17"/>` + LENSES2.map(([r0, r1, w], k) => `<rect data-part="lens-glow-${k}" x="${-w / 2 - 6}" y="${-r1 - 6}" width="${w + 12}" height="${r1 - r0 + 12}" rx="8" fill="#bff3ff" opacity="0" filter="${url("glow")}"/><rect x="${-w / 2}" y="${-r1}" width="${w}" height="${r1 - r0}" rx="3" fill="${url("lens")}" stroke="#eafcff" stroke-width="1.4"/><line x1="${-w / 2 + 5}" y1="${-r1 + 4}" x2="${-w / 2 + 5}" y2="${-r0 - 4}" stroke="#fff" stroke-width="1.5" opacity=".7"/>`).join("");
+  var realignLine = `<g data-part="line" opacity="0"><rect x="-10" y="-548" width="20" height="520" rx="10" fill="#bff3ff" opacity=".6" filter="${url("glow")}"/><rect x="-2" y="-530" width="4" height="490" fill="#f4feff" opacity=".85"/><circle cx="0" cy="-543" r="34" fill="#dffaff" opacity=".8" filter="${url("glow")}"/><polygon points="0,-560 10,-540 0,-526 -10,-540" fill="#f4feff" stroke="#fff" stroke-width="1.2"/></g>`;
+  function pushers(labels) {
+    return [[-30, "next", labels.next], [30, "previous", labels.previous]].map(([deg3, key, label]) => `<g class="oikoumene-astrolabe-pusher" data-pusher="${key}" role="button" tabindex="0" aria-label="${escapeAttr(label)}" transform="rotate(${deg3})"><rect x="476" y="-11" width="30" height="22" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.4"/><rect x="472" y="-15" width="10" height="30" rx="2" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.2"/><g data-part="push-move"><rect x="504" y="-14" width="14" height="28" rx="3" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.4"/><path class="oikoumene-astrolabe-cap" d="M518 -12 Q532 0 518 12 Z" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.2"/></g><rect x="466" y="-20" width="72" height="40" fill="transparent"/></g>`).join("");
+  }
+  var MECH_SCALE = 1.3;
+  var MECH_ORIGIN = 470;
+  var PIVOT = 676;
+  var LEVER_LEN = 104;
+  var GAUGE = { x: 586, y: 192, r: 72 };
+  var gaugeAngle = (u) => (110 + 320 * u) * Math.PI / 180;
+  var HINGE = 540;
+  var ARM = 56;
+  var LINK = 0.7;
+  var fan = (r, a0, a1) => {
+    const p = (a) => `${f22(PIVOT + r * Math.cos(a * Math.PI / 180))},${f22(r * Math.sin(a * Math.PI / 180))}`;
+    return `M${PIVOT},0 L${p(a0)} A${r},${r} 0 0 1 ${p(a1)} Z`;
+  };
+  function gaugeStatic() {
+    const { x, y, r } = GAUGE;
+    let o = `<line x1="${x}" y1="${f22(91.6 + 2 * 9 * 4 / (2 * Math.PI) + 1)}" x2="${x}" y2="${y - r}" stroke="#5a3f17" stroke-width="5"/><circle cx="${x}" cy="${y}" r="${r + 5}" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${r}" fill="#171b30" stroke="#5a3f17" stroke-width="1"/>`;
+    const pt = (u, rr) => `${f22(x + rr * Math.cos(gaugeAngle(u)))},${f22(y + rr * Math.sin(gaugeAngle(u)))}`;
+    o += `<path d="M${x},${y} L${pt(1, r)} A${r},${r} 0 0 1 ${pt(0, r)} Z" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.2"/>`;
+    for (const days of RATES) {
+      const u = needleAt(governorLevel(days)), r0 = r - 1 - (r - 12) * u, c = Math.cos(gaugeAngle(u)), s = Math.sin(gaugeAngle(u));
+      if (u < 1)
+        o += `<line x1="${f22(x + r0 * c)}" y1="${f22(y + r0 * s)}" x2="${f22(x + (r - 1) * c)}" y2="${f22(y + (r - 1) * s)}" stroke="#c89a52" stroke-width="${f22(1.4 + 1.6 * u)}" stroke-linecap="round"/>`;
+    }
+    const a0 = gaugeAngle(0), at = (rr, dx, dy) => `${f22(x + rr * Math.cos(a0) + dx)},${f22(y + rr * Math.sin(a0) + dy)}`;
+    o += `<polygon points="${at(r - 12, 0, -4)} ${at(r - 7, 3, 0)} ${at(r - 12, 0, 4)} ${at(r - 17, -3, 0)}" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".7"/>`;
+    return o + `<g data-part="needle"></g>`;
+  }
+  function mechanism(labels) {
+    const notches = Array.from({ length: 2 * NOTCH_MAX + 1 }, (_, i) => {
+      const k = i - NOTCH_MAX, a = -k * NOTCH_DEGREES * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r0 = k ? 86 : 80, r1 = 100;
+      return `<line x1="${f22(PIVOT + r0 * c)}" y1="${f22(r0 * s)}" x2="${f22(PIVOT + r1 * c)}" y2="${f22(r1 * s)}" stroke="${k ? "#4d3612" : "#eafcff"}" stroke-width="${k ? 2.4 : 3}"/>` + (k ? `<circle cx="${f22(PIVOT + 93 * c)}" cy="${f22(93 * s)}" r="${f22(1.2 + Math.abs(k) * 0.28)}" fill="${k > 0 ? "#fff3cf" : "#9fd6ea"}" opacity=".85"/>` : "");
+    }).join("");
+    const engraving = Array.from({ length: 35 }, (_, i) => {
+      const a = (-76 + i * 152 / 34) * Math.PI / 180;
+      return `<line x1="${PIVOT}" y1="0" x2="${f22(PIVOT + 76 * Math.cos(a))}" y2="${f22(76 * Math.sin(a))}" stroke="#c89a52" stroke-width="${i % 2 ? 0.6 : 1.2}" opacity="${i % 2 ? 0.35 : 0.6}"/>`;
+    }).join("");
+    return `<g transform="translate(${MECH_ORIGIN} 0) scale(${MECH_SCALE}) translate(${-MECH_ORIGIN} 0)">
+<polygon points="470,-30 512,-30 512,-22 522,-22 522,22 512,22 512,30 470,30" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.5"/>
+<rect x="520" y="-6" width="140" height="12" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1"/>
+<g data-part="governor"></g>
+${gaugeStatic()}
+<rect x="526" y="-74" width="108" height="148" rx="22" fill="${url("crystal")}" opacity=".28" stroke="#eafcff" stroke-width="1.6"/>
+<line x1="538" y1="-62" x2="538" y2="62" stroke="#fff" stroke-width="2" opacity=".6"/>
+<rect x="520" y="-80" width="12" height="160" rx="3" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1"/>
+<rect x="628" y="-80" width="12" height="160" rx="3" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1"/>
+<path d="${fan(108, -80, 80)}" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.6"/>
+<path d="${fan(100, -78, 78)}" fill="#171b30" stroke="#5a3f17" stroke-width="1"/>
+<path d="${fan(78, -76, 76)}" fill="#2a2416"/>
+${engraving}${notches}
+<polygon points="${PIVOT + 86},0 ${PIVOT + 93},-6 ${PIVOT + 100},0 ${PIVOT + 93},6" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1"/>
+<circle cx="${PIVOT}" cy="0" r="22" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.6"/>
+<g data-part="lever">
+  <polygon points="${PIVOT + 8},-5 ${PIVOT + LEVER_LEN - 10},-3 ${PIVOT + LEVER_LEN - 10},3 ${PIVOT + 8},5" fill="${url("crownLin")}" stroke="#4d3612" stroke-width="1.2"/>
+  <line x1="${PIVOT + 14}" y1="-1.5" x2="${PIVOT + LEVER_LEN - 14}" y2="-1.5" stroke="#fff6d6" stroke-width="1" opacity=".6"/>
+  <polygon points="${PIVOT + 82},-6 ${PIVOT + 90},0 ${PIVOT + 82},6" fill="#4d3612"/>
+  <circle cx="${PIVOT + LEVER_LEN}" cy="0" r="14" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.4"/>
+  <circle cx="${PIVOT + LEVER_LEN - 4}" cy="-5" r="4" fill="#fff" opacity=".75"/>
+</g>
+<circle cx="${PIVOT}" cy="0" r="15" fill="${url("brass")}" stroke="#4d3612" stroke-width="1.4"/>
+<circle cx="${PIVOT - 5}" cy="-5" r="5" fill="#fff6d6" opacity=".8"/>
+<path class="oikoumene-astrolabe-lever" data-part="lever-hit" d="${fan(124, -82, 82)}" fill="transparent" tabindex="0" role="slider" aria-label="${escapeAttr(labels.lever)}" aria-valuemin="${-NOTCH_MAX}" aria-valuemax="${NOTCH_MAX}"/>
+</g>`;
+  }
+  function governorSVG(level, theta) {
+    const rad4 = (11 + 49 * level) * Math.PI / 180, sleeve = HINGE + 2 * ARM * LINK * Math.cos(rad4);
+    const reach = ARM * Math.sin(rad4), along = ARM * Math.cos(rad4);
+    const balls = [0, Math.PI].map((off) => ({ y: reach * Math.cos(theta + off), z: Math.sin(theta + off), x: HINGE + along })).sort((p, q) => p.z - q.z);
+    let o = "";
+    for (const b of balls) {
+      const k = 0.5 + 0.5 * (b.z + 1) / 2, r = 11 * (0.85 + 0.15 * b.z), my = b.y * LINK, mx = HINGE + along * LINK;
+      o += `<g opacity="${f22(0.55 + 0.45 * k)}"><line x1="${HINGE}" y1="0" x2="${f22(b.x)}" y2="${f22(b.y)}" stroke="#e2c27e" stroke-width="${f22(2 + b.z)}"/><line x1="${f22(mx)}" y1="${f22(my)}" x2="${f22(sleeve)}" y2="0" stroke="#c89a52" stroke-width="${f22(1.5 + 0.7 * b.z)}"/><circle cx="${f22(b.x)}" cy="${f22(b.y)}" r="${f22(r)}" fill="${url("brass")}" stroke="#4d3612" stroke-width="1.4"/><circle cx="${f22(b.x - r * 0.3)}" cy="${f22(b.y - r * 0.3)}" r="${f22(r * 0.32)}" fill="#fff6d6" opacity="${f22(0.3 + 0.55 * k)}"/></g>`;
+    }
+    const glint = Math.cos(theta * 2);
+    o += `<rect x="${HINGE - 5}" y="-9" width="10" height="18" fill="#9b7434" stroke="#4d3612" stroke-width="1"/><rect x="${f22(sleeve - 6)}" y="-10" width="12" height="20" fill="#9b7434" stroke="#4d3612" stroke-width="1"/><rect x="${f22(sleeve - 5)}" y="${f22(-2 + glint * 6)}" width="10" height="3" fill="#fff6d6" opacity=".7"/>`;
+    const rackL = sleeve - 42, rackR = sleeve + 10;
+    o += `<line x1="${f22(sleeve)}" y1="10" x2="${f22(sleeve)}" y2="86" stroke="#c89a52" stroke-width="2.4"/><rect x="${f22(rackL)}" y="84" width="${f22(rackR - rackL)}" height="5" fill="${url("crownLin")}" stroke="#4d3612" stroke-width=".8"/>`;
+    for (let tx = sleeve - 2; tx > rackL; tx -= 4)
+      o += `<rect x="${f22(tx - 1)}" y="89" width="2" height="2.6" fill="#9b7434"/>`;
+    const pr = 9 * 4 / (2 * Math.PI), py = 91.6 + pr, turn = (sleeve - HINGE) / pr;
+    o += `<circle cx="${GAUGE.x}" cy="${f22(py)}" r="${f22(pr)}" fill="${url("brass")}" stroke="#4d3612" stroke-width=".8"/>`;
+    for (let t = 0; t < 9; t++) {
+      const a = turn + t * 2 * Math.PI / 9;
+      o += `<line x1="${f22(GAUGE.x + pr * Math.cos(a))}" y1="${f22(py + pr * Math.sin(a))}" x2="${f22(GAUGE.x + (pr + 2.2) * Math.cos(a))}" y2="${f22(py + (pr + 2.2) * Math.sin(a))}" stroke="#9b7434" stroke-width="1.8"/>`;
+    }
+    return o;
+  }
+  function needleSVG(level) {
+    const a = gaugeAngle(needleAt(level)), { x, y, r } = GAUGE, c = Math.cos(a), s = Math.sin(a);
+    return `<line x1="${f22(x - 12 * c)}" y1="${f22(y - 12 * s)}" x2="${f22(x + (r - 6) * c)}" y2="${f22(y + (r - 6) * s)}" stroke="#eafcff" stroke-width="2.4"/><circle cx="${f22(x + (r - 8) * c)}" cy="${f22(y + (r - 8) * s)}" r="3.4" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="6.5" fill="${url("brass")}" stroke="#4d3612" stroke-width="1"/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff6d6" opacity=".8"/>`;
+  }
+  function seedsSVG(list) {
+    return list.map(({ angle, lit }) => {
+      const [x, y] = pol(221, ang(angle));
+      return lit ? `<circle cx="${f22(x)}" cy="${f22(y)}" r="4.6" fill="#bff3ff" opacity=".35"/><circle cx="${f22(x)}" cy="${f22(y)}" r="2.3" fill="#f4feff"/>` : `<circle cx="${f22(x)}" cy="${f22(y)}" r="2" fill="#1a2238" stroke="#9fd6ea" stroke-width=".6" opacity=".55"/>`;
+    }).join("");
+  }
+  function discSVG(d) {
+    if (!d)
+      return "";
+    const [x, y] = pol(168, ang(d.angle));
+    return `<g opacity="${f22(Math.max(0, d.fade))}">` + (d.lit ? `<circle cx="${f22(x)}" cy="${f22(y)}" r="${f22(18 + 14 * d.meet)}" fill="#bff3ff" opacity="${f22(0.18 + 0.5 * d.meet)}" filter="${url("glow")}"/>` : "") + `<circle cx="${f22(x)}" cy="${f22(y)}" r="13" fill="#05070f" stroke="${d.lit ? "#eafcff" : "#6a7896"}" stroke-width="${d.lit ? 2.2 : 1.4}" opacity="${d.lit ? 1 : 0.8}"/>` + (d.lit && d.meet > 0 ? `<circle cx="${f22(x)}" cy="${f22(y)}" r="16" fill="none" stroke="#f4feff" stroke-width="${f22(1 + 2 * d.meet)}" opacity="${f22(d.meet)}"/>` : "") + `</g>`;
+  }
+  function escapeAttr(text2 = "") {
+    return String(text2).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+  function glyph(n3, after = false) {
+    const cls = "oikoumene-glyph" + (after ? " oikoumene-glyph-after" : "");
+    if (n3 === 0) {
+      return `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="11" rx="8.5" ry="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 10 Q10 6.5 15.5 10 M5.5 13.5 Q10 10.5 14.5 13.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
+    }
+    const bars = Math.floor(n3 / 5), dots = n3 % 5;
+    let o = "";
+    for (let b = 0; b < bars; b++)
+      o += `<rect x="1" y="${16 - b * 5}" width="18" height="2.8" rx="1.4" fill="currentColor"/>`;
+    const y = bars ? 16 - bars * 5 + 1 : 11;
+    for (let d = 0; d < dots; d++)
+      o += `<circle cx="${10 + (d - (dots - 1) / 2) * 4.8}" cy="${y}" r="2.2" fill="currentColor"/>`;
+    return `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${o}</svg>`;
+  }
+  var range2 = (a, b, f5 = String) => Array.from({ length: b - a + 1 }, (_, i) => f5(a + i));
+  var pad22 = (n3) => String(n3).padStart(2, "0");
+  var text = (value) => `<span>${value}</span>`;
+  var SIGN_HTML = eclipseSigns.map((name, i) => glyph(i + 1) + text(name));
+  var BEARER_HTML = eclipseSigns.map((_, i) => glyph(i + 1));
+  var DAY_HTML = range2(0, 19).map((n3) => text(n3) + glyph(Number(n3), true));
+  var FIELDS = [
+    ["sign", SIGN_HTML],
+    ["day", [...DAY_HTML, ""]],
+    ["month", [...solarMonths, ...yearEndDays].map(text)],
+    ["bearer", BEARER_HTML],
+    ["direction", yearDirections.map(text)],
+    ["solarYear", range2(1, 52).map(text)],
+    ["\xB7", "dot"],
+    ["eclipseYear", range2(1, 73).map(text)],
+    "gap",
+    ["hours", range2(0, 23, pad22).map(text), "clock"],
+    [":", "colon"],
+    ["minutes", range2(0, 59, pad22).map(text), "clock"]
+  ];
+  function drumValues(civil) {
+    const p = dateParts(civil);
+    return {
+      sign: SIGN_HTML[p.sign],
+      day: p.day === null ? "" : DAY_HTML[p.day],
+      month: text(p.month),
+      bearer: BEARER_HTML[p.bearer],
+      direction: text(p.direction),
+      solarYear: text(p.solarYear),
+      eclipseYear: text(p.eclipseYear),
+      hours: text(p.hours),
+      minutes: text(p.minutes)
+    };
+  }
+  function createPlaque(plaque) {
+    var _a2, _b2;
+    const doc2 = plaque.ownerDocument;
+    const drums = {};
+    plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-telescope"></span>`);
+    for (const field of FIELDS) {
+      if (field === "gap") {
+        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap"></span>`);
+        continue;
+      }
+      if (typeof field[1] === "string") {
+        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-mark oikoumene-readout-${field[1]}">${field[0]}</span>`);
+        continue;
+      }
+      const [key, values, kind] = field;
+      const tube = doc2.createElement("span");
+      tube.className = "oikoumene-drum" + (kind ? " oikoumene-drum-" + kind : "");
+      tube.innerHTML = `<span class="oikoumene-drum-window"><span class="oikoumene-drum-face"></span><span class="oikoumene-drum-face oikoumene-drum-next"></span></span>`;
+      plaque.appendChild(tube);
+      const win = tube.firstChild;
+      drums[key] = { win, values, current: win.firstChild, next: win.lastChild, value: null, changedAt: 0, animations: [] };
+    }
+    function measure() {
+      const probe = doc2.createElement("span");
+      probe.className = "oikoumene-drum-probe";
+      plaque.appendChild(probe);
+      const em = parseFloat(globalThis.getComputedStyle(plaque).fontSize) || 16;
+      for (const drum of Object.values(drums)) {
+        let width = 0;
+        for (const value of drum.values) {
+          probe.innerHTML = value;
+          width = Math.max(width, probe.getBoundingClientRect().width);
+        }
+        drum.win.style.width = (width / em + 0.7).toFixed(3) + "em";
+      }
+      probe.remove();
+    }
+    measure();
+    (_b2 = (_a2 = doc2.fonts) == null ? void 0 : _a2.ready) == null ? void 0 : _b2.then(() => {
+      if (plaque.isConnected)
+        measure();
+    });
+    function roll(drum, value, direction, now2) {
+      if (drum.value === value)
+        return;
+      const interval = now2 - drum.changedAt;
+      drum.changedAt = now2;
+      for (const animation of drum.animations)
+        animation.finish();
+      drum.animations = [];
+      drum.value = value;
+      if (interval < 90 || !drum.current.innerHTML || typeof drum.current.animate !== "function") {
+        drum.current.innerHTML = value;
+        return;
+      }
+      const ms2 = Math.min(220, interval * 0.7), from = direction >= 0 ? 100 : -100, easing = "cubic-bezier(.3,.7,.35,1)";
+      drum.next.innerHTML = value;
+      drum.next.style.visibility = "visible";
+      drum.animations.push(drum.current.animate([{ transform: "translateY(0)" }, { transform: `translateY(${-from}%)` }], { duration: ms2, easing }));
+      const incoming = drum.next.animate([{ transform: `translateY(${from}%)` }, { transform: "translateY(0)" }], { duration: ms2, easing });
+      drum.animations.push(incoming);
+      incoming.onfinish = () => {
+        drum.current.innerHTML = value;
+        drum.next.style.visibility = "hidden";
+      };
+    }
+    return {
+      show(civil, direction, now2) {
+        const values = drumValues(civil);
+        for (const key in drums)
+          roll(drums[key], values[key], direction, now2);
+      },
+      destroy() {
+        for (const drum of Object.values(drums))
+          for (const animation of drum.animations)
+            animation.cancel();
+      }
+    };
+  }
+  function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {
+  }, getSiteKey = () => "near" } = {}) {
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+    const host = (_b2 = (_a2 = root.querySelector) == null ? void 0 : _a2.call(root, "[data-astrolabe]")) != null ? _b2 : null;
+    const plaqueElement = (_d2 = (_c2 = root.querySelector) == null ? void 0 : _c2.call(root, "[data-readout]")) != null ? _d2 : null;
+    const dateElement = (_f = (_e2 = root.querySelector) == null ? void 0 : _e2.call(root, "[data-astrolabe-date]")) != null ? _f : null;
+    const cleanups = [];
+    const listen = (element, type, fn, options) => {
+      element.addEventListener(type, fn, options);
+      cleanups.push(() => element.removeEventListener(type, fn, options));
+    };
+    let target = civil, shown = civil;
+    let lever = clampNotch(notch), resume = lever || 1;
+    let eclipses = null;
+    let drag = null;
+    let governor = 0, spin = 0, spinRate = 0, leverAngle = lever * NOTCH_DEGREES;
+    let lastShown = shown, lastDate = "", lastSeedKey = "";
+    const rate = () => rateForNotch(lever);
+    function setNotch(value) {
+      const next = clampNotch(value);
+      if (next)
+        resume = next;
+      if (next === lever) {
+        describeLever();
+        return;
+      }
+      lever = next;
+      describeLever();
+      onNotch(lever);
+    }
+    const togglePause = () => setNotch(lever ? 0 : resume);
+    function jumpToEclipse(direction) {
+      const moment = eclipses ? seenEclipse(eclipses, getSiteKey(), target, direction) : null;
+      if (moment === null)
+        return false;
+      target = moment - PUSH_LEAD;
+      setNotch(PUSH_NOTCH);
+      return true;
+    }
+    function ringKey(ring, key, shiftKey) {
+      const next = ringKeyTarget(ring, key, { civil: target, shiftKey });
+      if (next === null)
+        return false;
+      target = next;
+      return true;
+    }
+    let parts = null, plaque = null, describeLever = () => {
+    };
+    if (host) {
+      const labels = {
+        device: (_g = host.dataset.labelDevice) != null ? _g : "",
+        lever: (_h = host.dataset.labelLever) != null ? _h : "",
+        next: (_i = host.dataset.labelNext) != null ? _i : "",
+        previous: (_j = host.dataset.labelPrevious) != null ? _j : "",
+        rings: {
+          round: (_k = host.dataset.labelRound) != null ? _k : "",
+          solar: (_l = host.dataset.labelSolar) != null ? _l : "",
+          eclipse: (_m = host.dataset.labelEclipse) != null ? _m : "",
+          day: (_n = host.dataset.labelDay) != null ? _n : ""
+        }
+      };
+      const ringGroup = (ring, inner) => `<g class="oikoumene-astrolabe-ring" data-ring="${ring}" tabindex="0" role="slider" aria-label="${escapeAttr(labels.rings[ring])}" aria-valuemin="0" aria-valuemax="${ROUND2}">${inner}</g>`;
+      const svg = host.ownerDocument.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "oikoumene-astrolabe-svg");
+      svg.setAttribute("viewBox", "-500 -560 1400 1060");
+      svg.setAttribute("role", "group");
+      svg.setAttribute("aria-label", labels.device);
+      svg.innerHTML = defs + mechanism(labels) + `<g aria-hidden="true">${crest}</g>` + pushers(labels) + axle + `<g aria-hidden="true">${bezel()}</g>` + ringGroup("round", `<g data-part="round">${roundRing()}</g>`) + ringGroup("solar", `<g data-part="solar">${solarRing()}</g>`) + ringGroup("eclipse", `<g data-part="eclipse">${eclipseRing()}</g>`) + ringGroup("day", `${dial()}<g data-part="hand">${hand()}</g><g data-part="disc" pointer-events="none"></g><polygon points="0,-40 28,-28 40,0 28,28 0,40 -28,28 -40,0 -28,-28" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.2"/><polygon points="0,-40 28,-28 0,0" fill="#fff" opacity=".35"/><polygon points="40,0 28,28 0,0" fill="#6b5fc4" opacity=".25"/>` + focusMark(204)) + `<g pointer-events="none" aria-hidden="true">${index}${realignLine}</g>`;
+      host.replaceChildren(svg);
+      cleanups.push(() => host.replaceChildren());
+      const part = (name) => svg.querySelector(`[data-part="${name}"]`);
+      parts = {
+        svg,
+        round: part("round"),
+        solar: part("solar"),
+        eclipse: part("eclipse"),
+        hand: part("hand"),
+        dayWindow: part("day-window"),
+        nightWindow: part("night-window"),
+        lenses: [0, 1, 2].map((k) => part(`lens-glow-${k}`)),
+        line: part("line"),
+        seeds: part("seeds"),
+        disc: part("disc"),
+        governor: part("governor"),
+        needle: part("needle"),
+        lever: part("lever"),
+        leverHit: part("lever-hit"),
+        rings: [...svg.querySelectorAll("[data-ring]")]
+      };
+      describeLever = () => {
+        parts.leverHit.setAttribute("aria-valuenow", String(lever));
+        parts.leverHit.setAttribute("aria-valuetext", rateText(rate()));
+      };
+      describeLever();
+      if (plaqueElement) {
+        plaque = createPlaque(plaqueElement);
+        cleanups.push(() => {
+          plaque.destroy();
+          plaqueElement.replaceChildren();
+        });
+      }
+      const toFace = (event) => {
+        const point2 = svg.createSVGPoint();
+        point2.x = event.clientX;
+        point2.y = event.clientY;
+        return point2.matrixTransform(svg.getScreenCTM().inverse());
+      };
+      const toMechanism = (event) => {
+        const p = toFace(event);
+        return { x: (p.x - MECH_ORIGIN) / MECH_SCALE + MECH_ORIGIN - PIVOT, y: p.y / MECH_SCALE };
+      };
+      const capture = (element, id) => {
+        try {
+          element.setPointerCapture(id);
+        } catch (e) {
+        }
+      };
+      listen(svg, "pointerdown", (event) => {
+        var _a3, _b3, _c3;
+        const ring = (_b3 = (_a3 = event.target).closest) == null ? void 0 : _b3.call(_a3, "[data-ring]");
+        if (!ring)
+          return;
+        const p = toFace(event);
+        drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId };
+        capture(svg, event.pointerId);
+        (_c3 = ring.focus) == null ? void 0 : _c3.call(ring, { preventScroll: true });
+        event.preventDefault();
+      });
+      listen(svg, "pointermove", (event) => {
+        if (!drag || event.pointerId !== drag.id)
+          return;
+        const p = toFace(event), a = Math.atan2(p.y, p.x);
+        const d = Math.atan2(Math.sin(a - drag.angle), Math.cos(a - drag.angle));
+        drag.angle = a;
+        target += (drag.ring === "day" ? 1 : -1) * d / (2 * Math.PI) * RING_PERIOD[drag.ring];
+      });
+      const endDrag = (event) => {
+        if (drag && event.pointerId === drag.id)
+          drag = null;
+      };
+      listen(svg, "pointerup", endDrag);
+      listen(svg, "pointercancel", endDrag);
+      for (const ring of parts.rings) {
+        listen(ring, "keydown", (event) => {
+          if (ringKey(ring.dataset.ring, event.key, event.shiftKey))
+            event.preventDefault();
+        });
+      }
+      let leverDrag = null;
+      const notchAt = (event) => {
+        const { x, y } = toMechanism(event);
+        return clampNotch(-Math.atan2(y, x) * 180 / Math.PI / NOTCH_DEGREES);
+      };
+      const onKnob = (event) => {
+        const { x, y } = toMechanism(event), a = -leverAngle * Math.PI / 180;
+        return Math.hypot(x - LEVER_LEN * Math.cos(a), y - LEVER_LEN * Math.sin(a)) < 20;
+      };
+      const leverHit = parts.leverHit;
+      listen(leverHit, "pointerdown", (event) => {
+        var _a3;
+        event.stopPropagation();
+        event.preventDefault();
+        leverDrag = { id: event.pointerId, start: lever, moved: false, knob: onKnob(event) };
+        capture(leverHit, event.pointerId);
+        (_a3 = leverHit.focus) == null ? void 0 : _a3.call(leverHit, { preventScroll: true });
+        if (!leverDrag.knob) {
+          leverDrag.moved = true;
+          setNotch(notchAt(event));
+        }
+      });
+      listen(leverHit, "pointermove", (event) => {
+        if (!leverDrag || event.pointerId !== leverDrag.id)
+          return;
+        const n3 = notchAt(event);
+        if (n3 !== leverDrag.start)
+          leverDrag.moved = true;
+        if (leverDrag.moved)
+          setNotch(n3);
+      });
+      const endLever = (event) => {
+        if (!leverDrag || event.pointerId !== leverDrag.id)
+          return;
+        if (event.type === "pointerup" && !leverDrag.moved && leverDrag.knob)
+          togglePause();
+        leverDrag = null;
+      };
+      listen(leverHit, "pointerup", endLever);
+      listen(leverHit, "pointercancel", endLever);
+      listen(leverHit, "wheel", (event) => {
+        event.preventDefault();
+        setNotch(lever + (event.deltaY < 0 ? 1 : -1));
+      }, { passive: false });
+      listen(leverHit, "keydown", (event) => {
+        const key = event.key;
+        if (key === "ArrowUp" || key === "ArrowRight")
+          setNotch(lever + 1);
+        else if (key === "ArrowDown" || key === "ArrowLeft")
+          setNotch(lever - 1);
+        else if (key === " " || key === "Enter")
+          togglePause();
+        else if (key === "Home")
+          setNotch(0);
+        else
+          return;
+        event.preventDefault();
+      });
+      for (const pusher of svg.querySelectorAll("[data-pusher]")) {
+        const direction = pusher.dataset.pusher === "next" ? 1 : -1;
+        const press = () => {
+          var _a3, _b3;
+          (_b3 = (_a3 = pusher.querySelector("[data-part='push-move']")) == null ? void 0 : _a3.animate) == null ? void 0 : _b3.call(_a3, [{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(0)" }], { duration: 160, easing: "ease-out" });
+          jumpToEclipse(direction);
+        };
+        listen(pusher, "pointerdown", (event) => {
+          event.stopPropagation();
+          event.preventDefault();
+        });
+        listen(pusher, "click", (event) => {
+          event.stopPropagation();
+          press();
+        });
+        listen(pusher, "keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            press();
+          }
+        });
+      }
+    }
+    function render(dt, now2) {
+      const t = wrapCivil(shown);
+      const fRound = t / ROUND2, fSolar = mod2(t, SOLAR) / SOLAR, fEclipse = mod2(t, ECLIPSE) / ECLIPSE, fDay = mod2(t, 1), f12 = mod2(t, 0.5) / 0.5;
+      parts.round.setAttribute("transform", `rotate(${f22(-fRound * 360)})`);
+      parts.solar.setAttribute("transform", `rotate(${f22(-fSolar * 360)})`);
+      parts.eclipse.setAttribute("transform", `rotate(${f22(-fEclipse * 360)})`);
+      parts.hand.setAttribute("transform", `rotate(${f22(f12 * 360)})`);
+      const daytime = fDay >= 0.25 && fDay < 0.75;
+      parts.dayWindow.style.display = daytime ? "" : "none";
+      parts.nightWindow.style.display = daytime ? "none" : "";
+      const light = realignment(t);
+      light.lenses.forEach((value, k) => parts.lenses[k].setAttribute("opacity", f22(value * 0.55)));
+      parts.line.setAttribute("opacity", f22(light.line));
+      const site = getSiteKey();
+      const seedKey = eclipses ? site + ":" + Math.floor(t * 4) : "";
+      if (seedKey !== lastSeedKey) {
+        lastSeedKey = seedKey;
+        parts.seeds.innerHTML = eclipses ? seedsSVG(seeds(eclipses, site, t)) : "";
+      }
+      const discMarkup = eclipses ? discSVG(disc2(eclipses, site, t)) : "";
+      if (parts.disc.innerHTML !== discMarkup)
+        parts.disc.innerHTML = discMarkup;
+      parts.governor.innerHTML = governorSVG(governor, spin);
+      parts.needle.innerHTML = needleSVG(governor);
+      parts.lever.setAttribute("transform", `rotate(${f22(-leverAngle)} ${PIVOT} 0)`);
+      plaque == null ? void 0 : plaque.show(t, Math.sign(shown - lastShown), now2);
+    }
+    function describeDate(t) {
+      var _a3;
+      const date = fullDate(t);
+      if (date === lastDate)
+        return;
+      lastDate = date;
+      if (dateElement)
+        dateElement.textContent = date;
+      for (const ring of (_a3 = parts == null ? void 0 : parts.rings) != null ? _a3 : []) {
+        ring.setAttribute("aria-valuenow", String(Math.floor(t)));
+        ring.setAttribute("aria-valuetext", date);
+      }
+    }
+    return {
+      step(dt, now2 = 0) {
+        if (!drag)
+          target += rate() * dt;
+        shown += (target - shown) * (1 - Math.exp(-dt / FOLLOW_S));
+        if (Math.abs(shown) > 2 * ROUND2) {
+          const shift = Math.floor(shown / ROUND2) * ROUND2;
+          target -= shift;
+          shown -= shift;
+          lastShown -= shift;
+        }
+        const r = rate();
+        governor += (governorLevel(r) - governor) * (1 - Math.exp(-dt / GOVERNOR_S));
+        spinRate += (spinGoal(r) - spinRate) * (1 - Math.exp(-dt / GOVERNOR_S));
+        spin += spinRate * 2 * Math.PI * dt;
+        leverAngle += (lever * NOTCH_DEGREES - leverAngle) * (1 - Math.exp(-dt / LEVER_S));
+        if (parts)
+          render(dt, now2);
+        describeDate(wrapCivil(shown));
+        lastShown = shown;
+        return wrapCivil(shown);
+      },
+      setTime(value) {
+        target = shown = lastShown = value;
+      },
+      rate,
+      notch: () => lever,
+      setNotch,
+      togglePause,
+      ringKey,
+      jumpToEclipse,
+      setEclipses(table) {
+        eclipses = table;
+        lastSeedKey = "";
+      },
+      syncSite() {
+        lastSeedKey = "";
+      },
+      destroy() {
+        while (cleanups.length)
+          cleanups.pop()();
+      }
+    };
+  }
+
+  // js/oikoumene/sim/eclipse-table.js
+  function decodeEclipseTable(table) {
+    const unit2 = table.unit;
+    const ticks = new Float64Array(table.count);
+    let acc = 0;
+    table.days.forEach((delta, i) => {
+      ticks[i] = acc += delta;
+    });
+    const days = ticks.map((tick) => tick / unit2);
+    const sites2 = {};
+    for (const [key, site] of Object.entries(table.sites)) {
+      const seen = new Uint8Array(table.count);
+      const best = new Float64Array(table.count).fill(NaN);
+      let next = 0;
+      for (let i = 0; i < table.count; i++) {
+        if (site.seen.charCodeAt(i) !== 49)
+          continue;
+        seen[i] = 1;
+        best[i] = (ticks[i] + site.best[next++]) / unit2;
+      }
+      if (next !== site.best.length)
+        throw new Error(`eclipse table: ${key} has ${site.best.length} best views for ${next} seen eclipses`);
+      sites2[key] = { heightKm: site.heightKm, seen, best };
+    }
+    return { count: table.count, days, sites: sites2 };
   }
 
   // js/oikoumene/sim/surface-frame.js
@@ -19014,46 +19623,18 @@ void main() {
     fieldOfView: view.fieldOfView * rad2
   });
   var degrees = (radians) => Math.round(radians / rad2 * 10) / 10;
-  async function fetchPixels(url) {
-    const response = await fetch(url);
+  async function fetchPixels(url2) {
+    const response = await fetch(url2);
     if (!response.ok)
-      throw new Error(`Failed to load ${url}`);
+      throw new Error(`Failed to load ${url2}`);
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g;
     const cleanups = [];
     const loadTrace = createLoadTrace();
     const alsosFog = createFogClock();
     const alsosWind = createMistWind();
-    const headingReadout = /[?&]heading\b/.test((_b2 = (_a2 = globalThis.location) == null ? void 0 : _a2.search) != null ? _b2 : "") ? document.createElement("div") : null;
-    let headingShown = 0;
-    if (headingReadout) {
-      headingReadout.style.cssText = "position:absolute;top:8px;left:8px;z-index:50;pointer-events:none;padding:4px 8px;font:12px monospace;color:#dde;background:rgba(0,0,0,.55);border-radius:3px;white-space:pre";
-      root.appendChild(headingReadout);
-      cleanups.push(() => headingReadout.remove());
-    }
-    const compass = (degrees2) => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round((degrees2 % 360 + 360) % 360 / 22.5) % 16];
-    function showHeading(mist) {
-      const now2 = performance.now();
-      if (now2 - headingShown < 250)
-        return;
-      headingShown = now2;
-      const { bearing, altitude, fieldOfView: fieldOfView3 } = camera.state;
-      const deg3 = (x) => x * 180 / Math.PI;
-      const b = (deg3(bearing) % 360 + 360) % 360;
-      let text = `looking ${b.toFixed(0)}\xB0 ${compass(b)} \xB7 ${deg3(altitude).toFixed(0)}\xB0 up \xB7 fov ${deg3(fieldOfView3).toFixed(0)}\xB0`;
-      if (mist) {
-        const toward = (deg3(Math.atan2(mist.direction[0], mist.direction[1])) % 360 + 360) % 360;
-        text += `
-fog top ${(mist.level * 1e3).toFixed(0)} m \xB7 showing ${mist.amount.toFixed(2)} \xB7 wind toward ${toward.toFixed(0)}\xB0 ${compass(toward)} ${(mist.speed * 1e3).toFixed(1)} m/s`;
-        text += `
-climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mist.haze.toFixed(2)} \xB7 tone ${mist.tone.toFixed(2)} \xB7 floor ${mist.climate.floor.toFixed(2)}${mist.high ? " \xB7 HIGH DAY" : ""}`;
-        text += `
-day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 snow ${mist.snow.toFixed(2)}${mist.witching > 0 ? ` \xB7 WITCHING ${mist.witching.toFixed(2)}` : ""}`;
-      }
-      headingReadout.textContent = text;
-    }
     setShaderListener((event) => loadTrace.shader(event));
     cleanups.push(() => setShaderListener(null));
     let destroyed = false;
@@ -19063,7 +19644,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     };
     const surface = root.querySelector("[data-surface]");
     const overlay = root.querySelector("[data-overlay]");
-    const octx = (_d2 = (_c2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _c2.call(overlay, "2d")) != null ? _d2 : null;
+    const octx = (_b2 = (_a2 = overlay == null ? void 0 : overlay.getContext) == null ? void 0 : _a2.call(overlay, "2d")) != null ? _b2 : null;
     const fallback = root.querySelector("[data-fallback]");
     const message = root.querySelector("[data-message]");
     let failureShown = false;
@@ -19107,7 +19688,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     const resizer = new ResizeObserver(resize);
     resizer.observe(root);
     cleanups.push(() => resizer.disconnect());
-    const player = (_e2 = root.ownerDocument) == null ? void 0 : _e2.getElementById("music-player");
+    const player = (_c2 = root.ownerDocument) == null ? void 0 : _c2.getElementById("music-player");
     if (player) {
       const fitAbovePlayer = () => {
         root.style.bottom = `${player.offsetHeight}px`;
@@ -19119,7 +19700,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     }
     let gl = null;
     try {
-      gl = (_f = surface == null ? void 0 : surface.getContext("webgl2", CONTEXT_OPTIONS)) != null ? _f : null;
+      gl = (_d2 = surface == null ? void 0 : surface.getContext("webgl2", CONTEXT_OPTIONS)) != null ? _d2 : null;
     } catch (error) {
       console.error(error);
       gl = null;
@@ -19138,16 +19719,16 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     } else {
       showFallback();
     }
-    const narrow = Boolean((_h = (_g = globalThis.matchMedia) == null ? void 0 : _g.call(globalThis, NARROW_QUERY)) == null ? void 0 : _h.matches);
+    const narrow = Boolean((_f = (_e2 = globalThis.matchMedia) == null ? void 0 : _e2.call(globalThis, NARROW_QUERY)) == null ? void 0 : _f.matches);
     const persistence = createPersistence();
     cleanups.push(() => persistence.destroy());
     const state = restoreState(persistence.read(), { narrow });
     let time = state.simDay;
     let site = state.site;
-    let rateSlider = state.rate;
-    let zoomSlider = state.zoom;
     const panels = state.panels;
-    const playbackRate = () => rateFromSlider(rateSlider);
+    if (!narrow)
+      for (const key of Object.keys(panels))
+        panels[key] = true;
     let location2 = locationFor(sites[site].lat, sites[site].lon, 0);
     const weather = createWeather();
     let epoch = null;
@@ -19195,52 +19776,33 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     let meadowOnGPU = false;
     let overlayRenderer = null;
     let eventsWorker = null;
-    let loadState = "loading";
-    const queuedEvents = [];
     let raf = null;
     let diagrams = null;
     let globe = null;
     let diagramsDirty = true;
     let diagramAt = -Infinity;
-    function pause() {
-      rateSlider = 0;
-      timeBar.setRateSlider(0);
-    }
-    const timeBar = createTimeBar(root, {
-      getTime: () => time,
-      seek(simTime) {
-        pause();
-        time = clamp2(simTime, newYearTotality, cycle);
-        diagramsDirty = true;
+    let notch = state.notch;
+    const astrolabe = createAstrolabe(root, {
+      civil: time - newYearTotality,
+      notch,
+      onNotch(value) {
+        notch = value;
       },
-      getSiteKey: () => site,
-      onRate(slider) {
-        rateSlider = Number(slider.value);
-        if (playbackRate() > 0 && time === cycle) {
-          time = newYearTotality;
-          diagramsDirty = true;
-        }
-      },
-      onZoom(slider) {
-        zoomSlider = Number(slider.value);
-      },
-      onSite: chooseSite,
-      requestEvents
+      getSiteKey: () => site
     });
-    cleanups.push(() => timeBar.destroy());
-    timeBar.setRateSlider(rateSlider);
-    timeBar.setZoomSlider(zoomSlider);
-    timeBar.syncSite(site);
+    cleanups.push(() => astrolabe.destroy());
+    const playbackRate = () => astrolabe.rate();
+    const siteButtons = createSiteButtons(root, { onSite: chooseSite });
+    cleanups.push(() => siteButtons.destroy());
+    siteButtons.sync(site);
     const solarCanvas = root.querySelector("[data-diagram='systemOrbit']");
     const moonCanvas = root.querySelector("[data-diagram='moonOrbit']");
     const globeCanvas = root.querySelector("[data-globe]");
     diagrams = createDiagrams({
       solarCanvas,
       moonCanvas,
-      followButton: root.querySelector("[data-follow-moon]"),
-      resetButtons: [...root.querySelectorAll("[data-reset]")],
       cameras: state.cameras,
-      followMoon: state.followMoon,
+      followMoon: false,
       onChange: () => saveIfChanged(),
       makeOffscreen: () => root.ownerDocument.createElement("canvas")
     });
@@ -19260,6 +19822,15 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       }
     });
     cleanups.push(() => toggles.destroy());
+    const narrowQuery = (_g = globalThis.matchMedia) == null ? void 0 : _g.call(globalThis, NARROW_QUERY);
+    if (narrowQuery == null ? void 0 : narrowQuery.addEventListener) {
+      const onNarrow = (event) => {
+        if (!event.matches)
+          toggles.showAll();
+      };
+      narrowQuery.addEventListener("change", onNarrow);
+      cleanups.push(() => narrowQuery.removeEventListener("change", onNarrow));
+    }
     const panelResizer = new ResizeObserver(() => {
       diagramsDirty = true;
     });
@@ -19313,10 +19884,10 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         hideMessage();
       logReadyHook == null ? void 0 : logReadyHook();
     }
-    function startWorker(url, elevation, colours) {
+    function startWorker(url2, elevation, colours) {
       let worker;
       try {
-        worker = new Worker(url);
+        worker = new Worker(url2);
       } catch (error) {
         console.error(error);
         showMessage("labelFailed");
@@ -19521,7 +20092,8 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
           vistas.delete(other);
       location2 = maps ? siteLocation(key, maps) : locationFor(sites[key].lat, sites[key].lon, 0);
       camera.reset(key);
-      timeBar.syncSite(key);
+      siteButtons.sync(key);
+      astrolabe.syncSite();
       diagramsDirty = true;
       requestVista(key);
       requestCity();
@@ -19559,19 +20131,6 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice() });
       prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter((key) => key !== site) });
     }
-    function sendEvents(siteKey, year) {
-      if (!eventsWorker)
-        return;
-      const { lat, lon } = sites[siteKey];
-      const height = maps ? observerHeightKm(siteKey, maps) : 0;
-      eventsWorker.postMessage({ type: "events", site: siteKey, year, lat, lon, height });
-    }
-    function requestEvents(siteKey, year) {
-      if (loadState === "loading")
-        queuedEvents.push([siteKey, year]);
-      else
-        sendEvents(siteKey, year);
-    }
     function startEventsWorker() {
       if (eventsWorker || destroyed)
         return;
@@ -19579,7 +20138,6 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         eventsWorker = new Worker(root.dataset.worker);
       } catch (error) {
         console.error(error);
-        queuedEvents.length = 0;
         return;
       }
       cleanups.push(() => eventsWorker.terminate());
@@ -19590,22 +20148,14 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
           filigreeGL == null ? void 0 : filigreeGL.receive(data);
           return;
         }
-        if (data.type === "cityFloor" || data.type === "cityGnosis") {
+        if (data.type === "cityFloor" || data.type === "cityGnosis")
           receiveCity(data);
-          return;
-        }
-        if (data.type !== "events")
-          return;
-        timeBar.receiveEvents(data.site, data.year, data.events);
       };
       eventsWorker.onerror = (event) => {
         var _a3;
         console.error((_a3 = event == null ? void 0 : event.error) != null ? _a3 : event);
-        timeBar.forgetPendingEvents();
         forgetCityRequest();
       };
-      for (const [siteKey, year] of queuedEvents.splice(0))
-        sendEvents(siteKey, year);
       if (cityBuildQueued) {
         cityBuildQueued = false;
         eventsWorker.postMessage({ type: "cityBuild" });
@@ -19665,8 +20215,6 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         buildSiteRenderers(site);
       const fog = site === "alsos" ? alsosFog(time) : null;
       const mist = fog ? __spreadValues(__spreadValues({}, fog), alsosWind(weather.seconds, fog.climate, fog.witching)) : null;
-      if (headingReadout)
-        showHeading(mist);
       if (surfaceReady())
         sceneGL.draw(f5, weather, { time, width, height, aurora, allowCompile, mist });
       if (surfaceReady()) {
@@ -19744,7 +20292,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         mistGL.draw(f5, { site, seconds: weather.seconds, width, height });
       }
       if (surfaceReady() && whiteTowerGL)
-        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, seconds: weather.seconds, allowCompile });
+        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile });
       if (surfaceReady() && treelineGL)
         treelineGL.draw(f5, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f5.floralNight : 0 });
       if (flowersOn && open[KIND.SINGULAR] > 0)
@@ -19770,8 +20318,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         panels,
         site,
         simDay: time,
-        rate: rateSlider,
-        zoom: zoomSlider,
+        notch,
         view: { bearing: degrees(bearing), altitude: degrees(altitude), fieldOfView: degrees(fieldOfView3) },
         cameras: {
           systemOrbit: roundCamera(diagrams ? diagrams.cameras.systemOrbit : state.cameras.systemOrbit),
@@ -19783,10 +20330,10 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     }
     let savedText = serializeState(snapshot());
     function saveIfChanged() {
-      const text = serializeState(snapshot());
-      if (text === savedText)
+      const text2 = serializeState(snapshot());
+      if (text2 === savedText)
         return;
-      savedText = text;
+      savedText = text2;
       persistence.save(snapshot());
     }
     function drawPanels(now2) {
@@ -19815,14 +20362,11 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         epoch = now2;
       const dt = last === null ? 0 : Math.min(MAX_STEP_MS, now2 - last);
       last = now2;
-      if (playbackRate() > 0) {
-        time += dt / 1e3 * playbackRate();
-        if (time >= cycle) {
-          time = cycle;
-          pause();
-        }
-      }
-      timeBar.update();
+      const before = time;
+      time = newYearTotality + astrolabe.step(dt / 1e3, now2);
+      const moved = Math.abs(time - before);
+      if (moved > Math.abs(playbackRate()) * dt / 1e3 * 1.5 + 1e-6 && moved < calendarRound - 1)
+        diagramsDirty = true;
       saveIfChanged();
       weather.update((now2 - epoch) / 1e3);
       if (site === "pole" && mossField) {
@@ -19843,11 +20387,11 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         const target = eclipseBloomAt(time, location2);
         const rate = playbackRate();
         const rising = target > eclipseShown;
-        const cap = rate > 0 ? 1e3 * (rising ? ECLIPSE_SHOW_IN_DAYS : ECLIPSE_SHOW_OUT_DAYS) / rate : Infinity;
+        const cap = rate !== 0 ? 1e3 * (rising ? ECLIPSE_SHOW_IN_DAYS : ECLIPSE_SHOW_OUT_DAYS) / Math.abs(rate) : Infinity;
         const tau2 = Math.max(1, Math.min(rising ? ECLIPSE_SHOW_IN_MS : ECLIPSE_SHOW_OUT_MS, cap));
         eclipseShown += (target - eclipseShown) * (1 - Math.exp(-dt / tau2));
         const bloom = newYearBloom(time);
-        const bloomTau = Math.max(1, Math.min(bloom > singularShown ? SINGULAR_SHOW_IN_MS : SINGULAR_SHOW_OUT_MS, rate > 0 ? 1e3 * 0.15 / rate : Infinity));
+        const bloomTau = Math.max(1, Math.min(bloom > singularShown ? SINGULAR_SHOW_IN_MS : SINGULAR_SHOW_OUT_MS, rate !== 0 ? 1e3 * 0.15 / Math.abs(rate) : Infinity));
         singularShown += (bloom - singularShown) * (1 - Math.exp(-dt / bloomTau));
       } else {
         eclipseShown = 0;
@@ -19875,10 +20419,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
     }
     raf = requestAnimationFrame(frame);
     cleanups.push(() => cancelAnimationFrame(raf));
-    const settleLoading = () => {
-      loadState = maps ? "ready" : "failed";
-      startEventsWorker();
-    };
+    const settleLoading = () => startEventsWorker();
     showMessage("labelLoading", true);
     focusing = true;
     loadTrace.begin(`first load (site ${site})`);
@@ -19891,6 +20432,19 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       }
     };
     logReadyHook = logReady;
+    if (root.dataset.eclipses) {
+      fetch(root.dataset.eclipses).then((response) => {
+        if (!response.ok)
+          throw new Error(`Failed to load ${root.dataset.eclipses}`);
+        return response.json();
+      }).then((table) => {
+        if (!destroyed)
+          astrolabe.setEclipses(decodeEclipseTable(table));
+      }).catch((error) => {
+        if (!destroyed)
+          console.error(error);
+      });
+    }
     Promise.all([fetchPixels(root.dataset.clouds), fetchPixels(root.dataset.lightning)]).then(([colour, lightning]) => {
       if (destroyed)
         return;
@@ -19930,8 +20484,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         spots: [...root.querySelectorAll("[data-site]")],
         maps,
         camera: state.cameras.moonGlobe,
-        onChange: () => saveIfChanged(),
-        resetButton: root.querySelector("[data-reset='moonGlobe']")
+        onChange: () => saveIfChanged()
       });
       cleanups.push(() => globe.destroy());
       globe.setVisible(panels.oikoumene);
@@ -19955,7 +20508,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       }
       destroyed = true;
     }
-    return { destroy };
+    return { destroy, astrolabe };
   }
   var Oikoumene = {
     mounted() {
@@ -20348,34 +20901,34 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       });
     },
     addGlyph() {
-      const glyph = this.addInput.value.trim();
-      if (!glyph)
+      const glyph2 = this.addInput.value.trim();
+      if (!glyph2)
         return;
-      this.glyphs.push({ glyph });
+      this.glyphs.push({ glyph: glyph2 });
       this.saveGlyphs();
       this.renderGlyphs();
       this.hideAddInput();
       this.selectedIndex = this.glyphs.length - 1;
       this.focusSelected();
     },
-    insertGlyph(glyph) {
+    insertGlyph(glyph2) {
       const textarea = document.getElementById(this.textareaId);
       if (!textarea)
         return;
       textarea.focus();
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      const text = textarea.value;
+      const text2 = textarea.value;
       if (start !== end) {
-        const selected = text.substring(start, end);
-        const newText = text.substring(0, start) + glyph + selected + glyph + text.substring(end);
+        const selected = text2.substring(start, end);
+        const newText = text2.substring(0, start) + glyph2 + selected + glyph2 + text2.substring(end);
         textarea.value = newText;
         textarea.selectionStart = start;
-        textarea.selectionEnd = end + glyph.length * 2;
+        textarea.selectionEnd = end + glyph2.length * 2;
       } else {
-        const newText = text.substring(0, start) + glyph + glyph + text.substring(start);
+        const newText = text2.substring(0, start) + glyph2 + glyph2 + text2.substring(start);
         textarea.value = newText;
-        textarea.selectionStart = textarea.selectionEnd = start + glyph.length;
+        textarea.selectionStart = textarea.selectionEnd = start + glyph2.length;
       }
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
       this.popover.style.display = "none";
@@ -21263,16 +21816,16 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
       this._toastRoot = root;
       return root;
     },
-    toast(context, title, body, url, source) {
+    toast(context, title, body, url2, source) {
       const root = this.ensureToastRoot();
       while (root.children.length >= this.TOAST_CAP)
         root.removeChild(root.firstChild);
-      const el = document.createElement(url ? "a" : "div");
+      const el = document.createElement(url2 ? "a" : "div");
       el.className = "notif-toast";
       if (source)
         el.dataset.source = source;
-      if (url) {
-        el.href = url;
+      if (url2) {
+        el.href = url2;
       }
       el.innerHTML = (context ? `<span class="notif-toast-source"></span>` : "") + `<span class="notif-toast-title"></span>` + (body ? `<span class="notif-toast-body"></span>` : "");
       if (context)
@@ -21285,7 +21838,7 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
           el.parentNode.removeChild(el);
       };
       el.addEventListener("click", (e) => {
-        if (!url)
+        if (!url2)
           e.preventDefault();
         kill();
       });
@@ -21499,9 +22052,9 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         amountSubmenu.selectedNavItemIndex = null;
         amountSubmenu.createWheel(["\u2160", "\u2161", "\u2162", "\u2163", "\u2164", "\u2165", "\u2166", "\u2167", "\u2168", "\u2169"]);
         for (let i = 0; i < amountSubmenu.navItems.length; i++) {
-          amountSubmenu.navItems[i].navigateFunction = function(index) {
+          amountSubmenu.navItems[i].navigateFunction = function(index2) {
             return function() {
-              menuClick("amount" + (index + 1));
+              menuClick("amount" + (index2 + 1));
             };
           }(i);
         }
@@ -22094,11 +22647,11 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
           const fromTitle = fromEl && fromEl.dataset.title || "?";
           const toTitle = toEl && toEl.dataset.title || "?";
           const label = hit.conn.label && hit.conn.label.trim() !== "" ? hit.conn.label : null;
-          const text = label ? `${label} (${fromTitle} \u2192 ${toTitle})` : `${fromTitle} \u2192 ${toTitle}`;
+          const text2 = label ? `${label} (${fromTitle} \u2192 ${toTitle})` : `${fromTitle} \u2192 ${toTitle}`;
           this.lineTippy.setProps({
             getReferenceClientRect: () => new DOMRect(e.clientX, e.clientY, 0, 0)
           });
-          this.lineTippy.setContent(text);
+          this.lineTippy.setContent(text2);
           this.lineTippy.show();
           this._hoveredConnId = hit.conn.id;
         } else if (this._hoveredConnId !== null) {
@@ -22181,17 +22734,17 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
           return;
         if (!c.conn.waypoints)
           c.conn.waypoints = [];
-        let index;
+        let index2;
         if (handleHit.kind === "insert") {
           const { x, y } = this.localCoordsFromEvent(e);
           c.conn.waypoints.splice(handleHit.insertAt, 0, { x, y });
-          index = handleHit.insertAt;
+          index2 = handleHit.insertAt;
         } else {
-          index = handleHit.index;
+          index2 = handleHit.index;
         }
         const onMove = (moveEvent) => {
           const { x, y } = this.localCoordsFromEvent(moveEvent);
-          c.conn.waypoints[index] = { x, y };
+          c.conn.waypoints[index2] = { x, y };
           this.redraw();
         };
         const onUp = () => {
@@ -22468,9 +23021,9 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
         const nodeId = this.el.dataset.nodeId;
         if (!nodeId)
           return;
-        const url = `${window.location.origin}/rumor?node=${nodeId}`;
+        const url2 = `${window.location.origin}/rumor?node=${nodeId}`;
         try {
-          await navigator.clipboard.writeText(url);
+          await navigator.clipboard.writeText(url2);
           const original = this.el.innerHTML;
           this.el.textContent = "Copied!";
           setTimeout(() => {
@@ -22519,8 +23072,8 @@ day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 s
   };
   Hooks2.CopyPlaintext = {
     mounted() {
-      this.handleEvent("copy_to_clipboard", ({ text }) => {
-        navigator.clipboard.writeText(text).then(() => {
+      this.handleEvent("copy_to_clipboard", ({ text: text2 }) => {
+        navigator.clipboard.writeText(text2).then(() => {
           const btn = this.el;
           const original = btn.textContent;
           btn.textContent = "Copied!";
@@ -22585,7 +23138,7 @@ ${excerpt}
         }
         const author = el.dataset.quoteAuthor || "Unknown";
         const excerpt = el.dataset.quoteExcerpt || "";
-        const url = el.dataset.quoteUrl || "#";
+        const url2 = el.dataset.quoteUrl || "#";
         const wrap2 = document.createElement("div");
         wrap2.className = "bbs-popover";
         const strong = document.createElement("strong");
@@ -22594,8 +23147,8 @@ ${excerpt}
         p.textContent = excerpt;
         const a = document.createElement("a");
         a.textContent = "\u2197 go to post";
-        if (/^\/bbs\//.test(url)) {
-          a.href = url;
+        if (/^\/bbs\//.test(url2)) {
+          a.href = url2;
         }
         wrap2.append(strong, p, a);
         window.tippy(el, {
@@ -22616,9 +23169,9 @@ ${excerpt}
         const anchor = this.el.dataset.anchor;
         if (!anchor)
           return;
-        const url = window.location.href.split("#")[0] + "#" + anchor;
+        const url2 = window.location.href.split("#")[0] + "#" + anchor;
         try {
-          await navigator.clipboard.writeText(url);
+          await navigator.clipboard.writeText(url2);
           this.el.textContent = "copied!";
           clearTimeout(this.resetTimer);
           this.resetTimer = setTimeout(() => {
@@ -22643,9 +23196,9 @@ ${excerpt}
         e.preventDefault();
         const postId = (_a2 = this.el.closest("[id^=post-]")) == null ? void 0 : _a2.id;
         if (postId) {
-          const url = window.location.href.split("#")[0] + "#" + postId;
+          const url2 = window.location.href.split("#")[0] + "#" + postId;
           try {
-            await navigator.clipboard.writeText(url);
+            await navigator.clipboard.writeText(url2);
             const originalText = this.el.textContent;
             this.el.textContent = "Copied!";
             setTimeout(() => {
@@ -22671,9 +23224,9 @@ ${excerpt}
         this.pushEvent("copy_quote", { post_id: this.el.dataset.postId });
       };
       this.el.addEventListener("click", this.handleClick);
-      this.handleEvent("bbs-copy-quote", async ({ text }) => {
+      this.handleEvent("bbs-copy-quote", async ({ text: text2 }) => {
         try {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(text2);
           const originalText = this.el.textContent;
           this.el.textContent = "\u2713";
           setTimeout(() => {

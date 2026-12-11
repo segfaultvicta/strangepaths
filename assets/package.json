@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test": "node --test \"test/**/*.test.mjs\"",
+    "test": "node --max-old-space-size=2048 --test \"test/**/*.test.mjs\"",
     "bake:oikoumene": "node scripts/bake-oikoumene.mjs"
   },
   "dependencies": {

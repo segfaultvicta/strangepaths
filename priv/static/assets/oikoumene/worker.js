@@ -29,7 +29,6 @@
     const length = Math.hypot(...vector);
     return vector.map((value) => value / length);
   };
-  var alt = (direction) => Math.asin(clamp(direction[2], -1, 1));
   var smooth = (a, b, value) => {
     const x = clamp((value - a) / (b - a), 0, 1);
     return x * x * (3 - 2 * x);
@@ -88,26 +87,6 @@
   function meanSeasonLongitude(time) {
     return epochLongitude + tau * wrap((time - noonOffset) / eclipseYear, 1);
   }
-  function solarOrbitAt(time) {
-    const mean = tau * wrap(0.5 + (time - newYearTotality) / solarYear, 1);
-    let eccentric = mean;
-    for (let step = 0; step < 5; step++) {
-      eccentric -= (eccentric - solarEccentricity * Math.sin(eccentric) - mean) / (1 - solarEccentricity * Math.cos(eccentric));
-    }
-    const anomaly = wrap(Math.atan2(Math.sqrt(1 - solarEccentricity ** 2) * Math.sin(eccentric), Math.cos(eccentric) - solarEccentricity), tau);
-    const range = 1 - solarEccentricity * Math.cos(eccentric);
-    return {
-      anomaly,
-      range,
-      angularOffset: anomaly - mean,
-      longitude: epochLongitude + tau * (newYearTotality - noonOffset) / solarYear + (anomaly - Math.PI),
-      radius: Math.asin(Math.sin(sunRadius) / range),
-      flux: 1 / range ** 2
-    };
-  }
-  function seasonalLongitude(time, solar = solarOrbitAt(time)) {
-    return meanSeasonLongitude(time) + contactLongitude(solar.radius) - epochContact;
-  }
   function sunInOrbitPlane(longitude) {
     return [Math.cos(longitude), Math.cos(tilt) * Math.sin(longitude), Math.sin(tilt) * Math.sin(longitude)];
   }
@@ -134,18 +113,6 @@
     };
     return { moon: orbitPoint(anomaly), toBody, fromBody };
   }
-  function starAt(time, frame = moonFrame(time), solar = solarOrbitAt(time)) {
-    return frame.toBody(sunInOrbitPlane(seasonalLongitude(time, solar)));
-  }
-  function covered(separation, large, small) {
-    if (separation >= large + small)
-      return 0;
-    if (separation <= large - small)
-      return 1;
-    const a = Math.acos(clamp((separation ** 2 + small ** 2 - large ** 2) / (2 * separation * small), -1, 1));
-    const b = Math.acos(clamp((separation ** 2 + large ** 2 - small ** 2) / (2 * separation * large), -1, 1));
-    return clamp((small ** 2 * (a - Math.sin(a) * Math.cos(a)) + large ** 2 * (b - Math.sin(b) * Math.cos(b))) / (Math.PI * small ** 2), 0, 1);
-  }
   function giantAt(frame, where) {
     var _a2;
     const center = frame.toBody(frame.moon);
@@ -156,33 +123,7 @@
     const size = giantRadius / range;
     return { giant, size, radius: Math.asin(size) };
   }
-  function skyAt(time, where, frame = moonFrame(time)) {
-    const { giant, size, radius } = giantAt(frame, where);
-    const solar = solarOrbitAt(time);
-    const sun = where.local(starAt(time, frame, solar));
-    const alignment = clamp(dot(sun, giant), -1, 1);
-    const separation = Math.acos(alignment);
-    return { sun, giant, size, radius, separation, solar, phase: (1 - alignment) / 2, coverage: covered(separation, radius, solar.radius) };
-  }
   var referenceSite = locationFor(0, 0);
-  var globalView = { local: (vector) => vector, zenith: [0, 0, 0] };
-  function closestConjunction(time, where) {
-    let low = time - 0.18;
-    let high = time + 0.18;
-    const edge = (t) => {
-      const sky = skyAt(t, where);
-      return sky.separation - sky.radius;
-    };
-    for (let step = 0; step < 25; step++) {
-      const a = (2 * low + high) / 3;
-      const b = (low + 2 * high) / 3;
-      if (edge(a) < edge(b))
-        high = b;
-      else
-        low = a;
-    }
-    return (low + high) / 2;
-  }
   var epochSunRadius = Math.asin(Math.sin(sunRadius) / (1 + solarEccentricity));
   function firstSouthernTotality() {
     let outside = 0;
@@ -212,39 +153,6 @@
     return contactSide * Math.acos(clamp(alignment, -1, 1));
   }
   var epochContact = contactLongitude(epochSunRadius);
-  function visibleNear(conjunction, where) {
-    const middle = closestConjunction(conjunction, where);
-    if (skyAt(middle, where).coverage <= 0)
-      return null;
-    let best = null;
-    let score = -Infinity;
-    for (let index = -45; index <= 45; index++) {
-      const time = middle + index * 3e-3;
-      const reading = skyAt(time, where);
-      if (reading.coverage < 1e-3 || alt(reading.sun) <= -reading.solar.radius)
-        continue;
-      const rank = reading.coverage * clamp((alt(reading.sun) + reading.solar.radius) / (2 * reading.solar.radius), 0, 1) - Math.abs(index) * 1e-6;
-      if (rank > score) {
-        score = rank;
-        best = time;
-      }
-    }
-    return best;
-  }
-  function eclipseEvents(year, where) {
-    const start = newYearTotality + year * solarYear;
-    const end = start + solarYear;
-    const events = [];
-    for (let guess = Math.floor(start) + noonOffset; guess < end + 0.18; guess++) {
-      const t = closestConjunction(guess, globalView);
-      const alignment = skyAt(t, globalView);
-      const moonDisc = Math.asin(moonRadius * alignment.size / giantRadius);
-      if (t < start - 1e-4 || t >= end || alignment.separation > alignment.radius + moonDisc + alignment.solar.radius)
-        continue;
-      events.push({ day: Math.max(t, start) - newYearTotality, visible: visibleNear(guess, where) !== null });
-    }
-    return events;
-  }
 
   // js/oikoumene/sim/sites.js
   var theoriaSummit = { lat: -22.125, lon: 125.125 };
@@ -2405,9 +2313,6 @@
         filigreeNightCache = filigreeNight(data.seed);
       const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_a2 = data.summonAt) != null ? _a2 : Infinity, speed: data.speed });
       self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer]);
-    } else if (data.type === "events") {
-      const where = locationFor(data.lat, data.lon, data.height);
-      self.postMessage({ type: "events", site: data.site, year: data.year, events: eclipseEvents(data.year, where) });
     }
   };
 })();

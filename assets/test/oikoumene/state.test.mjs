@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { newYearTotality, cycle, epochLongitude } from "../../js/oikoumene/sim/core.js";
+import { newYearTotality, calendarRound, epochLongitude } from "../../js/oikoumene/sim/core.js";
 import { rad } from "../../js/oikoumene/sim/maths.js";
 import { defaultState, restoreState, serializeState, DEFAULT_FOV, MAX_FOV } from "../../js/oikoumene/state.js";
 
@@ -17,30 +17,35 @@ test("wrong-type and out-of-range fields take their own defaults, keeping valid 
   const defaults = defaultState();
   const saved = {
     site: "moon",
-    simDay: -5,
-    rate: "fast",
-    zoom: 0.25,
+    simDay: "late",
+    notch: 2.5,
+    rate: 0.5,
     view: { bearing: 10, altitude: 30, fieldOfView: 500 },
   };
   const restored = restoreState(JSON.stringify(saved));
   assert.equal(restored.site, defaults.site);
   assert.equal(restored.simDay, newYearTotality);
-  assert.equal(restored.rate, 0);
-  assert.equal(restored.zoom, 0.25);
+  // A fractional notch is not a notch; the old time bar's rate is ignored.
+  assert.equal(restored.notch, defaults.notch);
+  assert.equal("rate" in restored, false);
   assert.equal(restored.view.bearing, 10);
   assert.equal(restored.view.altitude, 30);
   // Too wide: brought in to the maximum.
   assert.equal(restored.view.fieldOfView, MAX_FOV);
 });
 
-test("rate outside [0, 1] falls back to 0", () => {
-  assert.equal(restoreState(JSON.stringify({ rate: 2 })).rate, 0);
+test("a first visit runs forward at one second a second; notches outside -9..9 fall back to that", () => {
+  assert.equal(defaultState().notch, 1);
+  for (const notch of [10, -10, "1", null]) assert.equal(restoreState(JSON.stringify({ notch })).notch, 1);
+  for (const notch of [-9, 0, 9]) assert.equal(restoreState(JSON.stringify({ notch })).notch, notch);
 });
 
-test("simDay is clamped to the simulation range and bearing is wrapped", () => {
-  const late = restoreState(JSON.stringify({ simDay: cycle + 1e6, view: { bearing: -90 } }));
-  assert.equal(late.simDay, cycle);
+test("simDay wraps into the Round (it repeats every 52 years) and bearing is wrapped", () => {
+  const late = restoreState(JSON.stringify({ simDay: newYearTotality + 3 * calendarRound + 10.25, view: { bearing: -90 } }));
+  assert.ok(Math.abs(late.simDay - (newYearTotality + 10.25)) < 1e-6);
   assert.equal(late.view.bearing, 270);
+  const early = restoreState(JSON.stringify({ simDay: newYearTotality - 1 }));
+  assert.ok(Math.abs(early.simDay - (newYearTotality + calendarRound - 1)) < 1e-6);
 });
 
 test("unknown site falls back to the default site and its view defaults", () => {
@@ -87,8 +92,7 @@ test("a valid non-default state survives a serialize and restore round trip", ()
     panels: { eschara: false, drakon: true, oikoumene: false },
     site: "rim",
     simDay: newYearTotality + 1234.5,
-    rate: 0.5,
-    zoom: 0.2,
+    notch: -4,
     view: { bearing: 10.5, altitude: -20, fieldOfView: 60 },
     cameras: {
       systemOrbit: { yaw: 10, pitch: 20 },

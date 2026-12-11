@@ -5,7 +5,7 @@ import {
   buildMeadow, kindOpenness, longNightProgress, surgeBloom, eclipseBloom, ECLIPSE_CLUSTERS, ECLIPSE_PER_CLUSTER, VEILBELL_PEAK, SURGE_DRIFTS, SURGE_PER_DRIFT, FLOWER_PATCHES, FLOWER_STEMS, POOL_RADIUS_KM, KIND, VEILBELL_GROUPS,
 } from "../../js/oikoumene/sim/flowers.js";
 import { makeTerrainSampler } from "../../js/oikoumene/sim/terrain.js";
-import { moonRadius, newYearTotality, eclipseYear } from "../../js/oikoumene/sim/core.js";
+import { moonRadius, newYearTotality, eclipseYear, calendarRound } from "../../js/oikoumene/sim/core.js";
 import { eyeAboveGroundKm, underShrine } from "../../js/oikoumene/sim/shrine.js";
 
 const MAP_WIDTH = 1440, MAP_HEIGHT = 720;
@@ -196,9 +196,11 @@ test("the New Year's blooms: the first toward the giant, the rest wherever there
 
 test("newYearBloom(): open through the evening before Eclipse New Year, fully at its stroke, closed by morning", async () => {
   const { newYearBloom } = await import("../../js/oikoumene/sim/flowers.js");
-  // Not on the very first New Year, where the simulation opens: people have to find them.
+  // Not at the Round's turn, where the simulation opens: people have to find them. The clock wraps there, so the
+  // Round's last Eclipse New Year (the next Round's first) is closed too.
   assert.equal(newYearBloom(newYearTotality), 0);
   assert.equal(newYearBloom(newYearTotality + .1), 0);
+  assert.equal(newYearBloom(newYearTotality + calendarRound - .2), 0);
   for (const year of [1, 2, 5]) {
     const stroke = newYearTotality + year * eclipseYear;
     assert.equal(newYearBloom(stroke), 1);
