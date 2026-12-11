@@ -115,12 +115,42 @@ export function fogAt(time, sky = t => skyAt(t, where)) {
     const at = time - hours / 24
     const climate = climateAt(at), spell = spellAt(at)
     // A high day's night builds as the deepest fogs do, whatever the spell.
-    const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6)
+    // The witching days' fog forms as the deepest does, and the sun burns less of it.
+    const witching = witchingAt(at)
+    const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6, witching * 1.8)
+    const floor = Math.max(climate.floor, .45 * witching)
     const build = FOG_BUILD_PER_HOUR * readiness * (night + FOG_ECLIPSE_BOOST * eclipse)
-    fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - climate.floor))
+    fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - floor))
     fog = clamp(fog, 0, 1)
   }
   return fog
+}
+
+// A dusting of snow (Alsos seasons, 2026-12-10; the user asked for it with the winter crowns): some cold nights bring
+// it, by a hash of the night against the month's chance, falling in the small hours (SNOW_FALLS, days after the
+// night's noon key) and fading over the next couple of days (SNOW_FADE_DAYS). 0–1, how much lies.
+export const SNOW_CHANCE = { Pachnon: .25, Glaukon: .15, Selason: .05, Spodokrypta: .1, "year-end": .1 }
+export const SNOW_FALLS = .55
+export const SNOW_FADE_DAYS = .9
+export function snowAt(time) {
+  let lying = 0
+  const latest = Math.floor(time - LOCAL_NOON)
+  for (let night = latest; night > latest - 4; night--) {
+    const chance = SNOW_CHANCE[climateAt(night + LOCAL_NOON + .5).name] ?? 0
+    if (!(hash(night, 4421) < chance)) continue
+    const age = time - (night + LOCAL_NOON + SNOW_FALLS)
+    lying = Math.max(lying, age < 0 ? smooth(-.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS))
+  }
+  return lying
+}
+
+// The witching days (Alsos seasons step 7, 2026-12-10): the five year-end days as one span, rising through Kenōsis,
+// strongest on Zētēsis, falling away through Nostos. 0–1.
+export function witchingAt(time) {
+  const day = ((time % solarYear) + solarYear) % solarYear
+  const start = solarMonths.length * monthLength, span = solarYear - start
+  if (day < start) return 0
+  return Math.pow(Math.sin(Math.PI * (day - start) / span), .6)
 }
 
 // The fog as the scene draws it at a time (days), given its amount: its top (km relative to the pillar's foot; the
@@ -138,6 +168,8 @@ export function fogState(fog, time) {
     // lies (it goes as the fog burns).
     solarDay: ((time % solarYear) + solarYear) % solarYear,
     rime: clamp(-1.5 * climate.tone - .5, 0, 1) * smooth(.45, .85, fog),
+    snow: snowAt(time),
+    witching: witchingAt(time),
   }
 }
 
@@ -170,15 +202,17 @@ export function windAt(seconds, climate = null) {
 
 // The fog's drift (km east, north) carried by the breeze: step(seconds) once per frame. Frames further apart than
 // a quarter of a second (a hidden tab) move it no further than one.
+// On the witching days (witching 0–1) the fog drifts against the breeze: slowing, stalling, then running backwards.
 export function createMistWind() {
   let last = null
   const drift = [0, 0]
-  return (seconds, climate = null) => {
+  return (seconds, climate = null, witching = 0) => {
     const wind = windAt(seconds, climate)
     const dt = last === null ? 0 : clamp(seconds - last, 0, .25)
     last = seconds
-    drift[0] = (drift[0] + wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP
-    drift[1] = (drift[1] + wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP
+    const along = 1 - 2 * witching
+    drift[0] = (drift[0] + along * wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP
+    drift[1] = (drift[1] + along * wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP
     return { drift: [drift[0], drift[1]], direction: wind.direction, speed: wind.speed }
   }
 }

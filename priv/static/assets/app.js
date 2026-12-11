@@ -877,13 +877,13 @@
       }
       let awaitingConnectionOnPageShow = null;
       if (phxWindow && phxWindow.addEventListener) {
-        phxWindow.addEventListener("pagehide", (_e) => {
+        phxWindow.addEventListener("pagehide", (_e2) => {
           if (this.conn) {
             this.disconnect();
             awaitingConnectionOnPageShow = this.connectClock;
           }
         });
-        phxWindow.addEventListener("pageshow", (_e) => {
+        phxWindow.addEventListener("pageshow", (_e2) => {
           if (awaitingConnectionOnPageShow === this.connectClock) {
             awaitingConnectionOnPageShow = null;
             this.connect();
@@ -4381,7 +4381,7 @@ within:
       this.boundTopLevelEvents = false;
       this.domCallbacks = Object.assign({ onNodeAdded: closure2(), onBeforeElUpdated: closure2() }, opts.dom || {});
       this.transitions = new TransitionSet();
-      window.addEventListener("pagehide", (_e) => {
+      window.addEventListener("pagehide", (_e2) => {
         this.unloaded = true;
       });
       this.socket.onOpen(() => {
@@ -4865,7 +4865,7 @@ within:
         history.scrollRestoration = "manual";
       }
       let scrollTimer = null;
-      window.addEventListener("scroll", (_e) => {
+      window.addEventListener("scroll", (_e2) => {
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(() => {
           browser_default.updateCurrentState((state) => Object.assign(state, { scroll: window.scrollY }));
@@ -7190,7 +7190,7 @@ void main() {
     };
     const pillarHills = style.hills ? hillShape(0, 0).height : 0;
     const sampler = (east, north) => {
-      var _a2, _b2, _c2, _d2, _e, _f, _g, _h;
+      var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
       const range2 = Math.hypot(east, north);
       const distanceScale = 1 + style.compression * smooth(style.start, style.end, range2);
       const azimuthRadius = range2 * distanceScale / moonRadius;
@@ -7456,7 +7456,7 @@ void main() {
         const dx = east - volcano.range * sin2(b), dy = north - volcano.range * cos2(b);
         const dRaw = Math.hypot(dx, dy) / volcano.radius;
         let d = dRaw;
-        for (const at of (_e = volcano.tiers) != null ? _e : [])
+        for (const at of (_e2 = volcano.tiers) != null ? _e2 : [])
           d += -clamp2(dRaw - at, 0, volcano.ledge) + volcano.ledge / volcano.wall * clamp2(dRaw - at - volcano.ledge, 0, volcano.wall);
         if (parkLevel !== null)
           height = mix(height, parkLevel, 1 - smooth(0.98, 1.12, dRaw));
@@ -7735,22 +7735,6 @@ void main() {
     return { warp, knots, shape };
   }
 
-  // js/oikoumene/sim/forest.js
-  var NEAR_GIANTS = Array.from({ length: 10 }, (_, i) => {
-    const rand = (k) => {
-      const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
-      return x - Math.floor(x);
-    };
-    const bearing = (i * 137.508 + 40 * rand(1)) * Math.PI / 180;
-    const range2 = 60 + 360 * Math.sqrt((i + 0.5 + 0.6 * (rand(2) - 0.5)) / 10);
-    return [range2 * Math.sin(bearing), range2 * Math.cos(bearing), 9 + 4 * rand(3), 52 + 10 * rand(4)];
-  });
-  function giantGround(maps) {
-    const sample = makeTerrainSampler("alsos", maps);
-    const eye = sample(0, 0).height + eyeAboveGroundKm("alsos");
-    return NEAR_GIANTS.map(([east, north]) => (sample(east / 1e3, north / 1e3).height - eye) * 1e3);
-  }
-
   // js/oikoumene/gl/vista-pack.js
   var VISTA_BAND_ROWS = 100;
   function packVista({ columns, rows, depths, colors, normals, material }) {
@@ -7880,7 +7864,7 @@ ivec2 vistaTexel(vec3 r) {
   var vertexSource = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var _a, _b, _c, _d;
+  var _a, _b, _c, _d, _e;
   var fragmentSource = `#version 300 es
 precision highp float;
 precision highp int;
@@ -7913,7 +7897,8 @@ uniform sampler2D uFarRing;
 uniform sampler2D uDisc;
 // The Alsos's fog (sim/alsos-mist.js): its top (km from the pillar's foot), how much shows (0\u20131).
 uniform vec4 uMist;
-// The Alsos's season: x the day of the solar year (0\u2013365), y rime on the crowns (0\u20131).
+// The Alsos's season: x the day of the solar year (0\u2013365), y rime on the crowns (0\u20131), z snow lying (0\u20131), w the
+// witching days (0\u20131, the five year-end days).
 uniform vec4 uSeason;
 // The breeze it rolls on: the way it blows (xy, unit, east and north); z the season's blue haze (0\u20131); w the fog's
 // character (\u22121 cold to 1 wet).
@@ -8508,8 +8493,11 @@ const vec3 NIGHT_SKY = vec3(.075, .11, .13);
 // The forest floor's glowing moss and the lichen on the crowns' lower sides, by night (step 7): their light, set by
 // forestCanopy for the pixel (forestGlow) and added in main where the night is dark enough.
 const vec3 MOSS_GLOW = vec3(.43, .60, .565);
+const vec3 FOXFIRE = vec3(.42, .72, .62);   // the witching days' foxfire: a cool, soft sea-glass green
 const vec3 LICHEN_GLOW = vec3(.435, .365, .57);
 vec3 forestGlow = vec3(0.);
+// How bare the forest is where the ray met it (0\u20131; forestCanopy): the land's relief shows through more in winter.
+float forestBare = 0.;
 
 float forestHash(vec2 p) {
   p = fract(p * vec2(.1031, .1030));
@@ -8517,17 +8505,9 @@ float forestHash(vec2 p) {
   return fract((p.x + p.y) * p.x);
 }
 
-const float CANOPY_M = 34.;   // the tallest crowns above the forest floor (the near giants stand above it)
-// The near giants (NEAR_GIANTS): east, north, crown radius, top (m). The march starts at MARCH_M, above the tallest.
-const vec4 GIANTS[${NEAR_GIANTS.length}] = vec4[${NEAR_GIANTS.length}](${NEAR_GIANTS.map((g) => `vec4(${g.map((v) => v.toFixed(2)).join(", ")})`).join(", ")});
+const float CANOPY_M = 34.;   // the tallest crowns above the forest floor
+// The march's depth (m; it was set above the near giant firs, removed 2026-12-10, and kept so the canopy's look holds).
 const float MARCH_M = 64.;
-// The giants' lowest branch tiers (m above their ground), down inside the canopy, and their trunks below (radius m).
-const float GIANT_SKIRT = 14.;
-const float GIANT_TRUNK = 1.1;
-const vec3 GIANT_BARK = vec3(.16, .11, .08);
-// Each giant's ground height relative to the eye (m), packed four to a vector (sim/forest.js giantGround).
-uniform vec4 uGiantGround[3];
-float giantBase(int g) { return uGiantGround[g / 4][g % 4]; }
 
 // Leaf clusters about "size" across: (the cluster's dome 0\u20131 here, falling to 0 in the crevices between; its hash), and
 // the offset from its centre over its radius in out (for the light).
@@ -8573,129 +8553,6 @@ float canopyHeight(vec2 m, out vec4 info) {
   return height;
 }
 
-// Whether a point (offset from a giant's trunk, m; height above the ground, m) is inside that giant's tiered fir.
-bool giantInside(vec2 fromTrunk, float h, vec4 giant, float g) {
-  float hn = (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT);
-  float tier = fract(h / 3.3 + g * .37);
-  float lobe = noise(vec2(atan(fromTrunk.y, fromTrunk.x) * 2.4 + g * 5.3, h * .2));
-  float radius = giant.z * pow(max(1. - hn, 0.), .9) * (.7 + .42 * (1. - tier)) * (.92 + .16 * lobe);
-  return length(fromTrunk) <= radius;
-}
-
-// The near giants, at every angle (the march flattens the canopy where the view grazes, which would flatten them too).
-// Each giant's outer envelope (a cone from its skirts 22 m up to its top) is intersected with the line of sight exactly;
-// inside it a short march looks for the fir itself, a stack of drooping branch tiers (each wide at its base, narrowing
-// up to the next) with a slightly lobed outline, so rays slip between the tiers and the silhouette zig-zags; the hit is
-// refined by halving. In the eye's frame: each giant stands on its own ground (giantBase, from the terrain), since a ray
-// grazing past it may land on quite different ground. dir: the unit view ray; groundM: the horizontal distance (m) to
-// where it meets the ground. Returns whether a giant was met before the ground; the hit's position, height above that
-// giant's ground, crown info (as canopyHeight), tier phase and direction out from the trunk in out.
-bool nearGiant(vec3 dir, float groundM, out vec2 hitAt, out float hitHere, out vec4 hitInfo, out float hitTier, out vec2 hitOut) {
-#ifdef LAB_NO_NEAR_GIANTS
-  return false;
-#endif
-  vec2 along = dir.xy / max(length(dir.xy), 1e-5);
-  float k = -dir.z / max(length(dir.xy), 1e-5);   // the ray's fall per metre across
-  float nearest = groundM;
-  bool found = false;
-  hitAt = vec2(0.); hitHere = 0.; hitInfo = vec4(0.); hitTier = -1.; hitOut = vec2(0.);
-  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
-    vec4 giant = GIANTS[g];
-    float envelope = giant.z * 1.12;
-    float t0 = dot(giant.xy, along);
-    float c2 = max(dot(giant.xy, giant.xy) - t0 * t0, 0.);
-    if (c2 > envelope * envelope || t0 + envelope < 0.) continue;
-    // The trunk: a column from the ground up into the lowest tiers, met exactly.
-    float lift = -giantBase(g);
-    if (c2 < GIANT_TRUNK * GIANT_TRUNK) {
-      float sTrunk = t0 - sqrt(GIANT_TRUNK * GIANT_TRUNK - c2);
-      float hTrunk = lift - k * sTrunk;
-      if (sTrunk > 0. && sTrunk < nearest && hTrunk >= 0. && hTrunk <= GIANT_SKIRT + 3.) {
-        nearest = sTrunk;
-        found = true;
-        hitAt = along * sTrunk;
-        hitHere = hTrunk;
-        hitInfo = vec4(.5, 3., 0., 0.);
-        hitTier = -2.;
-        hitOut = (hitAt - giant.xy) / max(length(hitAt - giant.xy), 1e-4);
-      }
-    }
-    float slope = (giant.w - GIANT_SKIRT) / envelope;
-    // The ray's height above the giant's ground, u metres past its closest approach: \u2212base \u2212 k (t0 + u); the
-    // envelope's height there: top \u2212 slope \xB7 \u221A(c\xB2 + u\xB2). The ray enters the envelope where they meet.
-    float L0 = giant.w - (lift - k * t0);
-    float qa = slope * slope - k * k, qb = -2. * L0 * k, qc = slope * slope * c2 - L0 * L0;
-    float u = 1e9;
-    if (abs(qa) < 1e-6) { if (abs(qb) > 1e-6) u = -qc / qb; }
-    else {
-      float disc = qb * qb - 4. * qa * qc;
-      if (disc >= 0.) {
-        float root = sqrt(disc);
-        float u1 = (-qb - root) / (2. * qa), u2 = (-qb + root) / (2. * qa);
-        u = min(u1, u2);
-        if (L0 + k * u < 0.) u = max(u1, u2);
-      }
-    }
-    if (u > 1e8 || L0 + k * u < 0.) continue;
-    float start = max(t0 + u, 0.);
-    if (start >= nearest) continue;
-    float span = 2.6 * envelope;
-    float outside = start;
-    for (int step = 0; step < (24) * uOne; step++) {
-      float sAt = start + span * float(step) / 23.;
-      if (sAt >= nearest) break;
-      float h = lift - k * sAt;
-      if (h < GIANT_SKIRT) break;
-      if (h <= giant.w && giantInside(along * sAt - giant.xy, h, giant, float(g))) {
-        // Refine between the last point outside and this one.
-        float lo = outside, hi = sAt;
-        for (int r = 0; r < (4) * uOne; r++) {
-          float mid = .5 * (lo + hi);
-          float hm = lift - k * mid;
-          if (hm <= giant.w && giantInside(along * mid - giant.xy, hm, giant, float(g))) hi = mid; else lo = mid;
-        }
-        nearest = hi;
-        found = true;
-        hitAt = along * hi;
-        hitHere = lift - k * hi;
-        vec2 fromTrunk = hitAt - giant.xy;
-        hitInfo = vec4(fract(float(g) * .6180339 + .13), 3., fromTrunk / giant.z);
-        hitTier = fract(hitHere / 3.3 + float(g) * .37);
-        hitOut = fromTrunk / max(length(fromTrunk), 1e-4);
-        break;
-      }
-      outside = sAt;
-    }
-  }
-  return found;
-}
-
-// Whether the sunlight reaching a point (horizontal position m, height relative to the eye m) passes through a near
-// giant: the sun's path, rising toward the sun, against each giant's cone near its closest approach (0\u20131, soft).
-float giantShade(vec2 at, float z) {
-#ifdef LAB_NO_NEAR_GIANTS
-  return 0.;
-#endif
-  vec2 sunFlat = uSun.xy;
-  float across = length(sunFlat);
-  if (uSun.z <= 0. || across < 1e-3) return 0.;
-  vec2 toward = sunFlat / across;
-  float rise = uSun.z / across;
-  float shade = 0.;
-  for (int g = 0; g < (${NEAR_GIANTS.length}) * uOne; g++) {
-    vec4 giant = GIANTS[g];
-    vec2 to = giant.xy - at;
-    float t = dot(to, toward);
-    if (t <= 0.) continue;
-    float miss = length(to - toward * t);
-    float h = z + t * rise - giantBase(g);
-    if (h < GIANT_SKIRT || h > giant.w) continue;
-    float radius = giant.z * .85 * (1. - (h - GIANT_SKIRT) / (giant.w - GIANT_SKIRT));
-    shade = max(shade, 1. - smoothstep(radius * .7, radius, miss));
-  }
-  return shade;
-}
-
 // The canopy through the solar year (Alsos seasons step 6, 2026-12-10): a broadleaf's (or aspen's) colour and (w) how
 // leafy it is (0 bare \u2013 1 full) on day d of the solar year (its own date: the real one shifted per crown, per patch and
 // by height). Bare until Selason's red bud haze, Auxesis's pale green-up deepening to the summer colour by Koralloessa,
@@ -8722,10 +8579,34 @@ const vec3 BARE_BROADLEAF = vec3(.22, .19, .16), BARE_ASPEN = vec3(.46, .45, .41
 vec3 autumnColour(float pick) {
   return pick < .3 ? vec3(.56, .11, .07) : (pick < .65 ? vec3(.64, .30, .06) : vec3(.62, .49, .09));
 }
+// Just the leafiness of leafSeason (0 bare \u2013 1 full), cheaply, for the march.
+float leafiness(float d) {
+  d = mod(d, 365.);
+  float leaf = mix(mix(.12 * smoothstep(40., 52., d), .6, smoothstep(54., 66., d)), 1., smoothstep(68., 90., d));
+  return mix(mix(leaf, .45, smoothstep(320., 336., d)), 0., smoothstep(334., 350., d));
+}
+// Winter crowns (Alsos seasons, 2026-12-10): what of a bare crown is solid at a point (m; info as canopyHeight):
+// 0 a hole, 1 a twig clump, 2 a limb or the trunk. The trunk and five to seven limbs radiating from it (curving a
+// little), and clumps of twigs between, as columns through the crown (they depend on the place alone, so the march's
+// coarse steps can't skip through them); bareness (0\u20131) opens the rest. Conifers are always solid.
+const vec3 FOREST_LIMB = vec3(.26, .235, .225), FOREST_LITTER = vec3(.21, .15, .11), FOREST_SNOW = vec3(.86, .88, .92);
+// fp: the pixel's footprint (m): limbs stay at least about a pixel wide and the fine twigs fade, so neither speckles.
+float crownSolid(vec2 p, vec4 info, float bareness, float fp) {
+  if (bareness <= 0. || floor(info.y / 2.) == 1.) return 1.;
+  float rr = length(info.zw);
+  if (rr < .07) return 2.;
+  float limbs = 5. + floor(info.x * 3.);
+  float a = fract(atan(info.w, info.z) / 6.2832 * limbs + info.x * 5.3 + rr * .35);
+  float across = abs(a - .5) / limbs * 6.2832 * rr * CROWN_M * .5;
+  if (across < max(mix(.55, .16, rr), min(fp * .3, .35))) return 2.;
+  float fine = 1. - smoothstep(.12, .35, fp);
+  float twig = (.6 * noise(p / .55 + info.x * 31.) + .4 * mix(.5, noise(p / .2 - info.x * 17.), fine));
+  return twig >= bareness * .74 ? 1. : 0.;
+}
 
 // The canopy's colour at a ground hit, and (in forestTilt) how the crowns tilt the surface. r: the view ray; depth: the
 // hit's horizontal distance (km); mapped: the map's colour there (a hint of the region's greenness).
-vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
+vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped, float valley) {
 #ifdef LAB_NO_CANOPY
   return vec4(mapped, 1.);
 #endif
@@ -8749,9 +8630,16 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   // Blossom in Anthoessa; rime on the crowns on cold foggy mornings (uSeason.y).
   float blossom = smoothstep(136., 142., uSeason.x) * (1. - smoothstep(156., 164., uSeason.x));
   vec3 summerTone = tone;   // the crowns start from this; the far average (tone) takes the season below
-  vec4 farSeason = leafSeason(tone, patchDay, autumnColour(patchB), BARE_BROADLEAF);
-  // The far average: broadleaves about two thirds of it, conifers (darker in winter) the rest.
+  vec4 farSeason = leafSeason(tone, patchDay, autumnColour(patchB), vec3(.27, .22, .25));
+  // The far average: broadleaves about two thirds of it, conifers (darker in winter) the rest; bare, the floor shows
+  // through (leaf litter, or snow: uSeason.z), and the winter green gathers in the valley bottoms (hemlock coves).
+  float patchBare = 1. - farSeason.w;
+  vec3 floorColour = mix(mix(FOREST_GAP, FOREST_LITTER, patchBare), FOREST_SNOW, uSeason.z * .85);
   tone = mix(tone * mix(1., .82, winter), farSeason.rgb * (.85 + .15 * farSeason.w), .68);
+  tone = mix(tone, floorColour, .35 * patchBare);
+  tone = mix(tone, FOREST_CONIFER * .9, valley * winter * .55);
+  tone = mix(tone, FOREST_SNOW * .9, uSeason.z * (.15 + .3 * patchBare));
+  forestBare = patchBare;
   tone = mix(tone, vec3(.75, .62, .66), blossom * .06);
   tone = mix(tone, vec3(.74, .79, .85), uSeason.y * .45);
 
@@ -8759,14 +8647,7 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
   // the floor, so crowns hide what lies behind them, gaps are holes, and the surface shifts with the view. Shown while
   // crowns are larger than a few pixels; faded to the average below that.
   float crownShown = 1. - smoothstep(.25, .7, footprint / CROWN_M);
-  // The near giants are tested for every forest pixel: a ray can graze past one on its way to ground too far off for
-  // crowns. Whatever meets a giant is drawn in full detail.
-  vec2 giantAt, giantDir;
-  float giantHere, giantTier;
-  vec4 giantInfo;
-  bool haveGiant = nearGiant(r / length(r), length(m), giantAt, giantHere, giantInfo, giantTier, giantDir);
   bool marched = crownShown > 0.;
-  if (haveGiant) crownShown = 1.;
   vec3 albedo = tone * mottle * .7;   // the far average: crowns, shaded sides, shadows and gaps together
   forestTilt = vec3(0.);
   forestGlow = vec3(0.);
@@ -8779,7 +8660,6 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     vec3 dir = r / length(r);
     // How fast the ray closes on the slope's plane, per unit of its length.
     float sink = max(-dir.z + dot(grade, dir.xy), .01);
-    // (Where crowns are too small to march, the march still runs but its hit is replaced by the giant's, below.)
     // Where the view grazes, the canopy is flattened (scale) so the march spans at most a few crowns: ten steps over
     // hundreds of metres skipped whole crowns and smeared them into streaks.
     float scale = min(1., 70. * sink / MARCH_M);
@@ -8790,28 +8670,42 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     vec4 info;
     float t = 1.;   // fraction of the descent from the top (0) to the floor (1)
     float previous = 0.;
+    // Winter: bare crowns are mostly holes (crownSolid), shown only where a pixel is finer than a twig clump; each
+    // crown bare by its own date.
+    float porous = 1. - smoothstep(.7, 1.8, footprint);
+    bool through = true;
     for (int k = 1; k <= (14) * uOne; k++) {
       float f = float(k) / 14.;
-      float height = scale * canopyHeight(entry + across * depthM * f, info);
-      if (height >= depthM * (1. - f)) { t = f; break; }
+      vec2 p = entry + across * depthM * f;
+      float height = scale * canopyHeight(p, info);
+      if (height >= depthM * (1. - f)) {
+        float bare = porous * (1. - leafiness(patchDay + (forestHash(vec2(info.x * 37.1, info.y + 11.)) - .5) * 12.
+                                              + (floor(info.y / 2.) == 2. ? 6. : 0.)));
+        if (crownSolid(p, info, bare, footprint) > 0.) { t = f; through = false; break; }
+      }
       previous = f;
     }
     // Refine between the last step above and the first below.
     float lo = previous, hi = t;
     for (int k = 0; k < (3) * uOne; k++) {
       float mid = .5 * (lo + hi);
-      if (scale * canopyHeight(entry + across * depthM * mid, info) >= depthM * (1. - mid)) hi = mid; else lo = mid;
+      vec2 p = entry + across * depthM * mid;
+      bool solid = scale * canopyHeight(p, info) >= depthM * (1. - mid);
+      if (solid && !through) {
+        float bare = porous * (1. - leafiness(patchDay + (forestHash(vec2(info.x * 37.1, info.y + 11.)) - .5) * 12.
+                                              + (floor(info.y / 2.) == 2. ? 6. : 0.)));
+        solid = crownSolid(p, info, bare, footprint) > 0.;
+      }
+      if (solid) hi = mid; else lo = mid;
     }
     vec2 at = entry + across * depthM * hi;
     float here = canopyHeight(at, info);
     // How far below its crown's top the ray landed (m): on a crown's side, which falls into the understorey's dark.
     float below = max(0., here - depthM * (1. - hi) / scale);
 
-    // A near giant in front of the march's hit (or of the ground, where crowns are too small to march) replaces it.
-    if (haveGiant && (!marched || length(giantAt) < length(at))) {
-      at = giantAt; here = giantHere; below = 0.; info = giantInfo;
-    } else giantTier = -1.;
     float floorHit = 1. - smoothstep(.5, 3., here);
+    // Through a bare crown to the floor.
+    if (through && marched) floorHit = 1.;
 
     // Shadows: a few steps toward the sun from where the ray landed; a taller crown in the way shades it.
     float shadow = 0.;
@@ -8834,8 +8728,8 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
       }
     }
 
-    // The giants' shadows (they are not in the canopy's height field).
-    shadow = max(shadow, giantShade(at, -length(m) * (-dir.z / max(length(dir.xy), 1e-5)) + here));
+    // Bare crowns cast thin shadows.
+    shadow *= mix(.35, 1., farSeason.w);
     float dome = clamp(1. - dot(info.zw, info.zw), 0., 1.);
     float big = mod(info.y, 2.), species = floor(info.y / 2.);
     vec3 own = summerTone * (.8 + .4 * forestHash(vec2(info.x * 91.7, info.y + 3.)));
@@ -8879,9 +8773,24 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     clumps = mix(mix(.75, .5 + .65 * twigs, leafShown), clumps, leafy);
     // Lower crowns sit in the gloom of their taller neighbours.
     float gloom = .5 + .5 * smoothstep(0., CANOPY_M, here);
-    vec3 crownColour = own * clumps * (.6 + .4 * dome) * gloom * exp(-below / 7.);
-    // Bare crowns let the dark below show through.
-    crownColour = mix(FOREST_GAP * 2., crownColour, .55 + .45 * leafy);
+    // Bare crowns are no domes: their shading flattens.
+    float bareCrown = 1. - leafy;
+    vec3 crownColour = own * clumps * mix((.6 + .4 * dome) * gloom * exp(-below / 7.), .8, bareCrown);
+    // Past where the march opens bare crowns (porous < 1: the pixel wider than a twig clump), the holes it no longer
+    // draws, and their limbs, are blended in as colour: the lit floor seen through them, at the same share of the
+    // crown, so near and far average alike and no line shows where one hands over to the other (it moved with the
+    // field of view). The holes' share: crownSolid's twig threshold against its noise, less the limbs.
+    vec3 floorSeen = mix(FOREST_GAP, floorColour, max(patchBare, bareCrown));
+    float holes = .85 * smoothstep(.2, .8, bareCrown * .74);
+    float drawnHoles = .85 * smoothstep(.2, .8, bareCrown * porous * .74);
+    crownColour = mix(crownColour, FOREST_LIMB * .8, .3 * bareCrown * (1. - porous));
+    crownColour = mix(crownColour, floorSeen, max(0., holes - drawnHoles));
+    // What a bare crown's ray met: a limb or the trunk (bark), or a twig clump; snow lies on them.
+    float part = crownSolid(at, info, porous * (1. - leafy), footprint);
+    if (part == 2. && leafy < 1.) crownColour = mix(crownColour, FOREST_LIMB * (.85 + .3 * twigs), 1. - leafy);
+    crownColour = mix(crownColour, FOREST_SNOW * (.6 + .4 * dome), uSeason.z * (part == 2. ? .6 : .35) * (1. - leafy));
+    // Conifers hold snow on their tops.
+    if (species == 1.) crownColour = mix(crownColour, FOREST_SNOW * (.7 + .3 * dome), uSeason.z * dome * .5);
     // Anthoessa's blossom: white and pink flecks on about three crowns in ten.
     if (species == 0. && blossom > 0. && crownPick > .7) {
       float fleck = smoothstep(.7, .85, noise(leafAt / .35 + info.x * 7.)) * leafShown;
@@ -8890,9 +8799,7 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     }
     // Rime on the crowns' tops.
     crownColour = mix(crownColour, vec3(.8, .85, .9) * (.7 + .3 * dome), uSeason.y * dome * .65);
-    // A giant's trunk: bark, furrowed lengthwise.
-    if (giantTier < -1.5) crownColour = GIANT_BARK * (.65 + .5 * noise(vec2(atan(giantDir.y, giantDir.x) * 9., here * .4)));
-    vec3 near = mix(crownColour, FOREST_GAP, floorHit) * (1. - .7 * shadow);
+    vec3 near = mix(crownColour, floorSeen, floorHit) * (1. - .7 * shadow);
     albedo = mix(albedo, near * mottle, crownShown);
     // The light follows the canopy's real surface: its slope from two more samples where the ray landed (so lobes,
     // lumps and clumps catch the sun and shade like foliage), or outward on a crown's side; leaf clusters tilt it more.
@@ -8902,25 +8809,98 @@ vec4 forestCanopy(vec3 r, float depth, vec3 normal, vec3 mapped) {
     vec3 surfaceNormal = normalize(vec3(-(hx - here) / e, -(hy - here) / e, 1.));
     vec3 sideNormal = normalize(vec3(info.zw, .35));
     vec3 canopyNormal = normalize(mix(surfaceNormal, sideNormal, wall) + vec3(leafOffset * .5, 0.) * leafShown);
-    // A giant's tier: its upper face turned up and out to the light, its underside turned down into shade.
-    if (giantTier < -1.5) canopyNormal = normalize(vec3(giantDir, .15));
-    else if (giantTier >= 0.) canopyNormal = normalize(vec3(giantDir * .8, mix(-.25, 1., smoothstep(.0, .6, 1. - giantTier))) + vec3(leafOffset * .4, 0.) * leafShown);
+    // A bare crown's dome doesn't shade like foliage either.
+    canopyNormal = normalize(mix(canopyNormal, vec3(0., 0., 1.), .75 * bareCrown));
     forestTilt = (canopyNormal - vec3(0., 0., 1.)) * crownShown * (1. - floorHit);
     // The glow, seen only through the gaps (the floor) and low on the crowns' sides: mottled patches of moss a few
     // metres across, brightening and dimming in slow ripples that wander across the floor, and sparse flecks of lichen.
+    // The witching days (uSeason.w, Alsos seasons step 7): the moss gives way to foxfire, snakes of it weaving through
+    // the floor (the half-way contour of a warped noise: meandering lines about 20 cm wide), coming and going in
+    // stretches, each brighter or dimmer; blended to their average where a pixel is wider than a line. Rotten limbs of
+    // the bare crowns glow faintly.
+    float witch = uSeason.w;
     float mossPatch = smoothstep(.42, .72, noise(at / 3.5 + 1.3)) * (.45 + .55 * noise(at / .9 - 4.));
+    if (witch > 0.) {
+      vec2 q = at / 7.;
+      q += 1.2 * (vec2(noise(q * .5 + 3.1), noise(q * .5 - 8.4)) - .5);
+      float snake = 1. - smoothstep(.012, .045, abs(noise(q) - .5));
+      float stretch = smoothstep(.35, .62, noise(at / 23. + 4.4)) * (.35 + .65 * noise(at / 11. - 2.7));
+      float snakes = mix(snake, .08, smoothstep(.12, .45, footprint)) * stretch * 4.8;
+      mossPatch = mix(mossPatch, snakes, witch);
+    }
     float ripple = .5 + .5 * sin(noise(at / 14. + 2.) * 11. + dot(at, vec2(.045, .03)) - uChurnSeconds * .5);
-    float lichen = smoothstep(.68, .9, noise(leafAt / .45 + 7.)) * wall * smoothstep(2., 8., below);
+    // (Flecks finer than a pixel blend to their average share, or they speckle.)
+    float lichenFleck = mix(smoothstep(.68 - .12 * witch, .9, noise(leafAt / .45 + 7.)), .12 + .1 * witch,
+                            smoothstep(.15, .5, footprint));
+    float lichen = lichenFleck * mix(wall * smoothstep(2., 8., below), 1., .35 * witch);
+    // The witching days: the lichen's purple pulses in waves passing from tree to tree (timed by each crown's centre,
+    // so a tree lights whole): fronts about 80 m apart, every 12 s, bent and ragged by noise.
+    vec2 crownCentre = at - info.zw * CROWN_M * (.35 + .25 * big);
+    float wavePhase = dot(crownCentre, vec2(.6, .8)) / 80. * 6.2832 + noise(crownCentre / 90. + 2.2) * 9. + crownPick * .8
+                    - uChurnSeconds * ${(2 * Math.PI / 12).toFixed(6)};
+    float lichenPulse = pow(max(0., sin(wavePhase)), 6.);
+    lichen *= 1. + witch * (.5 + 2.5 * lichenPulse);
     // Waking through twilight, patch by patch: each patch comes on at its own depth of the sun below the horizon
     // (sine 0 to .2, about 0\xB0 to 12\xB0), fading up over a few degrees.
     float dusk = -uSun.z;
     float waking = noise(at / 9. + 6.4);
     float awake = smoothstep(waking * .16 - .01, waking * .16 + .05, dusk);
     float lichenAwake = smoothstep(.06, .2, dusk);
-    forestGlow = (MOSS_GLOW * mossPatch * (.35 + .65 * ripple) * floorHit * awake
-      + LICHEN_GLOW * lichen * (.7 + .3 * ripple) * lichenAwake) * crownShown;
+    forestGlow = (mix(MOSS_GLOW, FOXFIRE, witch) * mossPatch * (.35 + .65 * ripple) * floorHit * awake
+      + LICHEN_GLOW * lichen * (.7 + .3 * ripple) * lichenAwake
+      + FOXFIRE * witch * .15 * (part == 2. ? 1. : 0.) * smoothstep(.55, .8, noise(at / 2.1 + 3.3)) * lichenAwake) * crownShown;
   }
+  // Foxfire far off, where crowns are too small to march: a faint green over the forest, most in the valleys.
+  forestGlow += FOXFIRE * uSeason.w * (.3 + .7 * valley) * smoothstep(.4, .75, patchA) * .018 * (1. - crownShown)
+              * smoothstep(.06, .2, -uSun.z);
   return vec4(albedo, 1.);
+}
+
+// Will-o'-the-wisps (the witching days, Alsos seasons step 7): steady pale lights hovering about 7 m over the low
+// ground, breathing slowly and drifting a dozen metres about their places over a minute or two (too slow and steady
+// to be fireflies). As the fireflies: the ray's crossing of their layer (above this pixel's ground, taken as level),
+// the 3\xD73 cells of WISP_CELL m around it, one wisp in a few cells. Each a core at least about a pixel across and a
+// wide halo, dimmed only gently when smaller than a pixel. Every period divides CLOCK_WRAP. Only over low ground (the
+// pixel's ground well below the pillar's foot): a wisp over a valley is seen against ground some way behind it, often
+// the far slope, so gating on the valley-bottom measure hid all but a few near ones.
+const vec3 WISP_LIGHT = vec3(.55, .95, .85);
+const float WISP_CELL = 45.;
+vec3 willOWisps(vec3 r, float groundKm) {
+  vec3 dir = r / length(r);
+  float horizontal = length(dir.xy);
+  float ground = r.z / max(length(r.xy), 1e-4) * groundKm + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
+    + ${((_b = surfaceTerrainStyles.alsos.curvature) != null ? _b : 1).toFixed(2)} * groundKm * groundKm / (2. * 6371.);
+  float low = 1. - smoothstep(-.14, -.05, ground);
+  if (dir.z > -.002 || horizontal < 1e-4 || low <= 0.) return vec3(0.);
+  float fall = -dir.z / horizontal;
+  float layer = -fall * groundKm * 1000. + 7.;
+  float s = -layer / fall;
+  if (s <= 0.) return vec3(0.);
+  vec2 along = dir.xy / horizontal;
+  vec2 base = floor(along * s / WISP_CELL);
+  float t = uChurnSeconds;
+  vec3 glow = vec3(0.);
+  for (int j = -1; j <= uOne; j++)
+    for (int i = -1; i <= uOne; i++) {
+      vec2 c = base + vec2(i, j);
+      float h = forestHash(c * 1.37 + 91.1);
+      if (h > .035) continue;   // rare: about one in a 250 m square of low ground
+      float h2 = forestHash(c + 3.7), h3 = forestHash(c - 55.1);
+      vec2 wander = 12. / WISP_CELL * vec2(sin(t * ${(2 * Math.PI / 112).toFixed(6)} * (1. + floor(h2 * 3.)) + h * 40.),
+                                          cos(t * ${(2 * Math.PI / 168).toFixed(6)} * (1. + floor(h3 * 2.)) + h2 * 23.));
+      vec3 at = vec3((c + .5 + wander) * WISP_CELL, layer + 3. * sin(t * ${(2 * Math.PI / 80).toFixed(6)} + h3 * 9.));
+      float away = length(at);
+      vec3 toward = at / away;
+      if (dot(toward, dir) <= 0.) continue;
+      float angle = length(cross(toward, dir));
+      float size = 2.4 / away;
+      float shown = max(size, uPixel * 1.3);
+      float breathe = .75 + .25 * sin(t * ${(2 * Math.PI / 24).toFixed(6)} + h * 30.);
+      float seen = sqrt(min(1., size / shown));
+      glow += WISP_LIGHT * breathe * (1.6 * exp(-pow(angle / shown, 2.)) * seen + .22 * exp(-angle / (shown * 5.)) * seen);
+    }
+  // Faint lights: gone by a few kilometres (there, cells of low ground crowd the view by the thousand).
+  return glow * low * (1. - smoothstep(2000., 4500., s));
 }
 
 // Fireflies (Alsos, step 7): blinking points drifting a few metres above the treetops near the pillar. The ray's
@@ -8989,7 +8969,7 @@ const float DECK_SIZE = ${RIM_CLOUDS.size.toFixed(2)};
 const float DECK_TOWERS = ${RIM_CLOUDS.towers.toFixed(2)};
 const float DECK_GAPS = ${RIM_CLOUDS.gaps.toFixed(2)};
 const vec3 DECK_HAZE = vec3(${RIM_CLOUDS.haze.map((v) => v.toFixed(2)).join(", ")});
-const float DECK_BOWL = ${(-((_b = surfaceTerrainStyles.rim.curvature) != null ? _b : 1) / (2 * 6371)).toExponential(6)};
+const float DECK_BOWL = ${(-((_c = surfaceTerrainStyles.rim.curvature) != null ? _c : 1) / (2 * 6371)).toExponential(6)};
 // Where the ray (rise per km across) meets the surface z0 + DECK_BOWL\xB7d\xB2 (km across; the stable root).
 float deckCross(float rise, float z0) {
   return -2. * z0 / (sqrt(max(rise * rise - 4. * DECK_BOWL * z0, 0.)) - rise);
@@ -9909,12 +9889,16 @@ void main() {
 #endif
 #ifdef FOREST
     if (uForest && h.material == 2) {
-      vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color);
+      vec4 canopy = forestCanopy(r, h.depth, h.normal, h.color, h.valley);
       groundColour = canopy.rgb;
       h.normal = normalize(h.normal + forestTilt);
     }
 #endif
     float diffuse = max(0., dot(h.normal, uSun));
+#ifdef FOREST
+    // Bare winter forest shows the land's shape: its relief shading stronger.
+    if (uForest && h.material == 2) diffuse = mix(diffuse, smoothstep(0., .9, diffuse) * 1.15, forestBare);
+#endif
     float skylight = .24 * uDay * smoothstep(18., 82., h.depth) + uFarSkylight;
     float light = .14 + .38 * uDay + .46 * uDay * diffuse + skylight;
     // Thinner air at Theoria: less haze over its terrain.
@@ -9954,7 +9938,7 @@ void main() {
       // Thinner air up high: the haze thins over the high peaks (km above the pillar's foot, the diorama's bowl taken
       // out), so Theoria and the high crests keep their rock, snow and shading at a distance.
       float altitude = r.z / max(length(r.xy), 1e-4) * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_c = surfaceTerrainStyles.alsos.curvature) != null ? _c : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_d = surfaceTerrainStyles.alsos.curvature) != null ? _d : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       aerialGain *= mix(1., .35, smoothstep(1., 7., altitude));
       vec3 seaDeep = vec3(.05, .11, .17) * (.35 + .65 * uDay);
       if (h.material == 1) col = mix(col, seaDeep, .6);
@@ -9972,7 +9956,7 @@ void main() {
       // curve taken back out (sim/sites.js curvature) so far valleys pool too.
       float across = max(length(r.xy), 1e-4);
       float above = r.z / across * h.depth + ${(ALSOS_TOWER.floorKm + EYE_KM).toFixed(5)}
-        + ${((_d = surfaceTerrainStyles.alsos.curvature) != null ? _d : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
+        + ${((_e = surfaceTerrainStyles.alsos.curvature) != null ? _e : 1).toFixed(2)} * h.depth * h.depth / (2. * 6371.);
       vec2 where = r.xy / across * h.depth;
       // Rolling (step 4, 2026-12-10), on wall-clock time: the fog's pattern carried on the breeze (uMist.zw, the drift
       // in km; uMistWind.xy, the way it blows, sim/alsos-mist.js), its shapes billowing (a warped domain), its top
@@ -9994,6 +9978,11 @@ void main() {
                   + (noise(swirl / .5) - .5) * .03 + (noise(gusted / .15 + 3.) - .5) * .012 * mid;
       float streak = mix(.5, noise(vec2(dot(gusted, wind) / .6, dot(gusted, side) / .07) + 11.), fine);
       above -= heave + .03 * streak * streak * streak * fine;
+      // The witching days: the fog creeps up the slopes toward the pillar (up to about 250 m higher near it), in fronts
+      // rolling in toward it (a wave about 800 m long every 96 s, ragged), most by night.
+      float witchNight = 1. - smoothstep(0., .5, uDay);
+      float front = sin(uChurnSeconds * ${(2 * Math.PI / 96).toFixed(6)} + h.depth * ${(2 * Math.PI / 0.8).toFixed(4)} + noise(swirl / .8) * 2.5);
+      above -= uSeason.w * (.6 + .4 * witchNight) * (1. - smoothstep(.4, 4., h.depth)) * (.17 + .07 * front);
       // Pooled by height (far valleys and the mountains' feet), and in the hills' own valleys near at hand, unevenly.
       float valleyPool = h.valley * clamp(.6 + .8 * (noise(swirl / .3 + 9.) - .3), 0., 1.);
       // The fog's top through the day (sim/alsos-mist.js, uMist.x km from the pillar's foot), soft over MIST_SOFT_KM
@@ -10024,10 +10013,16 @@ void main() {
       float mistNight = 1. - smoothstep(0., .5, uDay);
       mistLight = mix(mistLight, vec3(.55, .64, .78), mistNight);
       col = mix(col, mistLight * (.1 + .06 * mistNight + .85 * uDay) + uFarSkylight, mist);
+      // The witching days: the fog faintly lit from within, foxfire-green, by night.
+      col += FOXFIRE * mist * uSeason.w * mistNight * .05;
 #ifdef FOREST
       // Fireflies, waking a little after the moss (the sun 6\u201314\xB0 down).
-      float fireflyNight = smoothstep(.1, .24, -uSun.z);
+      // Only in summer (Anthoessa to Sykophoria, by the day of the solar year).
+      float fireflyNight = smoothstep(.1, .24, -uSun.z) * smoothstep(132., 150., uSeason.x) * (1. - smoothstep(245., 262., uSeason.x));
       if (fireflyNight > 0.) col += fireflies(r, h.depth) * fireflyNight;
+      // The witching days' will-o'-the-wisps, by night.
+      float wispNight = uSeason.w * smoothstep(.05, .2, -uSun.z);
+      if (wispNight > 0.) col += willOWisps(r, h.depth) * wispNight;
 #endif
     }
     if (h.material == 1) {
@@ -10216,7 +10211,6 @@ void main() {
     "uFork",
     "uLayers",
     "uFlashing",
-    "uGiantGround",
     "uOne",
     "uMoonShadow",
     "uCanopyNear",
@@ -10397,7 +10391,6 @@ void main() {
     let vistaSize = [1, 1], vistaRowScale = 0;
     let cloudTextures = { color: placeholder(gl), lightning: [placeholder(gl), placeholder(gl), placeholder(gl)] };
     let cloudSize = [1, 1, 1, 1];
-    let giantGround2 = new Float32Array(12).fill(-1e4);
     let farRing = null;
     const canopyBake = { program: null, textures: null, framebuffer: null, done: false };
     function bakeCanopy() {
@@ -10539,12 +10532,6 @@ void main() {
           texture: texture(gl, { width: ring.width, height: ring.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: ring.data, wrapS: gl.REPEAT })
         } : null;
       },
-      setGiantGround(heights) {
-        giantGround2 = Float32Array.from({ length: 12 }, (_, i) => {
-          var _a2;
-          return (_a2 = heights[i]) != null ? _a2 : -1e4;
-        });
-      },
       setCloudMap(cloud2) {
         const packed = packCloud(cloud2);
         release([cloudTextures.color, ...cloudTextures.lightning]);
@@ -10554,7 +10541,7 @@ void main() {
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
       draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null }) {
-        var _a2, _b2, _c2, _d2, _e, _f;
+        var _a2, _b2, _c2, _d2, _e2, _f;
         if (frame.forest && !canopyBake.done && allowCompile)
           bakeCanopy();
         const forest = frame.forest && canopyBake.done && !canopyBake.failed;
@@ -10571,7 +10558,7 @@ void main() {
         const cloudTurn = cloudRotation(time);
         const footDirections = Float32Array.from(aurora.footDirections.flat());
         const setUniforms = (U2) => {
-          var _a3, _b3, _c3, _d3, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t;
+          var _a3, _b3, _c3, _d3, _e3, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
           gl.uniform2f(U2.uResolution, width, height);
           gl.uniform1f(U2.uPixel, frame.pixel);
           gl.uniform1f(U2.uPlane, frame.plane);
@@ -10593,7 +10580,7 @@ void main() {
           {
             const range2 = giantRadius / frame.size;
             const sunRadius2 = (_d3 = (_c3 = (_b3 = frame.reading) == null ? void 0 : _b3.solar) == null ? void 0 : _c3.radius) != null ? _d3 : 0.265 * Math.PI / 180;
-            gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e2 = frame.observerHeight) != null ? _e2 : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
+            gl.uniform4f(U2.uMoonShadow, -(moonRadius + ((_e3 = frame.observerHeight) != null ? _e3 : 0)) / range2, moonRadius / range2, Math.tan(sunRadius2), 0);
           }
           gl.uniform1f(U2.uGiantLimit, frame.giantLimit);
           gl.uniform1f(U2.uExactLimb, frame.exactLimb);
@@ -10614,7 +10601,6 @@ void main() {
           gl.uniform1f(U2.uFarRingZ, farRing && frame.rim ? farRing.capZ : -2);
           gl.uniform1i(U2.uPolar, frame.polar ? 1 : 0);
           gl.uniform1i(U2.uForest, forest ? 1 : 0);
-          gl.uniform4fv(U2.uGiantGround, giantGround2);
           gl.uniform1i(U2.uOne, 1);
           gl.uniform1i(U2.uHasVista, vista ? 1 : 0);
           gl.uniform2i(U2.uVistaSize, vistaSize[0], vistaSize[1]);
@@ -10628,11 +10614,11 @@ void main() {
           gl.uniform1f(U2.uAuroraI, aurora.intensity);
           gl.uniform1f(U2.uFootFlash, (_f2 = aurora.footFlash) != null ? _f2 : 0);
           gl.uniform4f(U2.uMist, (_g = mist == null ? void 0 : mist.level) != null ? _g : -1, (_h = mist == null ? void 0 : mist.amount) != null ? _h : 0, (_j = (_i = mist == null ? void 0 : mist.drift) == null ? void 0 : _i[0]) != null ? _j : 0, (_l = (_k = mist == null ? void 0 : mist.drift) == null ? void 0 : _k[1]) != null ? _l : 0);
-          gl.uniform4f(U2.uSeason, (_m = mist == null ? void 0 : mist.solarDay) != null ? _m : 200, (_n = mist == null ? void 0 : mist.rime) != null ? _n : 0, 0, 0);
-          gl.uniform4f(U2.uMistWind, (_p = (_o = mist == null ? void 0 : mist.direction) == null ? void 0 : _o[0]) != null ? _p : 1, (_r = (_q = mist == null ? void 0 : mist.direction) == null ? void 0 : _q[1]) != null ? _r : 0, (_s = mist == null ? void 0 : mist.haze) != null ? _s : 0, (_t = mist == null ? void 0 : mist.tone) != null ? _t : 0);
+          gl.uniform4f(U2.uSeason, (_m = mist == null ? void 0 : mist.solarDay) != null ? _m : 200, (_n = mist == null ? void 0 : mist.rime) != null ? _n : 0, (_o = mist == null ? void 0 : mist.snow) != null ? _o : 0, (_p = mist == null ? void 0 : mist.witching) != null ? _p : 0);
+          gl.uniform4f(U2.uMistWind, (_r = (_q = mist == null ? void 0 : mist.direction) == null ? void 0 : _q[0]) != null ? _r : 1, (_t = (_s = mist == null ? void 0 : mist.direction) == null ? void 0 : _s[1]) != null ? _t : 0, (_u = mist == null ? void 0 : mist.haze) != null ? _u : 0, (_v = mist == null ? void 0 : mist.tone) != null ? _v : 0);
         };
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
-        const bakedCanopy = (_e = canopyBake.textures) != null ? _e : [vistaTextures[0], vistaTextures[0]];
+        const bakedCanopy = (_e2 = canopyBake.textures) != null ? _e2 : [vistaTextures[0], vistaTextures[0]];
         const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_f = farRing == null ? void 0 : farRing.texture) != null ? _f : vistaTextures[1]];
         bound.forEach((tex, unit2) => {
           gl.activeTexture(gl.TEXTURE0 + unit2);
@@ -10962,7 +10948,7 @@ void main() {
       gl.uniform1i(U.uVistaDepth, 0);
       return {
         draw(u) {
-          var _a2, _b2, _c2, _d2, _e, _f;
+          var _a2, _b2, _c2, _d2, _e2, _f;
           if (!(u.intensity >= INTENSITY_FLOOR))
             return;
           const vista = vistaDepth();
@@ -10982,7 +10968,7 @@ void main() {
           gl.uniform1f(U.uIntensity, u.intensity);
           gl.uniform1f(U.uSeconds, (_b2 = u.seconds) != null ? _b2 : 0);
           gl.uniform1f(U.uSurge, (_c2 = u.surge) != null ? _c2 : 0);
-          gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d2 = u.seconds) != null ? _d2 : 0, (_e = u.surge) != null ? _e : 0));
+          gl.uniform3fv(U.uPulses, (_f = u.pulses) != null ? _f : tubePulses((_d2 = u.seconds) != null ? _d2 : 0, (_e2 = u.surge) != null ? _e2 : 0));
           gl.uniform1f(U.uGiantRadius, GIANT_RADIUS_KM);
           gl.uniform3fv(U.uGiant, u.giant);
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
@@ -11898,7 +11884,7 @@ void main() {
           count = meadow.flowers.length;
         },
         draw(u) {
-          var _a2, _b2, _c2, _d2, _e, _f, _g;
+          var _a2, _b2, _c2, _d2, _e2, _f, _g;
           const glowing = u.floralNight > NIGHT_FLOOR || ((_b2 = (_a2 = u.open) == null ? void 0 : _a2[KIND.ECLIPSE]) != null ? _b2 : 0) > 1e-3;
           const budding = u.day > DAY_FLOOR;
           if (u.site !== "pole" || count === 0 || !(glowing || budding))
@@ -11918,7 +11904,7 @@ void main() {
           gl.uniform1f(U.uSeconds, u.seconds);
           gl.uniform1f(U.uDay, u.day);
           gl.uniform1fv(U.uOpen, Float32Array.from((_d2 = u.open) != null ? _d2 : new Array(KIND_COUNT).fill(1)));
-          gl.uniform1i(U.uOnlyKind, (_e = u.onlyKind) != null ? _e : -1);
+          gl.uniform1i(U.uOnlyKind, (_e2 = u.onlyKind) != null ? _e2 : -1);
           gl.uniform1i(U.uSkipKind, (_f = u.skipKind) != null ? _f : -1);
           gl.uniform4fv(U.uWaves, (_g = u.waves) != null ? _g : new Float32Array(MAX_WAVES * 4));
           gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
@@ -17101,12 +17087,37 @@ void main() {
       const eclipse = Math.max(0, clamp2((_a2 = s.coverage) != null ? _a2 : 0, 0, 1) - night);
       const at = time - hours / 24;
       const climate = climateAt(at), spell = spellAt(at);
-      const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6);
+      const witching = witchingAt(at);
+      const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6, witching * 1.8);
+      const floor = Math.max(climate.floor, 0.45 * witching);
       const build = FOG_BUILD_PER_HOUR * readiness * (night + FOG_ECLIPSE_BOOST * eclipse);
-      fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - climate.floor));
+      fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - floor));
       fog = clamp2(fog, 0, 1);
     }
     return fog;
+  }
+  var SNOW_CHANCE = { Pachnon: 0.25, Glaukon: 0.15, Selason: 0.05, Spodokrypta: 0.1, "year-end": 0.1 };
+  var SNOW_FALLS = 0.55;
+  var SNOW_FADE_DAYS = 0.9;
+  function snowAt(time) {
+    var _a2;
+    let lying = 0;
+    const latest = Math.floor(time - LOCAL_NOON);
+    for (let night = latest; night > latest - 4; night--) {
+      const chance = (_a2 = SNOW_CHANCE[climateAt(night + LOCAL_NOON + 0.5).name]) != null ? _a2 : 0;
+      if (!(hash(night, 4421) < chance))
+        continue;
+      const age = time - (night + LOCAL_NOON + SNOW_FALLS);
+      lying = Math.max(lying, age < 0 ? smooth(-0.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS));
+    }
+    return lying;
+  }
+  function witchingAt(time) {
+    const day = (time % solarYear + solarYear) % solarYear;
+    const start = solarMonths.length * monthLength, span = solarYear - start;
+    if (day < start)
+      return 0;
+    return Math.pow(Math.sin(Math.PI * (day - start) / span), 0.6);
   }
   function fogState(fog, time) {
     const climate = climateAt(time);
@@ -17122,7 +17133,9 @@ void main() {
       spell,
       high,
       solarDay: (time % solarYear + solarYear) % solarYear,
-      rime: clamp2(-1.5 * climate.tone - 0.5, 0, 1) * smooth(0.45, 0.85, fog)
+      rime: clamp2(-1.5 * climate.tone - 0.5, 0, 1) * smooth(0.45, 0.85, fog),
+      snow: snowAt(time),
+      witching: witchingAt(time)
     };
   }
   function createFogClock(sky) {
@@ -17150,12 +17163,13 @@ void main() {
   function createMistWind() {
     let last = null;
     const drift = [0, 0];
-    return (seconds, climate = null) => {
+    return (seconds, climate = null, witching = 0) => {
       const wind = windAt(seconds, climate);
       const dt = last === null ? 0 : clamp2(seconds - last, 0, 0.25);
       last = seconds;
-      drift[0] = (drift[0] + wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP;
-      drift[1] = (drift[1] + wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      const along = 1 - 2 * witching;
+      drift[0] = (drift[0] + along * wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      drift[1] = (drift[1] + along * wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP;
       return { drift: [drift[0], drift[1]], direction: wind.direction, speed: wind.speed };
     };
   }
@@ -19007,7 +19021,7 @@ void main() {
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c2, _d2, _e, _f, _g, _h;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
     const cleanups = [];
     const loadTrace = createLoadTrace();
     const alsosFog = createFogClock();
@@ -19035,6 +19049,8 @@ void main() {
 fog top ${(mist.level * 1e3).toFixed(0)} m \xB7 showing ${mist.amount.toFixed(2)} \xB7 wind toward ${toward.toFixed(0)}\xB0 ${compass(toward)} ${(mist.speed * 1e3).toFixed(1)} m/s`;
         text += `
 climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mist.haze.toFixed(2)} \xB7 tone ${mist.tone.toFixed(2)} \xB7 floor ${mist.climate.floor.toFixed(2)}${mist.high ? " \xB7 HIGH DAY" : ""}`;
+        text += `
+day of year ${mist.solarDay.toFixed(1)} \xB7 rime ${mist.rime.toFixed(2)} \xB7 snow ${mist.snow.toFixed(2)}${mist.witching > 0 ? ` \xB7 WITCHING ${mist.witching.toFixed(2)}` : ""}`;
       }
       headingReadout.textContent = text;
     }
@@ -19091,7 +19107,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
     const resizer = new ResizeObserver(resize);
     resizer.observe(root);
     cleanups.push(() => resizer.disconnect());
-    const player = (_e = root.ownerDocument) == null ? void 0 : _e.getElementById("music-player");
+    const player = (_e2 = root.ownerDocument) == null ? void 0 : _e2.getElementById("music-player");
     if (player) {
       const fitAbovePlayer = () => {
         root.style.bottom = `${player.offsetHeight}px`;
@@ -19404,8 +19420,6 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
         stars2 = starLayer;
         sceneGL = scene;
         if (maps)
-          scene.setGiantGround(giantGround(maps));
-        if (maps)
           scene.setFarRing(buildFarRing("rim", maps));
         auroraGL = ribbons;
         shrineGL = shrine;
@@ -19650,7 +19664,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
       if (allowCompile)
         buildSiteRenderers(site);
       const fog = site === "alsos" ? alsosFog(time) : null;
-      const mist = fog ? __spreadValues(__spreadValues({}, fog), alsosWind(weather.seconds, fog.climate)) : null;
+      const mist = fog ? __spreadValues(__spreadValues({}, fog), alsosWind(weather.seconds, fog.climate, fog.witching)) : null;
       if (headingReadout)
         showHeading(mist);
       if (surfaceReady())
@@ -20386,7 +20400,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
             } else {
               localStorage.removeItem(this.storageKey);
             }
-          } catch (_e) {
+          } catch (_e2) {
             localStorage.removeItem(this.storageKey);
           }
         }
@@ -21216,7 +21230,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
           if (pr && pr.catch)
             pr.catch(() => {
             });
-        } catch (_e) {
+        } catch (_e2) {
         }
       }
       const hidden = document.hidden;
@@ -21230,7 +21244,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
               window.location = p.url;
             n3.close();
           };
-        } catch (_e) {
+        } catch (_e2) {
           this.toast(contextLine, headline, body, p.url, source);
         }
       } else if (cues.web && !hidden) {
@@ -22295,7 +22309,7 @@ climate ${mist.climate.name} \xB7 spell ${mist.spell.toFixed(2)} \xB7 haze ${mis
           if (Array.isArray(hiddenIds) && hiddenIds.length > 0) {
             this.pushEvent("restore_layer_visibility", { hidden_ids: hiddenIds });
           }
-        } catch (_e) {
+        } catch (_e2) {
         }
       }
       this.handleEvent("layer_visibility_saved", ({ hidden_ids }) => {

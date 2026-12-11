@@ -33,7 +33,6 @@ import { createDiagrams } from "./diagrams.js"
 import { createGlobe, EGREGORE_TRAIL } from "./gl/globe.js"
 import { createTimeBar, createPersistence, createPanelToggles } from "./ui.js"
 import { restoreState, serializeState } from "./state.js"
-import { giantGround } from "./sim/forest.js"
 import { rateFromSlider } from "./timeline.js"
 import { rad, clamp } from "./sim/maths.js"
 import { newYearTotality, cycle, locationFor, moonFrame, skyAt } from "./sim/core.js"
@@ -112,6 +111,7 @@ export function createOikoumene(root) {
       const toward = ((deg(Math.atan2(mist.direction[0], mist.direction[1])) % 360) + 360) % 360
       text += `\nfog top ${(mist.level * 1000).toFixed(0)} m · showing ${mist.amount.toFixed(2)} · wind toward ${toward.toFixed(0)}° ${compass(toward)} ${(mist.speed * 1000).toFixed(1)} m/s`
       text += `\nclimate ${mist.climate.name} · spell ${mist.spell.toFixed(2)} · haze ${mist.haze.toFixed(2)} · tone ${mist.tone.toFixed(2)} · floor ${mist.climate.floor.toFixed(2)}${mist.high ? " · HIGH DAY" : ""}`
+      text += `\nday of year ${mist.solarDay.toFixed(1)} · rime ${mist.rime.toFixed(2)} · snow ${mist.snow.toFixed(2)}${mist.witching > 0 ? ` · WITCHING ${mist.witching.toFixed(2)}` : ""}`
     }
     headingReadout.textContent = text
   }
@@ -530,8 +530,6 @@ export function createOikoumene(root) {
       built.push(() => shrine.destroy())
       stars = starLayer
       sceneGL = scene
-      // The Alsos's near giants stand on their own ground (sim/forest.js); the maps are loaded before the GL starts.
-      if (maps) scene.setGiantGround(giantGround(maps))
       // Theoria's far ground past the edge of its view, painted from the map (sim/terrain.js buildFarRing).
       if (maps) scene.setFarRing(buildFarRing("rim", maps))
       auroraGL = ribbons
@@ -750,7 +748,7 @@ export function createOikoumene(root) {
     if (allowCompile) buildSiteRenderers(site)
     // The Alsos's fog through the day (sim/alsos-mist.js), from the simulation clock.
     const fog = site === "alsos" ? alsosFog(time) : null
-    const mist = fog ? { ...fog, ...alsosWind(weather.seconds, fog.climate) } : null
+    const mist = fog ? { ...fog, ...alsosWind(weather.seconds, fog.climate, fog.witching) } : null
     if (headingReadout) showHeading(mist)
     if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.

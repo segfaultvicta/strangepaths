@@ -131,3 +131,45 @@ test("the fog drifts with the breeze, and a long gap between frames moves it no 
   const before = state.drift, after = wind(10000).drift
   assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) <= .25 * MIST_WIND_SPEED * 1.4 + 1e-12)
 })
+
+import { snowAt, SNOW_CHANCE } from "../../js/oikoumene/sim/alsos-mist.js"
+
+test("snow falls only in the cold months, on some nights, and fades over the following days", () => {
+  let pachnonNights = 0, summer = 0
+  for (let year = 0; year < 20; year++) {
+    for (let d = 0; d < monthLength; d++) {
+      if (snowAt(year * solarYear + d + .99) > .5) pachnonNights++
+      summer += snowAt(year * solarYear + solarMonths.indexOf("Eschareion") * monthLength + d + .5)
+    }
+  }
+  assert.equal(summer, 0)
+  assert.ok(pachnonNights > 20 && pachnonNights < 20 * monthLength * .8, `${pachnonNights}`)
+  assert.ok(SNOW_CHANCE.Pachnon > SNOW_CHANCE.Selason)
+  // After a snowfall it fades and doesn't come back without another night's snow.
+  let fall = null
+  for (let t = 0; t < 400 && fall === null; t += .05) if (snowAt(t) > .95) fall = t
+  assert.ok(fall !== null)
+  assert.ok(snowAt(fall + 3) < snowAt(fall + .5) || snowAt(fall + 3) > .95)
+})
+
+import { witchingAt } from "../../js/oikoumene/sim/alsos-mist.js"
+
+test("the witching days are one span over the five year-end days, strongest in the middle", () => {
+  const start = solarMonths.length * monthLength
+  assert.equal(witchingAt(start - .01), 0)
+  assert.equal(witchingAt(10), 0)
+  const middle = witchingAt(start + 2.5)
+  assert.ok(middle > .99, `${middle}`)
+  assert.ok(witchingAt(start + .5) < middle && witchingAt(start + 4.5) < middle && witchingAt(start + .5) > 0)
+  assert.ok(witchingAt(solarYear + start + 2.5) > .99, "every year")
+})
+
+test("on the witching days the fog never clears, and drifts against the breeze", () => {
+  const start = solarMonths.length * monthLength
+  for (let h = 0; h < 24; h += 3) assert.ok(fogAt(start + 2 + h / 24) > .4, `hour ${h}: ${fogAt(start + 2 + h / 24)}`)
+  const calm = createMistWind(), witching = createMistWind()
+  calm(0); witching(0, null, 1)
+  let a, b
+  for (let s = 0; s < 30; s += 1 / 30) { a = calm(s); b = witching(s, null, 1) }
+  assert.ok(a.drift[0] * b.drift[0] + a.drift[1] * b.drift[1] < 0, "opposite ways")
+})
