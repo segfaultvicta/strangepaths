@@ -1,9 +1,14 @@
 // Offline bake for the Oikoumene observatory. Usage: npm run bake:oikoumene --prefix assets -- --seed N
 // Synydron's city textures alone (a few seconds): npm run bake:oikoumene --prefix assets -- --only city
+// Synydron's land alone (about a minute): npm run bake:oikoumene --prefix assets -- --only land
 // The Round's eclipses alone (about 25 s): npm run bake:oikoumene --prefix assets -- --only eclipses
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { bakeCity } from "./lib/city-bake.mjs"
+import { bakeLand } from "./lib/land-bake.mjs"
+import { bakeLandUse } from "./lib/land-use-bake.mjs"
+import { bakePlaces } from "./lib/land-places-bake.mjs"
+import { decodeLand } from "../js/oikoumene/sim/land.js"
 import { readPNG, writePNG } from "./lib/png.mjs"
 import { heightmapToRG } from "./lib/maps-bake.mjs"
 import { bakeSky, poleDistance } from "./lib/sky-bake.mjs"
@@ -11,7 +16,7 @@ import { bakeClouds } from "./lib/clouds-bake.mjs"
 import { bakeEclipses } from "./lib/eclipse-bake.mjs"
 import { decodeHeightmapRG } from "../js/oikoumene/sim/terrain.js"
 
-const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only eclipses)"
+const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only land, or -- --only eclipses)"
 const repo = new URL("../../", import.meta.url)
 const repoPath = p => fileURLToPath(new URL(p, repo))
 const outDir = repoPath("priv/static/images/oikoumene/")
@@ -19,10 +24,10 @@ const outDir = repoPath("priv/static/images/oikoumene/")
 // The arguments are checked before anything is written, so a mistyped command can't overwrite the committed bake.
 const onlyIndex = process.argv.indexOf("--only")
 const only = onlyIndex === -1 ? undefined : process.argv[onlyIndex + 1]
-const cityOnly = only === "city", eclipsesOnly = only === "eclipses"
+const cityOnly = only === "city", eclipsesOnly = only === "eclipses", landOnly = only === "land"
 const seedIndex = process.argv.indexOf("--seed")
 const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
-if ((only !== undefined && !cityOnly && !eclipsesOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
+if ((only !== undefined && !cityOnly && !eclipsesOnly && !landOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
   console.error(usage)
   process.exit(1)
 }
@@ -42,6 +47,21 @@ if (eclipsesOnly) {
   bakeEclipseTable()
   process.exit(0)
 }
+
+// Synydron's land, worn by rain (scripts/lib/land-bake.mjs).
+if (!cityOnly) {
+  const started = Date.now()
+  mkdirSync(outDir, { recursive: true })
+  const land = bakeLand({ log: line => console.log(`  ${line}`) })
+  writeFileSync(outDir + "synydron-land.png", writePNG(land.image))
+  const decoded = decodeLand(land.image.data, land.image.channels), use = bakeLandUse(decoded), places = bakePlaces(decoded, use)
+  writeFileSync(outDir + "synydron-places.json", JSON.stringify(places) + "\n")
+  writeFileSync(outDir + "synydron-land-use.png", writePNG(use.image))
+  console.log(`  fields ${use.fields.toFixed(0)} km², vines ${use.vines.toFixed(0)} km²; ${places.villages.length} villages, ${places.houses.length} buildings, ${places.roads.length} roads`)
+  writeFileSync(outDir + "synydron-land.json", JSON.stringify(land.meta, null, 2) + "\n")
+  console.log(`land ${land.meta.size}² (${((Date.now() - started) / 1000).toFixed(1)} s)`)
+}
+if (landOnly) process.exit(0)
 
 // Synydron's city textures: its floor and its gnosis network (sim/city.js), which the page would otherwise build in
 // the worker on every visit (about 7 s).

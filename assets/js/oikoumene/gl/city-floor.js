@@ -10,6 +10,11 @@ import { SHADOW_GLSL, SHADOW_UNIFORMS } from "./academy.js"
 import { GNOSIS_GLSL, NET_CREST, SILVER_CREST, SPIRE_SLUICE, gnosisState } from "./gnosis.js"
 import { FILIGREE_VORTICES } from "../sim/filigree.js"
 import { MAX_DROPS } from "./filigree.js"
+import { LAND_NOISE_GLSL, LAND_LIGHT_GLSL } from "./land.js"
+import { RIVER_GLSL, riverSeconds } from "./anyder.js"
+import { riverGlow } from "./river-light.js"
+import { anyderCourse } from "../sim/anyder.js"
+import { surfaceTerrainStyles } from "../sim/sites.js"
 // The river's bend pools under the two vortices (km from the city's centre); the heart is the centre.
 const BENDS = FILIGREE_VORTICES
 
@@ -27,6 +32,19 @@ const LENS_MIRROR = .34
 const LENS_GIANT = [.93, .8, .62]
 const LENS_GIANT_NIGHT = .025
 const f = v => v.toFixed(4)
+// The river's straight legs through the city (km from the observer: ends, and how far along its course each starts),
+// for its living water (gl/anyder.js), drawn wherever the bake has the river's colour (so not under the bridges).
+const { points: RIVER_POINTS, scratch: RIVER_LEGS, width: RIVER_WIDTH } = surfaceTerrainStyles.near.river
+const LEGS = []
+{
+  const { enter, step } = anyderCourse()
+  let along = enter * step
+  for (let k = RIVER_LEGS[0]; k < RIVER_LEGS[1]; k++) {
+    const [a, b] = [RIVER_POINTS[k], RIVER_POINTS[k + 1]]
+    LEGS.push({ a, b, along })
+    along += Math.hypot(b[0] - a[0], b[1] - a[1])
+  }
+}
 // Gnosis by night (step 7's first part, 2026-12-09; the user: "a deep, bright, magical-unnatural purple", liquid).
 // The lenses glow from within and their iris pools fill with luminous liquid, rippling outward from the lens and
 // brimming at the gold rim, lapping over it in places. It wakes as the daylight fades (the noon eclipse wakes it too,
@@ -86,6 +104,8 @@ uniform float uHeart;
 in vec3 vPos;
 out vec4 fragColor;
 ${SHADOW_GLSL}
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}
 // What a lens mirrors in direction R: the sky (paler low down, the ground's dark below the horizon), the giant lit by
 // the sun with its phase, and the sun's glint.
 // \`soft\`: the change in R's direction across a pixel (radians), to smooth the giant's limb.
@@ -122,6 +142,41 @@ float noise3(vec3 p) {
 float ring(float ang, float r, float w) { return noise3(vec3(cos(ang) * r, sin(ang) * r, w)); }
 // Gnosis's colour for a level 0–1+: deep, then the bright purple, then hot at the top.
 ${GNOSIS_GLSL}
+${RIVER_GLSL}
+const vec4 LEGS[${LEGS.length}] = vec4[${LEGS.length}](${LEGS.map(({ a, b }) => `vec4(${[...a, ...b].map(f).join(", ")})`).join(", ")});
+const float LEG_ALONG[${LEGS.length}] = float[${LEGS.length}](${LEGS.map(({ along }) => f(along)).join(", ")});
+// The river at a point of the floor, over the bake's flat water (\`painted\`: the floor's own colour): its colour lit,
+// with how much of it shows here in a; and the light it carries past the heart.
+vec4 cityRiver(vec3 p, vec3 painted, float px, float lit, inout vec3 glow) {
+  float best = 1e9, s = 0., across = 0., carried = 1.;
+  vec2 dir = vec2(0., -1.);
+  for (int i = 0; i < ${LEGS.length} * uOne; i++) {
+    vec2 leg = LEGS[i].zw - LEGS[i].xy, q = p.xy - LEGS[i].xy;
+    float span = length(leg);
+    vec2 d = leg / span;
+    float t = clamp(dot(q, d), 0., span), off = length(q - d * t);
+    if (off < best) { best = off; s = LEG_ALONG[i] + t; dir = d; across = q.y * d.x - q.x * d.y; }
+  }
+  float halfKm = ${f(RIVER_WIDTH / 2)};
+  // The three pools: water spreading in slow rings from the bends' vortices and the heart.
+  for (int i = 0; i < 3 * uOne; i++) {
+    vec2 centre = i == 0 ? uBendA : i == 1 ? uBendB : uHeartAt, q = p.xy - centre;
+    float r = length(q);
+    if (r > .36) continue;
+    best = 0.; halfKm = .42; dir = q / max(r, .001); across = .7 * q.x * q.y / max(r, .05); s = LEG_ALONG[1] + r + float(i) * 7.;
+    // (The heart and the upper pool have their own light, below; the lower pool passes the river's on.)
+    carried = length(centre - LEGS[2].xy) < .1 ? .55 : 0.;
+    if (carried > 0.) s = LEG_ALONG[2] + .1 + r;
+  }
+  if (best > halfKm * 1.02) return vec4(0.);
+  vec3 off = (painted - vec3(${[44, 104, 118].map(v => f(v / 255)).join(", ")})) * vec3(1., 1., 1.);
+  float shown = 1. - smoothstep(.05, .16, length(off));
+  if (shown <= 0.) return vec4(0.);
+  float depth = length(p);
+  vec3 water = riverWater(s, across, halfKm, .004, dir, p / depth, depth, px, lit);
+  glow += riverGnosis(s, across, halfKm, px) * shown * carried * smoothstep(${f((LEGS[1].along + LEGS[2].along) / 2 + .2)}, ${f((LEGS[1].along + LEGS[2].along) / 2 + .42)}, s);
+  return vec4(water, shown);
+}
 // The liquid in an iris pool: s the distance from the lens's centre in pupil radii, ang the angle round it,
 // fine how much of the ripples' detail the pixel can show, k the lens's own phase.
 float pool(float s, float ang, float fine, float k) {
@@ -212,6 +267,8 @@ void main() {
   vec2 footprint = fwidth(vPos.xy);
   vec3 glow;
   vec4 l = lens(vPos, max(footprint.x, footprint.y), glow);
+  vec4 river = cityRiver(vPos, floorColour.rgb, max(footprint.x, footprint.y) * .6, max(0., uSun.z) * sunShadow(vPos, vec3(0., 0., 1.)), glow);
+  lit = mix(lit, river.rgb, river.a);
   lit = mix(lit, l.rgb, l.a);
   // The network: twin canals of liquid light along the sigil's circles, filling from the pools behind a crest.
   if (uNetOn > 0. && uNetFront > 0.) {
@@ -287,8 +344,8 @@ void main() {
     if (uHeart > 0. && dh < .34) {
       float ripple = .8 + .2 * sin(dh * 45. - uSeconds * 2.);
       float shimmer = .85 + .15 * sin(uSeconds * 1.3 + dh * 20.);
-      // Daylight dims it to a shimmer.
-      float heart = uHeart * mix(1., .22, smoothstep(.05, .5, uDay)) * shimmer;
+      // Daylight dims it a little (its rest is already a shimmer): the river it feeds still runs bright.
+      float heart = uHeart * mix(1., .75, smoothstep(.05, .5, uDay)) * shimmer;
       glow += gnosisColour((.35 + .9 * heart) * ripple) * heart * (1. - smoothstep(.26, .32, dh)) * gate;
     }
   }
@@ -297,7 +354,7 @@ void main() {
 }`
 
 const UNIFORMS = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uLevelZ", "uFloor", "uSun", "uSkyColor",
-  "uLowColor", "uCentre", "uRadius", "uDay", "uFarSkylight", "uGiant", "uGiantSize", "uOne", "uLenses", "uGnosis", "uWake", "uSeconds", "uNetMask", "uNetDistance", "uNetOn", "uNetScale", "uNetFront", "uSpire", "uSilverFront", "uSilverScale", "uDrops", "uBendA", "uBendB", "uHeartAt", "uVortexFlare", "uHeart", ...SHADOW_UNIFORMS]
+  "uLowColor", "uCentre", "uRadius", "uDay", "uFarSkylight", "uGiant", "uGiantSize", "uOne", "uLenses", "uGnosis", "uWake", "uSeconds", "uNetMask", "uNetDistance", "uNetOn", "uNetScale", "uNetFront", "uSpire", "uSilverFront", "uSilverScale", "uDrops", "uBendA", "uBendB", "uHeartAt", "uVortexFlare", "uHeart", "uRiverSeconds", "uRiverGlow", "uRiverLight", ...SHADOW_UNIFORMS]
 
 // Returns { setTexture({ size, data }), draw(frame, { site, width, height, eye }), destroy() }. Draws only at Synydron,
 // once its texture (baked in the worker) and its vista (which carries the eye's height) are in.
@@ -376,7 +433,7 @@ export function createCityFloor(gl, key = "near") {
       uploads.shift()
       job.done(job.tex)
     },
-    draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
+    draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null, riverLight = null }) {
       if (site !== key || !tex || eye === undefined) return
       gl.useProgram(prog)
       gl.bindVertexArray(vao)
@@ -400,6 +457,9 @@ export function createCityFloor(gl, key = "near") {
       gl.uniform1f(U.uRadius, circle.radius)
       gl.uniform1f(U.uDay, frame.day)
       gl.uniform1f(U.uFarSkylight, frame.farSkylight)
+      gl.uniform1f(U.uRiverSeconds, riverSeconds(seconds))
+      gl.uniform1f(U.uRiverGlow, riverLight ? riverGlow(frame) : 0)
+      riverLight?.(U.uRiverLight)
       gl.uniform3fv(U.uGiant, frame.giant)
       gl.uniform1f(U.uGiantSize, frame.size)
       gl.uniform1i(U.uOne, 1)

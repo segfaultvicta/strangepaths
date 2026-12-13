@@ -18,7 +18,9 @@ export const surfaceTerrainStyles={
   // the coast about `coast` km out, ragged by `ragged`, open sea beyond. The circular city lies on the plain (`city`:
   // centre `bearing`° and `range` km out, `radius` km across). fineLook: each vista row takes its own colour (sim/terrain.js).
   near:{compression:6.8,start:.85,end:10,base:.3,exaggeration:2.3,roughness:.65,stone:[106,100,79],fineLook:true,
-    island:{level:.3,hills:.5,coast:22,ragged:.18,gullies:{count:9,depth:.35},
+    // (standing: the ground under the pillar, km, which the eye's height is measured from; fixed, so the city's and the sea's
+    // place in the view never depends on the baked land: sim/land.js.)
+    island:{level:.3,hills:.5,standing:.85018,coast:22,ragged:.18,gullies:{count:9,depth:.35},
       volcano:{bearing:8,range:9,height:6.5,radius:10.5,power:.7},
       cones:[[132,10,3.2,1.7],[232,11.5,3.6,2.0],[262,7,2.2,1.1]]},
     city:{bearing:182,range:7,radius:4},
@@ -27,7 +29,9 @@ export const surfaceTerrainStyles={
     // the lattice line through a petal tip to the north-east circle's centre, through the seed's centre to the opposite
     // circle's centre, and out parallel to how it came in: sim/city.js), elsewhere wandering by `wander` km; `width` km
     // wide at the city, narrowing toward its source.
-    river:{width:.18,wander:.35,scratch:[4,7],points:[[2.2,5.2],[1.3,2.7],[.6,.5],[.75,-1.6],
+    // (spring: how high it rises, km. Outside the city its course is sim/anyder.js now; these points serve only where the
+    // baked land can't be had.)
+    river:{width:.18,spring:2.9,wander:.35,scratch:[4,7],points:[[2.2,5.2],[1.3,2.7],[.6,.5],[.75,-1.6],
       [0.925,-3.170],[0.925,-6.321],[-1.413,-7.671],[-1.413,-10.821],[-.9,-13.8],[.5,-17.2],[-.7,-20.5],[-.4,-26]]}},
   // Telesterion (2026-11-29 glade step 1): no relief exaggeration, gentle rolling ground, and no canopy bumps or
   // pole hummocks in the height (the jungle will be its own layer). Canopy still tints the ground.

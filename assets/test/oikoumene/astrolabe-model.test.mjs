@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   ROUND, RATES, NOTCH_MAX, DEFAULT_NOTCH, clampNotch, rateForNotch, rateText, ringKeyTarget, dateParts, fullDate,
-  realignment, governorLevel, needleAt, spinGoal, eventsIn, seenEclipse, seeds, disc, wrapCivil,
+  realignment, governorLevel, needleAt, spinGoal, eventsIn, seenEclipse, seeds, disc, wrapCivil, keepClock,
 } from "../../js/oikoumene/astrolabe-model.js";
 import { formatDate } from "../../js/oikoumene/sim/calendar.js";
 import { calendarRound } from "../../js/oikoumene/sim/core.js";
@@ -162,4 +162,17 @@ test("the disc shows the next eclipse within 11.5 hours at its best view's hour,
   const unseen = disc(t, "far", 10 - 1 / 24);
   assert.ok(unseen && !unseen.lit, "an unseen eclipse shows dark, at the conjunction");
   assert.ok(close(unseen.angle, (10 % .5) / .5, 1e-3));
+});
+
+test("a drag on the outer rings keeps the time of day it was grabbed at, to the nearest day", () => {
+  const clock = .3125;                         // 07:30
+  assert.equal(keepClock(100.3125, clock), 100.3125);
+  assert.equal(keepClock(104.1, clock), 104.3125, "the nearest day with that clock");
+  assert.equal(keepClock(104.9, clock), 105.3125);
+  assert.equal(keepClock(-3.6, clock), -3.6875);
+  for (const raw of [-50.2, 0, 7.77, 18979.5]) {
+    const kept = keepClock(raw, clock);
+    assert.ok(Math.abs(kept - raw) <= .5 + 1e-9, "never more than half a day from where the drag points");
+    assert.ok(Math.abs(((kept % 1) + 1) % 1 - clock) < 1e-9, "the same clock");
+  }
 });

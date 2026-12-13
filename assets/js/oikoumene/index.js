@@ -18,28 +18,40 @@ import { createWhiteTower, whiteTowerShaderSources } from "./gl/white-tower.js"
 import { createParkTrees } from "./gl/park-trees.js"
 import { createCityFloor } from "./gl/city-floor.js"
 import { createAcademy } from "./gl/academy.js"
+import { riverMouth } from "./gl/seabed.js"
+import { createLand } from "./gl/land.js"
+import { createAnyder, riverMouths } from "./gl/anyder.js"
+import { createPlaces } from "./gl/places.js"
+import { decodeLand } from "./sim/land.js"
+import { createClouds, cloudDimming } from "./gl/clouds.js"
 import { createFiligree } from "./gl/filigree.js"
 import { createEgregore, EGREGORE_RANGE_KM } from "./gl/egregore.js"
 import { createItinerary, egregoreFrom } from "./sim/egregore.js"
 import { eyeAboveGroundKm } from "./sim/shrine.js"
 import { buildLightMap } from "./sim/mist.js"
+import { seaWeatherAt } from "./sim/sea-climate.js"
+import { landYearAt } from "./sim/land-year.js"
 import { createFogClock, createMistWind } from "./sim/alsos-mist.js"
+import { alsosSkyAt, FRONT_DIRECTION, FRONT_REACH_KM, STORM_EDGE_KM, STORM_SKY } from "./sim/alsos-sky.js"
 import { activeWaves, packWaves } from "./sim/waves.js"
 import { buildMossPatches, createMossField, longNightIndex, mossNight } from "./sim/moss.js"
 import { buildMeadow, kindOpenness, longNightProgress, surgeBloom, eclipseBloomAt, newYearBloom, KIND } from "./sim/flowers.js"
 import { fluxTube, auroraIntensity } from "./sim/aurora.js"
 import { createSurfaceCamera, siteDefaults } from "./camera.js"
-import { createDiagrams } from "./diagrams.js"
+import { createOrrery } from "./orrery.js"
+import { layout as orreryLayout, moonEnamel, giantEnamel } from "./orrery-model.js"
 import { createGlobe, EGREGORE_TRAIL } from "./gl/globe.js"
-import { createSiteButtons, createPersistence, createPanelToggles } from "./ui.js"
+import { createSiteButtons, createPersistence, createPanelToggles, createPinGlow } from "./ui.js"
 import { createAstrolabe } from "./astrolabe.js"
+import { realignment } from "./astrolabe-model.js"
 import { decodeEclipseTable } from "./sim/eclipse-table.js"
 import { restoreState, serializeState } from "./state.js"
 import { rad, clamp } from "./sim/maths.js"
-import { newYearTotality, calendarRound, locationFor, moonFrame, skyAt } from "./sim/core.js"
-import { orbitGeometry } from "./sim/orbit-geometry.js"
-import { sites, siteOrder } from "./sim/sites.js"
-import { decodeHeightmapRG, siteLocation, mapWidth, mapHeight, buildFarRing } from "./sim/terrain.js"
+import { newYearTotality, calendarRound, locationFor, moonFrame, moonRadius } from "./sim/core.js"
+import { sites, siteOrder, surfaceTerrainStyles } from "./sim/sites.js"
+import { decodeHeightmapRG, siteLocation, mapWidth, mapHeight, buildFarRing, ISLAND_SEA_KM } from "./sim/terrain.js"
+import { OCEAN_DEFAULTS, glitterStrength, oceanShore, createSeaMotion } from "./gl/ocean.js"
+import { createOceanLab, oceanLabWanted } from "./ocean-lab.js"
 import { createWeather, cloudFromImages } from "./sim/weather.js"
 import { surfaceFrame } from "./sim/surface-frame.js"
 import { createOverlay } from "./overlay.js"
@@ -49,7 +61,7 @@ const MAX_STEP_MS = 120
 // About 97° across on a 16:9 screen (user decision, 2026-11-29).
 const INITIAL_FIELD_OF_VIEW = 62 * rad
 const NARROW_QUERY = "(max-width: 640px)"
-// The diagrams redraw at most this often while nothing else changes: Drakon's weather is wall-clock.
+// The orrery redraws at most this often while time plays and nothing else changes.
 const DIAGRAM_INTERVAL_MS = 65
 // The eclipse-blooms' fade on screen, in wall-clock ms (in, then the slower out), on top of their simulation-time fade,
 // so they never snap on or off when time is scrubbed or runs fast. While playing, each is capped to a fraction of a
@@ -89,6 +101,8 @@ export function createOikoumene(root) {
   const loadTrace = createLoadTrace()
   const alsosFog = createFogClock()
   const alsosWind = createMistWind()
+  const alsosCloudMotion = createSeaMotion()
+  const seaMotion = createSeaMotion()
   setShaderListener(event => loadTrace.shader(event))
   cleanups.push(() => setShaderListener(null))
   let destroyed = false
@@ -176,6 +190,10 @@ export function createOikoumene(root) {
   const narrow = Boolean(globalThis.matchMedia?.(NARROW_QUERY)?.matches)
   const persistence = createPersistence()
   cleanups.push(() => persistence.destroy())
+  // The sea lab (ocean-lab.js), only with ?oceanlab in the address.
+  const shores = new Map()   // each island site's coast (oceanShore), built when first shown
+  const oceanLab = oceanLabWanted() && globalThis.document?.body ? createOceanLab() : null
+  if (oceanLab) cleanups.push(() => oceanLab.destroy())
   const state = restoreState(persistence.read(), { narrow })
 
   // ---- Simulation state. `time` is in sim days; the astrolabe keeps it, in civil days, and the Round wraps. ----
@@ -228,7 +246,12 @@ export function createOikoumene(root) {
   let itinerary = null
   let parkTreesGL = null
   let cityFloorGL = null
+  // Synydron's land (gl/land.js) and river (gl/anyder.js), and the baked land they and the vista are made from:
+  // { land, pixels }, or null if it couldn't be had (the vista then builds a plainer island itself).
+  let landGL = null, anyderGL = null, placesGL = null, landData = null
+  let seaMouth = null   // where the river meets the sea (km)
   let academyGL = null
+  let cloudsGL = null
   let filigreeGL = null
   let cityFloorTexture = null
   let cityGnosis = null
@@ -250,14 +273,17 @@ export function createOikoumene(root) {
   let eventsWorker = null
   let raf = null
 
-  // ---- Panels (Phase 7). diagrams and globe stay null until built; snapshot() reads the restored
-  // cameras until then. diagramsDirty is set by every discrete change (seek, scrub, site, canvas
-  // size, panel shown, maps and clouds arriving) and forces a diagram redraw on the next frame.
-  // diagramAt is when the diagrams last drew, for the playback throttle in drawPanels.
-  let diagrams = null
+  // ---- Panels: the orrery and the globe. The globe stays null until built; snapshot() reads the restored camera
+  // until then. diagramsDirty is set by every discrete change (seek, scrub, site, page size, panel shown, maps and
+  // clouds arriving) and forces an orrery redraw on the next frame. diagramAt is when the orrery last drew, for the
+  // playback throttle in drawPanels; placeDirty asks for the orrery and the globe to be laid out again.
+  let orrery = null
+  let place = null
+  let placeDirty = true
   let globe = null
   let diagramsDirty = true
   let diagramAt = -Infinity
+  let ringsAt = null   // when the rings last followed the Egregore, for their weight
 
   // ---- The astrolabe (astrolabe.js): the time control, built before the GL branch is needed (it works without GL).
   // It keeps the time in civil days and wraps the Round; `time` follows it every frame. ----
@@ -273,31 +299,27 @@ export function createOikoumene(root) {
   const siteButtons = createSiteButtons(root, { onSite: chooseSite })
   cleanups.push(() => siteButtons.destroy())
   siteButtons.sync(site)
+  const pinGlow = createPinGlow(root)
+  cleanups.push(() => pinGlow.destroy())
 
-  // The two diagrams are Canvas 2D, so they are built with or without GL. The globe needs the maps
-  // and is built when they load. A panel restored as hidden is hidden before its first frame.
-  const solarCanvas = root.querySelector("[data-diagram='systemOrbit']")
-  const moonCanvas = root.querySelector("[data-diagram='moonOrbit']")
+  // The orrery is Canvas 2D, so it is built with or without GL; it draws plain spheres until the maps and clouds
+  // give it its enamels. The globe needs the maps and is built when they load. A panel restored as hidden is hidden
+  // before its first frame.
+  const machineCanvas = root.querySelector("[data-machine]")
+  const ringsCanvas = root.querySelector("[data-globe-rings]")
+  const ringsBackCanvas = root.querySelector("[data-globe-rings-back]")
   const globeCanvas = root.querySelector("[data-globe]")
-  diagrams = createDiagrams({
-    solarCanvas,
-    moonCanvas,
-    // No reset or near-side buttons (2026-12-11): the panels are dragged, and the moon's view is always free.
-    cameras: state.cameras,
-    followMoon: false,
-    onChange: () => saveIfChanged(),
-    makeOffscreen: () => root.ownerDocument.createElement("canvas"),
-  })
-  cleanups.push(() => diagrams.destroy())
-  diagrams.setVisible("eschara", panels.eschara)
-  diagrams.setVisible("drakon", panels.drakon)
+  const globePanel = root.querySelector(".oikoumene-globe-panel")
+  const deviceElement = root.querySelector("[data-astrolabe]")
+  const readoutElement = root.querySelector("[data-readout]")
+  orrery = createOrrery({ machine: machineCanvas, rings: ringsCanvas, ringsBack: ringsBackCanvas })
+  cleanups.push(() => orrery.destroy())
 
   const toggles = createPanelToggles(root, {
     panels,
     onToggle(key, shown) {
       if (key === "oikoumene") globe?.setVisible(shown)
-      else diagrams.setVisible(key, shown)
-      if (shown) diagramsDirty = true
+      if (shown) { diagramsDirty = true; placeDirty = true }
       saveIfChanged()
     },
   })
@@ -310,9 +332,10 @@ export function createOikoumene(root) {
     cleanups.push(() => narrowQuery.removeEventListener("change", onNarrow))
   }
 
-  // A resized panel canvas redraws its diagram on the next frame. The globe keys its draw on size.
-  const panelResizer = new ResizeObserver(() => { diagramsDirty = true })
-  for (const canvas of [solarCanvas, moonCanvas, globeCanvas]) panelResizer.observe(canvas)
+  // A resized page or astrolabe lays the orrery and the globe out again and redraws them on the next frame. The
+  // globe keys its draw on size.
+  const panelResizer = new ResizeObserver(() => { diagramsDirty = true; placeDirty = true })
+  for (const element of [root, deviceElement, readoutElement]) if (element) panelResizer.observe(element)
   cleanups.push(() => panelResizer.disconnect())
 
   // Hands the cloud map to the surface program once it exists, and keeps the GPU vista equal to the
@@ -407,7 +430,8 @@ export function createOikoumene(root) {
       forgetCityRequest()
     }
     // Copies: the main thread keeps `maps` for later phases' visibility tests.
-    worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() })
+    worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice(),
+      land: landData && { size: landData.land.size, height: landData.land.height } })
     requestVista(site)
     worker.postMessage({ type: "treeline" })
     requestCity()
@@ -512,7 +536,9 @@ export function createOikoumene(root) {
       egregoreGL = null
       parkTreesGL = null
       cityFloorGL = null
+      landGL = anyderGL = placesGL = null
       academyGL = null
+      cloudsGL = null
       filigreeGL = null
       for (const release of built) {
         try {
@@ -531,8 +557,9 @@ export function createOikoumene(root) {
   // One that fails to build is logged and left out (its site draws without it); the rest of the sky carries on.
   const SITE_RENDERERS = {
     pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
-    near: ["cityFloor", "academy", "filigree"],
+    near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree"],
     far: ["parkTrees"],
+    alsos: ["clouds"],
   }
   const rendererState = {}   // name: "built" or "failed"
   function buildRenderer(name) {
@@ -549,15 +576,22 @@ export function createOikoumene(root) {
       } else if (name === "whiteTower") made = whiteTowerGL = createWhiteTower(gl)
       else if (name === "egregore") made = egregoreGL = createEgregore(gl, { vistaDepth })
       else if (name === "parkTrees") made = parkTreesGL = createParkTrees(gl)
-      else if (name === "cityFloor") {
+      else if (name === "land") {
+        if (landData) { made = landGL = createLand(gl); landGL.setLand(landData) }
+      } else if (name === "anyder") {
+        if (landData) made = anyderGL = createAnyder(gl)
+      } else if (name === "places") {
+        if (landData?.places) made = placesGL = createPlaces(gl, landData.places)
+      } else if (name === "cityFloor") {
         made = cityFloorGL = createCityFloor(gl)
         if (cityFloorTexture) cityFloorGL.setTexture(cityFloorTexture)
         if (cityGnosis) cityFloorGL.setGnosis(cityGnosis)
-      } else if (name === "academy") made = academyGL = createAcademy(gl)
+      } else if (name === "clouds") made = cloudsGL = createClouds(gl, { vistaDepth })
+      else if (name === "academy") made = academyGL = createAcademy(gl)
       // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
       else if (name === "filigree") made = filigreeGL = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
       rendererState[name] = "built"
-      cleanups.push(() => made.destroy())
+      if (made) cleanups.push(() => made.destroy())
     } catch (error) {
       console.error(error)
       rendererState[name] = "failed"
@@ -594,6 +628,7 @@ export function createOikoumene(root) {
   // Whether the current site is all there: its vista on the GPU and its shaders built (or failed).
   function settled(f) {
     return vistaOnGPU === site && Boolean(sceneGL?.settled(f)) && siteRenderersReady(site)
+      && (site !== "near" || landGL?.ready !== false)
       && (site !== "pole" || whiteTowerGL?.settled !== false)
   }
   // Once the first site is settled, a second worker builds the other sites' vistas into the browser cache, so a first
@@ -607,7 +642,8 @@ export function createOikoumene(root) {
     cleanups.push(() => prefetcher.terminate())
     prefetcher.onmessage = ({ data }) => { if (data.type === "prefetched") loadTrace.note(`vista ${data.key} prepared ahead`) }
     prefetcher.onerror = event => console.error(event?.error ?? event)
-    prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice() })
+    prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice(),
+      land: landData && { size: landData.land.size, height: landData.land.height } })
     prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter(key => key !== site) })
   }
 
@@ -686,13 +722,47 @@ export function createOikoumene(root) {
     // textures.
     if (sceneGL?.pumpVista()) { vistaOnGPU = vistaWanted; applyFlowers(); loadTrace.note(`vista ${vistaOnGPU} all on the GPU`) }
     cityFloorGL?.pump()
+    if (site === "near") landGL?.pump()
     // Heavy compiles wait until a loading message has painted (two frames).
     const allowCompile = !focusing || focusFrames >= 2
     if (allowCompile) buildSiteRenderers(site)
     // The Alsos's fog through the day (sim/alsos-mist.js), from the simulation clock.
     const fog = site === "alsos" ? alsosFog(time) : null
     const mist = fog ? { ...fog, ...alsosWind(weather.seconds, fog.climate, fog.witching) } : null
-    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist })
+    // The open sea (gl/ocean.js), at a site with an island's sea, once its vista (which carries the eye's height) is up.
+    const style = surfaceTerrainStyles[site]
+    const eye = vistaOnGPU === site ? vistas.get(site)?.eye : null
+    if (style?.island && !shores.has(site)) shores.set(site, oceanShore(style.island))
+    // Its weather by the date (sim/sea-climate.js), unless the lab has it set by hand.
+    const seaBase = oceanLab?.params() ?? OCEAN_DEFAULTS
+    const seaWeather = style?.island && seaBase.calendar !== false ? seaWeatherAt(time) : null
+    if (style?.island) oceanLab?.show(seaWeather)
+    const seaParams = seaWeather ? { ...seaBase, ...seaWeather } : seaBase
+    const motion = style?.island ? seaMotion(weather.seconds, seaParams) : null
+    const ocean = style?.island && eye ? {
+      motion,
+      shore: shores.get(site),
+      mouth: !style.river ? [0, 0] : landData ? seaMouth ??= riverMouths()[0] : riverMouth(style),
+      params: { ...seaParams, sun: glitterStrength(seaParams, f.sun[2]) },
+      seaZ: ISLAND_SEA_KM - eye.height,
+      curvatureK: (style.curvature ?? 1) / (2 * moonRadius),
+      seconds: weather.seconds,
+    } : null
+    // The clouds: Synydron's over its sea, the Alsos's over its forest (sim/alsos-sky.js), drifting on its breeze. (The
+    // Alsos's ground is drawn as a shallow bowl; the layer keeps the world's own curve. Lightning strikes the valleys.)
+    const alsosSky = site === "alsos" && cloudsGL && vistaOnGPU === site ? alsosSkyAt(time) : null
+    const clouds = ocean && cloudsGL ? {
+      width, height, weather: seaParams, drift: motion.clouds, seaZ: ocean.seaZ, curvatureK: ocean.curvatureK, seconds: weather.seconds,
+    } : alsosSky ? {
+      width, height, weather: alsosSky, seconds: weather.seconds, seaZ: -.25, flatSea: false, volume: true, curvatureK: 1 / (2 * moonRadius),
+      // Its weather travels with the prevailing breeze: storms come up over the upwind horizon.
+      front: { ...alsosSky.front, direction: FRONT_DIRECTION, reach: FRONT_REACH_KM, half: alsosSky.front.storm?.half ?? 0, edge: STORM_EDGE_KM, sky: STORM_SKY },
+      drift: alsosCloudMotion(weather.seconds, {
+        wind: (mist?.speed ?? .004) * 1000, windBearing: Math.atan2(...(mist?.direction ?? [1, 0])) * 180 / Math.PI, surfSpeed: 0, surfSpacing: 1,
+      }).clouds,
+    } : null
+    const overSky = clouds ? () => cloudsGL.draw(f, "env", clouds) : null
+    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.
     // Like the scene, they wait for the cloud map: until then there is no giant to hide behind.
     if (surfaceReady()) {
@@ -707,6 +777,8 @@ export function createOikoumene(root) {
         panini: f.panini,
       })
     }
+    // Synydron's clouds, over the sky, the giant and the aurora.
+    if (surfaceReady() && clouds) cloudsGL.draw(f, "sky", clouds)
     // The Egregore, wherever its itinerary has it: after the scene and the aurora (it refracts them, copying the frame
     // so far) and before everything near. Floating its height above the observer's ground; the eye stands
     // eyeAboveGroundKm above that.
@@ -763,18 +835,32 @@ export function createOikoumene(root) {
     if (flowersOn && open[KIND.SINGULAR] > 0) flowersGL.draw({ ...flowerFrame, onlyKind: KIND.SINGULAR })
     // The Teratourgeion's park trees (meshes; only the tower stands in front of them).
     if (surfaceReady() && parkTreesGL) parkTreesGL.draw(f, { site, width, height })
+    // The filigree's drain (its arrivals so far) for the river, the floor and the academy; the river carries off the
+    // heart's light.
+    const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null
+    if (site === "near") anyderGL?.carry(weather.seconds, drain)
+    // Synydron's land and its river, over everything far off and under the city (gl/land.js).
+    // (Synydron only: every site's vista carries an eye, so the eye alone would draw this land over the others.)
+    if (surfaceReady() && landGL && eye && site === "near") {
+      const year = landYearAt(time)
+      landGL.draw(f, { width, height, eye, riverLight: anyderGL?.bindLight, year })
+      if (landGL.ready) {
+        anyderGL?.draw(f, { width, height, eye, seconds: weather.seconds })
+        placesGL?.draw(f, { width, height, eye, seconds: weather.seconds, bindHeights: landGL.bindHeights, year })
+      }
+    }
     // Synydron's city floor (a mesh; nothing stands between it and the floating gallery).
     // (The academy's shadow map first: the floor reads it.)
     if (surfaceReady() && academyGL) academyGL.prepare(f, { site, width, height, eye: vistas.get(site)?.eye })
-    // The filigree's drain (its arrivals so far) for the floor and the academy.
-    const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null
-    if (surfaceReady() && cityFloorGL) cityFloorGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, shadow: academyGL?.bindShadow, seconds: weather.seconds, drain })
+    if (surfaceReady() && cityFloorGL) cityFloorGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, shadow: academyGL?.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL?.bindLight })
     // Its academy on the floor (a mesh, with the depth buffer).
     if (surfaceReady() && academyGL) academyGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, seconds: weather.seconds, drain })
+    // The clouds' shadows, murk and rain over land, sea and city; not over the filigree, which is light.
+    if (surfaceReady() && clouds) cloudsGL.draw(f, "ground", clouds)
     // The bloom filigree above its rooftops (straight after the academy, whose depth hides what is behind its towers).
     if (surfaceReady() && filigreeGL) filigreeGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, seconds: weather.seconds, time })
     // The tower last: the nearest thing to the observer and solid, so it covers everything behind it.
-    if (surfaceReady() && shrineGL) shrineGL.draw(f, { site, width, height })
+    if (surfaceReady() && shrineGL) shrineGL.draw(clouds ? { ...f, day: f.day * cloudDimming(clouds.weather) } : f, { site, width, height })
   }
 
   // Panel cameras in degrees, to 0.1 like the view, so a camera that is only redrawn does not churn saves.
@@ -790,11 +876,8 @@ export function createOikoumene(root) {
       notch,
       view: { bearing: degrees(bearing), altitude: degrees(altitude), fieldOfView: degrees(fieldOfView) },
       cameras: {
-        systemOrbit: roundCamera(diagrams ? diagrams.cameras.systemOrbit : state.cameras.systemOrbit),
-        moonOrbit: roundCamera(diagrams ? diagrams.cameras.moonOrbit : state.cameras.moonOrbit),
         moonGlobe: roundCamera(globe ? globe.camera : state.cameras.moonGlobe),
       },
-      followMoon: diagrams ? diagrams.followMoon : state.followMoon,
     }
   }
 
@@ -807,35 +890,71 @@ export function createOikoumene(root) {
     persistence.save(snapshot())
   }
 
-  // ---- Panels: diagram redraws follow panels-map §5. Decision (orchestrator, Phase 7 review): time
-  // that advances during playback falls under the DIAGRAM_INTERVAL_MS throttle, as in the handoff.
-  // A redraw on every display frame costs about 64% of a 60 fps frame at DPR 2 (10.7 ms a draw).
-  // Discrete changes are immediate: they set diagramsDirty (seek, scrub, click-to-snap and keyboard
-  // scrub, the rate jump at the end of the round, site change, canvas size change, a panel shown,
-  // maps and clouds arriving). Diagram pointer and key input redraws inside diagrams.js at once.
-  // The reading and geometry are computed only when a diagram draws. Hidden panels are skipped: the
-  // diagrams check their own flags, and the globe returns early when it is hidden or not dirty.
-  // The flux tube and the aurora intensity (phase 8 Task 5) are computed once per frame, without the
-  // daylight fade: the diagrams and the globe are seen from space. The globe's own cadence keeps its
-  // shimmer at about 30 fps while the glow is visible.
+  // Lays out the orrery and the globe from the page's and the astrolabe's boxes (orrery-model.js layout): the globe's
+  // panel is a square round the globe (gl/globe.js draws its sphere at .43 of the square's side), its rings canvas a
+  // little larger, centred on it. Returns null while the page has no size.
+  function placePanels() {
+    const origin = rectOf(root)
+    if (!origin.width || !origin.height) return null
+    const box = element => {
+      const r = element ? rectOf(element) : null
+      return r?.height ? { left: r.left - origin.left, top: r.top - origin.top, right: r.left - origin.left + r.width, width: r.width, height: r.height } : null
+    }
+    // Without the astrolabe's boxes (it has not laid out, or runs headless), where its CSS would put them.
+    const deviceHeight = Math.min(origin.height * .42, 480)
+    const device = box(deviceElement) ?? { left: 8, top: origin.height - 8 - deviceHeight, width: deviceHeight * 1400 / 1060, height: deviceHeight }
+    const readout = box(readoutElement) ?? { left: device.width, top: origin.height - 52, right: origin.width * .6, width: origin.width * .6 - device.width, height: 44 }
+    const placed = orreryLayout({ width: origin.width, height: origin.height }, device, readout)
+    const side = placed.globe.r / .43
+    if (globePanel?.style) {
+      Object.assign(globePanel.style, {
+        left: `${placed.globe.x - side / 2}px`, top: `${placed.globe.y - side / 2}px`, width: `${side}px`, height: `${side}px`,
+      })
+    }
+    return placed
+  }
+  // An element's box in page px (the fakes in the tests have none: then its client size at the origin).
+  function rectOf(element) {
+    return element.getBoundingClientRect?.() ?? { left: 0, top: 0, width: element.clientWidth ?? 0, height: element.clientHeight ?? 0 }
+  }
+
+  // ---- Panels. The orrery redraws under the DIAGRAM_INTERVAL_MS throttle while time plays (a draw costs a few ms,
+  // most of it the enamel spheres), at once on a discrete change (seek, scrub, site, size, panel shown, maps and clouds
+  // arriving). The globe returns early when it is hidden or not dirty; its own cadence keeps the aurora's shimmer at
+  // about 30 fps. The flux tube and the aurora intensity are computed once per frame, without the daylight fade: the
+  // globe is seen from space.
   function drawPanels(now) {
     const bodyFrame = moonFrame(time)
     const tube = fluxTube(bodyFrame, time)
     const aurora = auroraIntensity(time, weather.seconds)
-    if (diagrams && (panels.eschara || panels.drakon)) {
-      if (diagramsDirty || now - diagramAt >= DIAGRAM_INTERVAL_MS) {
-        const reading = skyAt(time, location, bodyFrame)
-        diagrams.draw({ time, reading, geometry: orbitGeometry(time, reading.solar), location, cloud, weather, tube, aurora })
-        diagramsDirty = false
-        diagramAt = now
-      }
-    }
+    if (placeDirty) { place = placePanels(); placeDirty = false }
     // The Egregore on the globe: where it is, and a trail of where it has been (a day apart).
     const egregore = itinerary ? {
       vector: itinerary.at(time).vector,
       trail: Array.from({ length: EGREGORE_TRAIL }, (_, k) => itinerary.at(time - k).vector),
     } : null
     globe?.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now, egregore })
+    if (orrery && (panels.orrery || panels.oikoumene) && (diagramsDirty || now - diagramAt >= DIAGRAM_INTERVAL_MS)) {
+      orrery.draw({
+        time, now, siteKey: site, line: realignment(time - newYearTotality).line, place,
+        showOrrery: panels.orrery, showGlobe: panels.oikoumene,
+      })
+      diagramsDirty = false
+      diagramAt = now
+    }
+    // The rings round the globe every frame, so they keep up with it as it turns (they redraw only when it or the
+    // Egregore moved). The globe's geometry is in its canvas's px; the rings' box is centred on the same square.
+    const geometry = globe?.geometry
+    let ringsGlobe = null
+    if (geometry && globeCanvas && ringsCanvas) {
+      const g = rectOf(globeCanvas), r = rectOf(ringsCanvas)
+      ringsGlobe = { ...geometry, centre: [geometry.centre[0] + g.left - r.left, geometry.centre[1] + g.top - r.top] }
+    }
+    orrery?.drawRings({
+      globe: ringsGlobe, egregore: egregore?.vector ?? null,
+      dt: ringsAt === null ? 0 : Math.min(1, (now - ringsAt) / 1000), show: panels.oikoumene,
+    })
+    ringsAt = now
   }
 
   // ---- Loop: one rAF per display frame, no throttle. The time bar and saves run without GL. ----
@@ -926,6 +1045,7 @@ export function createOikoumene(root) {
   Promise.all([fetchPixels(root.dataset.clouds), fetchPixels(root.dataset.lightning)]).then(([colour, lightning]) => {
     if (destroyed) return
     cloud = cloudFromImages(colour, lightning)
+    orrery.setEnamel("giant", giantEnamel(cloud))
     timing("cloud images loaded and decoded")
     logReady()
     diagramsDirty = true
@@ -941,12 +1061,19 @@ export function createOikoumene(root) {
     fetchPixels(root.dataset.starAtlas),
     fetchPixels(root.dataset.colors),
     fetchPixels(root.dataset.heightmap),
-  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap]) => {
+    root.dataset.land ? fetchPixels(root.dataset.land).catch(error => { console.error(error); return null }) : null,
+    root.dataset.landUse ? fetchPixels(root.dataset.landUse).catch(error => { console.error(error); return null }) : null,
+    root.dataset.places ? fetch(root.dataset.places)
+      .then(response => { if (!response.ok) throw new Error(`Failed to load ${root.dataset.places}`); return response.json() })
+      .catch(error => { console.error(error); return null }) : null,
+  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, places]) => {
     if (destroyed) return
+    if (landImage) landData = { land: decodeLand(landImage.data), pixels: landImage.data, use: landUseImage?.data ?? null, places }
     timing("sky, star atlas and maps loaded")
     const elevation = decodeHeightmapRG(heightmap.data)
     maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data }
     itinerary = createItinerary(maps)
+    orrery.setEnamel("moon", moonEnamel(maps))
     location = siteLocation(site, maps)
     overlayRenderer = createOverlay()
     cleanups.push(() => overlayRenderer.destroy())
@@ -982,6 +1109,21 @@ export function createOikoumene(root) {
       }
     }
     destroyed = true
+  }
+
+  // A console handle (development: scripted shots and checks without reloading). setDay takes the simulation's absolute
+  // day (civil + newYearTotality, as `simDay` in the saved state); setView takes degrees, as the saved state does.
+  if (typeof window !== "undefined") {
+    const handle = {
+      astrolabe, camera,
+      setDay: day => astrolabe.setTime(day - newYearTotality),
+      setView: view => camera.setView(toRadians(view)),
+      site: key => chooseSite(key),
+      // The Alsos storm volume's settings (gl/storm-volume.js STORM_VOLUME), live: change a field, see it next frame.
+      get stormVolume() { return cloudsGL?.volume },
+    }
+    window.observatory = handle
+    cleanups.push(() => { if (window.observatory === handle) delete window.observatory })
   }
 
   // The astrolabe is returned for tests and the browser console (its rate, notch, ring keys and pushers).

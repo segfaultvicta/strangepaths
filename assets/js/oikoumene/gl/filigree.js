@@ -39,9 +39,10 @@ const SUMMON_AHEAD = 1
 // fading over about 1/FLARE_FADE s. At most MAX_DROPS drops in the river at once.
 export const DRAIN_S = 6, FLARE_FADE = 1.2, MAX_DROPS = 16
 // The heart (the user: fade "much slower … until dawn rises properly, but … retain some shimmer into the daytime"):
-// each drop's glow fades over about 1/HEART_FADE s (about two minutes), and once fed that night it keeps at least
+// each drop's glow would fade over about 1/HEART_FADE s (about two minutes), and once fed that night it keeps at least
 // HEART_REST until the night's seed changes at noon (daylight dims it further in the floor shader).
-const HEART_FADE = .008, HEART_REST = .3
+// The Anyder draws its light from it and carries it to the sea (gl/anyder.js): RIVER_DRAW a second of what it holds.
+const HEART_FADE = .008, RIVER_DRAW = .02, HEART_REST = .3
 // The spark-heads (the user: "some little firefly of the current trail colour dependent on age"): a soft glowing
 // point at each head, HEAD_PX across on screen at any distance, flickering gently.
 const HEAD_PX = 9
@@ -255,6 +256,7 @@ function buildFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}, bu
   let open = [false, false, false, false], lastCall = false
   // Sparks eaten: { vortex, at (wall s) }, kept while their drop lasts. The heart's charge (each drop arriving adds
   // one, fading slowly), whether it has been fed tonight, and when last call came (wall s, or null).
+  let heartFed = 0   // (how many sparks have reached the heart since the page opened)
   let arrivals = [], heartCharge = 0, fed = false, lastCallAt = null, lastUpdate = null
   // Tonight's bloom rings ({ crown, count } per slot after the strands'), and when each crown last pulsed.
   let rings = []
@@ -345,8 +347,8 @@ function buildFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}, bu
     })
     // The heart: charged by each drop that reaches it, fading slowly.
     const dt = lastUpdate === null ? 0 : Math.max(0, now - lastUpdate)
-    heartCharge *= Math.exp(-dt * HEART_FADE)
-    for (const a of arrivals) { const reach = a.at + DRAIN_S; if (reach <= now && reach > now - dt) { heartCharge += 1; fed = true } }
+    heartCharge *= Math.exp(-dt * (HEART_FADE + RIVER_DRAW))
+    for (const a of arrivals) { const reach = a.at + DRAIN_S; if (reach <= now && reach > now - dt) { heartCharge += 1; heartFed++; fed = true } }
     lastUpdate = now
     arrivals = arrivals.filter(a => now - a.at < DRAIN_S + 1 / FLARE_FADE * 6)
   }
@@ -362,7 +364,7 @@ function buildFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}, bu
       if (age < DRAIN_S) { const f = age / DRAIN_S; drops.push({ vortex: a.vortex, f: f ** 1.4, strength: 1 - .3 * f }) }
     }
     const heart = Math.max(1 - Math.exp(-heartCharge * .6), fed ? HEART_REST : 0)
-    return { drops: drops.slice(-MAX_DROPS), flare: flare.map(v => Math.min(1.5, v)), heart }
+    return { drops: drops.slice(-MAX_DROPS), flare: flare.map(v => Math.min(1.5, v)), heart, charge: heartCharge, arrived: heartFed, fed }
   }
 
   return {

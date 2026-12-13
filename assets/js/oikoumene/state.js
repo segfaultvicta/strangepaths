@@ -1,6 +1,6 @@
-import { newYearTotality, epochLongitude } from "./sim/core.js";
+import { newYearTotality } from "./sim/core.js";
 import { siteOrder, defaultSite } from "./sim/sites.js";
-import { wrap, rad } from "./sim/maths.js";
+import { wrap } from "./sim/maths.js";
 import { DEFAULT_NOTCH, NOTCH_MAX, wrapCivil } from "./astrolabe-model.js";
 import { siteViewDegrees } from "./camera.js";
 
@@ -17,10 +17,9 @@ const isFiniteNumber = value => typeof value === "number" && Number.isFinite(val
 const isNotch = value => Number.isInteger(value) && Math.abs(value) <= NOTCH_MAX
 const isPlainObject = value => value !== null && typeof value === "object" && !Array.isArray(value)
 
-// Panel cameras in degrees. The defaults are the handoff's viewDefaults (lines 1417–1421).
+// The globe's camera in degrees (the handoff's viewDefaults, line 1421). The orbit panels' cameras and followMoon
+// went with the panels (the orrery replaced them, 2026-12-11); old saves that carry them are read without them.
 const defaultCameras = () => ({
-  systemOrbit: { yaw: -90, pitch: 90 },
-  moonOrbit: { yaw: epochLongitude / rad + 56, pitch: 32 },
   moonGlobe: { yaw: 0, pitch: 14 },
 })
 
@@ -35,13 +34,12 @@ const restoreCamera = (value, fallback) => {
 export function defaultState({ narrow = false } = {}) {
   const site = defaultView(defaultSite)
   return {
-    panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
+    panels: { orrery: !narrow, oikoumene: !narrow },
     site: defaultSite,
     simDay: newYearTotality,                       // simulation time in days (handoff `elapsed`)
     notch: DEFAULT_NOTCH,                          // the astrolabe's lever, -9..9 (0 paused); first visit 1 s/s
     view: { bearing: site.bearing, altitude: site.altitude, fieldOfView: DEFAULT_FOV },  // degrees
     cameras: defaultCameras(),
-    followMoon: false,
   }
 }
 
@@ -67,8 +65,7 @@ export function restoreState(raw, { narrow = false } = {}) {
 
   return {
     panels: {
-      eschara: panelState("eschara"),
-      drakon: panelState("drakon"),
+      orrery: panelState("orrery"),
       oikoumene: panelState("oikoumene"),
     },
     site,
@@ -84,11 +81,8 @@ export function restoreState(raw, { narrow = false } = {}) {
         ? Math.min(view.fieldOfView, MAX_FOV) : DEFAULT_FOV,
     },
     cameras: {
-      systemOrbit: restoreCamera(cameras.systemOrbit, defaultCams.systemOrbit),
-      moonOrbit: restoreCamera(cameras.moonOrbit, defaultCams.moonOrbit),
       moonGlobe: restoreCamera(cameras.moonGlobe, defaultCams.moonGlobe),
     },
-    followMoon: typeof saved.followMoon === "boolean" ? saved.followMoon : fallback.followMoon,
   }
 }
 

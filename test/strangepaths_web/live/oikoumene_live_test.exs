@@ -13,9 +13,9 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert has_element?(view, "#oikoumene[phx-hook=Oikoumene][phx-update=ignore]")
     assert has_element?(view, "#oikoumene canvas[data-surface]")
     assert has_element?(view, "#oikoumene canvas[data-overlay]")
-    assert has_element?(view, "#oikoumene section[data-panel='eschara']")
-    assert has_element?(view, "#oikoumene section[data-panel='drakon']")
-    assert has_element?(view, "#oikoumene section[data-panel='oikoumene']")
+    assert has_element?(view, "#oikoumene section[data-panel='orrery'] canvas[data-machine]")
+    assert has_element?(view, "#oikoumene section[data-panel='oikoumene'] canvas[data-globe]")
+    assert has_element?(view, "#oikoumene section[data-panel='oikoumene'] canvas[data-globe-rings]")
     assert has_element?(view, "#oikoumene [data-astrolabe]")
 
     for path <-
@@ -80,7 +80,7 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
 
     # The sky, stars, atlas, maps, clouds and lightning (7), Synydron's city textures (5: scripts/lib/city-bake.mjs)
     # and the Round's eclipses (1: scripts/lib/eclipse-bake.mjs).
-    assert length(paths) == 13
+    assert length(paths) == 16
 
     for path <- paths do
       assert conn |> get(path) |> response(200)
@@ -143,7 +143,7 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert forbidden_hits(connected_doc) == []
 
     # Guard against a vacuous pass: the connected render must carry labels.
-    assert length(Floki.find(connected_doc, "[data-label-template]")) >= 2
+    assert length(Floki.find(connected_doc, "[data-label-template]")) >= 1
     assert length(Floki.find(connected_doc, "[aria-label]")) >= 10
   end
 
@@ -152,12 +152,12 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     doc = Floki.parse_document!(html)
 
     assert [glyph] = Floki.find(doc, "button[data-panels-toggle]")
-    assert Floki.attribute(glyph, "aria-label") == ["Orbits and moon globe"]
+    assert Floki.attribute(glyph, "aria-label") == ["Orrery and moon globe"]
     assert Floki.find(glyph, "svg[aria-hidden='true']") != []
     assert Floki.text(glyph) |> String.trim() == ""
 
     panels = Floki.find(doc, "section[data-panel]")
-    assert length(panels) == 3
+    assert length(panels) == 2
 
     for panel <- panels do
       assert Floki.attribute(panel, "hidden") == []

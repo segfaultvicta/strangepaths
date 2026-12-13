@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { newYearTotality, calendarRound, epochLongitude } from "../../js/oikoumene/sim/core.js";
-import { rad } from "../../js/oikoumene/sim/maths.js";
+import { newYearTotality, calendarRound } from "../../js/oikoumene/sim/core.js";
 import { defaultState, restoreState, serializeState, DEFAULT_FOV, MAX_FOV } from "../../js/oikoumene/state.js";
 
 test("restoreState returns defaults for unusable raw values without throwing", () => {
@@ -69,90 +68,58 @@ test("a first visit faces the default site's overridden view (Synydron faces Dra
 });
 
 test("narrow viewports default every panel to collapsed when nothing is saved", () => {
-  assert.deepEqual(restoreState(undefined, { narrow: true }).panels,
-    { eschara: false, drakon: false, oikoumene: false });
-  assert.deepEqual(defaultState({ narrow: true }).panels,
-    { eschara: false, drakon: false, oikoumene: false });
+  assert.deepEqual(restoreState(undefined, { narrow: true }).panels, { orrery: false, oikoumene: false });
+  assert.deepEqual(defaultState({ narrow: true }).panels, { orrery: false, oikoumene: false });
 });
 
 test("saved panel choices win over the narrow default", () => {
-  const saved = JSON.stringify({ panels: { eschara: true, drakon: false, oikoumene: true } });
-  assert.deepEqual(restoreState(saved, { narrow: true }).panels,
-    { eschara: true, drakon: false, oikoumene: true });
+  const saved = JSON.stringify({ panels: { orrery: true, oikoumene: false } });
+  assert.deepEqual(restoreState(saved, { narrow: true }).panels, { orrery: true, oikoumene: false });
 });
 
 test("non-boolean panel values fall back to the narrow default per panel", () => {
-  const saved = JSON.stringify({ panels: { eschara: "yes", drakon: false } });
-  assert.deepEqual(restoreState(saved, { narrow: false }).panels,
-    { eschara: true, drakon: false, oikoumene: true });
+  const saved = JSON.stringify({ panels: { orrery: "yes", oikoumene: false } });
+  assert.deepEqual(restoreState(saved, { narrow: false }).panels, { orrery: true, oikoumene: false });
+});
+
+test("a save from before the orrery restores without the old panels, cameras or followMoon", () => {
+  const saved = JSON.stringify({
+    panels: { eschara: false, drakon: false, oikoumene: false },
+    cameras: { systemOrbit: { yaw: 10, pitch: 20 }, moonOrbit: { yaw: 200, pitch: -5 }, moonGlobe: { yaw: 30, pitch: 5 } },
+    followMoon: true,
+  });
+  const restored = restoreState(saved, { narrow: false });
+  assert.deepEqual(restored.panels, { orrery: true, oikoumene: false });
+  assert.deepEqual(restored.cameras, { moonGlobe: { yaw: 30, pitch: 5 } });
+  assert.equal("followMoon" in restored, false);
 });
 
 test("a valid non-default state survives a serialize and restore round trip", () => {
   const state = {
-    panels: { eschara: false, drakon: true, oikoumene: false },
+    panels: { orrery: false, oikoumene: true },
     site: "rim",
     simDay: newYearTotality + 1234.5,
     notch: -4,
     view: { bearing: 10.5, altitude: -20, fieldOfView: 60 },
-    cameras: {
-      systemOrbit: { yaw: 10, pitch: 20 },
-      moonOrbit: { yaw: 200, pitch: -5 },
-      moonGlobe: { yaw: 0, pitch: 14 },
-    },
-    followMoon: true,
+    cameras: { moonGlobe: { yaw: 123.5, pitch: -40 } },
   };
   assert.deepEqual(restoreState(serializeState(state)), state);
 });
 
-test("defaults carry the handoff panel cameras in degrees and the near-side toggle off", () => {
-  const { cameras, followMoon } = defaultState();
-  assert.deepEqual(cameras.systemOrbit, { yaw: -90, pitch: 90 });
-  assert.ok(Math.abs(cameras.moonOrbit.yaw - (epochLongitude / rad + 56)) < 1e-9);
-  assert.equal(cameras.moonOrbit.pitch, 32);
-  assert.deepEqual(cameras.moonGlobe, { yaw: 0, pitch: 14 });
-  assert.equal(followMoon, false);
+test("the globe's camera defaults to the handoff's, in degrees", () => {
+  assert.deepEqual(defaultState().cameras, { moonGlobe: { yaw: 0, pitch: 14 } });
 });
 
-test("a malformed camera falls back per camera and keeps valid siblings", () => {
+test("a malformed globe camera falls back without throwing", () => {
   const defaults = defaultState();
-  const cases = [
-    { cameras: "oops" },
-    { cameras: null },
-    { cameras: { systemOrbit: { yaw: 10, pitch: 200 }, moonOrbit: { yaw: "x", pitch: 5 }, moonGlobe: { yaw: 30, pitch: -20 } } },
-  ];
-  for (const saved of cases) {
+  for (const saved of [{ cameras: "oops" }, { cameras: null }, { cameras: { moonGlobe: { yaw: "x", pitch: 5 } } }, { cameras: { moonGlobe: { yaw: 1, pitch: 200 } } }]) {
     let restored;
     assert.doesNotThrow(() => { restored = restoreState(JSON.stringify(saved)); });
-    if (saved.cameras && typeof saved.cameras === "object" && saved.cameras.moonGlobe) {
-      assert.deepEqual(restored.cameras.systemOrbit, defaults.cameras.systemOrbit);
-      assert.deepEqual(restored.cameras.moonOrbit, defaults.cameras.moonOrbit);
-      assert.deepEqual(restored.cameras.moonGlobe, { yaw: 30, pitch: -20 });
-    } else {
-      assert.deepEqual(restored.cameras, defaults.cameras);
-    }
+    assert.deepEqual(restored.cameras, defaults.cameras);
   }
 });
 
 test("a valid camera yaw is wrapped to [0, 360) and pitch bounds are inclusive", () => {
-  const restored = restoreState(JSON.stringify({
-    cameras: { systemOrbit: { yaw: -90, pitch: 90 }, moonGlobe: { yaw: 725, pitch: -90 } },
-  }));
-  assert.deepEqual(restored.cameras.systemOrbit, { yaw: 270, pitch: 90 });
+  const restored = restoreState(JSON.stringify({ cameras: { moonGlobe: { yaw: 725, pitch: -90 } } }));
   assert.deepEqual(restored.cameras.moonGlobe, { yaw: 5, pitch: -90 });
-});
-
-test("followMoon must be a strict boolean", () => {
-  assert.equal(restoreState(JSON.stringify({ followMoon: "yes" })).followMoon, false);
-  assert.equal(restoreState(JSON.stringify({ followMoon: true })).followMoon, true);
-});
-
-test("cameras and followMoon survive a serialize/restore round trip", () => {
-  const state = defaultState();
-  // Restore wraps yaw into [0, 360), so the round trip uses in-range yaws (-90 restores as 270).
-  state.cameras.systemOrbit = { yaw: 270, pitch: 90 };
-  state.cameras.moonGlobe = { yaw: 123.5, pitch: -40 };
-  state.followMoon = true;
-  const restored = restoreState(serializeState(state));
-  assert.deepEqual(restored.cameras, state.cameras);
-  assert.equal(restored.followMoon, true);
 });

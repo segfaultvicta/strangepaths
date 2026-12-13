@@ -27,6 +27,7 @@ function fakeDrawing2D() {
   const target = {
     calls: [],
     createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop() {} }),
     createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
   };
   return new Proxy(target, {
@@ -43,8 +44,8 @@ function fakeDrawing2D() {
 // A stub root with the hook elements and the astrolabe's date line. getContext returns null for WebGL2, as
 // on a browser without it. The overlay canvas returns a recording 2D context, or null when overlay2D is
 // false. Each element records its listeners in `handlers` so tests can fire them, and its attributes in
-// `attributes`. The panel elements are returned in `dom`: the two diagram canvases draw into recording
-// 2D contexts, and the globe canvas has no WebGL2 context.
+// `attributes`. The panel elements are returned in `dom`: the orrery's canvas and the globe's rings canvas draw into
+// recording 2D contexts, and the globe canvas has no WebGL2 context.
 function stubRoot({ overlay2D = true } = {}) {
   const contextRequests = [];
   const element = (props = {}) => {
@@ -84,14 +85,9 @@ function stubRoot({ overlay2D = true } = {}) {
     return element({ clientWidth: 338, clientHeight: 134, getContext: kind => (kind === "2d" ? context : null), context, ...props });
   };
   const dom = {
-    solar: drawing({ dataset: { diagram: "systemOrbit" } }),
-    moon: drawing({
-      dataset: {
-        diagram: "moonOrbit",
-        labelShadows: "Direct Sun|Sun below horizon|Partial eclipse|Total eclipse",
-        labelTemplate: "View centred on the giant. {shadow}.",
-      },
-    }),
+    machine: drawing({ clientWidth: 800, clientHeight: 600 }),
+    rings: drawing({ clientWidth: 420, clientHeight: 420 }),
+    globePanel: element({ style: {} }),
     globe: element({
       clientWidth: 300, clientHeight: 300,
       dataset: {
@@ -101,7 +97,7 @@ function stubRoot({ overlay2D = true } = {}) {
       },
     }),
     glyph: element({ dataset: { panelsToggle: "" } }),
-    panels: Object.fromEntries(["eschara", "drakon", "oikoumene"].map(key => [key, element({ dataset: { panel: key } })])),
+    panels: Object.fromEntries(["orrery", "oikoumene"].map(key => [key, element({ dataset: { panel: key } })])),
   };
   const parts = {
     "[data-surface]": surface,
@@ -109,8 +105,9 @@ function stubRoot({ overlay2D = true } = {}) {
     "[data-fallback]": fallback,
     "[data-message]": message,
     "[data-astrolabe-date]": controls.date,
-    "[data-diagram='systemOrbit']": dom.solar,
-    "[data-diagram='moonOrbit']": dom.moon,
+    "[data-machine]": dom.machine,
+    "[data-globe-rings]": dom.rings,
+    ".oikoumene-globe-panel": dom.globePanel,
     "[data-globe]": dom.globe,
     "[data-panels-toggle]": dom.glyph,
   };
@@ -375,7 +372,7 @@ async function mountWithFakeGL(t, {
     frames.delete(id);
     callback(time);
   };
-  return { oikoumene, fallback, message, surface, gl, calls, workers, runFrame, controls, storage, overlayContext, dom, releaseClouds, media };
+  return { oikoumene, root, fallback, message, surface, gl, calls, workers, runFrame, controls, storage, overlayContext, dom, releaseClouds, media };
 }
 
 test("a scene program that fails to link leaves no star layer drawing behind the fallback", async t => {
@@ -403,7 +400,7 @@ test("an aurora program that fails to link leaves no layer drawing behind the fa
 // Site renderers (the flowers among them) are built the first time their site is shown (2026-12-10); one that fails
 // is left out and the rest of the sky carries on, rather than the whole sky giving way to the fallback.
 test("a flower program that fails to link is left out at the pole: no fallback, and the rest of the sky keeps drawing", async t => {
-  const storage = fakeStorage({ site: "pole", panels: { eschara: false, drakon: false, oikoumene: false } });
+  const storage = fakeStorage({ site: "pole", panels: { orrery: false, oikoumene: false } });
   const errors = [];
   t.mock.method(console, "error", error => errors.push(error));
   const { oikoumene, gl, fallback, calls, runFrame } = await mountWithFakeGL(t, { storage, failFlowerLink: true });
@@ -418,7 +415,7 @@ test("a flower program that fails to link is left out at the pole: no fallback, 
 });
 
 test("at the pole site the scene keeps drawing, and the flower pass draws nothing over a sea-only heightmap", async t => {
-  const storage = fakeStorage({ site: "pole", panels: { eschara: false, drakon: false, oikoumene: false } });
+  const storage = fakeStorage({ site: "pole", panels: { orrery: false, oikoumene: false } });
   const { oikoumene, gl, calls, workers, controls, runFrame } = await mountWithFakeGL(t, { storage });
   const worker = workers[0];
   const pixels = 1440 * 720;
@@ -503,7 +500,7 @@ test("the surface draws once the baked cloud images are in; uHasVista is 1 only 
 
 test("a restored state is applied at mount: the site, time and view stay as saved, with no reset", async t => {
   const storage = fakeStorage({
-    panels: { eschara: true, drakon: false, oikoumene: true },
+    panels: { orrery: true, oikoumene: true },
     site: "rim", simDay: newYearTotality + 40, notch: 0,
     view: { bearing: 10, altitude: 5, fieldOfView: 60 },
   });
@@ -599,11 +596,11 @@ test("every save writes the full snapshot: panels, site, time, speed and view", 
   oikoumene.destroy();
 
   const saved = savedAfter(storage);
-  assert.deepEqual(Object.keys(saved).sort(), ["cameras", "followMoon", "notch", "panels", "simDay", "site", "view"]);
-  assert.deepEqual(Object.keys(saved.cameras).sort(), ["moonGlobe", "moonOrbit", "systemOrbit"]);
+  assert.deepEqual(Object.keys(saved).sort(), ["cameras", "notch", "panels", "simDay", "site", "view"]);
+  assert.deepEqual(Object.keys(saved.cameras).sort(), ["moonGlobe"]);
   assert.deepEqual(Object.keys(saved.view).sort(), ["altitude", "bearing", "fieldOfView"]);
   assert.equal(saved.site, "alsos");
-  assert.deepEqual(saved.panels, { eschara: true, drakon: true, oikoumene: true });
+  assert.deepEqual(saved.panels, { orrery: true, oikoumene: true });
 });
 
 test("destroy terminates both workers and flushes the pending save", async t => {
@@ -652,7 +649,7 @@ test("the sky overlay is cleared each frame without GL once the maps are in, and
   // The default time is daylight at the default site, where starVisibility is 0. A saved night (simDay 474.98 at
   // the near site, starVisibility 1 and day 0) with playback paused keeps the figures visible through every frame.
   const storage = fakeStorage({
-    panels: { eschara: true, drakon: false, oikoumene: true },
+    panels: { orrery: true, oikoumene: true },
     site: "near", simDay: 474.98, notch: 0,
     view: { bearing: 174, altitude: 24, fieldOfView: 60 },
   });
@@ -675,152 +672,138 @@ test("a missing 2D context on the overlay canvas is skipped and frames do not th
 });
 
 
-// ---- Panels (Phase 7): toggles, hidden panels, draw cadence, and the saved cameras ----
+// ---- Panels: the orrery and the globe. Toggles, hidden panels, draw cadence, layout and the saved camera ----
 
 const drawCalls = canvas => canvas.context.calls.filter(([name]) => name === "clearRect").length;
 
 test("on a narrow screen the glyph and sections show the restored panel state; a wide screen shows every panel", async t => {
-  const restored = { panels: { eschara: true, drakon: false, oikoumene: false } };
+  const restored = { panels: { orrery: true, oikoumene: false } };
   const narrow = await mountWithFakeGL(t, { withGL: false, narrow: true, storage: fakeStorage(restored) });
   assert.equal(narrow.dom.glyph.getAttribute("aria-pressed"), "true", "pressed while any panel shows");
-  assert.equal(narrow.dom.panels.eschara.hidden, false);
-  assert.equal(narrow.dom.panels.drakon.hidden, true);
+  assert.equal(narrow.dom.panels.orrery.hidden, false);
   assert.equal(narrow.dom.panels.oikoumene.hidden, true);
   narrow.oikoumene.destroy();
 
   const wide = await mountWithFakeGL(t, { withGL: false, storage: fakeStorage(restored) });
-  for (const key of ["eschara", "drakon", "oikoumene"]) assert.equal(wide.dom.panels[key].hidden, false, `${key} shows on a wide screen`);
+  for (const key of ["orrery", "oikoumene"]) assert.equal(wide.dom.panels[key].hidden, false, `${key} shows on a wide screen`);
   wide.oikoumene.destroy();
 });
 
 test("panels hidden at restore on a narrow screen never draw, over several frames of moving time", async t => {
-  const storage = fakeStorage({ panels: { eschara: false, drakon: false, oikoumene: false }, notch: 6 });
+  const storage = fakeStorage({ panels: { orrery: false, oikoumene: false }, notch: 6 });
   const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, narrow: true, storage });
   for (const time of [0, 16, 80, 200, 400]) runFrame(time);
-  assert.equal(callCount(dom.solar), 0, "the sun orbit draws nothing");
-  assert.equal(callCount(dom.moon), 0, "the giant and moon draw nothing");
+  assert.equal(callCount(dom.machine), 0, "the orrery draws nothing");
+  assert.equal(callCount(dom.rings), 0, "the globe's rings draw nothing");
   oikoumene.destroy();
 });
 
 test("on a narrow screen the glyph hides the panels, saves the state, and stops them drawing", async t => {
-  const storage = fakeStorage({ panels: { eschara: true, drakon: true, oikoumene: true } });
+  const storage = fakeStorage({ panels: { orrery: true, oikoumene: true } });
   const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, narrow: true, storage });
   fire(dom.glyph, "click");
   assert.equal(dom.glyph.getAttribute("aria-pressed"), "false");
-  for (const key of ["eschara", "drakon", "oikoumene"]) assert.equal(dom.panels[key].hidden, true, `${key} is hidden`);
+  for (const key of ["orrery", "oikoumene"]) assert.equal(dom.panels[key].hidden, true, `${key} is hidden`);
 
-  dom.moon.context.calls.length = 0;
-  dom.solar.context.calls.length = 0;
+  dom.machine.context.calls.length = 0;
+  dom.rings.context.calls.length = 0;
   runFrame(0);
   runFrame(100);
-  assert.equal(callCount(dom.moon), 0, "the hidden giant panel does not draw");
-  assert.equal(callCount(dom.solar), 0, "the hidden sun panel does not draw");
+  assert.equal(callCount(dom.machine), 0, "the hidden orrery does not draw");
+  assert.equal(callCount(dom.rings), 0, "the hidden globe's rings do not draw");
   oikoumene.destroy();
-  assert.deepEqual(savedAfter(storage).panels, { eschara: false, drakon: false, oikoumene: false }, "the hidden state is saved");
+  assert.deepEqual(savedAfter(storage).panels, { orrery: false, oikoumene: false }, "the hidden state is saved");
 });
 
 test("showing the panels draws them on the next frame, not in the click", async t => {
-  const storage = fakeStorage({ panels: { eschara: false, drakon: false, oikoumene: false } });
+  const storage = fakeStorage({ panels: { orrery: false, oikoumene: false } });
   const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, narrow: true, storage });
   runFrame(0);
-  dom.moon.context.calls.length = 0;
+  dom.machine.context.calls.length = 0;
   fire(dom.glyph, "click");
-  assert.equal(dom.panels.drakon.hidden, false);
-  assert.equal(callCount(dom.moon), 0, "the click itself draws nothing");
+  assert.equal(dom.panels.orrery.hidden, false);
+  assert.equal(callCount(dom.machine), 0, "the click itself draws nothing");
   runFrame(16);
-  assert.ok(drawCalls(dom.moon) > 0, "the next frame draws the giant panel");
+  assert.ok(drawCalls(dom.machine) > 0, "the next frame draws the orrery");
   oikoumene.destroy();
 });
 
 test("a screen widening past narrow shows the hidden panels, which have no glyph there to bring them back", async t => {
-  const storage = fakeStorage({ panels: { eschara: false, drakon: false, oikoumene: false } });
+  const storage = fakeStorage({ panels: { orrery: false, oikoumene: false } });
   const { oikoumene, dom, media } = await mountWithFakeGL(t, { withGL: false, narrow: true, storage });
   assert.equal(media.listeners.length, 1, "the hook listens for the narrow query changing");
   media.widen();
-  for (const key of ["eschara", "drakon", "oikoumene"]) assert.equal(dom.panels[key].hidden, false, `${key} shows`);
+  for (const key of ["orrery", "oikoumene"]) assert.equal(dom.panels[key].hidden, false, `${key} shows`);
   oikoumene.destroy();
   assert.equal(media.listeners.length, 0, "destroy stops listening");
-  assert.deepEqual(savedAfter(storage).panels, { eschara: true, drakon: true, oikoumene: true });
+  assert.deepEqual(savedAfter(storage).panels, { orrery: true, oikoumene: true });
 });
 
-test("the moon-orbit diagram gets the aurora: halo strokes are drawn with no WebGL", async t => {
-  const storage = fakeStorage({ panels: { eschara: false, drakon: true, oikoumene: false } });
-  const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
-  runFrame(0);
-  const halo = dom.moon.context.calls.filter(([name, style, width]) =>
-    name === "stroke" && width >= 5 && width <= 7 && String(style).startsWith("rgba("));
-  assert.ok(halo.length > 0, "the moon-orbit diagram draws aurora segments");
-  oikoumene.destroy();
-});
-
-test("diagrams: discrete changes redraw at once, and playback time is throttled to every 65 ms", async t => {
-  const storage = fakeStorage({ panels: { eschara: true, drakon: false, oikoumene: false }, notch: 0 });
-  const { oikoumene, dom, controls, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
+test("the orrery: discrete changes redraw at once, and playback time is throttled to every 65 ms", async t => {
+  const storage = fakeStorage({ panels: { orrery: true, oikoumene: false }, notch: 0 });
+  const { oikoumene, root, dom, controls, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
   const { astrolabe } = oikoumene;
-  const sizeObserver = observers.find(observer => observer.targets.includes(dom.solar));
+  // The panels' resizer, made after the canvases' own (which also watches the root).
+  const sizeObserver = observers.filter(observer => observer.targets.includes(root)).at(-1);
 
   runFrame(0);
-  assert.equal(drawCalls(dom.solar), 1, "the first frame draws");
+  assert.equal(drawCalls(dom.machine), 1, "the first frame draws");
   runFrame(16);
   runFrame(32);
   runFrame(48);
-  assert.equal(drawCalls(dom.solar), 1, "unchanged, under 65 ms: no redraw");
+  assert.equal(drawCalls(dom.machine), 1, "unchanged, under 65 ms: no redraw");
   runFrame(70);
-  assert.equal(drawCalls(dom.solar), 2, "65 ms have passed: redraw");
+  assert.equal(drawCalls(dom.machine), 2, "65 ms have passed: redraw");
   runFrame(80);
-  assert.equal(drawCalls(dom.solar), 2);
+  assert.equal(drawCalls(dom.machine), 2);
 
-  // Playback moves time on every frame, but the diagrams draw at most once per 65 ms.
+  // Playback moves time on every frame, but the orrery draws at most once per 65 ms.
   astrolabe.setNotch(6);
   for (const now of [90, 100, 110, 120, 130]) runFrame(now);
-  assert.equal(drawCalls(dom.solar), 2, "playing: time moves each frame, but no redraw under 65 ms");
+  assert.equal(drawCalls(dom.machine), 2, "playing: time moves each frame, but no redraw under 65 ms");
   runFrame(140);
-  assert.equal(drawCalls(dom.solar), 3, "65 ms of playback: one redraw");
+  assert.equal(drawCalls(dom.machine), 3, "65 ms of playback: one redraw");
   runFrame(150);
   runFrame(160);
-  assert.equal(drawCalls(dom.solar), 3, "still throttled while playing");
+  assert.equal(drawCalls(dom.machine), 3, "still throttled while playing");
 
   // A ring step while playing draws on the next frame, not on the throttle, and on every frame while the device
   // follows it to the new time.
   astrolabe.ringKey("eclipse", "PageDown", false);
   runFrame(165);
-  assert.equal(drawCalls(dom.solar), 4, "a step while playing: the next frame redraws");
+  assert.equal(drawCalls(dom.machine), 4, "a step while playing: the next frame redraws");
   runFrame(170);
-  assert.equal(drawCalls(dom.solar), 5, "still following the step: redraw");
+  assert.equal(drawCalls(dom.machine), 5, "still following the step: redraw");
 
   // Paused and settled, the throttle applies again.
   astrolabe.setNotch(0);
   for (let now = 290; now <= 3170; now += 120) runFrame(now);
-  const settled = drawCalls(dom.solar);
+  const settled = drawCalls(dom.machine);
   runFrame(3180);
   runFrame(3190);
-  assert.equal(drawCalls(dom.solar), settled, "paused and settled: no redraw under 65 ms");
+  assert.equal(drawCalls(dom.machine), settled, "paused and settled: no redraw under 65 ms");
 
   // While paused, a step draws at once.
   astrolabe.ringKey("day", "ArrowUp", false);
   runFrame(3200);
-  assert.equal(drawCalls(dom.solar), settled + 1, "paused step: redraw at once");
+  assert.equal(drawCalls(dom.machine), settled + 1, "paused step: redraw at once");
   for (let now = 3320; now <= 6200; now += 120) runFrame(now);
-  const settledAgain = drawCalls(dom.solar);
+  const settledAgain = drawCalls(dom.machine);
 
   chooseSite(controls, "rim");
   runFrame(6210);
-  assert.equal(drawCalls(dom.solar), settledAgain + 1, "site changed: redraw at once");
+  assert.equal(drawCalls(dom.machine), settledAgain + 1, "site changed: redraw at once");
 
   sizeObserver.callback([]);
   runFrame(6215);
-  assert.equal(drawCalls(dom.solar), settledAgain + 2, "panel resized: redraw at once");
+  assert.equal(drawCalls(dom.machine), settledAgain + 2, "page resized: redraw at once");
   runFrame(6220);
-  assert.equal(drawCalls(dom.solar), settledAgain + 2);
+  assert.equal(drawCalls(dom.machine), settledAgain + 2);
 
-  // Diagram input redraws inside the diagram, at once, without waiting for a frame.
-  fire(dom.solar, "pointerdown", { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
-  fire(dom.solar, "pointermove", { pointerId: 1, clientX: 10, clientY: 0 });
-  assert.equal(drawCalls(dom.solar), settledAgain + 3, "a drag on the diagram redraws at once");
   oikoumene.destroy();
 });
 
-test("before the maps load, the saved state keeps the restored panel cameras, and the near-side flag is off", async t => {
+test("before the maps load, the saved state keeps the restored globe camera, and drops the old panels' state", async t => {
   const cameras = {
     systemOrbit: { yaw: 10, pitch: 5 }, moonOrbit: { yaw: 20, pitch: -5 }, moonGlobe: { yaw: 30, pitch: 10 },
   };
@@ -831,8 +814,8 @@ test("before the maps load, the saved state keeps the restored panel cameras, an
   oikoumene.destroy();
   const saved = savedAfter(storage);
   assert.equal(saved.site, "rim", "the state was saved, not left as restored");
-  assert.deepEqual(saved.cameras, cameras, "no globe yet: its camera comes from the restored state");
-  assert.equal(saved.followMoon, false, "the moon's view is always free (2026-12-11): a saved near-side flag is dropped");
+  assert.deepEqual(saved.cameras, { moonGlobe: cameras.moonGlobe }, "no globe yet: its camera comes from the restored state");
+  assert.equal("followMoon" in saved, false, "the orbit panels' near-side flag went with them (2026-12-11)");
 });
 
 test("after the globe exists, its camera is saved", async t => {
@@ -846,43 +829,28 @@ test("after the globe exists, its camera is saved", async t => {
   const saved = savedAfter(storage);
   assert.equal(saved.cameras.moonGlobe.yaw, 38, "the globe turned one step (8 degrees) from 30");
   assert.equal(saved.cameras.moonGlobe.pitch, 10);
-  assert.deepEqual(saved.cameras.systemOrbit, cameras.systemOrbit);
-  assert.equal(saved.followMoon, false);
+  assert.deepEqual(Object.keys(saved.cameras), ["moonGlobe"]);
 });
 
-test("a drag on a diagram saves the full state, with the moved camera", async t => {
-  const storage = fakeStorage();
-  const { oikoumene, dom, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
-  runFrame(0);
-  fire(dom.solar, "pointerdown", { button: 0, pointerId: 1, clientX: 100, clientY: 50 });
-  fire(dom.solar, "pointermove", { pointerId: 1, clientX: 130, clientY: 50 });
-  oikoumene.destroy();
-  const saved = savedAfter(storage);
-  assert.deepEqual(Object.keys(saved).sort(), ["cameras", "followMoon", "notch", "panels", "simDay", "site", "view"]);
-  assert.notEqual(saved.cameras.systemOrbit.yaw, -90, "the drag turned the sun camera");
-  assert.equal(saved.cameras.systemOrbit.pitch, 90, "a horizontal drag leaves the pitch");
-  assert.ok(Object.hasOwn(saved, "view"), "the full state, not only the camera, is saved");
-});
-
-test("destroy removes the panel, globe, glyph and site-button listeners, so their events do nothing", async t => {
+test("destroy removes the globe, glyph and site-button listeners, so their events do nothing", async t => {
   const storage = fakeStorage();
   const { oikoumene, dom, controls, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });
   runFrame(0);
   const listenerCount = element => Object.values(element.handlers).flat().length;
-  for (const element of [dom.solar, dom.moon, dom.globe, dom.glyph, controls.sites.near]) {
+  for (const element of [dom.globe, dom.glyph, controls.sites.near]) {
     assert.ok(listenerCount(element) > 0, "a listener is wired before destroy");
   }
   oikoumene.destroy();
-  for (const element of [dom.solar, dom.moon, dom.globe, dom.glyph, controls.sites.near]) {
+  for (const element of [dom.globe, dom.glyph, controls.sites.near]) {
     assert.equal(listenerCount(element), 0);
   }
 });
 
 // ---- Failure paths: a lost WebGL context, a failing events worker, a Worker constructor that throws ----
 
-test("a lost WebGL context shows the fallback and stops the GL draws, while the overlay and diagrams keep running", async t => {
+test("a lost WebGL context shows the fallback and stops the GL draws, while the overlay and orrery keep running", async t => {
   const storage = fakeStorage({
-    panels: { eschara: true, drakon: true, oikoumene: false },
+    panels: { orrery: true, oikoumene: false },
     site: "near", simDay: 474.98, notch: 0,
     view: { bearing: 174, altitude: 24, fieldOfView: 60 },
   });
@@ -899,16 +867,14 @@ test("a lost WebGL context shows the fallback and stops the GL draws, while the 
 
   const glCallsAtLoss = calls.length;
   overlayContext.calls.length = 0;
-  dom.solar.context.calls.length = 0;
-  dom.moon.context.calls.length = 0;
+  dom.machine.context.calls.length = 0;
   for (const time of [100, 200, 300]) runFrame(time);
 
   assert.equal(calls.length, glCallsAtLoss, "no GL call is made after the loss: the stars, scene and aurora stop");
   assert.equal(calls.filter(([name]) => name === "drawArrays").length, drawsBefore, "the draw count stops growing");
   assert.equal(overlayContext.calls.filter(([name]) => name === "clearRect").length, 3, "the overlay still clears every frame");
   assert.ok(!overlayContext.calls.some(([name]) => name === "stroke"), "the overlay draws no constellation lines");
-  assert.ok(drawCalls(dom.solar) > 0, "the sun diagram still draws");
-  assert.ok(drawCalls(dom.moon) > 0, "the giant diagram still draws");
+  assert.ok(drawCalls(dom.machine) > 0, "the orrery still draws");
 
   assert.doesNotThrow(() => oikoumene.destroy());
   assert.equal(console.error.mock.calls.length, 0, "destroy after the loss logs no errors");
@@ -928,9 +894,9 @@ test("an events worker error is logged, and nothing asks it for eclipse events",
   oikoumene.destroy();
 });
 
-test("a Worker constructor that throws shows the failure message, and the sky, overlay, diagrams and globe still run", async t => {
+test("a Worker constructor that throws shows the failure message, and the sky, overlay, orrery and globe still run", async t => {
   const storage = fakeStorage({
-    panels: { eschara: true, drakon: true, oikoumene: true },
+    panels: { orrery: true, oikoumene: true },
     site: "near", simDay: 474.98, notch: 0,
     view: { bearing: 174, altitude: 24, fieldOfView: 60 },
   });
@@ -943,13 +909,13 @@ test("a Worker constructor that throws shows the failure message, and the sky, o
   assert.equal(fallback.hidden, true, "the GL setup still ran: the context is in use, no fallback");
 
   overlayContext.calls.length = 0;
-  dom.solar.context.calls.length = 0;
+  dom.machine.context.calls.length = 0;
   runFrame(0);
   runFrame(100);
   assert.ok(calls.some(([name]) => name === "drawArrays"), "the star layer draws without the cloud map");
   assert.ok(overlayContext.calls.some(([name]) => name === "clearRect"), "the overlay still runs each frame");
   assert.ok(!overlayContext.calls.some(([name]) => name === "stroke"), "the overlay draws no constellation lines");
-  assert.ok(drawCalls(dom.solar) > 0, "the sun diagram still draws");
+  assert.ok(drawCalls(dom.machine) > 0, "the orrery still draws");
   assert.ok(dom.globe.handlers.keydown?.length > 0, "the globe was created and wired to its keys");
   assert.doesNotThrow(() => oikoumene.destroy());
 });

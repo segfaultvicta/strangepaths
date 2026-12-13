@@ -33,6 +33,13 @@ export function rateText(rate) {
 // ---- The rings: the hand turns once in 12 hours; the others once in their year or the Round. ----
 export const RING_PERIOD = { day: .5, eclipse: eclipseYear, solar: solarYear, round: ROUND }
 
+// A drag on the eclipse, solar or Round ring keeps the time of day it was grabbed at (user decision 2026-12-11): the
+// time it would reach, `raw`, is taken to the nearest day with the same clock, `clock` (a fraction of a day, 0–1). The
+// device's weight smooths the day steps. The hand (day ring) scrubs freely.
+export function keepClock(raw, clock) {
+  return clock + Math.round(raw - clock)
+}
+
 // A key on a focused ring: the new civil time, or null for keys the ring ignores. Up and right run later. The hand
 // steps 10 minutes (Shift: 1); the eclipse ring a day, and Page Up/Down to the previous or next Eclipse New Year; the
 // solar ring a month; the Round ring a year (user decision 2026-12-11).

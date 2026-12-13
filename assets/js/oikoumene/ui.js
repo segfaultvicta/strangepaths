@@ -14,12 +14,12 @@ function storageArea() {
 }
 
 // Storage that never throws. read() gives the raw string or null; write() silently does nothing
-// when storage is blocked or full.
-export function safeStorage(area = storageArea()) {
+// when storage is blocked or full. key: the item (the observatory's saved state unless given).
+export function safeStorage(area = storageArea(), key = STORAGE_KEY) {
   return {
     read() {
       try {
-        const value = area?.getItem(STORAGE_KEY)
+        const value = area?.getItem(key)
         return typeof value === "string" ? value : null
       } catch {
         return null
@@ -27,7 +27,7 @@ export function safeStorage(area = storageArea()) {
     },
     write(value) {
       try {
-        area?.setItem(STORAGE_KEY, value)
+        area?.setItem(key, value)
       } catch {
         // Blocked or full: the page keeps working, the state is simply not remembered.
       }
@@ -64,6 +64,37 @@ export function createPersistence(storage = safeStorage()) {
 }
 
 // The site buttons on the globe ([data-site]): a click chooses the site; aria-pressed marks the chosen one.
+// How near the pointer is to a globe pin, 0 beyond `range` px to 1 on it, eased so the glow gathers as it closes in.
+export function pinNearness(distance, range = SPOT_GLOW_RANGE) {
+  const t = Math.max(0, 1 - distance / range)
+  return t * t * (3 - 2 * t)
+}
+export const SPOT_GLOW_RANGE = 140
+
+// The globe's pins glow as the pointer approaches them (they carry no names, so this is how they are found): sets
+// --oik-near (0–1) on each shown [data-site] pin from the pointer's distance to its centre, and 0 when the pointer
+// leaves the page. Returns { destroy }.
+export function createPinGlow(root, { range = SPOT_GLOW_RANGE } = {}) {
+  const pins = [...root.querySelectorAll("[data-site]")]
+  const set = (pin, value) => pin.style?.setProperty?.("--oik-near", value.toFixed(3))
+  const onMove = event => {
+    for (const pin of pins) {
+      if (pin.hidden || !pin.getBoundingClientRect) { set(pin, 0); continue }
+      const r = pin.getBoundingClientRect()
+      set(pin, pinNearness(Math.hypot(event.clientX - (r.left + r.width / 2), event.clientY - (r.top + r.height / 2)), range))
+    }
+  }
+  const onLeave = () => { for (const pin of pins) set(pin, 0) }
+  root.addEventListener?.("pointermove", onMove)
+  root.addEventListener?.("pointerleave", onLeave)
+  return {
+    destroy() {
+      root.removeEventListener?.("pointermove", onMove)
+      root.removeEventListener?.("pointerleave", onLeave)
+    },
+  }
+}
+
 export function createSiteButtons(root, { onSite }) {
   const buttons = [...root.querySelectorAll("[data-site]")]
   const cleanups = buttons.map(button => {

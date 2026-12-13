@@ -87,7 +87,7 @@ export function spellAt(time) {
 
 // The Alsos's local noon as a fraction of the calendar day (the clock is not the Alsos's), so a night's key runs from
 // one noon to the next.
-const LOCAL_NOON = (() => {
+export const LOCAL_NOON = (() => {
   let best = -2, at = 0
   for (let m = 0; m < 1440; m += 5) {
     const z = skyAt(newYearTotality + 100 + m / 1440, where).sun[2]

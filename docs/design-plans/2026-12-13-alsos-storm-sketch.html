@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Storm sketch</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070a; color: #cfd6df; font: 13px/1.35 system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: auto; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #panel { position: fixed; top: 10px; right: 10px; width: 290px; max-height: calc(100vh - 20px); overflow: auto; background: rgba(8, 12, 18, .82);
+           border: 1px solid #2a3442; border-radius: 6px; padding: 10px 12px; }
+  #panel h1 { font-size: 14px; margin: 0 0 6px; }
+  #panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8794a6; margin: 12px 0 4px; }
+  label { display: grid; grid-template-columns: 1fr 64px; gap: 2px 8px; align-items: center; margin: 3px 0; }
+  label input[type=range] { grid-column: 1 / 3; width: 100%; }
+  label span.v { text-align: right; color: #e8edf3; font-variant-numeric: tabular-nums; }
+  button { background: #1c2633; color: #e8edf3; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  #readout { position: fixed; left: 10px; bottom: 10px; background: rgba(8, 12, 18, .75); padding: 6px 10px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+  p.note { color: #8794a6; margin: 4px 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>Storm sketch</h1>
+  <p class="note">A storm coming over the forest from upwind (west-southwest, as at the observatory). Drag to look round; wheel to zoom.</p>
+  <h2>Time</h2>
+  <div class="row"><button id="play">Play</button><button id="back">−1 h</button><button id="fwd">+1 h</button></div>
+  <div id="sliders"></div>
+</div>
+<div id="readout"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------------------------
+// Settings (sliders). Distances in km, times in hours.
+const SETTINGS = [
+  ["Time", "hours", "Hours from overhead", -9, 9, .01, -4.5],
+  ["Time", "speed", "Play: minutes a second", 0, 60, 1, 10],
+  ["Time", "clock", "Time of day (h)", 5, 20, .05, 15],
+  ["Storm", "half", "Half depth (km)", 15, 70, 1, 40],
+  ["Storm", "speedKm", "Travel (km/h)", 8, 40, 1, 22],
+  ["Storm", "bend", "Edge bending (km)", 0, 40, 1, 14],
+  ["Storm", "towerTop", "Tallest tops (km)", 6, 16, .1, 12.5],
+  ["Storm", "cellSize", "Tower size (km)", 3, 30, .5, 11],
+  ["Storm", "anvil", "Anvil reach (km)", 0, 50, 1, 25],
+  ["Storm", "grow", "Grows over (km)", 2, 30, 1, 12],
+  ["Cloud", "billow", "Billow size (km)", .5, 6, .1, 2.4],
+  ["Cloud", "erode", "Detail erosion", 0, 1, .01, .45],
+  ["Cloud", "density", "Density", .5, 20, .1, 6],
+  ["Cloud", "boil", "Boil (rise km/h)", 0, 8, .1, 2.5],
+  ["Cloud", "base", "Base above you (km)", .3, 2, .05, .8],
+  ["Render", "scale", "Render scale", .2, 1, .05, .75],
+  ["Render", "steps", "Steps", 32, 300, 1, 160],
+  ["Render", "lightSteps", "Light steps", 2, 10, 1, 5],
+]
+const S = {}
+const sliderBox = document.getElementById("sliders")
+let group = null
+for (const [g, key, name, min, max, step, value] of SETTINGS) {
+  if (g !== group) { group = g; const h = document.createElement("h2"); h.textContent = g; sliderBox.append(h) }
+  const label = document.createElement("label")
+  label.innerHTML = `<span>${name}</span><span class="v"></span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}">`
+  const input = label.querySelector("input"), out = label.querySelector(".v")
+  const show = () => { S[key] = +input.value; out.textContent = (+input.value).toFixed(step < 1 ? (step < .1 ? 2 : 1) : 0) }
+  input.addEventListener("input", show); show()
+  S["_" + key] = input
+  sliderBox.append(label)
+}
+const setSetting = (key, value) => { S["_" + key].value = value; S["_" + key].dispatchEvent(new Event("input")) }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tiling 3D noise (built once): base 64³ (R Perlin–Worley, G B A Worley at rising frequency) and detail 32³ (Worley ×3).
+function hash3(x, y, z, s) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16
+  return (h >>> 0) / 4294967296
+}
+const wrapi = (v, n) => ((v % n) + n) % n
+function worley(x, y, z, cells, seed) {
+  const fx = x * cells, fy = y * cells, fz = z * cells
+  const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz)
+  let best = 9
+  for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const cx = ix + dx, cy = iy + dy, cz = iz + dz
+    const wx = wrapi(cx, cells), wy = wrapi(cy, cells), wz = wrapi(cz, cells)
+    const px = cx + hash3(wx, wy, wz, seed), py = cy + hash3(wx, wy, wz, seed + 1), pz = cz + hash3(wx, wy, wz, seed + 2)
+    const d = (px - fx) ** 2 + (py - fy) ** 2 + (pz - fz) ** 2
+    if (d < best) best = d
+  }
+  return 1 - Math.min(1, Math.sqrt(best))
+}
+function perlin(x, y, z, period, seed) {
+  const fx = x * period, fy = y * period, fz = z * period
+  const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz)
+  const tx = fx - ix, ty = fy - iy, tz = fz - iz
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10)
+  const g = (cx, cy, cz, ox, oy, oz) => {
+    const h = hash3(wrapi(cx, period), wrapi(cy, period), wrapi(cz, period), seed)
+    const a = h * Math.PI * 2, b = hash3(wrapi(cx, period), wrapi(cy, period), wrapi(cz, period), seed + 7) * 2 - 1, r = Math.sqrt(1 - b * b)
+    return Math.cos(a) * r * ox + Math.sin(a) * r * oy + b * oz
+  }
+  const u = fade(tx), v = fade(ty), w = fade(tz)
+  const lerp = (a, b, t) => a + (b - a) * t
+  return lerp(
+    lerp(lerp(g(ix, iy, iz, tx, ty, tz), g(ix + 1, iy, iz, tx - 1, ty, tz), u), lerp(g(ix, iy + 1, iz, tx, ty - 1, tz), g(ix + 1, iy + 1, iz, tx - 1, ty - 1, tz), u), v),
+    lerp(lerp(g(ix, iy, iz + 1, tx, ty, tz - 1), g(ix + 1, iy, iz + 1, tx - 1, ty, tz - 1), u), lerp(g(ix, iy + 1, iz + 1, tx, ty - 1, tz - 1), g(ix + 1, iy + 1, iz + 1, tx - 1, ty - 1, tz - 1), u), v), w)
+}
+const remap = (v, a, b, c, d) => c + (v - a) / (b - a) * (d - c)
+function buildBase(n) {
+  const out = new Uint8Array(n * n * n * 4)
+  for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + .5) / n, y = (j + .5) / n, z = (k + .5) / n
+    let p = 0, amp = 1, tot = 0
+    for (let o = 0; o < 4; o++) { p += amp * perlin(x, y, z, 4 << o, 11 + o); tot += amp; amp *= .5 }
+    p = p / tot * .5 + .5
+    const w1 = worley(x, y, z, 4, 3) * .625 + worley(x, y, z, 8, 5) * .25 + worley(x, y, z, 16, 9) * .125
+    const pw = Math.min(1, Math.max(0, remap(p, w1 - 1, 1, 0, 1)))
+    const w2 = worley(x, y, z, 8, 21) * .625 + worley(x, y, z, 16, 23) * .25 + worley(x, y, z, 32, 25) * .125
+    const w3 = worley(x, y, z, 16, 31) * .625 + worley(x, y, z, 32, 33) * .25 + worley(x, y, z, 64, 35) * .125
+    const at = ((k * n + j) * n + i) * 4
+    out[at] = pw * 255; out[at + 1] = w1 * 255; out[at + 2] = w2 * 255; out[at + 3] = w3 * 255
+  }
+  return out
+}
+function buildDetail(n) {
+  const out = new Uint8Array(n * n * n * 4)
+  for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + .5) / n, y = (j + .5) / n, z = (k + .5) / n
+    const at = ((k * n + j) * n + i) * 4
+    out[at] = worley(x, y, z, 4, 41) * 255; out[at + 1] = worley(x, y, z, 8, 43) * 255; out[at + 2] = worley(x, y, z, 16, 45) * 255; out[at + 3] = 255
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+const canvas = document.getElementById("c")
+const gl = canvas.getContext("webgl2", { antialias: false })
+const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2")
+
+const VERT = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`
+const FRAG = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform vec2 uRes;
+uniform vec3 uForward, uRight, uUp, uSun;
+uniform float uTan, uCentre, uHalf, uBend, uTop, uCell, uAnvil, uGrow, uBillow, uErode, uDensity, uRise, uBase, uHours, uSeconds;
+uniform int uSteps, uLightSteps, uOne;
+uniform sampler3D uBaseNoise, uDetailNoise;
+out vec4 fragColor;
+const float R = 6371.;
+const vec2 WIND = vec2(${Math.cos(.6).toFixed(5)}, ${Math.sin(.6).toFixed(5)});   // downwind (east, north)
+const vec2 PERP = vec2(-WIND.y, WIND.x);
+
+float remap(float v, float a, float b, float c, float d) { return c + (v - a) / (b - a) * (d - c); }
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// The sky: a plain day sky with a horizon glow toward the sun (the sketch's stand-in for the observatory's).
+vec3 sky(vec3 r) {
+  float day = smoothstep(-.1, .15, uSun.z);
+  vec3 zenith = vec3(.17, .37, .61) * day + vec3(.01, .015, .03);
+  vec3 horizon = vec3(.55, .66, .78) * day + vec3(.02, .025, .04);
+  vec3 c = mix(horizon, zenith, pow(max(r.z, 0.), .45));
+  float toSun = max(dot(r, uSun), 0.);
+  c += vec3(1., .75, .5) * pow(toSun, 8.) * .25 * day + vec3(1., .5, .25) * pow(toSun, 3.) * .25 * (1. - smoothstep(.0, .3, uSun.z)) * day;
+  c += vec3(1., .95, .85) * smoothstep(.9995, .9998, toSun) * 4. * day;
+  return c;
+}
+
+// How far a storm edge stands off its straight line, across the wind (km): broad bends, zero at the observer.
+float bendAt(float across, float side) {
+  float slow = uCentre / 90. + side * 3.7;
+  float a = textureLod(uBaseNoise, vec3(across / 170., slow * .37, .3 + side * .4), 2.).g - textureLod(uBaseNoise, vec3(0., slow * .37, .3 + side * .4), 2.).g;
+  float b = textureLod(uBaseNoise, vec3(across / 60., .7 + slow * .21, .6 + side * .2), 1.).b - textureLod(uBaseNoise, vec3(0., .7 + slow * .21, .6 + side * .2), 1.).b;
+  return (a * 2.2 + b * .9) * uBend;
+}
+
+// The storm at a ground point: how strong its towers are there (0–1), how tall, and the anvil above.
+// Towers belong to the ground (a field fixed to the world): as the leading edge reaches a place, a tower grows
+// there over uGrow km of the storm's travel, stands, and later slumps; ahead of the edge, at height, the anvil.
+struct Column { float vigour, top, anvil; };
+Column columnAt(vec2 p) {
+  float along = dot(p, WIND), across = dot(p, PERP);
+  float lead = uCentre + uHalf + bendAt(across, 0.), trail = uCentre - uHalf + bendAt(across, 1.);
+  float behind = lead - along, depth = max(lead - trail, 1.);
+  float inBand = smoothstep(0., 4., behind) * smoothstep(0., 6., along - trail);
+  float age = behind / depth;
+  float grow = smoothstep(0., uGrow, behind) * (1. - .55 * smoothstep(.35, 1., age));
+  // Domed, not plateaued: a Worley field peaks at each cell's middle.
+  float cells = textureLod(uBaseNoise, vec3(p / (uCell * 4.), .5), 0.).g * .75 + textureLod(uBaseNoise, vec3(p / (uCell * 1.7), .25), 0.).b * .25;
+  float vigour = inBand * grow * pow(clamp((cells - .2) / .7, 0., 1.), 1.6);
+  Column c;
+  c.vigour = vigour;
+  c.top = uBase + 2.5 + (uTop - uBase - 2.5) * sqrt(vigour);
+  // The anvil: from the older towers forward past the leading edge, thinning out ahead.
+  float ahead = along - lead;
+  c.anvil = smoothstep(-depth * .7, -depth * .2, -behind) * (1. - smoothstep(0., max(uAnvil, .1), ahead)) * smoothstep(-6., 4., along - trail);
+  return c;
+}
+
+// Cloud density at a point (km east, north, up from the eye).
+float densityAt(vec3 p, bool cheap) {
+  Column c = columnAt(p.xy);
+  float base = uBase;
+  if (c.vigour <= .01 && c.anvil <= .01) return 0.;
+  float h = (p.z - base) / max(c.top - base, .1);
+  // Rounded heads, a broad body; flat below.
+  float profile = smoothstep(-.02, .06, h) * (1. - smoothstep(.62, 1.02, h)) * min(1., .35 + c.vigour * 1.6) * step(.01, c.vigour);
+  // The anvil: a flat sheet near the tallest tops, spreading.
+  float anvilH = uTop - .8;
+  // (Thin: a thick one blacked out the whole sky beneath it, hiding the storm's base and rain.)
+  float anvil = c.anvil * smoothstep(anvilH - 1.1, anvilH - .5, p.z) * (1. - smoothstep(anvilH + .1, anvilH + .6, p.z)) * .45;
+  float coverage = max(profile, anvil);
+  // Rain beneath the base of the stronger towers: thin, in shafts, falling.
+  if (p.z < base) {
+    float shafts = texture(uBaseNoise, vec3(p.xy / 9. - WIND * uHours * 3. / 9., p.z * .05 + uSeconds * .02)).g;
+    return smoothstep(.15, .5, c.vigour) * smoothstep(.45, .75, shafts) * smoothstep(-.2, base * .5, p.z + .07) * .12 * uDensity / 6.;
+  }
+  if (coverage <= .01) return 0.;
+  // Billows rise through the towers (the boil), and the field drifts with the storm.
+  vec3 q = vec3(p.xy - WIND * uHours * 3., p.z - uHours * uRise) / (uBillow * 6.);
+  vec4 n = texture(uBaseNoise, q);
+  float fbm = n.g * .625 + n.b * .25 + n.a * .125;
+  float shape = remap(n.r, fbm - 1., 1., 0., 1.);
+  float d = clamp(remap(shape, 1. - coverage, 1., 0., 1.), 0., 1.);
+  if (profile < anvil) d *= .25;
+  if (!cheap && d > 0.) {
+    vec3 dn = texture(uDetailNoise, q * 5.3 + vec3(0., 0., uSeconds * .01)).rgb;
+    float detail = dn.r * .625 + dn.g * .25 + dn.b * .125;
+    // Wispy at the base, billowy higher up.
+    detail = mix(detail, 1. - detail, clamp(h * 4., 0., 1.));
+    d = clamp(remap(d, detail * uErode, 1., 0., 1.), 0., 1.);
+  }
+  return d * uDensity;
+}
+
+float hg(float c, float g) { return (1. - g * g) / pow(1. + g * g - 2. * g * c, 1.5) / 12.566; }
+
+// Light reaching a point from the sun, through the cloud toward it.
+float sunlightAt(vec3 p) {
+  float total = 0., step_ = .25;
+  vec3 at = p;
+  for (int i = 0; i < 10 * uOne; i++) {
+    if (i >= uLightSteps) break;
+    at += uSun * step_;
+    total += densityAt(at, i > 1) * step_;
+    step_ *= 1.9;
+  }
+  return total;
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y * 2. * uTan;
+  vec3 r = normalize(uForward + uv.x * uRight + uv.y * uUp);
+  // Height of the ray above the eye at distance t, with the world's curve.
+  vec3 background;
+  float groundT = 1e9;
+  {
+    // A flat forest 70 m below (the canopy), curving away: a t² + r.z t + .07 = 0.
+    float a = dot(r.xy, r.xy) / (2. * R), disc = r.z * r.z - 4. * a * .07;
+    if (r.z < 0. && disc >= 0.) groundT = 2. * .07 / (-r.z + sqrt(disc));
+  }
+  float day = smoothstep(-.1, .15, uSun.z);
+  if (groundT < 1e8) {
+    vec2 g = r.xy * groundT;
+    Column col = columnAt(g);
+    float shade = 1. - .7 * clamp(col.vigour * 2. + col.anvil * .6, 0., 1.);
+    vec3 forest = vec3(.05, .09, .05) * (.35 + .65 * max(uSun.z, 0.)) * day * shade;
+    background = mix(forest, sky(vec3(r.xy, 0.)) * .9, 1. - exp(-groundT * .015));
+  } else background = sky(r);
+
+  // March through the storm.
+  float tFar = min(groundT, 170.);
+  float jitter = hash12(gl_FragCoord.xy + fract(uSeconds * 7.13) * 97.);
+  vec3 light = vec3(0.);
+  float through = 1.;
+  float t = .2 + jitter * .4;
+  vec3 sunColour = vec3(1., .93, .82) * 3.2 * mix(vec3(1., .55, .3), vec3(1.), smoothstep(.02, .35, uSun.z)) * day;
+  vec3 skyAmbient = vec3(.17, .3, .5) * 1.1 * day + .01, groundAmbient = vec3(.04, .06, .05) * day + .004;
+  float cosSun = dot(r, uSun);
+  float phase = mix(hg(cosSun, .6), hg(cosSun, -.25), .45);
+  for (int i = 0; i < 300 * uOne; i++) {
+    if (i >= uSteps || t > tFar || through < .01) break;
+    vec3 p = r * t;
+    float d2 = length(r.xy) * t;
+    p.z = r.z * t + d2 * d2 / (2. * R);
+    float step_ = max(.18, t * .012);
+    if (p.z > uTop + 1.5) { if (r.z > 0.) break; t += step_ * 2.; continue; }
+    // Over empty air (no tower here, or above it; and not in the anvil's layer), stride.
+    Column col = columnAt(p.xy);
+    bool inTower = col.vigour > .01 && p.z < col.top + .3 && p.z > -.1, inAnvil = col.anvil > .01 && p.z > uTop - 2.6 && p.z < uTop + 1.;
+    if (!inTower && !inAnvil) { t += max(step_ * 3., .8); continue; }
+    float d = densityAt(p, false);
+    if (d > 0.) {
+      float toSun = sunlightAt(p);
+      // Several octaves of transmittance stand in for light scattered many times inside.
+      float lit = 0., a = 1., b = 1.;
+      for (int o = 0; o < 3; o++) { lit += a * exp(-toSun * b) ; a *= .5; b *= .25; }
+      float powder = 1. - exp(-d * 2.);
+      float h = clamp((p.z - uBase) / (uTop - uBase), 0., 1.);
+      vec3 ambient = mix(groundAmbient, skyAmbient, sqrt(h));
+      vec3 c = sunColour * phase * lit * mix(1., powder, .5) * 4. + ambient;
+      float absorb = exp(-d * step_);
+      vec3 integ = c * (1. - absorb);
+      // Into the air with distance.
+      float haze = 1. - exp(-t * .012);
+      integ = mix(integ, sky(vec3(r.xy, max(r.z, .02))) * (1. - absorb), haze);
+      light += through * integ;
+      through *= absorb;
+    }
+    t += step_;
+  }
+  vec3 col = background * through + light;
+  col = col / (1. + col * .25);   // a gentle shoulder
+  col = pow(col, vec3(1. / 1.1));
+  fragColor = vec4(col + (hash12(gl_FragCoord.xy) - .5) / 255., 1.);
+}`
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s)
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
+  return s
+}
+const prog = gl.createProgram()
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog)
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog))
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao)
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+const U = new Proxy({}, { get: (_, name) => gl.getUniformLocation(prog, name) })
+
+function texture3D(unit, n, data) {
+  const t = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_3D, t)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+  gl.generateMipmap(gl.TEXTURE_3D)
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, v)
+}
+const t0 = performance.now()
+texture3D(0, 64, buildBase(64)); texture3D(1, 32, buildDetail(32))
+const noiseMs = performance.now() - t0
+
+// ---------------------------------------------------------------------------------------------------------------
+// View: bearing (degrees from north), altitude (degrees), field of view (vertical degrees).
+const view = { bearing: 236, altitude: 10, fov: 70 }
+let drag = null
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, b: view.bearing, a: view.altitude }; canvas.setPointerCapture(e.pointerId) })
+canvas.addEventListener("pointermove", e => { if (!drag) return
+  const k = view.fov / innerHeight
+  view.bearing = drag.b - (e.clientX - drag.x) * k; view.altitude = Math.max(-30, Math.min(89, drag.a + (e.clientY - drag.y) * k)) })
+canvas.addEventListener("pointerup", () => drag = null)
+canvas.addEventListener("wheel", e => { view.fov = Math.max(20, Math.min(100, view.fov * Math.exp(e.deltaY * .001))); e.preventDefault() }, { passive: false })
+
+let playing = false, last = performance.now(), frameMs = 16, gpuMs = null, query = null
+document.getElementById("play").onclick = e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play" }
+document.getElementById("back").onclick = () => setSetting("hours", S.hours - 1)
+document.getElementById("fwd").onclick = () => setSetting("hours", S.hours + 1)
+
+// The storm's travel: steady, with surges and stalls (meeting at nothing overhead). Hours from overhead → km downwind.
+const centreAt = h => h * S.speedKm + 6 * (Math.sin(2 * Math.PI * h / 8 + 1.3) - Math.sin(1.3)) + 2 * (Math.sin(2 * Math.PI * h / 3.4 + 4.1) - Math.sin(4.1))
+
+function sunAt(clock) {
+  // Rough sun over a low southern latitude: rising in the east, passing north of overhead, setting in the west.
+  const angle = (clock - 6) / 12 * Math.PI
+  const up = Math.sin(angle) * .93, east = Math.cos(angle), north = Math.sin(angle) * .37
+  const v = [east, north, up]; const l = Math.hypot(...v); return v.map(x => x / l)
+}
+
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000)
+  frameMs = frameMs * .9 + (now - last) * .1
+  last = now
+  if (playing) {
+    const h = S.hours + dt * S.speed / 60
+    if (h > 9) setSetting("hours", -9); else setSetting("hours", h)
+    setSetting("clock", Math.min(20, Math.max(5, S.clock + dt * S.speed / 60)))
+  }
+  const scale = S.scale
+  const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale)
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+  gl.viewport(0, 0, w, h)
+  gl.useProgram(prog)
+  const b = view.bearing * Math.PI / 180, a = view.altitude * Math.PI / 180
+  const fwd = [Math.sin(b) * Math.cos(a), Math.cos(b) * Math.cos(a), Math.sin(a)]
+  const right = [Math.cos(b), -Math.sin(b), 0]
+  const up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]]
+  gl.uniform2f(U.uRes, w, h)
+  gl.uniform3fv(U.uForward, fwd); gl.uniform3fv(U.uRight, right); gl.uniform3fv(U.uUp, up)
+  gl.uniform3fv(U.uSun, sunAt(S.clock))
+  gl.uniform1f(U.uTan, Math.tan(view.fov * Math.PI / 360))
+  gl.uniform1f(U.uCentre, centreAt(S.hours)); gl.uniform1f(U.uHalf, S.half); gl.uniform1f(U.uBend, S.bend)
+  gl.uniform1f(U.uTop, S.towerTop); gl.uniform1f(U.uCell, S.cellSize); gl.uniform1f(U.uAnvil, S.anvil); gl.uniform1f(U.uGrow, S.grow)
+  gl.uniform1f(U.uBillow, S.billow); gl.uniform1f(U.uErode, S.erode); gl.uniform1f(U.uDensity, S.density); gl.uniform1f(U.uRise, S.boil)
+  gl.uniform1f(U.uBase, S.base); gl.uniform1f(U.uHours, S.hours); gl.uniform1f(U.uSeconds, now / 1000 % 1000)
+  gl.uniform1i(U.uSteps, S.steps); gl.uniform1i(U.uLightSteps, S.lightSteps); gl.uniform1i(U.uOne, 1)
+  gl.uniform1i(U.uBaseNoise, 0); gl.uniform1i(U.uDetailNoise, 1)
+  if (timer && !query) { query = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, query) }
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  if (timer && query) {
+    if (!query.ended) { gl.endQuery(timer.TIME_ELAPSED_EXT); query.ended = true }
+    else if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+      if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) gpuMs = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6
+      gl.deleteQuery(query); query = null
+    }
+  }
+  const sign = S.hours < 0 ? "−" : "+", abs = Math.abs(S.hours)
+  document.getElementById("readout").textContent =
+    `${sign}${Math.floor(abs)} h ${String(Math.round(abs % 1 * 60)).padStart(2, "0")} m from overhead · storm middle ${centreAt(S.hours).toFixed(0)} km downwind · ` +
+    `${w}×${h} · frame ${frameMs.toFixed(1)} ms${gpuMs !== null ? ` · GPU ${gpuMs.toFixed(1)} ms` : ""} · noise built in ${noiseMs.toFixed(0)} ms`
+  window.sketchFrames = (window.sketchFrames || 0) + 1
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+window.sketch = { S, setSetting, view }
+</script>
+</body>
+</html>

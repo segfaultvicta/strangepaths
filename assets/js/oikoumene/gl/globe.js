@@ -346,6 +346,10 @@ export function createGlobe({
     if (staticLabel != null) canvas.setAttribute("aria-label", staticLabel);
   });
 
+  // The last drawn sphere (CSS px in the canvas: centre, the radius-1 sphere's radius, the camera basis), for the
+  // orrery's rings round it (orrery.js).
+  let lastGeometry = null;
+
   function render({time, reading, frame, siteKey, tube = null, aurora = 0, egregore = null}, ratio) {
     const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
     if (!cssWidth || !cssHeight) return false;
@@ -365,6 +369,7 @@ export function createGlobe({
     // panels-map §2.5: the radius-1 sphere in CSS px.
     const radius = Math.min(cssWidth * .43, cssHeight * .44, .49 * Math.min(cssWidth, cssHeight) / Ro);
     const center = [cssWidth / 2, cssHeight / 2];
+    lastGeometry = { centre: center, radius, basis };
 
     gl.viewport(0, 0, pixelWidth, pixelHeight);
     gl.useProgram(prog);
@@ -498,6 +503,7 @@ export function createGlobe({
       if (shown && !visible) dirty = true;
       visible = shown;
     },
+    get geometry() { return lastGeometry; },
     get camera() {
       return {yaw: view.yaw / rad, pitch: view.pitch / rad};
     },

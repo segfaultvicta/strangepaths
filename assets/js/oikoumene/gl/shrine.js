@@ -58,16 +58,11 @@ uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uDay, uFarSkylight;
 // The light by night (sim/shrine.js nightLight: dimmer at the Alsos, so the marble doesn't glare over the dark forest).
 uniform float uNightLight;
-// Synydron's gallery (sim/shrine.js SYNYDRON_TOWER.glass): a round disc of smoked grey glass, blended over the scene,
+// Synydron's gallery (sim/shrine.js SYNYDRON_TOWER.glass): a small round disc of clear glass, blended over the scene,
 // with nothing under it.
 uniform int uGlass;
-// What lies behind the glass: a copy of the frame so far, mipmapped, read back blurred (frosted: ground glass softens
-// the island below; the user's call, 2026-12-01, which also hides the terrain's stair-steps under the gallery).
-uniform sampler2D uBehind;
-uniform float uBlurPx;
 // The glass: how much light it lets through looking straight down, and its refractive index (for the reflection).
-const vec3 GLASS_THROUGH = vec3(.64, .66, .68);
-const float GLASS_INDEX = 2.;
+const float GLASS_THROUGH = .93, GLASS_INDEX = 1.5;
 
 out vec4 fragColor;
 
@@ -109,23 +104,6 @@ bool prism(vec3 r, vec4 p, out float tIn, out float tOut, out vec3 nIn, out vec3
     }
   }
   return tIn <= tOut && tOut > 0.;
-}
-
-// A ray from the eye (above it) onto a round disc: radius p.x, bottom p.y, top p.z, its axis at CENTRE. Returns the
-// distance (or -1) and the outward normal: the top face, or the rim.
-float disc(vec3 r, vec4 p, out vec3 n) {
-  n = vec3(0., 0., 1.);
-  if (r.z >= 0.) return -1.;
-  float t = p.z / r.z;
-  if (length(t * r.xy - CENTRE) <= p.x) return t;
-  float a = dot(r.xy, r.xy), b = -2. * dot(r.xy, CENTRE), c = dot(CENTRE, CENTRE) - p.x * p.x;
-  float k = b * b - 4. * a * c;
-  if (k < 0.) return -1.;
-  t = (-b - sqrt(k)) / (2. * a);
-  float z = t * r.z;
-  if (t <= 0. || z < p.y || z > p.z) return -1.;
-  n = vec3(normalize(t * r.xy - CENTRE), 0.);
-  return t;
 }
 
 void solid(vec3 r, vec4 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
@@ -182,43 +160,21 @@ void main() {
   vec3 normal = vec3(0.);
   int part = -1;   // 0 plinth, 1 shaft, 2 corbel, 3 floor, 4 parapet
   if (uGlass == 1) {
-    vec3 n;
-    float t = disc(r, FLOOR, n);
-    if (t < 0.) discard;
-    vec3 m = t * r * 1000.;
-    // Reflection by Schlick's approximation for the glass's index: weak looking straight down, a mirror at a graze.
-    float f0 = pow((GLASS_INDEX - 1.) / (GLASS_INDEX + 1.), 2.);
-    float cosine = max(0., -dot(r, n));
-    float fresnel = f0 + (1. - f0) * pow(1. - cosine, 5.);
-    // What it reflects: the sky (paler toward the horizon), or the sun's glint.
-    vec3 reflected = reflect(r, n);
+    // Out from its middle (1 at the rim), softened by a pixel there.
+    vec2 q = r.xy * FLOOR.z / min(r.z, -1e-4) - CENTRE;
+    float out_ = length(q) / FLOOR.x, soft = max(1e-4, fwidth(out_));
+    float inside = r.z < -.01 ? 1. - smoothstep(1. - soft, 1., out_) : 0.;
+    if (inside <= 0.) discard;
+    // Reflection by Schlick's approximation for the glass's index: weak looking straight down.
+    float f0 = pow((GLASS_INDEX - 1.) / (GLASS_INDEX + 1.), 2.), fresnel = f0 + (1. - f0) * pow(1. + r.z, 5.);
+    vec3 reflected = vec3(r.xy, -r.z);
     vec3 sky = mix(vec3(.62, .72, .86), vec3(.2, .36, .66), smoothstep(0., .6, reflected.z)) * (.06 + uDay) + uNightLight * .3;
+    // The compass rose etched in it, and the polished rim.
+    float etched = .10 * float(rose(q / FLOOR.x * ROSE_M * 1.25)), rim = .5 * smoothstep(.955 - soft, .965, out_);
+    float frost = max(etched, rim), through = GLASS_THROUGH * (1. - fresnel) * (1. - frost);
     vec3 col = sky * fresnel + vec3(1., .97, .9) * uDay * pow(max(0., dot(reflected, uSun)), 3000.) * 3.;
-    // Through it: grey, darker the longer the path through the glass (refraction shortens the slant inside).
-    float inside = 1. / max(.25, sqrt(1. - (1. - cosine * cosine) / (GLASS_INDEX * GLASS_INDEX)));
-    vec3 through = pow(GLASS_THROUGH, vec3(inside)) * (1. - fresnel);
-    float frost = 0.;
-    if (n.z > .99) {
-      // The compass rose, frosted into the glass.
-      if (rose(m.xy - CENTRE * 1000.) == 1) frost = .55;
-    } else {
-      // The polished rim: thick glass seen edge-on, light caught inside it (mostly reflected back within).
-      frost = .7;
-      col += vec3(.7, .74, .78) * (.25 + .6 * uDay) * .5;
-    }
     col += vec3(.85, .87, .9) * (uNightLight + .55 * uDay) * frost * .6;
-    through *= 1. - frost;
-    // What passes through: the scene behind, blurred (a ring of taps read from a coarser mip level, more where frosted),
-    // and dimmed grey.
-    vec2 here = gl_FragCoord.xy / uResolution;
-    float radius = uBlurPx * (1. + frost);
-    float lod = log2(max(1., radius * .5));
-    vec3 behind = textureLod(uBehind, here, lod).rgb * .2;
-    for (int k = 0; k < (12) * uOne; k++) {
-      float a = float(k) * 2.39996, d = sqrt((float(k) + .5) / 12.);
-      behind += textureLod(uBehind, here + vec2(cos(a), sin(a)) * d * radius / uResolution, lod).rgb * (.8 / 12.);
-    }
-    fragColor = vec4(col + behind * through, 1.);
+    fragColor = vec4(col, 1. - through) * inside;
     return;
   }
   // The four solids in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into every place
@@ -302,7 +258,7 @@ layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`
 
 const UNIFORM_NAMES = ["uNightLight", "uResolution", "uPixel", "uPlane", "uForward", "uRight", "uUp", "uSun", "uDay", "uFarSkylight", "uPanini",
-  "PLINTH", "SHAFT", "CORBEL", "FLOOR", "BEVEL_DROP", "FLOOR_TOP", "ROSE_M", "CENTRE", "uOne", "uGlass", "uBehind", "uBlurPx"]
+  "PLINTH", "SHAFT", "CORBEL", "FLOOR", "BEVEL_DROP", "FLOOR_TOP", "ROSE_M", "CENTRE", "uOne", "uGlass"]
 
 // Returns { draw(frame, { site, width, height }), destroy() }. Draws only at a site with a tower: one program for every
 // tower, its measurements set per draw. (The parapet switch is compiled in from TOWER and shared by every tower.)
@@ -320,25 +276,6 @@ export function createShrine(gl) {
     const vao = fullscreenTriangle(gl)
     built.push(() => gl.deleteVertexArray(vao))
     // (A part a tower lacks, such as a floating gallery's shaft, is a prism of no width: never hit.)
-    // The frame copied for the glass to blur (Synydron), reallocated when the canvas changes size.
-    let behind = null, behindW = 0, behindH = 0
-    const copyBehind = (width, height) => {
-      if (!behind || behindW !== width || behindH !== height) {
-        if (behind) gl.deleteTexture(behind)
-        behind = gl.createTexture()
-        gl.bindTexture(gl.TEXTURE_2D, behind)
-        gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGB8, width, height)   // RGB: the canvas has no alpha (copying it into RGBA is an error)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-        behindW = width; behindH = height
-      }
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, behind)
-      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
-      gl.generateMipmap(gl.TEXTURE_2D)
-    }
     const prism = ({ apothem, bottom, top, bevel = 0 } = { apothem: 0, bottom: 0, top: 0 }) => [apothem, bottom, top, bevel]
 
     return {
@@ -358,15 +295,9 @@ export function createShrine(gl) {
         gl.uniform1i(U.uOne, 1)
         gl.uniform1f(U.uNightLight, tower.nightLight ?? .14)
         gl.uniform1i(U.uGlass, tower.glass ? 1 : 0)
-        if (tower.glass) {
-          copyBehind(width, height)
-          gl.uniform1i(U.uBehind, 0)
-          // About 7 CSS pixels of blur, whatever the screen's density.
-          gl.uniform1f(U.uBlurPx, 7 * height / Math.max(1, gl.canvas.clientHeight || height))
-        }
         gl.bindVertexArray(vao)
-        // Opaque: the glass draws what lies behind it itself, blurred.
-        gl.disable(gl.BLEND)
+        // Marble is opaque; the glass lies over the scene.
+        if (tower.glass) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) } else gl.disable(gl.BLEND)
         gl.uniform2f(U.uResolution, width, height)
         gl.uniform1f(U.uPixel, frame.pixel)
         gl.uniform1f(U.uPlane, frame.plane)
@@ -384,7 +315,6 @@ export function createShrine(gl) {
         gl.bindVertexArray(null)
       },
       destroy() {
-        if (behind) gl.deleteTexture(behind)
         gl.deleteVertexArray(vao)
         gl.deleteProgram(prog)
       },

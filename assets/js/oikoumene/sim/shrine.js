@@ -54,15 +54,16 @@ export const ALSOS_TOWER = {
 // Synydron's gallery (2026-12-01): floating high in the air over the island (the user: "the Synydron is FULL of
 // magic"), so the city's sigil is seen from well above; and, for this one only, not marble but a round disc of grey
 // glass with a high refractive index, so the observer can look straight down through it (`glass`; gl/shrine.js).
-// Nothing under it (`floating`: no shaft, plinth or corbel). The observer stands 30 cm in from its south edge, so
-// little of the steep view down is behind the rim.
+// Nothing under it (`floating`: no shaft, plinth or corbel). Since the land was made worth seeing (the user, 2026-12-12:
+// "a *lot smaller*"), it is only a step of clear glass, 48 cm across, with the observer at its middle: it covers no more
+// than the last eight degrees straight down, and the island shows sharp through it.
 export const SYNYDRON_TOWER = {
   ...TOWER,
   floorKm: 7.0,
   floating: true,
   glass: true,
-  eyeAtCentre: false,
-  eyeToParapetKm: .0003,
+  eyeAtCentre: true,
+  galleryApothemKm: .00024,
 }
 
 // Each site's tower, if it has one.

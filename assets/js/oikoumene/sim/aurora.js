@@ -91,7 +91,7 @@ export const auroraIntensity = (simDay, wallSeconds) => BASELINE * shimmer(wallS
 
 export const auroraDaylight = day => 1 - DAYLIGHT_FADE * smooth(.02, .6, day)
 
-// The tube's look, shared by the surface view (gl/aurora.js) and the panels (diagrams.js, gl/globe.js). Colour along the
+// The tube's look, shared by the surface view (gl/aurora.js) and the globe (gl/globe.js). Colour along the
 // tube, moon (0) to giant (1): teal-green, violet, rose.
 export const TUBE_TEAL = [.30, 1, .72]
 export const TUBE_VIOLET = [.62, .40, 1]

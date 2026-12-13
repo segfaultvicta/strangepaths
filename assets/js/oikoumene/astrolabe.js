@@ -10,7 +10,7 @@
 // it draws only when the template's [data-astrolabe] and [data-readout] are present.
 import { eclipseSigns, solarMonths, yearDirections, yearEndDays } from "./sim/calendar.js"
 import {
-  ROUND, RATES, NOTCH_MAX, RING_PERIOD, mod, wrapCivil, clampNotch, rateForNotch, rateText, ringKeyTarget,
+  ROUND, RATES, NOTCH_MAX, RING_PERIOD, keepClock, mod, wrapCivil, clampNotch, rateForNotch, rateText, ringKeyTarget,
   dateParts, fullDate, realignment, governorLevel, needleAt, spinGoal, seenEclipse, seeds, disc,
 } from "./astrolabe-model.js"
 
@@ -389,7 +389,8 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
   let target = civil, shown = civil       // civil days, unwrapped; `shown` follows `target` with weight
   let lever = clampNotch(notch), resume = lever || 1
   let eclipses = null
-  let drag = null                         // a ring being dragged: { ring, angle, id }
+  let drag = null                         // a ring being dragged: { ring, angle, id, raw, clock } (raw: where the drag
+                                          // alone would take the time; clock: the time of day it keeps, rings but the hand)
   let governor = 0, spin = 0, spinRate = 0, leverAngle = lever * NOTCH_DEGREES
   let lastShown = shown, lastDate = "", lastSeedKey = ""
   const rate = () => rateForNotch(lever)
@@ -492,7 +493,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
       const ring = event.target.closest?.("[data-ring]")
       if (!ring) return
       const p = toFace(event)
-      drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId }
+      drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId, raw: target, clock: mod(target, 1) }
       capture(svg, event.pointerId)
       ring.focus?.({ preventScroll: true })
       event.preventDefault()
@@ -502,7 +503,9 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
       const p = toFace(event), a = Math.atan2(p.y, p.x)
       const d = Math.atan2(Math.sin(a - drag.angle), Math.cos(a - drag.angle))
       drag.angle = a
-      target += (drag.ring === "day" ? 1 : -1) * d / (2 * Math.PI) * RING_PERIOD[drag.ring]
+      if (drag.ring === "day") { target += d / (2 * Math.PI) * RING_PERIOD.day; return }
+      drag.raw -= d / (2 * Math.PI) * RING_PERIOD[drag.ring]
+      target = keepClock(drag.raw, drag.clock)
     })
     const endDrag = event => { if (drag && event.pointerId === drag.id) drag = null }
     listen(svg, "pointerup", endDrag)
@@ -612,7 +615,11 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
       if (!drag) target += rate() * dt
       shown += (target - shown) * (1 - Math.exp(-dt / FOLLOW_S))
       // Keep both near the Round so they never lose precision; the wrap is invisible (the Round repeats exactly).
-      if (Math.abs(shown) > 2 * ROUND) { const shift = Math.floor(shown / ROUND) * ROUND; target -= shift; shown -= shift; lastShown -= shift }
+      if (Math.abs(shown) > 2 * ROUND) {
+        const shift = Math.floor(shown / ROUND) * ROUND
+        target -= shift; shown -= shift; lastShown -= shift
+        if (drag) drag.raw -= shift
+      }
       const r = rate()
       governor += (governorLevel(r) - governor) * (1 - Math.exp(-dt / GOVERNOR_S))
       spinRate += (spinGoal(r) - spinRate) * (1 - Math.exp(-dt / GOVERNOR_S))

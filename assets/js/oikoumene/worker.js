@@ -54,9 +54,21 @@ const post = (key, vista, source, timings = {}) => {
     [packed.depth.buffer, packed.color.buffer, packed.normal.buffer])
 }
 
+// Synydron's vista also depends on the baked land (maps.land), which the cache's stamp doesn't cover: a vista built from
+// it carries a checksum, and one that doesn't match is not used.
+const landStamp = key => {
+  if (key !== "near" || !maps?.land) return undefined
+  const { height } = maps.land
+  return maps.land.stamp ??= height.reduce((sum, h, i) => (i % 7 ? sum : (sum * 31 + Math.round(h * 8192)) | 0), 7)
+}
+const cachedVista = async key => {
+  const vista = await vistaCache.get(key)
+  return vista && vista.land === landStamp(key) ? vista : null
+}
+
 const buildVista = (key, timings = {}) => {
   const building = performance.now()
-  const vista = buildSurfaceVista(key, maps)
+  const vista = { ...buildSurfaceVista(key, maps), land: landStamp(key) }
   timings = { ...timings, build: performance.now() - building }
   // The cache keeps the original; the page gets a packed copy (packing makes new arrays, so nothing the cache's write
   // still needs is transferred away).
@@ -67,15 +79,16 @@ const buildVista = (key, timings = {}) => {
 // vistas worker is never held up): a later first visit to them reads back from the cache.
 async function prefetch(keys) {
   for (const key of keys) {
-    if (await vistaCache.get(key)) continue
-    vistaCache.put(key, buildSurfaceVista(key, maps))
+    if (await cachedVista(key)) continue
+    vistaCache.put(key, { ...buildSurfaceVista(key, maps), land: landStamp(key) })
     self.postMessage({ type: "prefetched", key })
   }
 }
 
 const requestVista = async key => {
+  if (key === "near" && !maps) { waiting.push(key); return }   // (which land it needs isn't known yet)
   const reading = performance.now()
-  const cached = await vistaCache.get(key)
+  const cached = await cachedVista(key)
   const timings = { cacheRead: performance.now() - reading }
   if (cached) return post(key, cached, "browser cache", timings)
   if (maps) buildVista(key, timings)
@@ -104,8 +117,12 @@ function buildCity() {
 
 self.onmessage = ({ data }) => {
   if (data.type === "maps") {
-    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors }
-    while (waiting.length) buildVista(waiting.shift())
+    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: data.land ?? null }
+    while (waiting.length) {
+      const key = waiting.shift()
+      if (key === "near" && maps.land) reportFailures(requestVista(key))
+      else buildVista(key)
+    }
   } else if (data.type === "prefetch") {
     reportFailures(prefetch(data.keys))
   } else if (data.type === "vista") {

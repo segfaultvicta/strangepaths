@@ -177,6 +177,7 @@
       island: {
         level: 0.3,
         hills: 0.5,
+        standing: 0.85018,
         coast: 22,
         ragged: 0.18,
         gullies: { count: 9, depth: 0.35 },
@@ -184,7 +185,7 @@
         cones: [[132, 10, 3.2, 1.7], [232, 11.5, 3.6, 2], [262, 7, 2.2, 1.1]]
       },
       city: { bearing: 182, range: 7, radius: 4 },
-      river: { width: 0.18, wander: 0.35, scratch: [4, 7], points: [
+      river: { width: 0.18, spring: 2.9, wander: 0.35, scratch: [4, 7], points: [
         [2.2, 5.2],
         [1.3, 2.7],
         [0.6, 0.5],
@@ -339,8 +340,8 @@
     floorKm: 7,
     floating: true,
     glass: true,
-    eyeAtCentre: false,
-    eyeToParapetKm: 3e-4
+    eyeAtCentre: true,
+    galleryApothemKm: 24e-5
   });
   var TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER };
   var towerFor = (key) => {
@@ -353,7 +354,25 @@
     return ((_b2 = (_a2 = towerFor(key)) == null ? void 0 : _a2.floorKm) != null ? _b2 : 0) + EYE_KM;
   };
 
+  // js/oikoumene/sim/land.js
+  var LAND_REACH = 27;
+  function landHeight(land, east, north) {
+    const { size, height } = land;
+    const x = clamp((east + LAND_REACH) / (2 * LAND_REACH) * size - 0.5, 0, size - 1.001);
+    const y = clamp((LAND_REACH - north) / (2 * LAND_REACH) * size - 0.5, 0, size - 1.001);
+    const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * size + i;
+    return (height[k] * (1 - u) + height[k + 1] * u) * (1 - v) + (height[k + size] * (1 - u) + height[k + size + 1] * u) * v;
+  }
+
   // js/oikoumene/sim/terrain.js
+  var ISLAND_SEA_KM = -0.05;
+  var islandShore = (island, bearing) => island.coast * (1 + island.ragged * (noise(Math.cos(bearing) * 2.5 + 7, Math.sin(bearing) * 2.5 - 3) - 0.5) * 2);
+  var ISLE_SEA_DEEP = [18, 52, 96];
+  var ISLE_SEA_SHALLOW = [56, 168, 170];
+  var ISLE_SAND = [222, 206, 160];
+  var ISLE_SHALLOWS_KM = 2.2;
+  var VISTA_UNDER_KM = 0.06;
+  var LAND_PLAIN = [92, 112, 56];
   var sin = Math.sin;
   var cos = Math.cos;
   var exp = Math.exp;
@@ -375,6 +394,43 @@
     return rows;
   }
   function makeTerrainSampler(key, maps2) {
+    const built = surfaceTerrainStyles[key].island;
+    if (built && (maps2 == null ? void 0 : maps2.land))
+      return (east, north) => {
+        const inland = islandShore(built, Math.atan2(east, north)) - Math.hypot(east, north), water = inland <= 0;
+        const height = water ? ISLAND_SEA_KM : Math.max(ISLAND_SEA_KM, landHeight(maps2.land, east, north) - VISTA_UNDER_KM * smooth(0, 1.5, inland));
+        return {
+          height,
+          water,
+          inland,
+          polarWeight: 1,
+          polarColour: water ? ISLE_SEA_DEEP : LAND_PLAIN,
+          snowLift: 0,
+          rock: 0,
+          bare: 0,
+          volcanic: 0,
+          ruddy: 0,
+          way: 0,
+          wayKerb: 0,
+          park: 0,
+          parkTree: 0,
+          parkPath: 0,
+          city: 0,
+          isleUp: -1,
+          gully: 0,
+          river: 0,
+          riverBank: 0,
+          row: 0,
+          lower: 0,
+          col: 0,
+          next: 0,
+          u: 0,
+          v: 0,
+          tint: 0,
+          canopy: 0,
+          valley: 0
+        };
+      };
     const observer = sites[key];
     const style = surfaceTerrainStyles[key];
     const polar = key === "pole" ? polarMeans(maps2) : null;
@@ -754,10 +810,10 @@
         }
         height = h;
         const around = Math.atan2(east, north);
-        const shore = island.coast * (1 + island.ragged * (noise(Math.cos(around) * 2.5 + 7, Math.sin(around) * 2.5 - 3) - 0.5) * 2);
+        const shore = islandShore(island, around);
         const out = smooth(shore * 0.9, shore, range);
-        height = mix(height, -0.05, out);
-        sea = out > 0.5;
+        height = mix(height, ISLAND_SEA_KM, out);
+        sea = range >= shore;
         dry = !sea;
         isleUp = up;
         inland = shore - range;
@@ -855,7 +911,7 @@
   var VISTA_COLUMNS = 3072;
   var VISTA_ROWS = 1200;
   function buildSurfaceVista(key, maps2) {
-    var _a2, _b2, _c;
+    var _a2, _b2, _c, _d, _e;
     const sampleTerrain = makeTerrainSampler(key, maps2);
     const { stone } = surfaceTerrainStyles[key];
     const columns = VISTA_COLUMNS, rows = VISTA_ROWS, highest = 1, bottom = -1;
@@ -864,15 +920,17 @@
     const colors = new Uint8ClampedArray(columns * rows * 3);
     const normals = new Int8Array(columns * rows * 3);
     const material = new Uint8Array(columns * rows);
-    const eye = sampleTerrain(0, 0).height + eyeAboveGroundKm(key);
+    const eye = ((_b2 = (_a2 = surfaceTerrainStyles[key].island) == null ? void 0 : _a2.standing) != null ? _b2 : sampleTerrain(0, 0).height) + eyeAboveGroundKm(key);
     const distances = [];
-    const reach = (_a2 = surfaceTerrainStyles[key].maxDistance) != null ? _a2 : 545;
-    const curvature = (_b2 = surfaceTerrainStyles[key].curvature) != null ? _b2 : 1;
+    const reach = (_c = surfaceTerrainStyles[key].maxDistance) != null ? _c : 545;
+    const curvature = (_d = surfaceTerrainStyles[key].curvature) != null ? _d : 1;
     const snow = surfaceTerrainStyles[key].snow;
-    for (let distance2 = 24e-5; distance2 < reach; distance2 *= 1.053)
+    const coastal = surfaceTerrainStyles[key].island;
+    const [coastFrom, coastTo] = coastal ? [coastal.coast * (1 - coastal.ragged) * 0.98, coastal.coast * (1 + coastal.ragged) * 1.02] : [0, 0];
+    for (let distance2 = 24e-5; distance2 < reach; distance2 *= distance2 >= coastFrom && distance2 < coastTo ? 1.007 : 1.053)
       distances.push(distance2);
     const look = (distance2, surface, eastward, northward) => {
-      var _a3, _b3, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+      var _a3, _b3, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m;
       const east = distance2 * eastward, north = distance2 * northward;
       const step = clamp(distance2 * 0.01, 38e-5, 0.58);
       const eastSlope = (sampleTerrain(east + step, north).height - sampleTerrain(east - step, north).height) / (2 * step);
@@ -880,14 +938,14 @@
       const normal = surface.water ? [0, 0, 1] : unit([-eastSlope, -northSlope, 1]);
       const nearStone = stone && !surface.water ? 0.42 * (1 - smooth(0.06, 1.2, distance2)) : 0;
       const line = snow ? snow.line + ((_a3 = surface.snowLift) != null ? _a3 : 0) : 0;
-      const ease = ((_b3 = snow == null ? void 0 : snow.farEase) != null ? _b3 : 0) * smooth((_d = (_c2 = snow == null ? void 0 : snow.farAt) == null ? void 0 : _c2[0]) != null ? _d : 0, (_f = (_e = snow == null ? void 0 : snow.farAt) == null ? void 0 : _e[1]) != null ? _f : 1, distance2);
+      const ease = ((_b3 = snow == null ? void 0 : snow.farEase) != null ? _b3 : 0) * smooth((_d2 = (_c2 = snow == null ? void 0 : snow.farAt) == null ? void 0 : _c2[0]) != null ? _d2 : 0, (_f = (_e2 = snow == null ? void 0 : snow.farAt) == null ? void 0 : _e2[1]) != null ? _f : 1, distance2);
       const [flatFrom, flatTo] = ((_g = snow == null ? void 0 : snow.slope) != null ? _g : [0.55, 0.85]).map((v2) => v2 - ease);
       const snowCover = snow && !surface.water ? smooth(line, line + (snow.full - snow.line), surface.height) * smooth(flatFrom, flatTo, normal[2]) * (1 - ((_h = surface.bare) != null ? _h : 0)) : 0;
       const treeline = (_i = surfaceTerrainStyles[key].forest) == null ? void 0 : _i.treeline;
       const rockCover = surface.water ? 0 : Math.max(treeline ? smooth(treeline, treeline + 0.6, surface.height) * (1 - surface.canopy) : 0, (_j = surface.rock) != null ? _j : 0);
       const { row, lower, col, next, u, v } = surface;
       const colour = [0, 1, 2].map((channel) => {
-        var _a4, _b4, _c3, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k2;
+        var _a4, _b4, _c3, _d3, _e3, _f2, _g2, _h2, _i2, _j2, _k2;
         const upper = mix(maps2.colors[(row + col) * 4 + channel], maps2.colors[(row + next) * 4 + channel], u);
         const lowerRow = mix(maps2.colors[(lower + col) * 4 + channel], maps2.colors[(lower + next) * 4 + channel], u);
         const mapped = mix(upper, lowerRow, v);
@@ -908,22 +966,22 @@
         }
         if (surface.way || surface.wayKerb) {
           tended = mix(tended, [75, 34, 23][channel], (_c3 = surface.wayKerb) != null ? _c3 : 0);
-          tended = mix(tended, [170, 76, 46][channel] + surface.tint * 0.15, (_d2 = surface.way) != null ? _d2 : 0);
+          tended = mix(tended, [170, 76, 46][channel] + surface.tint * 0.15, (_d3 = surface.way) != null ? _d3 : 0);
         }
         if (surface.isleUp > -1) {
           const n = noise(east / 1.7 + 3, north / 1.7 - 8), fine = noise(east / 0.45 - 2, north / 0.45 + 6);
           const around = Math.atan2(east, north);
           const streak = noise(Math.cos(around) * 14 + 5, Math.sin(around) * 14 - 1 + distance2 * 0.15);
           if (surface.water) {
-            const shallow = smooth(-2.2, 0, surface.inland);
-            tended = mix([18, 52, 96][channel], [56, 168, 170][channel], shallow);
+            const shallow = smooth(-ISLE_SHALLOWS_KM, 0, surface.inland);
+            tended = mix(ISLE_SEA_DEEP[channel], ISLE_SEA_SHALLOW[channel], shallow);
           } else {
             const up = clamp(surface.isleUp, 0, 1);
             const region = noise(east / 6 + 9, north / 6 - 4);
             const clump = noise(east / 1.3 - 5, north / 1.3 + 2) * 0.62 + noise(east / 0.42 + 3, north / 0.42 - 1) * 0.38;
             const rise = clamp((surface.height - 0.3) / 0.5, 0, 1);
             const threshold = 0.47 - 0.2 * (region - 0.5) + 0.1 * rise;
-            const forest = Math.max(smooth(threshold - 0.1, threshold + 0.1, clump), smooth(0.5, 0.85, (_e2 = surface.gully) != null ? _e2 : 0) * 0.9) * (1 - smooth(0.45, 0.6, surface.isleUp));
+            const forest = Math.max(smooth(threshold - 0.1, threshold + 0.1, clump), smooth(0.5, 0.85, (_e3 = surface.gully) != null ? _e3 : 0) * 0.9) * (1 - smooth(0.45, 0.6, surface.isleUp));
             const crowns = 0.78 + 0.36 * noise(east / 0.07 + 2, north / 0.07 - 9);
             const grass = mix([88, 130, 54][channel], [164, 152, 72][channel], clamp(smooth(0.3, 0.75, n) * 0.6 + rise * 0.5 - ((_f2 = surface.gully) != null ? _f2 : 0) * 0.4, 0, 1));
             const plain = mix(grass, [34, 72, 40][channel] * crowns, forest);
@@ -938,7 +996,7 @@
             ground2 = mix(ground2, ground2 * 0.72, smooth(0.3, 0.8, (_g2 = surface.gully) != null ? _g2 : 0) * smooth(0.1, 0.3, up));
             ground2 = ground2 * (0.88 + 0.24 * fine);
             const beach = smooth(0.35, 0.1, surface.inland) * (surface.city ? 0 : 1);
-            tended = mix(ground2, [222, 206, 160][channel], beach);
+            tended = mix(ground2, ISLE_SAND[channel], beach);
             tended = mix(tended, [52, 64, 44][channel], ((_h2 = surface.riverBank) != null ? _h2 : 0) * 0.8);
             tended = mix(tended, [44, 104, 118][channel], (_i2 = surface.river) != null ? _i2 : 0);
           }
@@ -949,7 +1007,7 @@
       });
       return { normal, colour, water: surface.water, canopy: surface.canopy, valley: surface.valley, volcanic: (_k = surface.volcanic) != null ? _k : 0, way: (_l = surface.way) != null ? _l : 0, wayKerb: (_m = surface.wayKerb) != null ? _m : 0 };
     };
-    const fineLook = surfaceTerrainStyles[key].fineLook;
+    const fineLook = surfaceTerrainStyles[key].fineLook && !(surfaceTerrainStyles[key].island && maps2.land);
     for (let column = 0; column < columns; column++) {
       const azimuth = (column + 0.5) * tau / columns;
       const eastward = sin(azimuth), northward = cos(azimuth);
@@ -992,7 +1050,7 @@
           break;
       }
     }
-    const view = { height: eye, level: (_c = surfaceTerrainStyles[key].island) == null ? void 0 : _c.level };
+    const view = { height: eye, level: (_e = surfaceTerrainStyles[key].island) == null ? void 0 : _e.level };
     return { columns, rows, rowScale, highest, bottom, depths, colors, normals, material, eye: view };
   }
   var volcanoProfiles = /* @__PURE__ */ new WeakMap();
@@ -2247,24 +2305,39 @@
     const { columns, rows, rowScale, highest, bottom, eye } = vista;
     self.postMessage({ type: "vista", key, vista: { columns, rows, rowScale, highest, bottom, eye, packed }, source, timings }, [packed.depth.buffer, packed.color.buffer, packed.normal.buffer]);
   };
+  var landStamp = (key) => {
+    var _a2, _b2;
+    if (key !== "near" || !(maps == null ? void 0 : maps.land))
+      return void 0;
+    const { height } = maps.land;
+    return (_b2 = (_a2 = maps.land).stamp) != null ? _b2 : _a2.stamp = height.reduce((sum, h, i) => i % 7 ? sum : sum * 31 + Math.round(h * 8192) | 0, 7);
+  };
+  var cachedVista = async (key) => {
+    const vista = await vistaCache.get(key);
+    return vista && vista.land === landStamp(key) ? vista : null;
+  };
   var buildVista = (key, timings = {}) => {
     const building = performance.now();
-    const vista = buildSurfaceVista(key, maps);
+    const vista = __spreadProps(__spreadValues({}, buildSurfaceVista(key, maps)), { land: landStamp(key) });
     timings = __spreadProps(__spreadValues({}, timings), { build: performance.now() - building });
     vistaCache.put(key, vista);
     post(key, vista, "worker", timings);
   };
   async function prefetch(keys) {
     for (const key of keys) {
-      if (await vistaCache.get(key))
+      if (await cachedVista(key))
         continue;
-      vistaCache.put(key, buildSurfaceVista(key, maps));
+      vistaCache.put(key, __spreadProps(__spreadValues({}, buildSurfaceVista(key, maps)), { land: landStamp(key) }));
       self.postMessage({ type: "prefetched", key });
     }
   }
   var requestVista = async (key) => {
+    if (key === "near" && !maps) {
+      waiting.push(key);
+      return;
+    }
     const reading = performance.now();
-    const cached = await vistaCache.get(key);
+    const cached = await cachedVista(key);
     const timings = { cacheRead: performance.now() - reading };
     if (cached)
       return post(key, cached, "browser cache", timings);
@@ -2292,11 +2365,16 @@
     self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer]);
   }
   self.onmessage = ({ data }) => {
-    var _a2;
+    var _a2, _b2;
     if (data.type === "maps") {
-      maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors };
-      while (waiting.length)
-        buildVista(waiting.shift());
+      maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: (_a2 = data.land) != null ? _a2 : null };
+      while (waiting.length) {
+        const key = waiting.shift();
+        if (key === "near" && maps.land)
+          reportFailures(requestVista(key));
+        else
+          buildVista(key);
+      }
     } else if (data.type === "prefetch") {
       reportFailures(prefetch(data.keys));
     } else if (data.type === "vista") {
@@ -2311,7 +2389,7 @@
     } else if (data.type === "filigree") {
       if (!filigreeNightCache || filigreeNightCache.seed !== data.seed)
         filigreeNightCache = filigreeNight(data.seed);
-      const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_a2 = data.summonAt) != null ? _a2 : Infinity, speed: data.speed });
+      const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_b2 = data.summonAt) != null ? _b2 : Infinity, speed: data.speed });
       self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer]);
     }
   };

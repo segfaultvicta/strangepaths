@@ -22,8 +22,8 @@
     return a;
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-  var __commonJS = (cb, mod3) => function __require() {
-    return mod3 || (0, cb[__getOwnPropNames(cb)[0]])((mod3 = { exports: {} }).exports, mod3), mod3.exports;
+  var __commonJS = (cb, mod4) => function __require() {
+    return mod4 || (0, cb[__getOwnPropNames(cb)[0]])((mod4 = { exports: {} }).exports, mod4), mod4.exports;
   };
   var __copyProps = (to, from, except, desc) => {
     if (from && typeof from === "object" || typeof from === "function") {
@@ -33,7 +33,7 @@
     }
     return to;
   };
-  var __toESM = (mod3, isNodeMode, target) => (target = mod3 != null ? __create(__getProtoOf(mod3)) : {}, __copyProps(isNodeMode || !mod3 || !mod3.__esModule ? __defProp(target, "default", { value: mod3, enumerable: true }) : target, mod3));
+  var __toESM = (mod4, isNodeMode, target) => (target = mod4 != null ? __create(__getProtoOf(mod4)) : {}, __copyProps(isNodeMode || !mod4 || !mod4.__esModule ? __defProp(target, "default", { value: mod4, enumerable: true }) : target, mod4));
 
   // vendor/topbar.js
   var require_topbar = __commonJS({
@@ -781,39 +781,39 @@
       let { join_ref, ref, event, topic, payload } = message;
       let metaLength = this.META_LENGTH + join_ref.length + ref.length + topic.length + event.length;
       let header = new ArrayBuffer(this.HEADER_LENGTH + metaLength);
-      let view = new DataView(header);
+      let view2 = new DataView(header);
       let offset2 = 0;
-      view.setUint8(offset2++, this.KINDS.push);
-      view.setUint8(offset2++, join_ref.length);
-      view.setUint8(offset2++, ref.length);
-      view.setUint8(offset2++, topic.length);
-      view.setUint8(offset2++, event.length);
-      Array.from(join_ref, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
-      Array.from(ref, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
-      Array.from(topic, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
-      Array.from(event, (char) => view.setUint8(offset2++, char.charCodeAt(0)));
+      view2.setUint8(offset2++, this.KINDS.push);
+      view2.setUint8(offset2++, join_ref.length);
+      view2.setUint8(offset2++, ref.length);
+      view2.setUint8(offset2++, topic.length);
+      view2.setUint8(offset2++, event.length);
+      Array.from(join_ref, (char) => view2.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(ref, (char) => view2.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(topic, (char) => view2.setUint8(offset2++, char.charCodeAt(0)));
+      Array.from(event, (char) => view2.setUint8(offset2++, char.charCodeAt(0)));
       var combined = new Uint8Array(header.byteLength + payload.byteLength);
       combined.set(new Uint8Array(header), 0);
       combined.set(new Uint8Array(payload), header.byteLength);
       return combined.buffer;
     },
     binaryDecode(buffer) {
-      let view = new DataView(buffer);
-      let kind = view.getUint8(0);
+      let view2 = new DataView(buffer);
+      let kind = view2.getUint8(0);
       let decoder = new TextDecoder();
       switch (kind) {
         case this.KINDS.push:
-          return this.decodePush(buffer, view, decoder);
+          return this.decodePush(buffer, view2, decoder);
         case this.KINDS.reply:
-          return this.decodeReply(buffer, view, decoder);
+          return this.decodeReply(buffer, view2, decoder);
         case this.KINDS.broadcast:
-          return this.decodeBroadcast(buffer, view, decoder);
+          return this.decodeBroadcast(buffer, view2, decoder);
       }
     },
-    decodePush(buffer, view, decoder) {
-      let joinRefSize = view.getUint8(1);
-      let topicSize = view.getUint8(2);
-      let eventSize = view.getUint8(3);
+    decodePush(buffer, view2, decoder) {
+      let joinRefSize = view2.getUint8(1);
+      let topicSize = view2.getUint8(2);
+      let eventSize = view2.getUint8(3);
       let offset2 = this.HEADER_LENGTH + this.META_LENGTH - 1;
       let joinRef = decoder.decode(buffer.slice(offset2, offset2 + joinRefSize));
       offset2 = offset2 + joinRefSize;
@@ -824,11 +824,11 @@
       let data = buffer.slice(offset2, buffer.byteLength);
       return { join_ref: joinRef, ref: null, topic, event, payload: data };
     },
-    decodeReply(buffer, view, decoder) {
-      let joinRefSize = view.getUint8(1);
-      let refSize = view.getUint8(2);
-      let topicSize = view.getUint8(3);
-      let eventSize = view.getUint8(4);
+    decodeReply(buffer, view2, decoder) {
+      let joinRefSize = view2.getUint8(1);
+      let refSize = view2.getUint8(2);
+      let topicSize = view2.getUint8(3);
+      let eventSize = view2.getUint8(4);
       let offset2 = this.HEADER_LENGTH + this.META_LENGTH;
       let joinRef = decoder.decode(buffer.slice(offset2, offset2 + joinRefSize));
       offset2 = offset2 + joinRefSize;
@@ -842,9 +842,9 @@
       let payload = { status: event, response: data };
       return { join_ref: joinRef, ref, topic, event: CHANNEL_EVENTS.reply, payload };
     },
-    decodeBroadcast(buffer, view, decoder) {
-      let topicSize = view.getUint8(1);
-      let eventSize = view.getUint8(2);
+    decodeBroadcast(buffer, view2, decoder) {
+      let topicSize = view2.getUint8(1);
+      let eventSize = view2.getUint8(2);
       let offset2 = this.HEADER_LENGTH + 2;
       let topic = decoder.decode(buffer.slice(offset2, offset2 + topicSize));
       offset2 = offset2 + topicSize;
@@ -1359,9 +1359,9 @@
       }
     }
   }
-  var debug = (view, kind, msg, obj) => {
-    if (view.liveSocket.isDebugEnabled()) {
-      console.log(`${view.id} ${kind}: ${msg} - `, obj);
+  var debug = (view2, kind, msg, obj) => {
+    if (view2.liveSocket.isDebugEnabled()) {
+      console.log(`${view2.id} ${kind}: ${msg} - `, obj);
     }
   };
   var closure2 = (val) => typeof val === "function" ? val : function() {
@@ -1874,11 +1874,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       let isPreflighted = preflightedRefs.indexOf(LiveUploader.genFileRef(file)) >= 0;
       return isPreflighted && this.isActive(fileEl, file);
     }
-    constructor(fileEl, file, view) {
+    constructor(fileEl, file, view2) {
       this.ref = LiveUploader.genFileRef(file);
       this.fileEl = fileEl;
       this.file = file;
-      this.view = view;
+      this.view = view2;
       this.meta = null;
       this._isCancelled = false;
       this._isDone = false;
@@ -2002,11 +2002,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       dom_default.putPrivate(inputEl, "files", []);
     }
     static untrackFile(inputEl, file) {
-      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f5) => !Object.is(f5, file)));
+      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f9) => !Object.is(f9, file)));
     }
     static trackFiles(inputEl, files) {
       if (inputEl.getAttribute("multiple") !== null) {
-        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f5) => Object.is(f5, file)));
+        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f9) => Object.is(f9, file)));
         dom_default.putPrivate(inputEl, "files", this.activeFiles(inputEl).concat(newFiles));
         inputEl.value = null;
       } else {
@@ -2018,19 +2018,19 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return Array.from(fileInputs).filter((el) => el.files && this.activeFiles(el).length > 0);
     }
     static activeFiles(input) {
-      return (dom_default.private(input, "files") || []).filter((f5) => UploadEntry.isActive(input, f5));
+      return (dom_default.private(input, "files") || []).filter((f9) => UploadEntry.isActive(input, f9));
     }
     static inputsAwaitingPreflight(formEl) {
       let fileInputs = dom_default.findUploadInputs(formEl);
       return Array.from(fileInputs).filter((input) => this.filesAwaitingPreflight(input).length > 0);
     }
     static filesAwaitingPreflight(input) {
-      return this.activeFiles(input).filter((f5) => !UploadEntry.isPreflighted(input, f5));
+      return this.activeFiles(input).filter((f9) => !UploadEntry.isPreflighted(input, f9));
     }
-    constructor(inputEl, view, onComplete) {
-      this.view = view;
+    constructor(inputEl, view2, onComplete) {
+      this.view = view2;
       this.onComplete = onComplete;
-      this._entries = Array.from(LiveUploader.filesAwaitingPreflight(inputEl) || []).map((file) => new UploadEntry(inputEl, file, view));
+      this._entries = Array.from(LiveUploader.filesAwaitingPreflight(inputEl) || []).map((file) => new UploadEntry(inputEl, file, view2));
       this.numEntriesInProgress = this._entries.length;
     }
     entries() {
@@ -2628,12 +2628,12 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
       });
     }
-    constructor(view, container, id, html, targetCID) {
-      this.view = view;
-      this.liveSocket = view.liveSocket;
+    constructor(view2, container, id, html, targetCID) {
+      this.view = view2;
+      this.liveSocket = view2.liveSocket;
       this.container = container;
       this.id = id;
-      this.rootID = view.root.id;
+      this.rootID = view2.root.id;
       this.html = html;
       this.targetCID = targetCID;
       this.cidPatch = isCid(this.targetCID);
@@ -2666,7 +2666,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
     }
     perform() {
-      let { view, liveSocket: liveSocket2, container, html } = this;
+      let { view: view2, liveSocket: liveSocket2, container, html } = this;
       let targetContainer = this.isCIDPatch() ? this.targetCIDContainer(html) : container;
       if (this.isCIDPatch() && !targetContainer) {
         return;
@@ -2708,7 +2708,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               externalFormTriggered = el;
             }
             dom_default.discardError(targetContainer, el, phxFeedbackFor);
-            if (dom_default.isPhxChild(el) && view.ownsElement(el) || dom_default.isPhxSticky(el) && view.ownsElement(el.parentNode)) {
+            if (dom_default.isPhxChild(el) && view2.ownsElement(el) || dom_default.isPhxSticky(el) && view2.ownsElement(el.parentNode)) {
               this.trackAfter("phxChildAdded", el);
             }
             added.push(el);
@@ -3091,9 +3091,9 @@ within:
     static elementID(el) {
       return el.phxHookId;
     }
-    constructor(view, el, callbacks) {
-      this.__view = view;
-      this.liveSocket = view.liveSocket;
+    constructor(view2, el, callbacks) {
+      this.__view = view2;
+      this.liveSocket = view2.liveSocket;
       this.__callbacks = callbacks;
       this.__listeners = /* @__PURE__ */ new Set();
       this.__isDisconnected = false;
@@ -3131,8 +3131,8 @@ within:
     }
     pushEventTo(phxTarget, event, payload = {}, onReply = function() {
     }) {
-      return this.__view.withinTargets(phxTarget, (view, targetCtx) => {
-        return view.pushHookEvent(targetCtx, event, payload, onReply);
+      return this.__view.withinTargets(phxTarget, (view2, targetCtx) => {
+        return view2.pushHookEvent(targetCtx, event, payload, onReply);
       });
     }
     handleEvent(event, callback) {
@@ -3150,14 +3150,14 @@ within:
       return this.__view.dispatchUploads(name, files);
     }
     uploadTo(phxTarget, name, files) {
-      return this.__view.withinTargets(phxTarget, (view) => view.dispatchUploads(name, files));
+      return this.__view.withinTargets(phxTarget, (view2) => view2.dispatchUploads(name, files));
     }
     __cleanup__() {
       this.__listeners.forEach((callbackRef) => this.removeHandleEvent(callbackRef));
     }
   };
   var JS = {
-    exec(eventType, phxEvent, view, sourceEl, defaults) {
+    exec(eventType, phxEvent, view2, sourceEl, defaults) {
       let [defaultKind, defaultArgs] = defaults || [null, {}];
       let commands = phxEvent.charAt(0) === "[" ? JSON.parse(phxEvent) : [[defaultKind, defaultArgs]];
       commands.forEach(([kind, args]) => {
@@ -3165,27 +3165,27 @@ within:
           args.data = Object.assign(args.data || {}, defaultArgs.data);
         }
         this.filterToEls(sourceEl, args).forEach((el) => {
-          this[`exec_${kind}`](eventType, phxEvent, view, sourceEl, el, args);
+          this[`exec_${kind}`](eventType, phxEvent, view2, sourceEl, el, args);
         });
       });
     },
     isVisible(el) {
       return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length > 0);
     },
-    exec_dispatch(eventType, phxEvent, view, sourceEl, el, { to, event, detail, bubbles }) {
+    exec_dispatch(eventType, phxEvent, view2, sourceEl, el, { to, event, detail, bubbles }) {
       detail = detail || {};
       detail.dispatcher = sourceEl;
       dom_default.dispatchEvent(el, event, { detail, bubbles });
     },
-    exec_push(eventType, phxEvent, view, sourceEl, el, args) {
-      if (!view.isConnected()) {
+    exec_push(eventType, phxEvent, view2, sourceEl, el, args) {
+      if (!view2.isConnected()) {
         return;
       }
       let { event, data, target, page_loading, loading, value, dispatcher } = args;
       let pushOpts = { loading, value, target, page_loading: !!page_loading };
       let targetSrc = eventType === "change" && dispatcher ? dispatcher : sourceEl;
-      let phxTarget = target || targetSrc.getAttribute(view.binding("target")) || targetSrc;
-      view.withinTargets(phxTarget, (targetView, targetCtx) => {
+      let phxTarget = target || targetSrc.getAttribute(view2.binding("target")) || targetSrc;
+      view2.withinTargets(phxTarget, (targetView, targetCtx) => {
         if (eventType === "change") {
           let { newCid, _target, callback } = args;
           _target = _target || (sourceEl instanceof HTMLInputElement ? sourceEl.name : void 0);
@@ -3200,44 +3200,44 @@ within:
         }
       });
     },
-    exec_add_class(eventType, phxEvent, view, sourceEl, el, { names, transition, time }) {
-      this.addOrRemoveClasses(el, names, [], transition, time, view);
+    exec_add_class(eventType, phxEvent, view2, sourceEl, el, { names, transition, time }) {
+      this.addOrRemoveClasses(el, names, [], transition, time, view2);
     },
-    exec_remove_class(eventType, phxEvent, view, sourceEl, el, { names, transition, time }) {
-      this.addOrRemoveClasses(el, [], names, transition, time, view);
+    exec_remove_class(eventType, phxEvent, view2, sourceEl, el, { names, transition, time }) {
+      this.addOrRemoveClasses(el, [], names, transition, time, view2);
     },
-    exec_transition(eventType, phxEvent, view, sourceEl, el, { time, transition }) {
+    exec_transition(eventType, phxEvent, view2, sourceEl, el, { time, transition }) {
       let [transition_start, running, transition_end] = transition;
       let onStart = () => this.addOrRemoveClasses(el, transition_start.concat(running), []);
       let onDone = () => this.addOrRemoveClasses(el, transition_end, transition_start.concat(running));
-      view.transition(time, onStart, onDone);
+      view2.transition(time, onStart, onDone);
     },
-    exec_toggle(eventType, phxEvent, view, sourceEl, el, { display, ins, outs, time }) {
-      this.toggle(eventType, view, el, display, ins, outs, time);
+    exec_toggle(eventType, phxEvent, view2, sourceEl, el, { display, ins, outs, time }) {
+      this.toggle(eventType, view2, el, display, ins, outs, time);
     },
-    exec_show(eventType, phxEvent, view, sourceEl, el, { display, transition, time }) {
-      this.show(eventType, view, el, display, transition, time);
+    exec_show(eventType, phxEvent, view2, sourceEl, el, { display, transition, time }) {
+      this.show(eventType, view2, el, display, transition, time);
     },
-    exec_hide(eventType, phxEvent, view, sourceEl, el, { display, transition, time }) {
-      this.hide(eventType, view, el, display, transition, time);
+    exec_hide(eventType, phxEvent, view2, sourceEl, el, { display, transition, time }) {
+      this.hide(eventType, view2, el, display, transition, time);
     },
-    exec_set_attr(eventType, phxEvent, view, sourceEl, el, { attr: [attr, val] }) {
+    exec_set_attr(eventType, phxEvent, view2, sourceEl, el, { attr: [attr, val] }) {
       this.setOrRemoveAttrs(el, [[attr, val]], []);
     },
-    exec_remove_attr(eventType, phxEvent, view, sourceEl, el, { attr }) {
+    exec_remove_attr(eventType, phxEvent, view2, sourceEl, el, { attr }) {
       this.setOrRemoveAttrs(el, [], [attr]);
     },
-    show(eventType, view, el, display, transition, time) {
+    show(eventType, view2, el, display, transition, time) {
       if (!this.isVisible(el)) {
-        this.toggle(eventType, view, el, display, transition, null, time);
+        this.toggle(eventType, view2, el, display, transition, null, time);
       }
     },
-    hide(eventType, view, el, display, transition, time) {
+    hide(eventType, view2, el, display, transition, time) {
       if (this.isVisible(el)) {
-        this.toggle(eventType, view, el, display, null, transition, time);
+        this.toggle(eventType, view2, el, display, null, transition, time);
       }
     },
-    toggle(eventType, view, el, display, ins, outs, time) {
+    toggle(eventType, view2, el, display, ins, outs, time) {
       let [inClasses, inStartClasses, inEndClasses] = ins || [[], [], []];
       let [outClasses, outStartClasses, outEndClasses] = outs || [[], [], []];
       if (inClasses.length > 0 || outClasses.length > 0) {
@@ -3250,7 +3250,7 @@ within:
             });
           };
           el.dispatchEvent(new Event("phx:hide-start"));
-          view.transition(time, onStart, () => {
+          view2.transition(time, onStart, () => {
             this.addOrRemoveClasses(el, [], outClasses.concat(outEndClasses));
             dom_default.putSticky(el, "toggle", (currentEl) => currentEl.style.display = "none");
             el.dispatchEvent(new Event("phx:hide-end"));
@@ -3268,7 +3268,7 @@ within:
             });
           };
           el.dispatchEvent(new Event("phx:show-start"));
-          view.transition(time, onStart, () => {
+          view2.transition(time, onStart, () => {
             this.addOrRemoveClasses(el, [], inClasses.concat(inEndClasses));
             el.dispatchEvent(new Event("phx:show-end"));
           });
@@ -3289,12 +3289,12 @@ within:
         }
       }
     },
-    addOrRemoveClasses(el, adds, removes, transition, time, view) {
+    addOrRemoveClasses(el, adds, removes, transition, time, view2) {
       let [transition_run, transition_start, transition_end] = transition || [[], [], []];
       if (transition_run.length > 0) {
         let onStart = () => this.addOrRemoveClasses(el, transition_start.concat(transition_run), []);
         let onDone = () => this.addOrRemoveClasses(el, adds.concat(transition_end), removes.concat(transition_run).concat(transition_start));
-        return view.transition(time, onStart, onDone);
+        return view2.transition(time, onStart, onDone);
       }
       window.requestAnimationFrame(() => {
         let [prevAdds, prevRemoves] = dom_default.getSticky(el, "classes", [[], []]);
@@ -3474,7 +3474,7 @@ within:
     }
     withinTargets(phxTarget, callback) {
       if (phxTarget instanceof HTMLElement || phxTarget instanceof SVGElement) {
-        return this.liveSocket.owner(phxTarget, (view) => callback(view, phxTarget));
+        return this.liveSocket.owner(phxTarget, (view2) => callback(view2, phxTarget));
       }
       if (isCid(phxTarget)) {
         let targets = dom_default.findComponentNodeList(this.el, phxTarget);
@@ -3488,7 +3488,7 @@ within:
         if (targets.length === 0) {
           logError(`nothing found matching the phx-target selector "${phxTarget}"`);
         }
-        targets.forEach((target) => this.liveSocket.owner(target, (view) => callback(view, target)));
+        targets.forEach((target) => this.liveSocket.owner(target, (view2) => callback(view2, target)));
       }
     }
     applyDiff(type, rawDiff, callback) {
@@ -3681,9 +3681,9 @@ within:
     joinChild(el) {
       let child = this.getChildById(el.id);
       if (!child) {
-        let view = new View(el, this.liveSocket, this);
-        this.root.children[this.id][view.id] = view;
-        view.join();
+        let view2 = new View(el, this.liveSocket, this);
+        this.root.children[this.id][view2.id] = view2;
+        view2.join();
         this.childJoins++;
         return true;
       }
@@ -3703,8 +3703,8 @@ within:
     }
     onAllChildJoinsComplete() {
       this.joinCallback(() => {
-        this.pendingJoinOps.forEach(([view, op]) => {
-          if (!view.isDestroyed()) {
+        this.pendingJoinOps.forEach(([view2, op]) => {
+          if (!view2.isDestroyed()) {
             op();
           }
         });
@@ -4078,13 +4078,13 @@ within:
     }
     pushFileProgress(fileEl, entryRef, progress, onReply = function() {
     }) {
-      this.liveSocket.withinOwners(fileEl.form, (view, targetCtx) => {
-        view.pushWithReply(null, "progress", {
-          event: fileEl.getAttribute(view.binding(PHX_PROGRESS)),
+      this.liveSocket.withinOwners(fileEl.form, (view2, targetCtx) => {
+        view2.pushWithReply(null, "progress", {
+          event: fileEl.getAttribute(view2.binding(PHX_PROGRESS)),
           ref: fileEl.getAttribute(PHX_UPLOAD_REF),
           entry_ref: entryRef,
           progress,
-          cid: view.targetComponentID(fileEl.form, targetCtx)
+          cid: view2.targetComponentID(fileEl.form, targetCtx)
         }, onReply);
       });
     }
@@ -4257,10 +4257,10 @@ within:
       }
     }
     pushFormRecovery(form, newCid, callback) {
-      this.liveSocket.withinOwners(form, (view, targetCtx) => {
+      this.liveSocket.withinOwners(form, (view2, targetCtx) => {
         let input = form.elements[0];
         let phxEvent = form.getAttribute(this.binding(PHX_AUTO_RECOVER)) || form.getAttribute(this.binding("change"));
-        js_default.exec("change", phxEvent, view, input, ["push", { _target: input.name, newCid, callback }]);
+        js_default.exec("change", phxEvent, view2, input, ["push", { _target: input.name, newCid, callback }]);
       });
     }
     pushLinkPatch(href, targetEl, callback) {
@@ -4454,7 +4454,7 @@ within:
       this.connect();
     }
     execJS(el, encodedJS, eventType = null) {
-      this.owner(el, (view) => js_default.exec(eventType, encodedJS, view, el));
+      this.owner(el, (view2) => js_default.exec(eventType, encodedJS, view2, el));
     }
     triggerDOM(kind, args) {
       this.domCallbacks[kind](...args);
@@ -4468,13 +4468,13 @@ within:
       console.timeEnd(name);
       return result;
     }
-    log(view, kind, msgCallback) {
+    log(view2, kind, msgCallback) {
       if (this.viewLogger) {
         let [msg, obj] = msgCallback();
-        this.viewLogger(view, kind, msg, obj);
+        this.viewLogger(view2, kind, msg, obj);
       } else if (this.isDebugEnabled()) {
         let [msg, obj] = msgCallback();
-        debug(view, kind, msg, obj);
+        debug(view2, kind, msg, obj);
       }
     }
     requestDOMUpdate(callback) {
@@ -4495,15 +4495,15 @@ within:
         }
       });
     }
-    wrapPush(view, opts, push) {
+    wrapPush(view2, opts, push) {
       let latency = this.getLatencySim();
-      let oldJoinCount = view.joinCount;
+      let oldJoinCount = view2.joinCount;
       if (!latency) {
         if (this.isConnected() && opts.timeout) {
           return push().receive("timeout", () => {
-            if (view.joinCount === oldJoinCount && !view.isDestroyed()) {
-              this.reloadWithJitter(view, () => {
-                this.log(view, "timeout", () => ["received timeout while communicating with server. Falling back to hard refresh for recovery"]);
+            if (view2.joinCount === oldJoinCount && !view2.isDestroyed()) {
+              this.reloadWithJitter(view2, () => {
+                this.log(view2, "timeout", () => ["received timeout while communicating with server. Falling back to hard refresh for recovery"]);
               });
             }
           });
@@ -4519,14 +4519,14 @@ within:
         }
       };
       setTimeout(() => {
-        if (view.isDestroyed()) {
+        if (view2.isDestroyed()) {
           return;
         }
         fakePush.receives.reduce((acc, [kind, cb]) => acc.receive(kind, cb), push());
       }, latency);
       return fakePush;
     }
-    reloadWithJitter(view, log) {
+    reloadWithJitter(view2, log) {
       clearTimeout(this.reloadWithJitterTimer);
       this.disconnect();
       let minMs = this.reloadJitterMin;
@@ -4537,13 +4537,13 @@ within:
         afterMs = this.failsafeJitter;
       }
       this.reloadWithJitterTimer = setTimeout(() => {
-        if (view.isDestroyed() || view.isConnected()) {
+        if (view2.isDestroyed() || view2.isConnected()) {
           return;
         }
-        view.destroy();
-        log ? log() : this.log(view, "join", () => [`encountered ${tries} consecutive reloads`]);
+        view2.destroy();
+        log ? log() : this.log(view2, "join", () => [`encountered ${tries} consecutive reloads`]);
         if (tries > this.maxReloads) {
-          this.log(view, "join", () => [`exceeded ${this.maxReloads} consecutive reloads. Entering failsafe mode`]);
+          this.log(view2, "join", () => [`exceeded ${this.maxReloads} consecutive reloads. Entering failsafe mode`]);
         }
         if (this.hasPendingLink()) {
           window.location = this.pendingLink;
@@ -4574,11 +4574,11 @@ within:
       let rootsFound = false;
       dom_default.all(document, `${PHX_VIEW_SELECTOR}:not([${PHX_PARENT_ID}])`, (rootEl) => {
         if (!this.getRootById(rootEl.id)) {
-          let view = this.newRootView(rootEl);
-          view.setHref(this.getHref());
-          view.join();
+          let view2 = this.newRootView(rootEl);
+          view2.setHref(this.getHref());
+          view2.join();
           if (rootEl.hasAttribute(PHX_MAIN)) {
-            this.main = view;
+            this.main = view2;
           }
         }
         rootsFound = true;
@@ -4622,18 +4622,18 @@ within:
       return el.getAttribute && el.getAttribute(PHX_SESSION) !== null;
     }
     newRootView(el, flash) {
-      let view = new View(el, this, null, flash);
-      this.roots[view.id] = view;
-      return view;
+      let view2 = new View(el, this, null, flash);
+      this.roots[view2.id] = view2;
+      return view2;
     }
     owner(childEl, callback) {
-      let view = maybe(childEl.closest(PHX_VIEW_SELECTOR), (el) => this.getViewByEl(el)) || this.main;
-      if (view) {
-        callback(view);
+      let view2 = maybe(childEl.closest(PHX_VIEW_SELECTOR), (el) => this.getViewByEl(el)) || this.main;
+      if (view2) {
+        callback(view2);
       }
     }
     withinOwners(childEl, callback) {
-      this.owner(childEl, (view) => callback(view, childEl));
+      this.owner(childEl, (view2) => callback(view2, childEl));
     }
     getViewByEl(el) {
       let rootId = el.getAttribute(PHX_ROOT_ID);
@@ -4680,8 +4680,8 @@ within:
         return document.activeElement || document.body;
       }
     }
-    dropActiveElement(view) {
-      if (this.prevActive && view.ownsElement(this.prevActive)) {
+    dropActiveElement(view2) {
+      if (this.prevActive && view2.ownsElement(this.prevActive)) {
         this.prevActive = null;
       }
     }
@@ -4718,25 +4718,25 @@ within:
       this.bindNav();
       this.bindClicks();
       this.bindForms();
-      this.bind({ keyup: "keyup", keydown: "keydown" }, (e, type, view, targetEl, phxEvent, eventTarget) => {
+      this.bind({ keyup: "keyup", keydown: "keydown" }, (e, type, view2, targetEl, phxEvent, eventTarget) => {
         let matchKey = targetEl.getAttribute(this.binding(PHX_KEY));
         let pressedKey = e.key && e.key.toLowerCase();
         if (matchKey && matchKey.toLowerCase() !== pressedKey) {
           return;
         }
         let data = __spreadValues({ key: e.key }, this.eventMeta(type, e, targetEl));
-        js_default.exec(type, phxEvent, view, targetEl, ["push", { data }]);
+        js_default.exec(type, phxEvent, view2, targetEl, ["push", { data }]);
       });
-      this.bind({ blur: "focusout", focus: "focusin" }, (e, type, view, targetEl, phxEvent, eventTarget) => {
+      this.bind({ blur: "focusout", focus: "focusin" }, (e, type, view2, targetEl, phxEvent, eventTarget) => {
         if (!eventTarget) {
           let data = __spreadValues({ key: e.key }, this.eventMeta(type, e, targetEl));
-          js_default.exec(type, phxEvent, view, targetEl, ["push", { data }]);
+          js_default.exec(type, phxEvent, view2, targetEl, ["push", { data }]);
         }
       });
-      this.bind({ blur: "blur", focus: "focus" }, (e, type, view, targetEl, targetCtx, phxEvent, phxTarget) => {
+      this.bind({ blur: "blur", focus: "focus" }, (e, type, view2, targetEl, targetCtx, phxEvent, phxTarget) => {
         if (phxTarget === "window") {
           let data = this.eventMeta(type, e, targetEl);
-          js_default.exec(type, phxEvent, view, targetEl, ["push", { data }]);
+          js_default.exec(type, phxEvent, view2, targetEl, ["push", { data }]);
         }
       });
       window.addEventListener("dragover", (e) => e.preventDefault());
@@ -4758,7 +4758,7 @@ within:
         if (!dom_default.isUploadInput(uploadTarget)) {
           return;
         }
-        let files = Array.from(e.detail.files || []).filter((f5) => f5 instanceof File || f5 instanceof Blob);
+        let files = Array.from(e.detail.files || []).filter((f9) => f9 instanceof File || f9 instanceof Blob);
         LiveUploader.trackFiles(uploadTarget, files);
         uploadTarget.dispatchEvent(new Event("input", { bubbles: true }));
       });
@@ -4796,16 +4796,16 @@ within:
           let targetPhxEvent = e.target.getAttribute && e.target.getAttribute(binding);
           if (targetPhxEvent) {
             this.debounce(e.target, e, browserEventName, () => {
-              this.withinOwners(e.target, (view) => {
-                callback(e, event, view, e.target, targetPhxEvent, null);
+              this.withinOwners(e.target, (view2) => {
+                callback(e, event, view2, e.target, targetPhxEvent, null);
               });
             });
           } else {
             dom_default.all(document, `[${windowBinding}]`, (el) => {
               let phxEvent = el.getAttribute(windowBinding);
               this.debounce(el, e, browserEventName, () => {
-                this.withinOwners(el, (view) => {
-                  callback(e, event, view, el, phxEvent, "window");
+                this.withinOwners(el, (view2) => {
+                  callback(e, event, view2, el, phxEvent, "window");
                 });
               });
             });
@@ -4838,8 +4838,8 @@ within:
           e.preventDefault();
         }
         this.debounce(target, e, "click", () => {
-          this.withinOwners(target, (view) => {
-            js_default.exec("click", phxEvent, view, target, ["push", { data: this.eventMeta("click", e, target) }]);
+          this.withinOwners(target, (view2) => {
+            js_default.exec("click", phxEvent, view2, target, ["push", { data: this.eventMeta("click", e, target) }]);
           });
         });
       }, capture);
@@ -4848,10 +4848,10 @@ within:
       let phxClickAway = this.binding("click-away");
       dom_default.all(document, `[${phxClickAway}]`, (el) => {
         if (!(el.isSameNode(clickStartedAt) || el.contains(clickStartedAt))) {
-          this.withinOwners(e.target, (view) => {
+          this.withinOwners(e.target, (view2) => {
             let phxEvent = el.getAttribute(phxClickAway);
             if (js_default.isVisible(el)) {
-              js_default.exec("click", phxEvent, view, el, ["push", { data: this.eventMeta("click", e, e.target) }]);
+              js_default.exec("click", phxEvent, view2, el, ["push", { data: this.eventMeta("click", e, e.target) }]);
             }
           });
         }
@@ -4976,8 +4976,8 @@ within:
         }
         e.preventDefault();
         e.target.disabled = true;
-        this.withinOwners(e.target, (view) => {
-          js_default.exec("submit", phxEvent, view, e.target, ["push", {}]);
+        this.withinOwners(e.target, (view2) => {
+          js_default.exec("submit", phxEvent, view2, e.target, ["push", {}]);
         });
       }, false);
       for (let type of ["change", "input"]) {
@@ -4996,18 +4996,18 @@ within:
           let dispatcher = inputEvent ? input : input.form;
           let currentIterations = iterations;
           iterations++;
-          let { at, type: lastType } = dom_default.private(input, "prev-iteration") || {};
-          if (at === currentIterations - 1 && type !== lastType) {
+          let { at: at2, type: lastType } = dom_default.private(input, "prev-iteration") || {};
+          if (at2 === currentIterations - 1 && type !== lastType) {
             return;
           }
           dom_default.putPrivate(input, "prev-iteration", { at: currentIterations, type });
           this.debounce(input, e, type, () => {
-            this.withinOwners(dispatcher, (view) => {
+            this.withinOwners(dispatcher, (view2) => {
               dom_default.putPrivate(input, PHX_HAS_FOCUSED, true);
               if (!dom_default.isTextualInput(input)) {
                 this.setActiveElement(input);
               }
-              js_default.exec("change", phxEvent, view, input, ["push", { _target: e.target.name, dispatcher }]);
+              js_default.exec("change", phxEvent, view2, input, ["push", { _target: e.target.name, dispatcher }]);
             });
           });
         }, false);
@@ -5021,8 +5021,8 @@ within:
       let phxThrottle = this.binding(PHX_THROTTLE);
       let defaultDebounce = this.defaults.debounce.toString();
       let defaultThrottle = this.defaults.throttle.toString();
-      this.withinOwners(el, (view) => {
-        let asyncFilter = () => !view.isDestroyed() && document.body.contains(el);
+      this.withinOwners(el, (view2) => {
+        let asyncFilter = () => !view2.isDestroyed() && document.body.contains(el);
         dom_default.debounce(el, event, phxDebounce, defaultDebounce, phxThrottle, defaultThrottle, asyncFilter, () => {
           callback();
         });
@@ -5143,7 +5143,7 @@ within:
     measure();
     const state = __spreadValues({ backgroundBrightness: 4 / 3, constellationBrightness: 2, nebulaBrightness: 4, lines: true }, INITIAL);
     let DATA = null, byId = null, starCount = 0;
-    function program2(v, f5) {
+    function program2(v, f9) {
       function shader(type, src) {
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
@@ -5154,7 +5154,7 @@ within:
       }
       const p = gl.createProgram();
       gl.attachShader(p, shader(gl.VERTEX_SHADER, v));
-      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f5));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f9));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS))
         throw Error(gl.getProgramInfoLog(p));
@@ -5162,7 +5162,7 @@ within:
     }
     const common = "uniform vec3 rightv,upv,forwardv,zenith;uniform float aspect,vertical,halfangle;";
     const bg = program2("attribute vec2 pos;varying vec2 uv;void main(){uv=pos;gl_Position=vec4(pos,0.,1.);}", `precision highp float;varying vec2 uv;${common}uniform sampler2D tex;uniform float brightness;void main(){vec2 q=uv*vec2(aspect,vertical);float rho=length(q);if(rho>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}float angle=rho*halfangle;vec3 r=cos(angle)*forwardv;if(rho>.000001)r+=sin(angle)*(q.x*rightv+q.y*upv)/rho;if(dot(r,zenith)<0.){gl_FragColor=vec4(0.,0.,0.,1.);return;}if(r.y<0.){gl_FragColor=vec4(0.,0.,0.,1.);return;}float t=atan(length(r.xz),r.y);float d=length(r.xz);vec2 p=vec2(1500.,1560.);if(d>.00001)p+=1380.*t/1.57079632679*vec2(r.x,-r.z)/d;vec2 absence=(p-vec2(1500.,1870.))/190.;float boundaryAngle=atan(absence.y,absence.x);if(length(absence)<1.+.07*sin(boundaryAngle*5.)+.045*cos(boundaryAngle*9.)){gl_FragColor=vec4(0.,0.,0.,1.);return;}vec3 col=texture2D(tex,p/vec2(3000.,3030.)).rgb;vec3 cloud=max(col-vec3(3.,7.,16.)/255.,vec3(0.));float signal=max(cloud.r,max(cloud.g,cloud.b));cloud*=smoothstep(0.,.035,signal);gl_FragColor=vec4(cloud*brightness,1.);}`);
-    const stars2 = program2(`${common}attribute vec3 pos,col;attribute vec2 corner;attribute float radius,intensity,group,sprite;uniform float backgroundBrightness,constellationBrightness,scale;uniform vec2 viewport;varying vec3 colour;varying float light;varying vec2 atlasUV;void main(){float z=dot(pos,forwardv);vec2 xy=vec2(dot(pos,rightv),dot(pos,upv));float transverse=length(xy);float theta=atan(transverse,z);vec2 projected=vec2(0.);if(transverse>.000001)projected=xy/transverse*theta/halfangle;vec4 clip=vec4(projected/vec2(aspect,vertical),0.,1.);float rawSize=radius*scale*2.5;float size=sqrt(rawSize*rawSize+7.*7.);clip.xy+=corner*size*2./viewport;gl_Position=clip;if(theta>halfangle||pos.y<0.)gl_Position=vec4(2.,2.,2.,1.);vec2 cell=vec2(mod(sprite,4.),floor(sprite/4.));atlasUV=(cell+(corner*.5+.5)*.992+.004)/4.;colour=col;light=2.5*intensity*rawSize*rawSize/(size*size)*(group< -0.5&&group> -1.5?backgroundBrightness:constellationBrightness);}`, "precision mediump float;uniform sampler2D starAtlas;varying vec3 colour;varying float light;varying vec2 atlasUV;void main(){vec3 profile=texture2D(starAtlas,atlasUV).rgb;vec3 coreColour=mix(colour,vec3(1.),.58);vec3 energy=profile.r*coreColour+(profile.g+profile.b)*colour;gl_FragColor=vec4(energy*light,1.);}");
+    const stars = program2(`${common}attribute vec3 pos,col;attribute vec2 corner;attribute float radius,intensity,group,sprite;uniform float backgroundBrightness,constellationBrightness,scale;uniform vec2 viewport;varying vec3 colour;varying float light;varying vec2 atlasUV;void main(){float z=dot(pos,forwardv);vec2 xy=vec2(dot(pos,rightv),dot(pos,upv));float transverse=length(xy);float theta=atan(transverse,z);vec2 projected=vec2(0.);if(transverse>.000001)projected=xy/transverse*theta/halfangle;vec4 clip=vec4(projected/vec2(aspect,vertical),0.,1.);float rawSize=radius*scale*2.5;float size=sqrt(rawSize*rawSize+7.*7.);clip.xy+=corner*size*2./viewport;gl_Position=clip;if(theta>halfangle||pos.y<0.)gl_Position=vec4(2.,2.,2.,1.);vec2 cell=vec2(mod(sprite,4.),floor(sprite/4.));atlasUV=(cell+(corner*.5+.5)*.992+.004)/4.;colour=col;light=2.5*intensity*rawSize*rawSize/(size*size)*(group< -0.5&&group> -1.5?backgroundBrightness:constellationBrightness);}`, "precision mediump float;uniform sampler2D starAtlas;varying vec3 colour;varying float light;varying vec2 atlasUV;void main(){vec3 profile=texture2D(starAtlas,atlasUV).rgb;vec3 coreColour=mix(colour,vec3(1.),.58);vec3 energy=profile.r*coreColour+(profile.g+profile.b)*colour;gl_FragColor=vec4(energy*light,1.);}");
     const lineProg = program2(`${common}attribute vec3 pos;void main(){float z=dot(pos,forwardv);vec2 xy=vec2(dot(pos,rightv),dot(pos,upv));float transverse=length(xy);float theta=atan(transverse,z);vec2 projected=vec2(0.);if(transverse>.000001)projected=xy/transverse*theta/halfangle;gl_Position=vec4(projected/vec2(aspect,vertical),0.,1.);}`, "precision highp float;uniform vec2 viewport;uniform float aspect,vertical;void main(){vec2 q=(gl_FragCoord.xy/viewport*2.-1.)*vec2(aspect,vertical);if(dot(q,q)>1.)discard;gl_FragColor=vec4(.55,.65,.85,.28);}");
     function buffer(arr) {
       const b = gl.createBuffer();
@@ -5189,11 +5189,11 @@ within:
                 cuts.push(t);
             }
         };
-        const unit2 = (v) => {
+        const unit3 = (v) => {
           const n3 = Math.hypot(...v);
           return v.map((x) => x / n3);
         };
-        const A = unit2(byId.get(a).direction), B = unit2(byId.get(b).direction);
+        const A = unit3(byId.get(a).direction), B = unit3(byId.get(b).direction);
         const theta = Math.acos(clamp(dot(A, B), -1, 1));
         if (theta < eps)
           continue;
@@ -5217,9 +5217,9 @@ within:
       }
       return out;
     }
-    function makeTexture(unit2) {
+    function makeTexture(unit3) {
       const t = gl.createTexture();
-      gl.activeTexture(unit2);
+      gl.activeTexture(unit3);
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0]));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -5274,11 +5274,11 @@ within:
       if (anchor) {
         const moving = cursorRay(old, x, y, state.fieldOfView);
         if (moving) {
-          const axis = cross(moving, anchor), sin7 = Math.hypot(...axis), cos7 = clamp(dot(moving, anchor), -1, 1);
-          if (sin7 > 1e-10) {
-            const n3 = axis.map((v) => v / sin7), rotate = (v) => {
+          const axis = cross(moving, anchor), sin6 = Math.hypot(...axis), cos6 = clamp(dot(moving, anchor), -1, 1);
+          if (sin6 > 1e-10) {
+            const n3 = axis.map((v) => v / sin6), rotate = (v) => {
               const nv = cross(n3, v), d = dot(n3, v);
-              return v.map((a, i) => a * cos7 + nv[i] * sin7 + n3[i] * d * (1 - cos7));
+              return v.map((a, i) => a * cos6 + nv[i] * sin6 + n3[i] * d * (1 - cos6));
             }, F = rotate(old.F), R = rotate(old.R);
             state.alt = Math.asin(clamp(F[1], -1, 1)) * 180 / Math.PI;
             if (Math.hypot(F[0], F[2]) > 1e-8)
@@ -5289,7 +5289,7 @@ within:
         }
       }
       if (anchor && state.fieldOfView < oldFov) {
-        const weight = (f5) => Math.pow(clamp((f5 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
+        const weight = (f9) => Math.pow(clamp((f9 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
         state.roll *= before > 1e-10 ? after / before : 0;
       }
       constrainView();
@@ -5338,8 +5338,8 @@ within:
           zoomTween = null;
         }
       } else {
-        const f5 = state.fieldOfView;
-        next = f5 + (fovGoal - f5) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
+        const f9 = state.fieldOfView;
+        next = f9 + (fovGoal - f9) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
         if (Math.abs(fovGoal - next) < 0.01) {
           next = fovGoal;
           fovGoal = null;
@@ -5443,9 +5443,9 @@ within:
     }
     function doubleClickZoom(x, y) {
       refreshZoomGesture(x, y, true);
-      const f5 = state.fieldOfView;
-      fovGoal = clamp(f5 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f5 / 2, 20, 180);
-      zoomTween = { t0: performance.now(), from: f5 };
+      const f9 = state.fieldOfView;
+      fovGoal = clamp(f9 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f9 / 2, 20, 180);
+      zoomTween = { t0: performance.now(), from: f9 };
       startLoop();
     }
     function drawZoomTarget() {
@@ -5539,17 +5539,17 @@ within:
       if (starBuffer) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-        uniforms(stars2);
+        uniforms(stars);
         gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer);
         for (const [n3, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]])
-          attr(stars2, n3, s, 48, o);
+          attr(stars, n3, s, 48, o);
         for (const n3 of ["backgroundBrightness", "constellationBrightness"])
-          gl.uniform1f(gl.getUniformLocation(stars2, n3), state[n3]);
-        gl.uniform1f(gl.getUniformLocation(stars2, "scale"), d * Math.min(W, H) / 900 * 0.72 * Math.sqrt(180 / state.fieldOfView));
-        gl.uniform2f(gl.getUniformLocation(stars2, "viewport"), canvas2.width, canvas2.height);
+          gl.uniform1f(gl.getUniformLocation(stars, n3), state[n3]);
+        gl.uniform1f(gl.getUniformLocation(stars, "scale"), d * Math.min(W, H) / 900 * 0.72 * Math.sqrt(180 / state.fieldOfView));
+        gl.uniform2f(gl.getUniformLocation(stars, "viewport"), canvas2.width, canvas2.height);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, starTexture);
-        gl.uniform1i(gl.getUniformLocation(stars2, "starAtlas"), 1);
+        gl.uniform1i(gl.getUniformLocation(stars, "starAtlas"), 1);
         gl.drawArrays(gl.TRIANGLES, 0, starCount * 6);
         if (state.lines) {
           const vertices = [];
@@ -5799,7 +5799,7 @@ within:
     const x = clamp2((value - a) / (b - a), 0, 1);
     return x * x * (3 - 2 * x);
   };
-  var mix = (a, b, f5) => a + (b - a) * f5;
+  var mix = (a, b, f9) => a + (b - a) * f9;
   var hash = (x, y) => {
     let value = Math.imul(x, 374761393) + Math.imul(y, 668265263);
     value = Math.imul(value ^ value >>> 13, 1274126177);
@@ -6020,13 +6020,13 @@ ${defines.map((define2) => `#define ${define2} 1
     }
     return shader;
   }
-  function program(gl, vertexSource15, fragmentSource15, label) {
+  function program(gl, vertexSource19, fragmentSource19, label) {
     const shaders = [];
     let prog = null;
     const started = now();
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource15));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource15));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource19));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource19));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6034,7 +6034,7 @@ ${defines.map((define2) => `#define ${define2} 1
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
-      report({ label: label != null ? label : shaderLabel(fragmentSource15), kind: "built", ms: now() - started });
+      report({ label: label != null ? label : shaderLabel(fragmentSource19), kind: "built", ms: now() - started });
       return prog;
     } catch (error) {
       if (prog)
@@ -6045,12 +6045,12 @@ ${defines.map((define2) => `#define ${define2} 1
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource15, fragmentSource15, label = shaderLabel(fragmentSource15)) {
+  function startProgram(gl, vertexSource19, fragmentSource19, label = shaderLabel(fragmentSource19)) {
     const started = now();
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource15], [gl.FRAGMENT_SHADER, fragmentSource15]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource19], [gl.FRAGMENT_SHADER, fragmentSource19]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -6328,6 +6328,11 @@ vec3 paniniRay(vec2 at) {
   float t = at.y * (d + c) / (d + 1.);
   return normalize(uRight * s + uUp * t + uForward * c);
 }`;
+  function paniniDepth(p, { forward, right, panini = 0 }) {
+    const x = p[0] * right[0] + p[1] * right[1] + p[2] * right[2];
+    const z = p[0] * forward[0] + p[1] * forward[1] + p[2] * forward[2];
+    return (panini * Math.hypot(x, z) + z) / (panini + 1);
+  }
 
   // js/oikoumene/gl/stars.js
   var CORNERS = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]];
@@ -6345,12 +6350,12 @@ vec3 paniniRay(vec2 at) {
     }
     return matrix;
   }
-  function namedStarVertices(stars2) {
-    const vertices = new Float32Array(stars2.length * CORNERS.length * NAMED_FLOATS);
-    stars2.forEach((star, index2) => {
+  function namedStarVertices(stars) {
+    const vertices = new Float32Array(stars.length * CORNERS.length * NAMED_FLOATS);
+    stars.forEach((star, index2) => {
       CORNERS.forEach((corner, k) => {
-        const at = (index2 * CORNERS.length + k) * NAMED_FLOATS;
-        vertices.set([...star.direction, ...star.colour, star.radius, star.intensity, 0, ...corner, star.sprite], at);
+        const at2 = (index2 * CORNERS.length + k) * NAMED_FLOATS;
+        vertices.set([...star.direction, ...star.colour, star.radius, star.intensity, 0, ...corner, star.sprite], at2);
       });
     });
     return vertices;
@@ -6559,11 +6564,11 @@ void main() {
   var mod = (x, m) => (x % m + m) % m;
   var roundKey = (key, perRound, first) => first + mod(key - first, perRound);
   var roundDay = (key, offset2 = 0) => roundKey(key, ROUND, Math.floor(newYearTotality - offset2));
-  function roundPeriodic(f5, time, blendDays = 6) {
+  function roundPeriodic(f9, time, blendDays = 6) {
     const r = mod(time - newYearTotality, ROUND);
-    const now2 = f5(newYearTotality + r);
+    const now2 = f9(newYearTotality + r);
     const w = smooth(ROUND - blendDays, ROUND, r);
-    return w > 0 ? mix(now2, f5(newYearTotality + r - ROUND), w) : now2;
+    return w > 0 ? mix(now2, f9(newYearTotality + r - ROUND), w) : now2;
   }
 
   // js/oikoumene/sim/weather.js
@@ -6678,8 +6683,8 @@ void main() {
           }
           const strokes = 3 + Math.floor(4 * hash(seed, 113));
           for (let k = 0; k < strokes; k++) {
-            const at = k === 0 ? 0 : duration * (k + 0.7 * (hash(seed, 200 + k) - 0.5)) / strokes;
-            const t = age - at;
+            const at2 = k === 0 ? 0 : duration * (k + 0.7 * (hash(seed, 200 + k) - 0.5)) / strokes;
+            const t = age - at2;
             if (t < 0 || t > 0.45)
               continue;
             const envelope = smooth(0, 0.04, t) * (1 - smooth(0.07, 0.2 + 0.18 * hash(seed, 300 + k), t));
@@ -6687,22 +6692,22 @@ void main() {
               continue;
             const variant = Math.floor(hash(seed, 91) * strikeVariants.length);
             const strength = (0.4 + 0.6 * hash(seed, 500 + k)) * (k === 0 ? 1 : 0.85);
-            const progress = at / duration;
-            const light = envelope * strength;
+            const progress = at2 / duration;
+            const light2 = envelope * strength;
             const layers = [1 - 0.85 * smooth(0.1, 0.65, progress), 0.25 + 0.75 * (1 - Math.abs(2 * progress - 1)), 0.05 + 0.95 * smooth(0.45, 0.9, progress)];
             layers.forEach((weight, layer) => {
               const slot = i * 3 + layer;
-              lightningLayers[variant][slot] = Math.max(lightningLayers[variant][slot], light * weight);
+              lightningLayers[variant][slot] = Math.max(lightningLayers[variant][slot], light2 * weight);
             });
-            lightningSheet[variant][i] = Math.max(lightningSheet[variant][i], light);
+            lightningSheet[variant][i] = Math.max(lightningSheet[variant][i], light2);
             if (progress >= 0.45 && hash(seed, 600 + k) < 0.75 || k === strokes - 1) {
-              if (light > lightningBolt[variant][i]) {
-                lightningBolt[variant][i] = light;
+              if (light2 > lightningBolt[variant][i]) {
+                lightningBolt[variant][i] = light2;
                 lightningBoltSeed[variant][i] = (seed * 7.31 + k * 1.97) % 97;
               }
             }
             if (k === 0 && hash(seed, 99) < 0.35)
-              lightningFork[variant][i] = light;
+              lightningFork[variant][i] = light2;
           }
         });
       },
@@ -6729,9 +6734,6 @@ void main() {
       }
     };
   }
-  function flowSample(flow, index2, right, down, downRight, axis, u, v) {
-    return mix(mix(flow[index2 + axis], flow[right + axis], u), mix(flow[down + axis], flow[downRight + axis], u), v);
-  }
   function drakonAxes(frame, transform) {
     const prime = unit(frame.moon);
     return {
@@ -6742,59 +6744,6 @@ void main() {
   }
   var GIANT_TURNS_PER_ROUND = Math.round(ROUND * earthHoursPerDay / 14);
   var cloudRotation = (time) => tau * wrap(time * GIANT_TURNS_PER_ROUND / ROUND, 1);
-  function drakonSurface(axes, sun, ambient, { rotation, cloud: cloud2, weather }) {
-    var _a2, _b2;
-    const { prime, east, north } = axes;
-    const { width, height, color, lightningMaps } = cloud2;
-    const lightningWidth = (_a2 = cloud2.lightningWidth) != null ? _a2 : width, lightningHeight = (_b2 = cloud2.lightningHeight) != null ? _b2 : height;
-    const downstreamTexels = Math.round(3 * width / lightningWidth);
-    return (nx, ny, nz, limb, rgb) => {
-      const latitude = Math.asin(clamp2(nx * north[0] + ny * north[1] + nz * north[2], -1, 1));
-      const longitude = Math.atan2(nx * east[0] + ny * east[1] + nz * east[2], nx * prime[0] + ny * prime[1] + nz * prime[2]);
-      const u = wrap((longitude + rotation) / tau + 0.5, 1);
-      const v = latitude / Math.PI + 0.5;
-      const fxGrid = u * flowWidth, fyGrid = v * (flowHeight - 1);
-      const col = Math.floor(fxGrid), row = Math.floor(fyGrid);
-      const nextCol = (col + 1) % flowWidth, nextRow = Math.min(row + 1, flowHeight - 1);
-      const aFlow = 2 * (row * flowWidth + col), bFlow = 2 * (row * flowWidth + nextCol);
-      const cFlow = 2 * (nextRow * flowWidth + col), dFlow = 2 * (nextRow * flowWidth + nextCol);
-      const du = fxGrid - col, dv = fyGrid - row;
-      const drift = flowSample(weather.flow, aFlow, bFlow, cFlow, dFlow, 0, du, dv);
-      const lift = flowSample(weather.flow, aFlow, bFlow, cFlow, dFlow, 1, du, dv);
-      const x = wrap(u + drift / tau, 1) * width - 0.5;
-      const y = clamp2((v + lift / Math.PI) * height - 0.5, 0, height - 1);
-      const ix = Math.floor(x), iy = Math.floor(y);
-      const fx = x - ix, fy = y - iy;
-      const x0 = ix < 0 ? width - 1 : ix, x1 = (x0 + 1) % width;
-      const row0 = iy * width, row1 = Math.min(iy + 1, height - 1) * width;
-      const a = 3 * (row0 + x0), b = 3 * (row0 + x1), c = 3 * (row1 + x0), d = 3 * (row1 + x1);
-      const lx = wrap(u + drift / tau, 1) * lightningWidth - 0.5;
-      const ly = clamp2((v + lift / Math.PI) * lightningHeight - 0.5, 0, lightningHeight - 1);
-      const flash = 3 * (Math.min(lightningHeight - 1, Math.round(ly)) * lightningWidth + wrap(Math.round(lx), lightningWidth));
-      let sheet = 0, fork = 0;
-      if (lightningMaps.length)
-        for (const variant of strikeVariants) {
-          const map = lightningMaps[variant];
-          const owner = map[flash];
-          sheet += weather.lightningSheet[variant][owner] * map[flash + 1];
-          fork += weather.lightningFork[variant][owner] * map[flash + 2];
-        }
-      sheet = Math.min(1, sheet / 255);
-      fork = Math.min(1, fork / 255);
-      const sunlit = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
-      const lighting = ambient + (1.025 - ambient) * sunlit ** 0.69;
-      const edge = 0.29 * limb ** 4 * sunlit;
-      const downstream = 3 * (row0 + wrap(x0 + downstreamTexels * Math.sign(drift), width));
-      const mixing = Math.min(0.14, 2 * Math.abs(drift) + 2 * Math.abs(lift));
-      for (let i = 0; i < 3; i++) {
-        const cloudColor = mix(mix(color[a + i], color[b + i], fx), mix(color[c + i], color[d + i], fx), fy);
-        rgb[i] = mix(cloudColor, color[downstream + i], mixing) / 255 * lighting;
-      }
-      rgb[0] = mix(rgb[0], 0.63, edge) + 0.23 * sheet + 0.5 * fork;
-      rgb[1] = mix(rgb[1], 0.32, edge) + 0.29 * sheet + 0.58 * fork;
-      rgb[2] = mix(rgb[2], 0.81, edge) + 0.48 * sheet + 0.75 * fork;
-    };
-  }
 
   // js/oikoumene/sim/aurora.js
   var DIPOLE_TILT = 10 * rad2;
@@ -6828,8 +6777,8 @@ void main() {
     const shell = Math.hypot(...moon) / (giantRadius * Math.cos(lamMoon) ** 2);
     const lamFoot = Math.acos(Math.sqrt(1 / shell));
     const equator = unit(direction.map((value, i) => value - dot2(direction, axis) * axis[i]));
-    const scale = shell * giantRadius;
-    const arc2 = (lamEnd) => Array.from({ length: TUBE_POINTS }, (_, i) => fieldPoint(lamMoon + (lamEnd - lamMoon) * i / (TUBE_POINTS - 1), scale, equator, axis));
+    const scale2 = shell * giantRadius;
+    const arc2 = (lamEnd) => Array.from({ length: TUBE_POINTS }, (_, i) => fieldPoint(lamMoon + (lamEnd - lamMoon) * i / (TUBE_POINTS - 1), scale2, equator, axis));
     const north = arc2(lamFoot), south = arc2(-lamFoot);
     const c = Math.cos(lamMoon), s = Math.sin(lamMoon);
     const tangent = unit([0, 1, 2].map((i) => -3 * c * c * s * equator[i] + (c ** 3 - 2 * c * s * s) * axis[i]));
@@ -6869,22 +6818,7 @@ void main() {
   var TUBE_TEAL = [0.3, 1, 0.72];
   var TUBE_VIOLET = [0.62, 0.4, 1];
   var TUBE_ROSE = [1, 0.42, 0.7];
-  var mix3 = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
-  var tubeColour = (along) => mix3(mix3(TUBE_TEAL, TUBE_VIOLET, smooth(0.12, 0.5, along)), TUBE_ROSE, smooth(0.55, 0.92, along));
   var surgeLevel = (time) => smooth(1.5, 6, surge(time));
-  function tubePulse(along, seconds, level) {
-    const count = 2 + 3 * level, speed = 0.06 + 0.14 * level;
-    let total = 0;
-    for (let j = 0; j < 5; j++) {
-      const on = clamp2(count - j, 0, 1);
-      if (on <= 0)
-        break;
-      const phase = ((seconds * speed * (0.8 + 0.4 * hash(j, 31)) + hash(j, 37)) % 1 + 1) % 1;
-      const position = 1 - Math.abs(2 * phase - 1);
-      total += on * Math.exp(-(((along - position) / 0.05) ** 2));
-    }
-    return total;
-  }
 
   // js/oikoumene/sim/sites.js
   var theoriaSummit = { lat: -22.125, lon: 125.125 };
@@ -6909,6 +6843,7 @@ void main() {
       island: {
         level: 0.3,
         hills: 0.5,
+        standing: 0.85018,
         coast: 22,
         ragged: 0.18,
         gullies: { count: 9, depth: 0.35 },
@@ -6916,7 +6851,7 @@ void main() {
         cones: [[132, 10, 3.2, 1.7], [232, 11.5, 3.6, 2], [262, 7, 2.2, 1.1]]
       },
       city: { bearing: 182, range: 7, radius: 4 },
-      river: { width: 0.18, wander: 0.35, scratch: [4, 7], points: [
+      river: { width: 0.18, spring: 2.9, wander: 0.35, scratch: [4, 7], points: [
         [2.2, 5.2],
         [1.3, 2.7],
         [0.6, 0.5],
@@ -7073,8 +7008,8 @@ void main() {
     floorKm: 7,
     floating: true,
     glass: true,
-    eyeAtCentre: false,
-    eyeToParapetKm: 3e-4
+    eyeAtCentre: true,
+    galleryApothemKm: 24e-5
   });
   var TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER };
   var towerFor = (key) => {
@@ -7118,7 +7053,40 @@ void main() {
     return parts;
   }
 
+  // js/oikoumene/sim/land.js
+  var LAND_REACH = 27;
+  var LAND_LOW = -0.3;
+  var LAND_HIGH = 7.2;
+  var LAND_USE_SIZE = 512;
+  var USE_AWAY = 6;
+  var USE_ALONG = 40;
+  function decodeLand(data, channels = 4) {
+    const size = Math.sqrt(data.length / channels), height = new Float32Array(size * size), flow = new Uint8Array(size * size);
+    const scale2 = (LAND_HIGH - LAND_LOW) / 65535;
+    for (let i = 0; i < height.length; i++) {
+      const o = i * channels;
+      height[i] = LAND_LOW + (data[o] << 8 | data[o + 1]) * scale2;
+      flow[i] = data[o + 2];
+    }
+    return { size, height, flow };
+  }
+  function landHeight(land, east, north) {
+    const { size, height } = land;
+    const x = clamp2((east + LAND_REACH) / (2 * LAND_REACH) * size - 0.5, 0, size - 1.001);
+    const y = clamp2((LAND_REACH - north) / (2 * LAND_REACH) * size - 0.5, 0, size - 1.001);
+    const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * size + i;
+    return (height[k] * (1 - u) + height[k + 1] * u) * (1 - v) + (height[k + size] * (1 - u) + height[k + size + 1] * u) * v;
+  }
+
   // js/oikoumene/sim/terrain.js
+  var ISLAND_SEA_KM = -0.05;
+  var islandShore = (island2, bearing) => island2.coast * (1 + island2.ragged * (noise(Math.cos(bearing) * 2.5 + 7, Math.sin(bearing) * 2.5 - 3) - 0.5) * 2);
+  var ISLE_SEA_DEEP = [18, 52, 96];
+  var ISLE_SEA_SHALLOW = [56, 168, 170];
+  var ISLE_SAND = [222, 206, 160];
+  var ISLE_SHALLOWS_KM = 2.2;
+  var VISTA_UNDER_KM = 0.06;
+  var LAND_PLAIN = [92, 112, 56];
   var sin2 = Math.sin;
   var cos2 = Math.cos;
   var exp = Math.exp;
@@ -7156,6 +7124,43 @@ void main() {
     return rows;
   }
   function makeTerrainSampler(key, maps) {
+    const built = surfaceTerrainStyles[key].island;
+    if (built && (maps == null ? void 0 : maps.land))
+      return (east, north) => {
+        const inland = islandShore(built, Math.atan2(east, north)) - Math.hypot(east, north), water = inland <= 0;
+        const height = water ? ISLAND_SEA_KM : Math.max(ISLAND_SEA_KM, landHeight(maps.land, east, north) - VISTA_UNDER_KM * smooth(0, 1.5, inland));
+        return {
+          height,
+          water,
+          inland,
+          polarWeight: 1,
+          polarColour: water ? ISLE_SEA_DEEP : LAND_PLAIN,
+          snowLift: 0,
+          rock: 0,
+          bare: 0,
+          volcanic: 0,
+          ruddy: 0,
+          way: 0,
+          wayKerb: 0,
+          park: 0,
+          parkTree: 0,
+          parkPath: 0,
+          city: 0,
+          isleUp: -1,
+          gully: 0,
+          river: 0,
+          riverBank: 0,
+          row: 0,
+          lower: 0,
+          col: 0,
+          next: 0,
+          u: 0,
+          v: 0,
+          tint: 0,
+          canopy: 0,
+          valley: 0
+        };
+      };
     const observer = sites[key];
     const style = surfaceTerrainStyles[key];
     const polar = key === "pole" ? polarMeans(maps) : null;
@@ -7169,8 +7174,8 @@ void main() {
     const hillShape = (east, north) => {
       const { height: hillHeight, width: hillWidth, ridges } = style.hills;
       const swell = noise(east / hillWidth + 41, north / hillWidth - 17);
-      const bump = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
-      const shape = clamp2((swell * 0.75 + bump * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
+      const bump2 = noise(east / (hillWidth * 0.38) - 8, north / (hillWidth * 0.38) + 23);
+      const shape = clamp2((swell * 0.75 + bump2 * 0.25 - 0.5) * 2.4 + 0.5, 0, 1);
       const rounded = shape * shape * (3 - 2 * shape);
       let height = hillHeight * (rounded - 0.5);
       if (!ridges)
@@ -7208,21 +7213,21 @@ void main() {
       if (far == null ? void 0 : far.blur) {
         const radius = far.blur * smooth(far.blurFrom, far.blurTo, range3);
         if (radius > 0.05) {
-          const at = (px, py) => {
+          const at2 = (px, py) => {
             const c = wrap(Math.floor(px), maps.width), c1 = (c + 1) % maps.width;
             const qy = clamp2(py, 0, maps.height - 1), r0 = Math.floor(qy) * maps.width, r1 = Math.min(maps.height - 1, Math.floor(qy) + 1) * maps.width;
             const fu = px - Math.floor(px), fv = qy - Math.floor(qy);
             return mix(mix(maps.elevation[r0 + c], maps.elevation[r0 + c1], fu), mix(maps.elevation[r1 + c], maps.elevation[r1 + c1], fu), fv) / 1e3;
           };
-          regionalHeight = (2 * regionalHeight + at(x + radius, y) + at(x - radius, y) + at(x, y + radius) + at(x, y - radius) + at(x + radius * 0.7, y + radius * 0.7) + at(x - radius * 0.7, y - radius * 0.7)) / 8;
+          regionalHeight = (2 * regionalHeight + at2(x + radius, y) + at2(x - radius, y) + at2(x, y + radius) + at2(x, y - radius) + at2(x + radius * 0.7, y + radius * 0.7) + at2(x - radius * 0.7, y - radius * 0.7)) / 8;
         }
       }
       let polarWeight = 0, polarColour = null;
       if (polar && y < POLAR_BLEND[1]) {
-        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f5 = y - Math.floor(y);
+        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f9 = y - Math.floor(y);
         polarWeight = 1 - smooth(POLAR_BLEND[0], POLAR_BLEND[1], y);
-        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f5) / 1e3, polarWeight);
-        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f5));
+        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f9) / 1e3, polarWeight);
+        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f9));
       }
       const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range3)) : 1);
       let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
@@ -7243,9 +7248,9 @@ void main() {
       }
       let snowLift = 0;
       if (style.theoria) {
-        const { bearing, range: at, radius, height: peak } = style.theoria;
+        const { bearing, range: at2, radius, height: peak } = style.theoria;
         const b = bearing * rad2;
-        const dx = east - at * sin2(b), dy = north - at * cos2(b);
+        const dx = east - at2 * sin2(b), dy = north - at2 * cos2(b);
         const d = Math.hypot(dx, dy) / radius;
         if (d < 1) {
           const around = Math.atan2(dx, dy) + 0.9 * (noise(d * 2.3 + 3, 7) - 0.5);
@@ -7345,9 +7350,9 @@ void main() {
       }
       let rock = 0;
       if (style.summit) {
-        const { fall, scale, cliff, spurs, outTo } = style.summit;
+        const { fall, scale: scale2, cliff, spurs, outTo } = style.summit;
         const out = Math.max(0, range3 - 8e-3);
-        const drop = (fall * (1 - exp(-out / scale)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range3));
+        const drop = (fall * (1 - exp(-out / scale2)) + cliff * (1 - exp(-out / 0.3))) * (1 - smooth(outTo * 0.5, outTo, range3));
         const bearing = Math.atan2(east, north) + 0.5 * (noise(range3 * 0.12 + 3, 7) - 0.5);
         const n3 = noise(Math.cos(bearing) * 2 + range3 * 0.04 + 5, Math.sin(bearing) * 2 - 8);
         const spur = (1 - (2 * n3 - 1) ** 2) ** 3;
@@ -7370,15 +7375,15 @@ void main() {
           const rib = noise(along / 0.3 + 8, Math.abs(wobble) / 1.5 - 3);
           const reachOut = 1.6 * width * (0.7 + 0.6 * rib);
           const flank = Math.max(0, 1 - Math.hypot(wobble, width * 0.1) / reachOut) ** 1.4 * (1 - smooth(ridge.join, ridge.join * 1.5, along)) * smooth(-0.3, 1, along);
-          const f5 = smooth(0, ridge.join, along);
+          const f9 = smooth(0, ridge.join, along);
           const fall = summitTop - rangeTop;
-          const peaks = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
+          const peaks2 = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
           const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
           const near2 = 1 - smooth(6, 14, along);
           const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
           const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
-          const base2 = summitTop - fall * Math.pow(Math.max(f5, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
-          const detail = fall * smooth(0.5, 4, along) * (1 - f5 * 0.5) * (ridge.peaks * (peaks - 0.5) + ridge.crags * crags) + near2 * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const base2 = summitTop - fall * Math.pow(Math.max(f9, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f9 * 0.5) * (ridge.peaks * (peaks2 - 0.5) + ridge.crags * crags) + near2 * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
           const crest2 = base2 + Math.min(detail, 0.75 * (summitTop - base2));
           const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
           height -= ((_c2 = ridge.prominence) != null ? _c2 : 0) * beside;
@@ -7455,8 +7460,8 @@ void main() {
         const dx = east - volcano.range * sin2(b), dy = north - volcano.range * cos2(b);
         const dRaw = Math.hypot(dx, dy) / volcano.radius;
         let d = dRaw;
-        for (const at of (_e2 = volcano.tiers) != null ? _e2 : [])
-          d += -clamp2(dRaw - at, 0, volcano.ledge) + volcano.ledge / volcano.wall * clamp2(dRaw - at - volcano.ledge, 0, volcano.wall);
+        for (const at2 of (_e2 = volcano.tiers) != null ? _e2 : [])
+          d += -clamp2(dRaw - at2, 0, volcano.ledge) + volcano.ledge / volcano.wall * clamp2(dRaw - at2 - volcano.ledge, 0, volcano.wall);
         if (parkLevel !== null)
           height = mix(height, parkLevel, 1 - smooth(0.98, 1.12, dRaw));
         const highlands = style.highlands;
@@ -7489,37 +7494,37 @@ void main() {
           shape += 0.025 * Math.exp(-(((d - caldera) / 0.03) ** 2));
           const around = Math.atan2(dx, dy);
           const rib = 1 - (2 * noise(Math.cos(around) * 4.5 + d * 0.8 + 3, Math.sin(around) * 4.5 - d * 0.5 - 7) - 1) ** 2;
-          const onTier = Math.max(0, ...((_g = volcano.tiers) != null ? _g : []).map((at) => smooth(at - 0.012, at, dRaw) * (1 - smooth(at + volcano.ledge + volcano.wall, at + volcano.ledge + volcano.wall + 0.012, dRaw))));
+          const onTier = Math.max(0, ...((_g = volcano.tiers) != null ? _g : []).map((at2) => smooth(at2 - 0.012, at2, dRaw) * (1 - smooth(at2 + volcano.ledge + volcano.wall, at2 + volcano.ledge + volcano.wall + 0.012, dRaw))));
           shape *= 1 + (0.06 * (rib - 0.5) * smooth(caldera, 0.4, d) + 0.03 * (noise(dx / 1.3 + 5, dy / 1.3 - 2) - 0.5)) * (1 - onTier);
           height += peak * shape * (1 - smooth(0.96, 1, dRaw));
           volcanic = smooth(1, 0.94, dRaw);
           snowLift = dRaw;
         }
       }
-      let city = 0, dry = false, sea = false, isleUp = -1, inland = 0, gully = 0;
-      const island = style.island, cityStyle = style.city;
-      if (island) {
-        const { level } = island;
+      let city2 = 0, dry = false, sea = false, isleUp = -1, inland = 0, gully = 0;
+      const island2 = style.island, cityStyle = style.city;
+      if (island2) {
+        const { level } = island2;
         const cityAt = cityStyle ? Math.hypot(east - cityStyle.range * sin2(cityStyle.bearing * rad2), north - cityStyle.range * cos2(cityStyle.bearing * rad2)) / cityStyle.radius : 9;
         const ridged = 1 - Math.abs(2 * noise(east / 2.6 + 4, north / 2.6 - 6) - 1);
-        const hills = island.hills * Math.pow(ridged, 2.2) * smooth(1.15, 1.7, cityAt) + 0.06 * noise(east / 0.9 + 1, north / 0.9 + 3);
+        const hills = island2.hills * Math.pow(ridged, 2.2) * smooth(1.15, 1.7, cityAt) + 0.06 * noise(east / 0.9 + 1, north / 0.9 + 3);
         let h = level + hills, up = 0;
-        const v2 = island.volcano, vb = v2.bearing * rad2;
+        const v2 = island2.volcano, vb = v2.bearing * rad2;
         const dv = Math.hypot(east - v2.range * sin2(vb), north - v2.range * cos2(vb)) / v2.radius;
         if (dv < 1) {
           const around2 = Math.atan2(east - v2.range * sin2(vb), north - v2.range * cos2(vb));
           const rib = 1 - (2 * noise(Math.cos(around2) * 5 + 3, Math.sin(around2) * 5 - 2 + dv * 2) - 1) ** 2;
           const fall = (v2.height - level) * (1 - Math.pow(dv, v2.power)) * (1 + 0.05 * (rib - 0.5) * smooth(0.05, 0.3, dv)) * smooth(1, 0.82, dv);
-          const gc = island.gullies.count;
+          const gc = island2.gullies.count;
           const g = 1 - Math.abs(2 * noise(Math.cos(around2) * gc, Math.sin(around2) * gc + dv * 1.6) - 1);
           const g2 = 1 - Math.abs(2 * noise(Math.cos(around2) * gc * 2.6 + 11, Math.sin(around2) * gc * 2.6 - 4 + dv * 4.5) - 1);
           const flank = smooth(0.08, 0.3, dv) * (1 - smooth(0.7, 0.95, dv));
           const scour = (Math.pow(1 - g, 2.2) * 0.75 + Math.pow(1 - g2, 2) * 0.35 * smooth(0.15, 0.4, dv)) * flank;
-          h = Math.max(h, level + fall - island.gullies.depth * scour);
+          h = Math.max(h, level + fall - island2.gullies.depth * scour);
           gully = Math.max(gully, Math.min(1, scour));
           up = Math.max(up, 1 - Math.pow(dv, v2.power));
         }
-        for (const [cb, cr, cRadius, cHeight] of island.cones) {
+        for (const [cb, cr, cRadius, cHeight] of island2.cones) {
           const bb = cb * rad2, dx = east - cr * sin2(bb), dy = north - cr * cos2(bb);
           const d = Math.hypot(dx, dy) / cRadius;
           if (d < 1) {
@@ -7535,10 +7540,10 @@ void main() {
         }
         height = h;
         const around = Math.atan2(east, north);
-        const shore = island.coast * (1 + island.ragged * (noise(Math.cos(around) * 2.5 + 7, Math.sin(around) * 2.5 - 3) - 0.5) * 2);
+        const shore = islandShore(island2, around);
         const out = smooth(shore * 0.9, shore, range3);
-        height = mix(height, -0.05, out);
-        sea = out > 0.5;
+        height = mix(height, ISLAND_SEA_KM, out);
+        sea = range3 >= shore;
         dry = !sea;
         isleUp = up;
         inland = shore - range3;
@@ -7546,8 +7551,8 @@ void main() {
       if (cityStyle) {
         const b = cityStyle.bearing * rad2;
         const dc = Math.hypot(east - cityStyle.range * sin2(b), north - cityStyle.range * cos2(b)) / cityStyle.radius;
-        height = mix(height, (_h = island == null ? void 0 : island.level) != null ? _h : height, 1 - smooth(1, 1.08, dc));
-        city = 1 - smooth(0.975, 0.99, dc);
+        height = mix(height, (_h = island2 == null ? void 0 : island2.level) != null ? _h : height, 1 - smooth(1, 1.08, dc));
+        city2 = 1 - smooth(0.975, 0.99, dc);
         if (dc < 1.1) {
           dry = true;
           sea = false;
@@ -7558,7 +7563,7 @@ void main() {
       if (riverStyle && !sea) {
         const pts = riverStyle.points, [s0, s1] = riverStyle.scratch;
         const nearCity = cityStyle ? smooth(1.05, 1.5, Math.hypot(east - cityStyle.range * sin2(cityStyle.bearing * rad2), north - cityStyle.range * cos2(cityStyle.bearing * rad2)) / cityStyle.radius) : 1;
-        let best = Infinity, at = 0, straight = false;
+        let best = Infinity, at2 = 0, straight = false;
         for (let i = 0; i < pts.length - 1; i++) {
           const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
           const inScratch = i >= s0 && i < s1;
@@ -7569,11 +7574,11 @@ void main() {
           const d = Math.hypot(qx - ax - t * dx, qy - ay - t * dy);
           if (d < best) {
             best = d;
-            at = i + t;
+            at2 = i + t;
             straight = inScratch;
           }
         }
-        const half = riverStyle.width / 2 * (straight ? 1 : mix(0.35, 1, smooth(0, s0, at)));
+        const half = riverStyle.width / 2 * (straight ? 1 : mix(0.35, 1, smooth(0, s0, at2)));
         river = 1 - smooth(half * 0.55, half * 1.05, best);
         riverBank = smooth(half * 0.7, half * 1.05, best) * (1 - smooth(half * 1.2, half * 1.9, best));
         if (river > 0) {
@@ -7593,7 +7598,7 @@ void main() {
         park,
         parkTree,
         parkPath,
-        city,
+        city: city2,
         isleUp,
         inland,
         gully,
@@ -7689,9 +7694,9 @@ void main() {
         const c0 = wrap(Math.floor(x), maps.width), c1 = (c0 + 1) % maps.width;
         const r0 = Math.floor(y) * maps.width, r1 = Math.min(maps.height - 1, Math.floor(y) + 1) * maps.width;
         const fu = x - Math.floor(x), fv = y - Math.floor(y);
-        const blend = (values, stride, c) => mix(mix(values[(r0 + c0) * stride + c], values[(r0 + c1) * stride + c], fu), mix(values[(r1 + c0) * stride + c], values[(r1 + c1) * stride + c], fu), fv);
-        const water = blend(maps.elevation, 1, 0) <= 0;
-        let colour = [0, 1, 2].map((c) => blend(maps.colors, 4, c));
+        const blend2 = (values, stride, c) => mix(mix(values[(r0 + c0) * stride + c], values[(r0 + c1) * stride + c], fu), mix(values[(r1 + c0) * stride + c], values[(r1 + c1) * stride + c], fu), fv);
+        const water = blend2(maps.elevation, 1, 0) <= 0;
+        let colour = [0, 1, 2].map((c) => blend2(maps.colors, 4, c));
         if (ring.tint && !water) {
           const { from: b0, to: b1, edge, colour: rust, amount } = ring.tint;
           const inside = smooth(b0 - edge, b0, bearing) * (1 - smooth(b1, b1 + edge, bearing));
@@ -7715,9 +7720,9 @@ void main() {
   }
   function volcanoProfile(volcano) {
     const { tiers = [], ledge = 0, wall = 1, concave, caldera, calderaDepth } = volcano;
-    const warp = (d) => tiers.reduce((w, at) => w - Math.min(Math.max(d - at, 0), ledge) + ledge / wall * Math.min(Math.max(d - at - ledge, 0), wall), d);
+    const warp = (d) => tiers.reduce((w, at2) => w - Math.min(Math.max(d - at2, 0), ledge) + ledge / wall * Math.min(Math.max(d - at2 - ledge, 0), wall), d);
     const curve = (w) => Math.pow(Math.max(1 - w, 0), concave);
-    const ws = [caldera, 1, ...tiers.flatMap((at) => [warp(at), warp(at + ledge + wall)])].filter((w) => w >= caldera && w <= 1).sort((a, b) => a - b);
+    const ws = [caldera, 1, ...tiers.flatMap((at2) => [warp(at2), warp(at2 + ledge + wall)])].filter((w) => w >= caldera && w <= 1).sort((a, b) => a - b);
     const knots = ws.filter((w, i) => i === 0 || w - ws[i - 1] > 1e-6).map((w) => [w, curve(w)]);
     const flank = (w) => {
       for (let i = 1; i < knots.length; i++)
@@ -7733,6 +7738,688 @@ void main() {
     };
     return { warp, knots, shape };
   }
+
+  // js/oikoumene/gl/seabed.js
+  var SEABED_REACH_KM = 8;
+  var SEABED_DEEP_M = 200;
+  var WIDTH = 8192;
+  var HEIGHT = 512;
+  var SHORE = 1024;
+  function riverMouth({ island: island2, river }) {
+    const past = ([x, y]) => Math.hypot(x, y) - islandShore(island2, Math.atan2(x, y));
+    for (let i = 1; i < river.points.length; i++) {
+      const a = river.points[i - 1], b = river.points[i];
+      if (past(a) < 0 && past(b) >= 0) {
+        let low = 0, high = 1;
+        for (let k = 0; k < 24; k++) {
+          const middle = (low + high) / 2;
+          if (past([mix(a[0], b[0], middle), mix(a[1], b[1], middle)]) < 0)
+            low = middle;
+          else
+            high = middle;
+        }
+        return [mix(a[0], b[0], high), mix(a[1], b[1], high)];
+      }
+    }
+    return river.points.at(-1);
+  }
+  var vertexSource = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var fragmentSource = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D uShore;
+uniform vec2 uSize, uMouth;
+uniform int uOne;
+out vec4 fragColor;
+const float TAU = 6.283185307179586;
+uint mixed(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
+vec3 random(vec2 cell, uint salt) {
+  uvec2 c = uvec2(ivec2(cell) + 32768);
+  uint h = mixed(c.x + mixed(c.y + mixed(salt)));
+  return vec3(h & 1023u, (h >> 10) & 1023u, (h >> 20) & 1023u) / 1023.;
+}
+float noise(vec2 p, uint salt) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3. - 2. * f);
+  return mix(mix(random(i, salt).x, random(i + vec2(1., 0.), salt).x, f.x),
+             mix(random(i + vec2(0., 1.), salt).x, random(i + 1., salt).x, f.x), f.y);
+}
+float fbm(vec2 p, uint salt) {
+  float sum = 0., gain = .533;
+  for (int i = 0; i < 4 * uOne; i++) { sum += gain * noise(p, salt + uint(i)); p = mat2(.8, .6, -.6, .8) * p * 2.07; gain *= .5; }
+  return sum;
+}
+// Coral heads: one to a cell at most, round and ragged. x how much coral, y the ring of bare sand round it, z its kind.
+vec3 heads(vec2 p, float cell, float share, uint salt) {
+  vec2 at = floor(p / cell);
+  vec3 found = vec3(0.);
+  float ragged = (noise(p / cell * 5., salt + 9u) - .5) * .5;
+  for (int j = -1; j < 2 * uOne; j++) for (int i = -1; i < 2 * uOne; i++) {
+    vec2 c = at + vec2(i, j);
+    vec3 u = random(c, salt), v = random(c, salt + 1u);
+    if (v.x > share) continue;
+    float radius = mix(.1, .34, u.z * u.z), far = length(p / cell - c - .2 - .6 * u.xy) / radius + ragged;
+    float coral = 1. - smoothstep(.75, 1.05, far);
+    if (coral > found.x) { found.x = coral; found.z = v.y; }
+    found.y = max(found.y, 1. - smoothstep(1.5, 1.9, far));
+  }
+  return found;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float at = uv.x * ${SHORE}., bearing = uv.x * TAU;
+  int i = int(at);
+  vec2 shore = mix(texelFetch(uShore, ivec2(i % ${SHORE}, 0), 0).xy, texelFetch(uShore, ivec2((i + 1) % ${SHORE}, 0), 0).xy, fract(at));
+  vec2 radial = vec2(sin(bearing), cos(bearing)), onward = vec2(radial.y, -radial.x);
+  vec2 outward = normalize(radial - onward * shore.y / shore.x);
+  float beyond = uv.y * ${SEABED_REACH_KM.toFixed(2)};
+  vec2 p = radial * (shore.x + beyond);
+  float off = beyond * dot(outward, radial);
+
+  // The trade wind comes from the north-west; the reef is broadest there.
+  float windward = smoothstep(-.6, .8, dot(outward, vec2(-.866, .5)));
+  float toMouth = length(p - uMouth), estuary = exp(-toMouth * toMouth / 5.);
+  float broad = fbm(p / 3.1, 11u), middling = fbm(p / .9, 23u), fine = fbm(p / .22, 37u);
+
+  // Sand: shelving into a lagoon, barred near the beach.
+  float lagoon = .25 + 6.5 * smoothstep(0., 1.5, off) * (.45 + 1.1 * middling);
+  lagoon += (.75 * sin(off * TAU / .19 + fine * 7. + middling * 16.) + .3) * smoothstep(.35, .6, noise(p / .8, 211u)) * smoothstep(.02, .12, off) * (1. - smoothstep(.35, .9, off));
+  // Sand banks, nearly dry, out in the lagoon.
+  float bank = smoothstep(.6, .72, fbm(p / 1.4, 51u)) * smoothstep(.5, 1., off);
+  lagoon = mix(lagoon, .7, bank * .85);
+
+  // The reef's line, wandering, and where it stands.
+  float line = 1.9 + 2.2 * (broad - .5) * 2. * .7 + .5 * windward;
+  line = max(line, .7);
+  float stands = smoothstep(.34, .5, noise(p / 1.7, 71u)) * (1. - smoothstep(.25, .6, estuary)) * (.45 + .55 * windward);
+  float out_ = off - line - .12 * (fine - .5);
+  float crest = exp(-pow(out_ / (.13 + .12 * windward), 2.)) * stands;
+  float flat_ = smoothstep(-.55, -.05, out_) * (1. - smoothstep(0., .15, out_)) * stands;   // the reef flat behind it
+  float depth = mix(lagoon, 1.1 + 1.2 * fine, max(crest, flat_ * .8));
+  // The outer slope and the drop.
+  float beyondReef = max(out_, 0.);
+  float around = bearing * shore.x;
+  float spur = .5 + .5 * sin(around * TAU / .13 + (fbm(p / .4, 83u) - .5) * 18.);
+  float slopeZone = smoothstep(.02, .15, out_) * (1. - smoothstep(.45, .95, out_)) * (.35 + .65 * stands);
+  depth += 34. * beyondReef + 46. * beyondReef * beyondReef - 2.5 * spur * slopeZone;
+
+  // What grows there.
+  // (In colonies, with open sand between: spread evenly they looked like a leopard's spots.)
+  float colony = smoothstep(.42, .64, fbm(p / 1.25, 191u));
+  vec3 large = heads(p, .42, .06 + .6 * colony, 101u), small = heads(p, .13, .02 + .85 * colony * colony, 131u);
+  float inLagoon = smoothstep(.25, .6, off) * (1. - smoothstep(-.1, .2, out_)) * (1. - smoothstep(.15, .5, estuary)) * (1. - bank);
+  float coral = max(large.x, small.x * .85) * inLagoon;
+  depth = mix(depth, max(depth * .35, .9), coral * .8);
+  float kind = large.x >= small.x ? large.z : small.z;
+  float reef = max(crest, flat_ * smoothstep(.35, .6, fine + .25 * middling));
+  reef = max(reef, slopeZone * smoothstep(.35, .7, spur) * (.5 + .5 * fine));
+  kind = mix(kind, fbm(p / .5, 151u), step(coral, reef));
+  coral = max(coral, reef * (.75 + .25 * fine));
+  float grass = smoothstep(.5, .62, fbm(p / .55, 171u)) * smoothstep(.08, .25, off) * (1. - smoothstep(1.2, 2.2, off)) * (1. - bank);
+  grass *= (1. - max(large.y, small.y) * inLagoon) * (1. - coral) * (.6 + .4 * fine);
+  // At the map's outer edge it is simply deep.
+  depth = mix(depth, ${SEABED_DEEP_M.toFixed(1)}, smoothstep(.8, 1., uv.y));
+  fragColor = vec4(sqrt(clamp(depth / ${SEABED_DEEP_M.toFixed(1)}, 0., 1.)), coral, grass, kind);
+}`;
+  function bakeSeabed(gl, { shore, mouth }) {
+    const width = Math.min(WIDTH, gl.getParameter(gl.MAX_TEXTURE_SIZE) || WIDTH);
+    const prog = program(gl, vertexSource, fragmentSource, "seabed bake");
+    const vao = fullscreenTriangle(gl);
+    const shoreTexture = gl.createTexture(), baked = gl.createTexture(), framebuffer = gl.createFramebuffer();
+    const set = (entries) => {
+      for (const [key, value] of entries)
+        gl.texParameteri(gl.TEXTURE_2D, key, value);
+    };
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, baked);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(width)) + 1, gl.RGBA8, width, HEIGHT);
+    set([[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]);
+    const anisotropic = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (anisotropic)
+      gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.bindTexture(gl.TEXTURE_2D, shoreTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, SHORE, 1, 0, gl.RGBA, gl.FLOAT, shore);
+    set([[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, baked, 0);
+    gl.viewport(0, 0, width, HEIGHT);
+    gl.disable(gl.BLEND);
+    gl.useProgram(prog);
+    gl.bindVertexArray(vao);
+    gl.uniform1i(gl.getUniformLocation(prog, "uShore"), 0);
+    gl.uniform2f(gl.getUniformLocation(prog, "uSize"), width, HEIGHT);
+    gl.uniform2f(gl.getUniformLocation(prog, "uMouth"), mouth[0], mouth[1]);
+    gl.uniform1i(gl.getUniformLocation(prog, "uOne"), 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, baked);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.enable(gl.BLEND);
+    gl.bindVertexArray(null);
+    gl.deleteFramebuffer(framebuffer);
+    gl.deleteTexture(shoreTexture);
+    gl.deleteVertexArray(vao);
+    gl.deleteProgram(prog);
+    return baked;
+  }
+
+  // js/oikoumene/gl/ocean.js
+  var ENV_WIDTH = 512;
+  var ENV_HEIGHT = 128;
+  var ENV_TEXEL = tau / ENV_WIDTH;
+  var OCEAN_WAVES = 24;
+  var SWELL_WAVES = 4;
+  var OCEAN_TEXELS = 48;
+  var OCEAN_WAVE_TEXEL = 7;
+  var OCEAN_SEABED_TEXEL = OCEAN_WAVE_TEXEL + OCEAN_WAVES + SWELL_WAVES;
+  var SHORE_TEXELS = 1024;
+  var CAP_LIFE_S = 5;
+  var whitecapShare = (wind) => 384e-8 * wind ** 3.41;
+  var GRAVITY = 9.81;
+  var OCEAN_CONTROLS = [
+    { key: "wind", label: "wind (m/s)", min: 0, max: 30, step: 0.1 },
+    { key: "windBearing", label: "wind toward (\xB0)", min: 0, max: 360, step: 1 },
+    { key: "spread", label: "spread (\xB0)", min: 0, max: 90, step: 1 },
+    { key: "longest", label: "longest wave (m)", min: 20, max: 600, step: 1 },
+    { key: "shortest", label: "shortest wave (m)", min: 1, max: 50, step: 0.5 },
+    { key: "resolved", label: "drawn share", min: 0, max: 1, step: 0.01 },
+    { key: "roughness", label: "roughness \xD7", min: 0.1, max: 3, step: 0.01 },
+    { key: "filter", label: "filter \xD7", min: 0.25, max: 4, step: 0.05 },
+    { key: "sun", label: "glitter \xD7", min: 0, max: 4, step: 0.05 },
+    { key: "lowSun", label: "glitter, low sun \xD7", min: 1, max: 20, step: 0.5 },
+    { key: "reflection", label: "sky reflection \xD7", min: 0, max: 2, step: 0.05 },
+    { key: "body", label: "water colour \xD7", min: 0, max: 2, step: 0.05 },
+    { key: "blur", label: "sky blur (levels)", min: -3, max: 3, step: 0.1 },
+    { key: "gust", label: "wind patches", min: 0, max: 1, step: 0.01 },
+    { key: "patchKm", label: "patch size (km)", min: 0.2, max: 8, step: 0.05 },
+    { key: "facets", label: "facets (log\u2081\u2080 /m\xB2)", min: -1, max: 5, step: 0.05 },
+    { key: "twinkleHz", label: "twinkle (Hz)", min: 0, max: 15, step: 0.1 },
+    { key: "swell", label: "swell \xD7", min: 0, max: 3, step: 0.05 },
+    { key: "swellLength", label: "swell length (m)", min: 100, max: 800, step: 10 },
+    { key: "swellBearing", label: "swell toward (\xB0)", min: 0, max: 360, step: 1 },
+    { key: "surf", label: "surf \xD7", min: 0, max: 2, step: 0.05 },
+    { key: "surfReach", label: "surf reach (km)", min: 0.1, max: 3, step: 0.05 },
+    { key: "surfSpacing", label: "surf spacing (m)", min: 40, max: 800, step: 10 },
+    { key: "surfSpeed", label: "surf speed (m/s)", min: 0, max: 60, step: 1 },
+    { key: "clearness", label: "water clearness \xD7", min: 0.2, max: 3, step: 0.05 },
+    { key: "murk", label: "stirred-up sand", min: 0, max: 1, step: 0.01 },
+    { key: "silt", label: "river silt", min: 0, max: 1, step: 0.01 },
+    { key: "bloom", label: "coral bloom", min: 0, max: 1, step: 0.01 },
+    { key: "cover", label: "cloud cover", min: 0, max: 1, step: 0.01 },
+    { key: "dark", label: "cloud darkness", min: 0, max: 1, step: 0.01 },
+    { key: "base", label: "cloud height over the eye (km)", min: 0.5, max: 6, step: 0.1 },
+    { key: "rain", label: "rain", min: 0, max: 1, step: 0.01 },
+    { key: "caps", label: "whitecaps \xD7", min: 0, max: 20, step: 0.1 },
+    { key: "capSize", label: "whitecap size (m)", min: 3, max: 80, step: 1 }
+  ];
+  var OCEAN_DEFAULTS = Object.freeze({
+    on: true,
+    wind: 6.1,
+    windBearing: 120,
+    spread: 53,
+    longest: 196,
+    shortest: 5,
+    resolved: 0.33,
+    roughness: 2.02,
+    filter: 4,
+    sun: 0.35,
+    lowSun: 12,
+    reflection: 1.4,
+    body: 1.35,
+    blur: -1.3,
+    gust: 0.6,
+    patchKm: 5.3,
+    facets: 1.5,
+    twinkleHz: 1.7,
+    swell: 0.5,
+    swellLength: 290,
+    swellBearing: 120,
+    surf: 1,
+    surfReach: 0.8,
+    surfSpacing: 220,
+    surfSpeed: 12,
+    caps: 3,
+    capSize: 18,
+    clearness: 1,
+    murk: 0,
+    silt: 0.3,
+    bloom: 0,
+    cover: 0,
+    dark: 0,
+    base: 3,
+    rain: 0
+  });
+  var PATCH_DRIFT = [0.75, 1];
+  function coxMunk(wind) {
+    return { up: 316e-5 * wind, cross: 3e-3 * Math.min(1, wind / 3) + 192e-5 * wind };
+  }
+  function glitterStrength({ sun, lowSun, cover, dark }, sunHeight) {
+    const ease = (a, b) => {
+      const t = Math.min(1, Math.max(0, (sunHeight - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    const under = 0.2 + 0.8 * ease(0.03, 0.22);
+    return sun * (lowSun + (1 - lowSun) * ease(0.04, 0.34)) * (1 - 0.95 * cover ** 2 * (under + (1 - under) * dark));
+  }
+  var CLOUD_SPEED = 5;
+  var CLOUD_LEAST_MS = 6;
+  function createSeaMotion() {
+    const clouds = [0, 0];
+    let last = null, run = 0, surfPhase = 0;
+    return (seconds, params) => {
+      const dt = last === null ? 0 : Math.min(0.25, Math.max(0, seconds - last));
+      last = seconds;
+      run += params.wind * dt / 1e3;
+      const bearing = params.windBearing * Math.PI / 180, aloft = Math.max(CLOUD_LEAST_MS, params.wind) * CLOUD_SPEED * dt / 1e3;
+      clouds[0] += Math.sin(bearing) * aloft;
+      clouds[1] += Math.cos(bearing) * aloft;
+      surfPhase = wrap(surfPhase + dt * params.surfSpeed / params.surfSpacing, 1024);
+      return { drift: PATCH_DRIFT.map((share) => share * run), surfPhase, clouds: [...clouds] };
+    };
+  }
+  var SWELL_SLOPE = 0.012;
+  function swellWaves({ swell, swellLength, swellBearing }) {
+    return Array.from({ length: SWELL_WAVES }, (_, i) => {
+      const length = swellLength * [1, 0.87, 1.16, 0.74][i], perMetre = tau / length;
+      const bearing = (swellBearing + [0, 7, -5, 12][i]) * Math.PI / 180;
+      return {
+        length,
+        k: [Math.sin(bearing) * perMetre * 1e3, Math.cos(bearing) * perMetre * 1e3],
+        slope: SWELL_SLOPE * swell,
+        omega: Math.sqrt(GRAVITY * perMetre),
+        phase0: jitter(i, 4) * tau
+      };
+    });
+  }
+  var jitter = (i, salt) => {
+    const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  function oceanWaves(params = OCEAN_DEFAULTS) {
+    const { up, cross: cross4 } = coxMunk(params.wind);
+    const drawn = (up + cross4) * params.roughness * params.resolved;
+    const slope = Math.sqrt(2 * drawn / OCEAN_WAVES);
+    const longest = Math.max(params.longest, params.shortest);
+    return Array.from({ length: OCEAN_WAVES }, (_, i) => {
+      const step = i === 0 || i === OCEAN_WAVES - 1 ? i : i + (jitter(i, 1) - 0.5) * 0.9;
+      const length = longest * (params.shortest / longest) ** (step / (OCEAN_WAVES - 1));
+      const side = jitter(i, 2) * 2 - 1;
+      const bearing = (params.windBearing + params.spread * Math.sign(side) * Math.abs(side) ** 1.5) * Math.PI / 180;
+      const perMetre = tau / length;
+      return {
+        length,
+        k: [Math.sin(bearing) * perMetre * 1e3, Math.cos(bearing) * perMetre * 1e3],
+        slope,
+        omega: Math.sqrt(GRAVITY * perMetre),
+        phase0: jitter(i, 3) * tau
+      };
+    });
+  }
+  function packOcean(params, { seaZ, curvatureK, seconds, motion = { drift: [0, 0], surfPhase: 0 }, mouth = [0, 0], seabed = false }) {
+    const data = new Float32Array(OCEAN_TEXELS * 4);
+    if (!(params == null ? void 0 : params.on))
+      return data;
+    const { up, cross: cross4 } = coxMunk(params.wind);
+    const rest = params.roughness * (1 - params.resolved);
+    const bearing = params.windBearing * Math.PI / 180;
+    data.set([1, seaZ, curvatureK, params.swellBearing * Math.PI / 180], 0);
+    data.set([Math.sin(bearing), Math.cos(bearing), up * rest, cross4 * rest], 4);
+    data.set([params.sun, params.reflection, params.body, params.blur], 8);
+    data.set([params.filter, OCEAN_WAVES + SWELL_WAVES, ...motion.drift], 12);
+    data.set([params.gust, params.patchKm, params.facets, params.twinkleHz], 16);
+    data.set([params.surf, params.surfReach, params.surfSpacing / 1e3, motion.surfPhase], 20);
+    data.set([whitecapShare(params.wind) * params.caps, Math.PI / 4 * params.capSize ** 2, wrap(seconds / CAP_LIFE_S, 4096), seconds / 40], 24);
+    [...oceanWaves(params), ...swellWaves(params)].forEach((wave, i) => {
+      data.set([wave.k[0], wave.k[1], wave.slope, wrap(wave.phase0 - wave.omega * seconds, tau)], (OCEAN_WAVE_TEXEL + i) * 4);
+    });
+    data.set([params.bloom, params.murk, params.clearness, seabed ? 1 : 0, mouth[0], mouth[1], params.silt, 0], OCEAN_SEABED_TEXEL * 4);
+    return data;
+  }
+  function oceanShore(island2) {
+    const data = new Float32Array(SHORE_TEXELS * 4), step = tau / SHORE_TEXELS;
+    for (let i = 0; i < SHORE_TEXELS; i++) {
+      const at2 = (j) => islandShore(island2, j * step);
+      data.set([at2(i), (at2(i + 0.5) - at2(i - 0.5)) / step], i * 4);
+    }
+    return data;
+  }
+  var OCEAN_GLSL_ENV = `vec3 envDir(vec2 uv) {
+  float azimuth = uv.x * TAU, z = uv.y * uv.y, flat_ = sqrt(max(0., 1. - z * z));
+  return vec3(sin(azimuth) * flat_, cos(azimuth) * flat_, z);
+}`;
+  var OCEAN_GLSL = `
+const float ENV_TEXEL = ${ENV_TEXEL.toFixed(7)};
+// The sea's settings and waves (gl/ocean.js packOcean) and the sky map (the Drakon pass's sky mode).
+uniform sampler2D uOcean, uEnv;
+vec4 oceanAt(int i) { return texelFetch(uOcean, ivec2(i, 0), 0); }
+bool oceanOn() { return oceanAt(0).x > .5; }
+
+vec2 envUV(vec3 d) { return vec2(fract(atan(d.x, d.y) / TAU), sqrt(clamp(d.z, 0., 1.))); }
+${OCEAN_GLSL_ENV}
+
+// The coast at p (km): x how far offshore p is, square to the coast (km; negative on land), yz the way out to sea.
+vec3 seaCoast(vec2 p) {
+  float at = fract(atan(p.x, p.y) / TAU) * ${SHORE_TEXELS}.;
+  int i = int(at);
+  vec2 shore = mix(texelFetch(uOcean, ivec2(i % ${SHORE_TEXELS}, 1), 0).xy, texelFetch(uOcean, ivec2((i + 1) % ${SHORE_TEXELS}, 1), 0).xy, fract(at));
+  float range = max(length(p), 1e-5);
+  vec2 radial = p / range, onward = vec2(radial.y, -radial.x);   // onward: the way the bearing grows
+  vec2 outward = normalize(radial - onward * shore.y / max(shore.x, 1e-3));
+  return vec3((range - shore.x) * dot(outward, radial), outward);
+}
+
+// The exact coast: near the waterline, whether a pixel is sea or sand follows from where its ray meets sea level, not
+// from the vista's texels (which drew the coast in steps). Returns the distance out (km) and what is there: 1 sea,
+// 0 beach, \u22121 to leave the vista's answer. vistaDepth and water are the vista's.
+const float ISLE_BEACH_KM = .4;
+vec2 seaShore(vec3 r, float vistaDepth, bool water) {
+  vec4 o = oceanAt(0);
+  float across = length(r.xy), s = r.z / max(across, 1e-6);
+  float disc = s * s + 4. * o.z * o.y;
+  if (s >= 0. || disc < 0.) return vec2(vistaDepth, -1.);
+  float d = -2. * o.y / (-s + sqrt(disc));
+  vec2 ahead = r.xy / across;
+  float off = seaCoast(ahead * d).x;
+  if (off >= 0.) {
+    // Past the waterline: sea, unless land standing further in hides it.
+    if (water || seaCoast(ahead * vistaDepth).x > -ISLE_BEACH_KM) return vec2(d, 1.);
+  } else if (water) return vec2(d, 0.);
+  return vec2(vistaDepth, -1.);
+}
+const vec3 ISLE_SAND = vec3(${ISLE_SAND.map((v) => (v / 255).toFixed(4)).join(", ")});
+// What lies under the water at p (km), met by the ray r: the seabed (gl/seabed.js) seen down through it and the water's
+// own blue (unlit). Each colour is lost with depth at its own rate (red first), over the way down and the slanting way
+// back up to the eye; so sand is pale at the beach, turquoise in the lagoon, then blue. Stirred-up water (a rough sea
+// near the beach, the river's silt) hides it. Also leaves the depth (m) in seabedDepth, for the surf on the reef.
+uniform sampler2D uSeabed;
+float seabedDepth = 1e3;
+vec3 seaBody(vec3 r, float d) {
+  vec4 o = oceanAt(${OCEAN_SEABED_TEXEL});   // bloom, murk, clearness, 1 once the map is baked
+  vec4 m = oceanAt(${OCEAN_SEABED_TEXEL} + 1);   // the river's mouth (km), its silt
+  float across = max(length(r.xy), 1e-5);
+  vec2 ahead = r.xy / across, p = ahead * d;
+  const vec3 DEEP = vec3(${ISLE_SEA_DEEP.map((v) => (v / 255).toFixed(4)).join(", ")});
+  vec3 coast = seaCoast(p);
+  if (o.w < .5 || coast.x > ${SEABED_REACH_KM.toFixed(2)}) return mix(DEEP, vec3(${ISLE_SEA_SHALLOW.map((v) => (v / 255).toFixed(4)).join(", ")}), (1. - o.w) * (1. - smoothstep(0., ${ISLE_SHALLOWS_KM.toFixed(2)}, coast.x)));
+  // The map's place, and how it changes across a pixel and along it.
+  float at = atan(p.x, p.y) / TAU, slant = max(-r.z, .02);
+  vec2 shore = texelFetch(uOcean, ivec2(int(fract(at) * ${SHORE_TEXELS}.), 1), 0).xy;
+  float lean = shore.y / shore.x;   // how fast the waterline's distance changes along the coast
+  float pixelAcross = d / across * uPixel, pixelAlong = pixelAcross / slant;
+  vec4 bed = textureGrad(uSeabed, vec2(at, coast.x / max(dot(coast.yz, ahead), .2) / ${SEABED_REACH_KM.toFixed(2)}),
+    vec2(pixelAcross / (TAU * d), pixelAcross * lean / ${SEABED_REACH_KM.toFixed(2)}), vec2(0., pixelAlong / ${SEABED_REACH_KM.toFixed(2)}));
+  seabedDepth = bed.r * bed.r * ${SEABED_DEEP_M.toFixed(1)};
+
+  vec3 sand = vec3(.93, .88, .74);
+  vec3 coral = mix(vec3(.27, .22, .14), vec3(.43, .35, .2), bed.a);
+  // In bloom: rose, violet and gold, by the coral's kind.
+  vec3 bloomed = bed.a < .5 ? mix(vec3(1., .34, .5), vec3(.7, .34, 1.), smoothstep(.25, .5, bed.a))
+                            : mix(vec3(.7, .34, 1.), vec3(1., .72, .2), smoothstep(.5, .7, bed.a));
+  coral = mix(coral, bloomed, o.x * .85);
+  vec3 ground = mix(mix(sand, vec3(.13, .24, .1), bed.b * .8), coral, bed.g);
+
+  // Down by the sun's way (nearly straight, once refracted), up by the view's.
+  float path = 1.1 + 1. / sqrt(1. - across * across / 1.777);
+  // (The bloom's colours carry up through the water better than they should, or rose and gold arrive as blue and green.)
+  vec3 through = exp(-vec3(.3, .056, .04) * seabedDepth * path / max(o.z, .05) * mix(1., .22, o.x * bed.g));
+  vec3 colour = ground * (.8 + .35 * o.x * bed.g) * through + DEEP * (1. - exp(-.11 * seabedDepth * path / max(o.z, .05)));
+  float silt = m.z * exp(-dot(p - m.xy, p - m.xy) / 6.) * (.5 + noise(p / .6 + 4.));
+  float stirred = o.y * (1. - smoothstep(.2, 2.6, coast.x)) * (.5 + .8 * noise(p / .8 - 2.));
+  return mix(colour, vec3(.3, .42, .37), clamp(1. - (1. - min(silt, .75)) * (1. - min(stirred, .7)), 0., .85));
+}
+
+// Where the ray meets the sea (horizontal km), exactly, on the curved surface; the vista's own depth where that
+// disagrees with it (inland water, or the ray passing the horizon), since the vista knows what is water.
+float seaDistance(vec3 r, float vistaDepth) {
+  vec4 o = oceanAt(0);
+  float across = length(r.xy);
+  if (across < 1e-6 || r.z >= 0.) return vistaDepth;
+  float s = r.z / across;
+  float disc = s * s + 4. * o.z * o.y;
+  if (disc < 0.) return vistaDepth;
+  float d = -2. * o.y / (-s + sqrt(disc));
+  return abs(d - vistaDepth) < .25 * vistaDepth + .2 ? d : vistaDepth;
+}
+
+// The wind patches at p (km, east and north): a factor on the roughness, 1 on average, below 1 in calm slicks and above
+// in gusts. Three octaves, streaked along the wind and drifting down it (two layers at different speeds); each fades to
+// its mean once it is finer than a few of the pixel's footprints (pixel, km).
+float seaGust(vec2 p, float pixel) {
+  vec4 o3 = oceanAt(3), o4 = oceanAt(4);
+  if (o4.x <= 0.) return 1.;
+  vec2 wind = oceanAt(1).xy;
+  vec2 q = vec2(dot(p, wind), dot(p, vec2(-wind.y, wind.x)));
+  float n = 0.;
+  float scale = o4.y;
+  for (int i = 0; i < 3 * uOne; i++) {
+    float f = float(i);
+    vec2 at = q / (scale * vec2(2.5, 1.));
+    float layered = .6 * noise(at - vec2(o3.z / (scale * 2.5), 0.) + f * 17.3)
+                  + .4 * noise(at * 1.3 - vec2(o3.w * 1.3 / (scale * 2.5), 0.) + f * 5.1 + 40.);
+    float shown = 1. - smoothstep(scale * .25, scale * .5, pixel);
+    n += mix(.5, layered, shown) * (i == 0 ? .5 : i == 1 ? .3 : .2);
+    scale *= .38;
+  }
+  return exp2(o4.x * 2.6 * (2. * smoothstep(.3, .7, n) - 1.));
+}
+
+// Sunlight through the air at the sun's height (sine sunZ): dimmer and redder as the air mass grows (Kasten & Young),
+// 1 with the sun overhead; nothing once it has set.
+vec3 seaSunlight(float sunZ) {
+  float elevation = degrees(asin(clamp(sunZ, -1., 1.)));
+  float mass = 1. / (max(sunZ, 0.) + .50572 * pow(max(elevation + 6.07995, .1), -1.6364));
+  return exp(-vec3(.08, .14, .30) * max(mass - 1., 0.)) * smoothstep(-.01, .01, sunZ);
+}
+
+// A soft shoulder on the brightest channel, keeping the colour's hue: bright glitter stays gold instead of clipping
+// to flat white.
+vec3 seaShoulder(vec3 c) {
+  float peak = max(max(c.r, c.g), c.b);
+  if (peak <= .6) return c;
+  return c * (.6 + .4 * (1. - exp(-(peak - .6) / .4))) / peak;
+}
+
+// Twinkle: integer hashing (pcg4d, Jarzynski & Olano 2020) and Poisson draws.
+uint seaHash(uvec4 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return v.x ^ v.y ^ v.z ^ v.w;
+}
+float seaRandom(uvec4 v) { return float(seaHash(v) >> 8u) / 16777216.; }
+float seaPoisson(float mean, uvec4 key) {
+  if (mean > 16.) {
+    // Many: near enough normal.
+    float u = max(seaRandom(key), 1e-7), w = seaRandom(key + uvec4(0u, 0u, 0u, 99991u));
+    return max(0., mean + sqrt(mean) * sqrt(-2. * log(u)) * cos(TAU * w));
+  }
+  float u = seaRandom(key), term = exp(-mean), sum = term, k = 0.;
+  for (int i = 0; i < 40 * uOne; i++) {
+    if (u <= sum) break;
+    k += 1.;
+    term *= mean / k;
+    sum += term;
+  }
+  return k;
+}
+// The cell of sea p lies in: by bearing and distance, each a power of two (so cells hold still as the view turns),
+// about a pixel (p km, d km out, the ray's horizontal share across, the footprint along it pixelAlong km). Its key, and
+// its area (m\xB2).
+uvec3 seaCell(vec2 p, float d, float across, float pixelAlong, out float area) {
+  float levelA = ceil(log2(uPixel / across)), levelR = ceil(log2(pixelAlong));
+  float sizeA = exp2(levelA), sizeR = exp2(levelR);
+  vec2 cell = floor(vec2((atan(p.x, p.y) + PI) / sizeA, d / sizeR));
+  area = d * sizeA * sizeR * 1e6;
+  return uvec3(uvec2(cell), uint(levelA + 64.) * 256u + uint(levelR + 64.));
+}
+// The twinkle factor in a cell, where the slope density toward the sun is density at the half vector's cosine zH:
+// count / expectation.
+float seaTwinkle(uvec3 cell, float area, float density, float zH) {
+  vec4 o4 = oceanAt(4);
+  // Facets catching the sun: those whose normals lie within a quarter of the sun's disc (half its radius, 0.133\xB0)
+  // round the half vector, a patch of slope space \u03C0(\u03B1/2)\xB2 / zH\xB3.
+  float expected = pow(10., o4.z) * area * density * 1.698e-5 / (zH * zH * zH);
+  float t = uChurnSeconds * o4.w + seaRandom(uvec4(cell, 7919u));
+  uint slot = uint(floor(t));
+  float now = seaPoisson(expected, uvec4(cell, slot));
+  float next = seaPoisson(expected, uvec4(cell, slot + 1u));
+  float count = mix(now, next, smoothstep(.35, .65, fract(t)));
+  return min(count / max(expected, 1e-6), 80.);
+}
+
+// Whitecaps: the foam's share of a cell. Their number is a Poisson draw about the wind's whitecap share (more in the
+// gusts), each flashing up and fading over its life; a cell much larger than one shows the thin average.
+float seaCaps(uvec3 cell, float area, float gust) {
+  vec4 o6 = oceanAt(6);
+  if (o6.x <= 0.) return 0.;
+  float t = o6.z + seaRandom(uvec4(cell, 104729u)), life = fract(t);
+  float count = seaPoisson(min(o6.x * gust * gust, .5) * area / o6.y, uvec4(cell, uint(floor(t)) + 500009u));
+  return min(count * o6.y / area, 1.) * smoothstep(0., .12, life) * (1. - life) * (1. - life);
+}
+
+// Surf: the foam's share at p, offshore coast.x (km) from a coast facing coast.yz; square the pixel's footprint square
+// to the coast (km). Lines of breakers roll in, each sharp in front and trailing foam behind, broken along their
+// length, beginning further out on the windward coast and unevenly from beach to beach; and a wash at the waterline.
+// The lines are averaged exactly over the footprint (the integral of their profile), so they never alias.
+float surfIntegral(float x) {
+  const float FADE = 3.5;
+  return (floor(x) * (1. - exp(-FADE)) + 1. - exp(-FADE * fract(x))) / FADE;
+}
+float seaSurf(vec2 p, vec3 coast, float square) {
+  vec4 o5 = oceanAt(5);
+  float off = coast.x;
+  if (o5.x <= 0. || off > o5.y * 1.6) return 0.;
+  float facing = .45 + .55 * smoothstep(-.7, .7, dot(coast.yz, -vec2(sin(oceanAt(0).w), cos(oceanAt(0).w))));
+  float uneven = noise(p / 1.1 + 3.7);
+  float reach = o5.y * facing * (.5 + uneven);
+  float slow = oceanAt(6).w;
+  float lines = off / o5.z + o5.w + (noise(p / .45 + slow * .2) - .5) * 1.4;
+  float width = max(square / o5.z, 1e-3);
+  float foam = (surfIntegral(lines + .5 * width) - surfIntegral(lines - .5 * width)) / width;
+  // Each line is broken into stretches of its own, where the lines can be told apart.
+  float stretch = smoothstep(.3, .6, noise(p / .5 + floor(lines) * 17.3));
+  foam *= mix(.5, stretch, 1. - smoothstep(.5, 1.2, width)) * 2.2 * (1. - smoothstep(.3 * reach, reach, off));
+  float wash = (1. - smoothstep(0., .05 + .06 * uneven + .5 * square, off)) * (.6 + .4 * facing);
+  return clamp(max(foam, wash) * o5.x, 0., 1.);
+}
+
+float oceanErfc(float x) { return 2. * exp(-x * x) / (2.319 * x + sqrt(4. + 1.52 * x * x)); }
+// Smith's shadowing for a Gaussian slope distribution of variance sigmaSq, seen at cosTheta from the mean normal.
+float oceanLambda(float cosTheta, float sigmaSq) {
+  float v = cosTheta / sqrt(max((1. - cosTheta * cosTheta) * 2. * sigmaSq, 1e-8));
+  return max(0., (exp(-v * v) - v * 1.7724539 * oceanErfc(v)) / (2. * v * 1.7724539));
+}
+// The slope variance seen along a direction (unit tangent components c along the wind, s across).
+float oceanSigmaAlong(vec3 d, vec3 tx, vec3 ty, vec2 sigma) {
+  float c = dot(d, tx), s = dot(d, ty), sum = max(c * c + s * s, 1e-8);
+  return (sigma.x * c * c + sigma.y * s * s) / sum;
+}
+
+// The sea's light along ray r meeting it d km out: the water's own colour (body, already lit) through the surface,
+// the sky reflected, the sun's glitter, and foam over them in the light falling on it (light). Before haze.
+vec3 seaShade(vec3 r, float d, vec3 body, float light) {
+  vec4 o0 = oceanAt(0), o1 = oceanAt(1), o2 = oceanAt(2), o3 = oceanAt(3);
+  float k = o0.z;
+  float across = max(length(r.xy), 1e-5);
+  vec2 ahead = r.xy / across, side = vec2(-ahead.y, ahead.x);
+  vec2 p = ahead * d;
+  // The surface tilts away with the world's curve.
+  vec3 up = normalize(vec3(p * 2. * k, 1.));
+  float grazing = max(dot(-r, up), .01);
+  // The pixel's footprint on the water: across the view, and stretched along it by the grazing angle.
+  float pixelAcross = d / across * uPixel, pixelAlong = pixelAcross / grazing;
+  vec2 wind = o1.xy, crossWind = vec2(-wind.y, wind.x);
+  // The wind patches scale the roughness, and the drawn waves' steepness to match.
+  float gust = seaGust(p, pixelAlong);
+  vec2 sigma = o1.zw * gust;
+  float steep = sqrt(gust);
+  vec2 slope = vec2(0.), swellSlope = vec2(0.);
+  int count = int(o3.y + .5);
+  for (int i = 0; i < count * uOne; i++) {
+    vec4 w = oceanAt(${OCEAN_WAVE_TEXEL} + i);
+    float kk = max(length(w.xy), 1e-4);
+    vec2 dir = w.xy / kk;
+    float footprint = length(vec2(dot(dir, ahead) * pixelAlong, dot(dir, side) * pixelAcross));
+    // Kept while its wavelength spans more than sixteen footprints, gone at eight (finer, a few waves read as
+    // stripes); its slope then becomes roughness.
+    // The swell, a few clean lines, is kept down to four footprints, whatever the filter and the gusts.
+    bool swell = i >= ${OCEAN_WAVES};
+    float keep = swell ? 1. - smoothstep(.1, .25, footprint * kk / TAU)
+                       : 1. - smoothstep(1. / 16., 1. / 8., footprint * o3.x * kk / TAU);
+    if (swell) {
+      if (keep > 0.) swellSlope += keep * w.z * cos(dot(w.xy, p) + w.w) * dir;
+      w.z /= steep;
+    } else if (keep > 0.) slope += keep * steep * w.z * cos(dot(w.xy, p) + w.w) * dir;
+    float lost = (1. - keep) * gust * w.z * w.z * .5;
+    float along = dot(dir, wind), athwart = dot(dir, crossWind);
+    sigma += lost * vec2(along * along, athwart * athwart);
+  }
+  slope += swellSlope;
+  sigma = max(sigma, vec2(2e-5));
+  vec3 n = normalize(vec3(p * 2. * k - slope, 1.));
+  vec3 tx = normalize(vec3(wind, 0.) - n * dot(vec3(wind, 0.), n));
+  vec3 ty = cross(n, tx);
+  vec3 v = -r, l = uSun;
+  float zV = max(dot(v, n), .01), zL = max(dot(l, n), .01);
+  float sigmaV = oceanSigmaAlong(v, tx, ty, sigma), sigmaL = oceanSigmaAlong(l, tx, ty, sigma);
+
+  // The sun's glitter.
+  vec3 h = normalize(l + v);
+  float zH = max(dot(h, n), 1e-3);
+  float zetaX = dot(h, tx) / zH, zetaY = dot(h, ty) / zH;
+  float density = exp(-.5 * (zetaX * zetaX / sigma.x + zetaY * zetaY / sigma.y)) / (TAU * sqrt(sigma.x * sigma.y));
+  float fresnelH = .02 + .98 * pow(1. - clamp(dot(v, h), 0., 1.), 5.);
+  float zH2 = zH * zH;
+  float glint = fresnelH * density / ((1. + oceanLambda(zL, sigmaL) + oceanLambda(zV, sigmaV)) * zV * zH2 * zH2 * 4.);
+  float sunShown = smoothstep(-.01, .02, dot(l, up)) * (1. - uCoverage);
+  // A low sun's path takes the rose of the sky round it and stays lit until it sets (by the air's dimming alone it went
+  // a clashing orange, then out, with the sun still up).
+  vec3 sunOnSea = seaSunlight(uSun.z);
+  float low = 1. - smoothstep(.05, .28, uSun.z);
+  sunOnSea = mix(sunOnSea, vec3(1., .6, .52) * max(sunOnSea.r, .3), low * .8);
+  vec3 glitter = min(glint, 60.) * o2.x * sunOnSea * sunShown;
+  float area;
+  uvec3 cell = seaCell(p, d, across, pixelAlong, area);
+  if (glitter.r > 1e-4) glitter *= seaTwinkle(cell, area, density, zH);
+  // Its brightness eased off toward pale, so the path keeps its shape instead of filling in flat.
+  glitter *= mix(1., 1. / (1. + 1.1 * glitter.r), low);
+  glitter = mix(glitter, vec3(1., .84, .78) * glitter.r, low * smoothstep(.3, .9, glitter.r) * .7);
+
+  // The sky reflected, blurred by the roughness: the reflected rays spread twice the slopes'.
+  vec3 reflected = reflect(r, n);
+  reflected = normalize(vec3(reflected.xy, max(reflected.z, 1e-4)));
+  float spread = 2. * sqrt(.5 * (sigma.x + sigma.y));
+  float level = max(0., log2(max(spread / ENV_TEXEL, 1.)) + o2.w);
+  vec3 sky = textureLod(uEnv, envUV(reflected), level).rgb;
+  // Fresnel averaged over the slopes (Bruneton's fit): a rough sea reflects less at grazing than a mirror would.
+  float rough = sqrt(sigmaV);
+  float fresnel = .02 + .98 * pow(1. - zV, 5. * exp(-2.69 * rough)) / (1. + 22.7 * pow(rough, 1.5));
+
+  vec3 water = body * o2.z * (1. - fresnel) + sky * o2.y * fresnel + glitter;
+
+  // Foam: white, warmed a little by a low sun.
+  vec3 coast = seaCoast(p);
+  float square = length(vec2(dot(coast.yz, ahead) * pixelAlong, dot(coast.yz, side) * pixelAcross));
+  float foam = max(seaSurf(p, coast, square), seaCaps(cell, area, gust));
+  // The swell breaking on the barrier reef, where it nearly dries: ragged, coming and going, strongest facing the swell.
+  {
+    vec4 o5 = oceanAt(5);
+    vec2 from = -vec2(sin(o0.w), cos(o0.w));
+    float shoal = smoothstep(3.2, 1.6, seabedDepth) * smoothstep(.5, 1., coast.x);
+    float set = noise(p / .35 + oceanAt(6).w * vec2(1.3, -.9));
+    foam = max(foam, clamp(shoal * o5.x * (.25 + .75 * smoothstep(-.4, .7, dot(coast.yz, from))) * smoothstep(.35, .75, set) * .9, 0., 1.));
+  }
+  vec3 sunlight = seaSunlight(uSun.z);
+  float bright = max(sunlight.r, 1e-4);
+  // (Only a low one: warmed with the sun 25\xB0 up, it looked like sand beside the turquoise.)
+  vec3 foamLight = light * mix(vec3(1.), sunlight / bright, .35 * smoothstep(0., .1, bright) * (1. - smoothstep(.05, .3, uSun.z)));
+  return seaShoulder(mix(water, vec3(.92, .95, .97) * foamLight, foam));
+}
+`;
 
   // js/oikoumene/gl/vista-pack.js
   var VISTA_BAND_ROWS = 100;
@@ -7808,10 +8495,10 @@ void main() {
     const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const vents = [];
     while (vents.length < 10) {
-      const d = 0.18 + 0.5 * next(), turn = (next() - 0.5) * 2.2;
-      if (TERA.tiers.some((at) => d > at - 0.01 && d < at + TERA.ledge + TERA.wall + 0.01))
+      const d = 0.18 + 0.5 * next(), turn2 = (next() - 0.5) * 2.2;
+      if (TERA.tiers.some((at2) => d > at2 - 0.01 && d < at2 + TERA.ledge + TERA.wall + 0.01))
         continue;
-      const angle = toEye + turn, r = d * TERA.radius;
+      const angle = toEye + turn2, r = d * TERA.radius;
       vents.push([
         centre[0] + r * Math.sin(angle),
         centre[1] + r * Math.cos(angle),
@@ -7860,11 +8547,11 @@ ivec2 vistaTexel(vec3 r) {
   return ivec2(column, row);
 }`;
   var AURORA_GLSL = TUBE_ROSE.map((value) => value.toFixed(3)).join(", ");
-  var vertexSource = `#version 300 es
+  var vertexSource2 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var _a, _b, _c, _d, _e;
-  var fragmentSource = `#version 300 es
+  var fragmentSource2 = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -8053,7 +8740,7 @@ float pnoise(vec2 p, int period) {
 const float EDDY_CELLS = ${EDDY_CELLS.toFixed(1)};
 const float EDDY_TEXELS = ${EDDY_TEXELS.toFixed(2)};
 const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
-const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f5) => f5.toFixed(3)).join(", ")});
+const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f9) => f9.toFixed(3)).join(", ")});
 const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
 const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
 const float CLOCK_WRAP = ${CLOCK_WRAP.toFixed(2)};
@@ -9799,7 +10486,51 @@ vec3 farAir(vec3 c) {
   return mix(c, c * vec3(1.4, .74, .6) + vec3(.07, .012, 0.) * (.15 + uDay), .7);
 }
 
+${OCEAN_GLSL}
 ${PROJECTION_GLSL}
+
+// The open sky along r, without the sun's disc (handoff 1210\u20131233): shared by the scene and the Drakon pass's sky map
+// (the sea reflects it, gl/ocean.js).
+vec3 skyColour(vec3 r) {
+  float sunCos = dot(r, uSun);
+  float horizon = exp(-max(0., r.z) * 7.);
+  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
+  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
+  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
+  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
+  // along the horizon, where the view crosses the most air.
+  if (uRim) {
+    float overhead = smoothstep(.04, .7, r.z);
+    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
+    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
+    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
+    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
+    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
+    // sun has set).
+    vec2 antiFlat = -uSun.xy;
+    float antiLength = length(antiFlat);
+    if (antiLength > 1e-3 && uSun.z < .16) {
+      float deg = 57.29578;
+      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+      float facing = dot(normalize(r.xy), antiFlat / antiLength);
+      float opposite = smoothstep(-.35, .75, facing);
+      float sinking = smoothstep(.16, .02, uSun.z);
+      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
+      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
+      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
+      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
+      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
+      sky += vec3(.5, .26, .36) * .42 * belt * strength;
+      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
+      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
+      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
+      float half_ = max(antiUp - up, 0.) * .45;
+      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
+      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
+    }
+  }
+  return sky;
+}
 
 #ifdef DRAKON_PASS
 // The Drakon pass (2026-12-10): this same source with DRAKON_PASS defined compiles to a program that only shades
@@ -9809,7 +10540,15 @@ ${PROJECTION_GLSL}
 // the same conditions as the scene's giant branch (in front of the exact limb, above Theoria's sea horizon, not behind
 // terrain; at the Teratourgeion its mountain's exact outline can bring back sky where the grid has a hit, so there it
 // is shaded regardless).
+// Sky mode (uEnvMode 1, 2026-12-12): the same pass draws the sky map the sea reflects (gl/ocean.js: the upper sky by
+// bearing and height, without the sun's disc, whose reflection is the sea's glitter). Not the giant: at Synydron it
+// stands near the zenith and its reflection would lie on land (the user: not worth it).
+uniform int uEnvMode;
 void main() {
+  if (uEnvMode == 1) {
+    fragColor = vec4(skyColour(envDir(gl_FragCoord.xy / vec2(${ENV_WIDTH}., ${ENV_HEIGHT}.))), 1.);
+    return;
+  }
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
   vec3 r = paniniRay(uv);
   float giantCos = dot(r, uGiant);
@@ -9886,6 +10625,21 @@ void main() {
   if (h.hit || giantCos <= uGiantLimit) fume = cityFumes(r, h.hit ? h.depth : 1e9);
 #endif
   if (h.hit) {
+    // The open sea (gl/ocean.js), where the lab or the site has it on: met exactly on its curved surface, not at the
+    // vista texel's depth.
+    // Near the island's coast, sea or beach by the exact waterline.
+    bool openSea = false;
+    if (oceanOn()) {
+      vec2 shore = seaShore(r, h.depth, h.material == 1);
+      if (shore.y == 1.) { h.material = 1; h.depth = shore.x; }
+      else if (shore.y == 0.) { h.material = 0; h.depth = shore.x; h.color = ISLE_SAND; }
+      openSea = h.material == 1;
+      if (openSea) {
+        h.depth = seaDistance(r, h.depth);
+        h.normal = vec3(0., 0., 1.);
+        h.color = seaBody(r, h.depth);
+      }
+    }
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
     vec3 groundColour = h.color;
     // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
@@ -9938,6 +10692,8 @@ void main() {
       vec3 sunward = normalize(vec3(uSun.xy, .35));
       lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
     }
+    // The sea: its own colour through the surface, the sky reflected and the sun's glitter, hazed like the land.
+    if (openSea) lit = seaShade(r, h.depth, lit, light);
     vec3 col = mix(lit, farAir(uSkyColor + uLowColor * .35), haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
@@ -10035,7 +10791,7 @@ void main() {
       if (wispNight > 0.) col += willOWisps(r, h.depth) * wispNight;
 #endif
     }
-    if (h.material == 1) {
+    if (h.material == 1 && !openSea) {
       float ripple = sin(r.x * h.depth * 22. + r.y * h.depth * 36. + uWeatherPhase);
       float shine = .010 * (.25 + .75 * uDay) * (1. + ripple);
       float back = max(0., 1. - abs(r.z));
@@ -10098,42 +10854,9 @@ void main() {
   }
 
   // C. Open sky, sun disc, Drakon disc and halo (handoff 1210\u20131233).
-  float horizon = exp(-max(0., r.z) * 7.);
-  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
-  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
-  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
-  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
-  // along the horizon, where the view crosses the most air.
-  if (uRim) {
-    float overhead = smoothstep(.04, .7, r.z);
-    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
-    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
-    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
-    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
-    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
-    // sun has set).
-    vec2 antiFlat = -uSun.xy;
-    float antiLength = length(antiFlat);
-    if (antiLength > 1e-3 && uSun.z < .16) {
-      float deg = 57.29578;
-      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
-      float facing = dot(normalize(r.xy), antiFlat / antiLength);
-      float opposite = smoothstep(-.35, .75, facing);
-      float sinking = smoothstep(.16, .02, uSun.z);
-      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
-      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
-      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
-      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
-      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
-      sky += vec3(.5, .26, .36) * .42 * belt * strength;
-      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
-      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
-      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
-      float half_ = max(antiUp - up, 0.) * .45;
-      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
-      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
-    }
-  }
+  vec3 sky = skyColour(r);
+  // A dither of about one step of the screen's 256, so the open sky's smooth gradients don't show bands.
+  { ivec2 q = ivec2(gl_FragCoord.xy); sky += (hash(q.x, q.y) + hash(q.x + 7919, q.y + 104729) - 1.) / 255.; }
   sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
 
   if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
@@ -10234,9 +10957,13 @@ void main() {
     "uDisc",
     "uMist",
     "uMistWind",
-    "uSeason"
+    "uSeason",
+    "uOcean",
+    "uEnv",
+    "uEnvMode",
+    "uSeabed"
   ];
-  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 };
+  var SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11, uOcean: 12, uEnv: 13, uSeabed: 14 };
   var placeholder = (gl) => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST });
   var canopyBakeSource = `#version 300 es
 precision highp float;
@@ -10339,32 +11066,55 @@ void main() {
   fragColor = vec4(clamp(height / ${CANOPY_BAKE_TOP.toFixed(1)}, 0., 1.), packed / 255., clamp(info.zw * .4 + .5, 0., 1.));
 }`;
   function sceneShaderSources() {
-    return { vertex: vertexSource, fragment: fragmentSource, variants: { forest: "FOREST", clouds: "CLOUDS", city: "CITY" }, canopyBake: canopyBakeSource };
+    return { vertex: vertexSource2, fragment: fragmentSource2, variants: { forest: "FOREST", clouds: "CLOUDS", city: "CITY" }, canopyBake: canopyBakeSource };
   }
   function createSurface(gl) {
     const locate = (built) => {
       const locations = Object.fromEntries(UNIFORM_NAMES.map((name) => [name, gl.getUniformLocation(built, name)]));
       gl.useProgram(built);
-      for (const [name, unit2] of Object.entries(SAMPLERS))
-        gl.uniform1i(locations[name], unit2);
+      for (const [name, unit3] of Object.entries(SAMPLERS))
+        gl.uniform1i(locations[name], unit3);
       return { prog: built, U: locations };
     };
-    const base = locate(program(gl, vertexSource, fragmentSource, "scene (base)"));
-    const drakon = locate(program(gl, vertexSource, withDefines(fragmentSource, ["DRAKON_PASS"]), "Drakon"));
-    const disc3 = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) };
+    const base = locate(program(gl, vertexSource2, fragmentSource2, "scene (base)"));
+    const drakon = locate(program(gl, vertexSource2, withDefines(fragmentSource2, ["DRAKON_PASS"]), "Drakon"));
+    const disc2 = { texture: null, framebuffer: null, width: 0, height: 0, float: Boolean(gl.getExtension("EXT_color_buffer_float")) };
     function sizeDisc(width, height) {
       var _a2;
-      if (disc3.texture && disc3.width === width && disc3.height === height)
+      if (disc2.texture && disc2.width === width && disc2.height === height)
         return;
-      if (disc3.texture)
-        gl.deleteTexture(disc3.texture);
-      disc3.texture = texture(gl, disc3.float ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST } : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST });
-      (_a2 = disc3.framebuffer) != null ? _a2 : disc3.framebuffer = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, disc3.framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc3.texture, 0);
+      if (disc2.texture)
+        gl.deleteTexture(disc2.texture);
+      disc2.texture = texture(gl, disc2.float ? { width, height, internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, data: null, filter: gl.NEAREST } : { width, height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: null, filter: gl.NEAREST });
+      (_a2 = disc2.framebuffer) != null ? _a2 : disc2.framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, disc2.texture, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      disc3.width = width;
-      disc3.height = height;
+      disc2.width = width;
+      disc2.height = height;
+    }
+    const oceanData = new Float32Array(OCEAN_TEXELS * 4);
+    const oceanTexture = texture(gl, { width: SHORE_TEXELS, height: 2, internalFormat: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, data: new Float32Array(SHORE_TEXELS * 8), filter: gl.NEAREST });
+    let shoreUp = null;
+    let seabed = null;
+    const env = { texture: null, framebuffer: null };
+    function sizeEnv() {
+      if (env.texture)
+        return;
+      env.texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, env.texture);
+      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(ENV_WIDTH, ENV_HEIGHT))) + 1, disc2.float ? gl.RGBA16F : gl.RGBA8, ENV_WIDTH, ENV_HEIGHT);
+      for (const [key, value] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.REPEAT],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, key, value);
+      env.framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, env.framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, env.texture, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     const variants = {};
     function variant(name, define2, allowCompile = true) {
@@ -10372,7 +11122,7 @@ void main() {
       if (!entry && !allowCompile)
         return null;
       if (!entry) {
-        entry = variants[name] = { pending: startProgram(gl, vertexSource, withDefines(fragmentSource, [define2]), `scene (${name} variant)`) };
+        entry = variants[name] = { pending: startProgram(gl, vertexSource2, withDefines(fragmentSource2, [define2]), `scene (${name} variant)`) };
       }
       if (entry.pending && programReady(gl, entry.pending)) {
         try {
@@ -10406,7 +11156,7 @@ void main() {
     function bakeCanopy() {
       try {
         if (!canopyBake.pending) {
-          canopyBake.pending = startProgram(gl, vertexSource, canopyBakeSource, "canopy bake");
+          canopyBake.pending = startProgram(gl, vertexSource2, canopyBakeSource, "canopy bake");
           return;
         }
         if (!programReady(gl, canopyBake.pending))
@@ -10550,8 +11300,8 @@ void main() {
         cloudTextures = { color, lightning };
         cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight];
       },
-      draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null }) {
-        var _a2, _b2, _c2, _d2, _e2, _f;
+      draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null, ocean = null, overSky = null }) {
+        var _a2, _b2, _c2, _d2, _e2, _f, _g;
         if (frame.forest && !canopyBake.done && allowCompile)
           bakeCanopy();
         const forest = frame.forest && canopyBake.done && !canopyBake.failed;
@@ -10568,7 +11318,7 @@ void main() {
         const cloudTurn = cloudRotation(time);
         const footDirections = Float32Array.from(aurora.footDirections.flat());
         const setUniforms = (U2) => {
-          var _a3, _b3, _c3, _d3, _e3, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
+          var _a3, _b3, _c3, _d3, _e3, _f2, _g2, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
           gl.uniform2f(U2.uResolution, width, height);
           gl.uniform1f(U2.uPixel, frame.pixel);
           gl.uniform1f(U2.uPlane, frame.plane);
@@ -10623,28 +11373,66 @@ void main() {
           gl.uniform3fv(U2.uFoot, footDirections);
           gl.uniform1f(U2.uAuroraI, aurora.intensity);
           gl.uniform1f(U2.uFootFlash, (_f2 = aurora.footFlash) != null ? _f2 : 0);
-          gl.uniform4f(U2.uMist, (_g = mist == null ? void 0 : mist.level) != null ? _g : -1, (_h = mist == null ? void 0 : mist.amount) != null ? _h : 0, (_j = (_i = mist == null ? void 0 : mist.drift) == null ? void 0 : _i[0]) != null ? _j : 0, (_l = (_k = mist == null ? void 0 : mist.drift) == null ? void 0 : _k[1]) != null ? _l : 0);
+          gl.uniform4f(U2.uMist, (_g2 = mist == null ? void 0 : mist.level) != null ? _g2 : -1, (_h = mist == null ? void 0 : mist.amount) != null ? _h : 0, (_j = (_i = mist == null ? void 0 : mist.drift) == null ? void 0 : _i[0]) != null ? _j : 0, (_l = (_k = mist == null ? void 0 : mist.drift) == null ? void 0 : _k[1]) != null ? _l : 0);
           gl.uniform4f(U2.uSeason, (_m = mist == null ? void 0 : mist.solarDay) != null ? _m : 200, (_n = mist == null ? void 0 : mist.rime) != null ? _n : 0, (_o = mist == null ? void 0 : mist.snow) != null ? _o : 0, (_p = mist == null ? void 0 : mist.witching) != null ? _p : 0);
           gl.uniform4f(U2.uMistWind, (_r = (_q = mist == null ? void 0 : mist.direction) == null ? void 0 : _q[0]) != null ? _r : 1, (_t = (_s = mist == null ? void 0 : mist.direction) == null ? void 0 : _s[1]) != null ? _t : 0, (_u = mist == null ? void 0 : mist.haze) != null ? _u : 0, (_v = mist == null ? void 0 : mist.tone) != null ? _v : 0);
+          gl.uniform1i(U2.uEnvMode, 0);
         };
         updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow });
         const bakedCanopy = (_e2 = canopyBake.textures) != null ? _e2 : [vistaTextures[0], vistaTextures[0]];
-        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_f = farRing == null ? void 0 : farRing.texture) != null ? _f : vistaTextures[1]];
-        bound.forEach((tex, unit2) => {
-          gl.activeTexture(gl.TEXTURE0 + unit2);
+        const seaOn = Boolean((_f = ocean == null ? void 0 : ocean.params) == null ? void 0 : _f.on);
+        if (seaOn && seabed === null && allowCompile && ocean.shore && ocean.mouth) {
+          try {
+            seabed = bakeSeabed(gl, { shore: ocean.shore, mouth: ocean.mouth });
+          } catch (error) {
+            console.error(error);
+            seabed = false;
+          }
+          gl.viewport(0, 0, width, height);
+        }
+        updateTexture(gl, oceanTexture, { width: OCEAN_TEXELS, height: 1, format: gl.RGBA, type: gl.FLOAT, data: seaOn ? packOcean(ocean.params, __spreadProps(__spreadValues({}, ocean), { seabed: Boolean(seabed) })) : oceanData });
+        if (seaOn && ocean.shore && ocean.shore !== shoreUp) {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHORE_TEXELS, 1, gl.RGBA, gl.FLOAT, ocean.shore);
+          shoreUp = ocean.shore;
+        }
+        if (seaOn)
+          sizeEnv();
+        const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, (_g = farRing == null ? void 0 : farRing.texture) != null ? _g : vistaTextures[1], null, oceanTexture, null];
+        bound.forEach((tex, unit3) => {
+          gl.activeTexture(gl.TEXTURE0 + unit3);
           gl.bindTexture(gl.TEXTURE_2D, tex);
         });
         gl.bindVertexArray(vao);
+        if (seaOn) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, env.framebuffer);
+          gl.viewport(0, 0, ENV_WIDTH, ENV_HEIGHT);
+          gl.disable(gl.BLEND);
+          gl.useProgram(drakon.prog);
+          setUniforms(drakon.U);
+          gl.uniform1i(drakon.U.uEnvMode, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          overSky == null ? void 0 : overSky();
+          gl.bindVertexArray(vao);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, width, height);
+          gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uEnv);
+          gl.bindTexture(gl.TEXTURE_2D, env.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
         sizeDisc(width, height);
         gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uDisc);
         gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, disc3.framebuffer);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, disc2.framebuffer);
         gl.disable(gl.BLEND);
         gl.useProgram(drakon.prog);
         setUniforms(drakon.U);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.bindTexture(gl.TEXTURE_2D, disc3.texture);
+        gl.bindTexture(gl.TEXTURE_2D, disc2.texture);
+        gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uEnv);
+        gl.bindTexture(gl.TEXTURE_2D, env.texture);
+        gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uSeabed);
+        gl.bindTexture(gl.TEXTURE_2D, seabed || vistaTextures[1]);
         gl.useProgram(prog);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -10667,10 +11455,17 @@ void main() {
         gl.deleteVertexArray(vao);
         gl.deleteProgram(base.prog);
         gl.deleteProgram(drakon.prog);
-        if (disc3.texture)
-          gl.deleteTexture(disc3.texture);
-        if (disc3.framebuffer)
-          gl.deleteFramebuffer(disc3.framebuffer);
+        if (disc2.texture)
+          gl.deleteTexture(disc2.texture);
+        if (disc2.framebuffer)
+          gl.deleteFramebuffer(disc2.framebuffer);
+        gl.deleteTexture(oceanTexture);
+        if (seabed)
+          gl.deleteTexture(seabed);
+        if (env.texture)
+          gl.deleteTexture(env.texture);
+        if (env.framebuffer)
+          gl.deleteFramebuffer(env.framebuffer);
         for (const entry of Object.values(variants)) {
           if (entry.prog)
             gl.deleteProgram(entry.prog);
@@ -10786,7 +11581,7 @@ void main() {
     });
     return out;
   }
-  var vertexSource2 = `#version 300 es
+  var vertexSource3 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect;
@@ -10803,7 +11598,7 @@ void main() {
   float w = paniniDepth(aPos);
   gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * NEAR_KM, w);
 }`;
-  var fragmentSource2 = `#version 300 es
+  var fragmentSource3 = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -10938,7 +11733,7 @@ void main() {
   function createAurora(gl, { vistaDepth }) {
     const built = [];
     try {
-      const prog = program(gl, vertexSource2, fragmentSource2);
+      const prog = program(gl, vertexSource3, fragmentSource3);
       built.push(() => gl.deleteProgram(prog));
       const U = Object.fromEntries(UNIFORM_NAMES2.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = gl.createVertexArray();
@@ -11401,7 +12196,7 @@ float waveBoost(vec2 at) {
     });
     return out;
   }
-  var vertexSource3 = `#version 300 es
+  var vertexSource4 = `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec3 uForward, uRight, uUp;
@@ -11567,7 +12362,7 @@ void main() {
   // Lanterns brighten as a swell of light passes.
   if (vKind == LANTERN) vIntensity *= waveBoost(aCenter.xy);
 }`;
-  var fragmentSource3 = `#version 300 es
+  var fragmentSource4 = `#version 300 es
 precision highp float;
 precision highp int;
 const float PETAL_GAIN = ${PETAL_GAIN.toFixed(3)};
@@ -11859,7 +12654,7 @@ void main() {
   function createFlowers(gl, { vistaDepth }) {
     const built = [];
     try {
-      const prog = program(gl, vertexSource3, fragmentSource3);
+      const prog = program(gl, vertexSource4, fragmentSource4);
       built.push(() => gl.deleteProgram(prog));
       const U = Object.fromEntries(UNIFORM_NAMES3.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = gl.createVertexArray();
@@ -11971,7 +12766,7 @@ void main() {
   function prismConst(name, { apothem, bottom, top, bevel = 0 }) {
     return `const vec4 ${name} = vec4(${f(apothem)}, ${f(bottom)}, ${f(top)}, ${f(bevel)});`;
   }
-  function fragmentSource4(tower) {
+  function fragmentSource5(tower) {
     const parts = towerParts(tower);
     return `#version 300 es
 precision highp float;
@@ -12001,16 +12796,11 @@ uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uDay, uFarSkylight;
 // The light by night (sim/shrine.js nightLight: dimmer at the Alsos, so the marble doesn't glare over the dark forest).
 uniform float uNightLight;
-// Synydron's gallery (sim/shrine.js SYNYDRON_TOWER.glass): a round disc of smoked grey glass, blended over the scene,
+// Synydron's gallery (sim/shrine.js SYNYDRON_TOWER.glass): a small round disc of clear glass, blended over the scene,
 // with nothing under it.
 uniform int uGlass;
-// What lies behind the glass: a copy of the frame so far, mipmapped, read back blurred (frosted: ground glass softens
-// the island below; the user's call, 2026-12-01, which also hides the terrain's stair-steps under the gallery).
-uniform sampler2D uBehind;
-uniform float uBlurPx;
 // The glass: how much light it lets through looking straight down, and its refractive index (for the reflection).
-const vec3 GLASS_THROUGH = vec3(.64, .66, .68);
-const float GLASS_INDEX = 2.;
+const float GLASS_THROUGH = .93, GLASS_INDEX = 1.5;
 
 out vec4 fragColor;
 
@@ -12052,23 +12842,6 @@ bool prism(vec3 r, vec4 p, out float tIn, out float tOut, out vec3 nIn, out vec3
     }
   }
   return tIn <= tOut && tOut > 0.;
-}
-
-// A ray from the eye (above it) onto a round disc: radius p.x, bottom p.y, top p.z, its axis at CENTRE. Returns the
-// distance (or -1) and the outward normal: the top face, or the rim.
-float disc(vec3 r, vec4 p, out vec3 n) {
-  n = vec3(0., 0., 1.);
-  if (r.z >= 0.) return -1.;
-  float t = p.z / r.z;
-  if (length(t * r.xy - CENTRE) <= p.x) return t;
-  float a = dot(r.xy, r.xy), b = -2. * dot(r.xy, CENTRE), c = dot(CENTRE, CENTRE) - p.x * p.x;
-  float k = b * b - 4. * a * c;
-  if (k < 0.) return -1.;
-  t = (-b - sqrt(k)) / (2. * a);
-  float z = t * r.z;
-  if (t <= 0. || z < p.y || z > p.z) return -1.;
-  n = vec3(normalize(t * r.xy - CENTRE), 0.);
-  return t;
 }
 
 void solid(vec3 r, vec4 p, int part, inout float best, inout vec3 normal, inout int hitPart) {
@@ -12125,43 +12898,21 @@ void main() {
   vec3 normal = vec3(0.);
   int part = -1;   // 0 plinth, 1 shaft, 2 corbel, 3 floor, 4 parapet
   if (uGlass == 1) {
-    vec3 n;
-    float t = disc(r, FLOOR, n);
-    if (t < 0.) discard;
-    vec3 m = t * r * 1000.;
-    // Reflection by Schlick's approximation for the glass's index: weak looking straight down, a mirror at a graze.
-    float f0 = pow((GLASS_INDEX - 1.) / (GLASS_INDEX + 1.), 2.);
-    float cosine = max(0., -dot(r, n));
-    float fresnel = f0 + (1. - f0) * pow(1. - cosine, 5.);
-    // What it reflects: the sky (paler toward the horizon), or the sun's glint.
-    vec3 reflected = reflect(r, n);
+    // Out from its middle (1 at the rim), softened by a pixel there.
+    vec2 q = r.xy * FLOOR.z / min(r.z, -1e-4) - CENTRE;
+    float out_ = length(q) / FLOOR.x, soft = max(1e-4, fwidth(out_));
+    float inside = r.z < -.01 ? 1. - smoothstep(1. - soft, 1., out_) : 0.;
+    if (inside <= 0.) discard;
+    // Reflection by Schlick's approximation for the glass's index: weak looking straight down.
+    float f0 = pow((GLASS_INDEX - 1.) / (GLASS_INDEX + 1.), 2.), fresnel = f0 + (1. - f0) * pow(1. + r.z, 5.);
+    vec3 reflected = vec3(r.xy, -r.z);
     vec3 sky = mix(vec3(.62, .72, .86), vec3(.2, .36, .66), smoothstep(0., .6, reflected.z)) * (.06 + uDay) + uNightLight * .3;
+    // The compass rose etched in it, and the polished rim.
+    float etched = .10 * float(rose(q / FLOOR.x * ROSE_M * 1.25)), rim = .5 * smoothstep(.955 - soft, .965, out_);
+    float frost = max(etched, rim), through = GLASS_THROUGH * (1. - fresnel) * (1. - frost);
     vec3 col = sky * fresnel + vec3(1., .97, .9) * uDay * pow(max(0., dot(reflected, uSun)), 3000.) * 3.;
-    // Through it: grey, darker the longer the path through the glass (refraction shortens the slant inside).
-    float inside = 1. / max(.25, sqrt(1. - (1. - cosine * cosine) / (GLASS_INDEX * GLASS_INDEX)));
-    vec3 through = pow(GLASS_THROUGH, vec3(inside)) * (1. - fresnel);
-    float frost = 0.;
-    if (n.z > .99) {
-      // The compass rose, frosted into the glass.
-      if (rose(m.xy - CENTRE * 1000.) == 1) frost = .55;
-    } else {
-      // The polished rim: thick glass seen edge-on, light caught inside it (mostly reflected back within).
-      frost = .7;
-      col += vec3(.7, .74, .78) * (.25 + .6 * uDay) * .5;
-    }
     col += vec3(.85, .87, .9) * (uNightLight + .55 * uDay) * frost * .6;
-    through *= 1. - frost;
-    // What passes through: the scene behind, blurred (a ring of taps read from a coarser mip level, more where frosted),
-    // and dimmed grey.
-    vec2 here = gl_FragCoord.xy / uResolution;
-    float radius = uBlurPx * (1. + frost);
-    float lod = log2(max(1., radius * .5));
-    vec3 behind = textureLod(uBehind, here, lod).rgb * .2;
-    for (int k = 0; k < (12) * uOne; k++) {
-      float a = float(k) * 2.39996, d = sqrt((float(k) + .5) / 12.);
-      behind += textureLod(uBehind, here + vec2(cos(a), sin(a)) * d * radius / uResolution, lod).rgb * (.8 / 12.);
-    }
-    fragColor = vec4(col + behind * through, 1.);
+    fragColor = vec4(col, 1. - through) * inside;
     return;
   }
   // The four solids in a loop (counted via uOne), not four calls: Direct3D's compiler copies a function into every place
@@ -12239,7 +12990,7 @@ ${parts.parapet ? `  // The parapet ring: the outer prism's span, less the inner
   fragColor = vec4(vig * col, 1.);
 }`;
   }
-  var vertexSource4 = `#version 300 es
+  var vertexSource5 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var UNIFORM_NAMES4 = [
@@ -12263,41 +13014,19 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     "ROSE_M",
     "CENTRE",
     "uOne",
-    "uGlass",
-    "uBehind",
-    "uBlurPx"
+    "uGlass"
   ];
   function shrineShaderSources() {
-    return { vertex: vertexSource4, fragment: fragmentSource4(TOWER) };
+    return { vertex: vertexSource5, fragment: fragmentSource5(TOWER) };
   }
   function createShrine(gl) {
     const built = [];
     try {
-      const prog = program(gl, vertexSource4, fragmentSource4(TOWER));
+      const prog = program(gl, vertexSource5, fragmentSource5(TOWER));
       built.push(() => gl.deleteProgram(prog));
       const U = Object.fromEntries(UNIFORM_NAMES4.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
-      let behind = null, behindW = 0, behindH = 0;
-      const copyBehind = (width, height) => {
-        if (!behind || behindW !== width || behindH !== height) {
-          if (behind)
-            gl.deleteTexture(behind);
-          behind = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, behind);
-          gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGB8, width, height);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          behindW = width;
-          behindH = height;
-        }
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, behind);
-        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        gl.generateMipmap(gl.TEXTURE_2D);
-      };
       const prism = ({ apothem, bottom, top, bevel = 0 } = { apothem: 0, bottom: 0, top: 0 }) => [apothem, bottom, top, bevel];
       return {
         draw(frame, { site, width, height }) {
@@ -12318,13 +13047,12 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.uniform1i(U.uOne, 1);
           gl.uniform1f(U.uNightLight, (_b2 = tower.nightLight) != null ? _b2 : 0.14);
           gl.uniform1i(U.uGlass, tower.glass ? 1 : 0);
-          if (tower.glass) {
-            copyBehind(width, height);
-            gl.uniform1i(U.uBehind, 0);
-            gl.uniform1f(U.uBlurPx, 7 * height / Math.max(1, gl.canvas.clientHeight || height));
-          }
           gl.bindVertexArray(vao);
-          gl.disable(gl.BLEND);
+          if (tower.glass) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          } else
+            gl.disable(gl.BLEND);
           gl.uniform2f(U.uResolution, width, height);
           gl.uniform1f(U.uPixel, frame.pixel);
           gl.uniform1f(U.uPlane, frame.plane);
@@ -12341,8 +13069,6 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
           gl.bindVertexArray(null);
         },
         destroy() {
-          if (behind)
-            gl.deleteTexture(behind);
           gl.deleteVertexArray(vao);
           gl.deleteProgram(prog);
         }
@@ -12421,12 +13147,12 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         }
       }
       const MESH = 12;
-      const cos7 = Math.cos(rotation), sin7 = Math.sin(rotation);
+      const cos6 = Math.cos(rotation), sin6 = Math.sin(rotation);
       const nodes = [], heights = [];
       for (let j = 0; j <= MESH; j++) {
         for (let i = 0; i <= MESH; i++) {
           const a = (i / MESH * 2 - 1) * half, b = (j / MESH * 2 - 1) * half;
-          const east = centre[0] + a * cos7 - b * sin7, north = centre[1] + a * sin7 + b * cos7;
+          const east = centre[0] + a * cos6 - b * sin6, north = centre[1] + a * sin6 + b * cos6;
           nodes.push([east, north]);
           heights.push(ground(east, north).height - eye - (east * east + north * north) / (2 * moonRadius) + 4e-5);
         }
@@ -12435,14 +13161,14 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     }
     return patches;
   }
-  function sprinkle(cells, patch, seed, density, disc3 = null) {
+  function sprinkle(cells, patch, seed, density, disc2 = null) {
     const n3 = patch.cells;
     for (let y = 0; y < n3; y++) {
       for (let x = 0; x < n3; x++) {
         const i = y * n3 + x;
         if (!patch.mask[i])
           continue;
-        if (disc3 && Math.hypot(x - disc3.x, y - disc3.y) > disc3.r)
+        if (disc2 && Math.hypot(x - disc2.x, y - disc2.y) > disc2.r)
           continue;
         if (hash(seed * 131 + i, 1321) < density)
           cells[i] = 1;
@@ -12491,8 +13217,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
         if (sparking && alive < SPARK_BELOW * s.live) {
           const seed = (night * 977 + p) * 7919 + generation;
           const r = patch.cells * (0.2 + 0.15 * hash(seed, 1331));
-          const disc3 = { x: patch.cells * (0.3 + 0.4 * hash(seed, 1333)), y: patch.cells * (0.3 + 0.4 * hash(seed, 1335)), r };
-          sprinkle(s.cells, patch, seed, SEED_DENSITY + 0.1, disc3);
+          const disc2 = { x: patch.cells * (0.3 + 0.4 * hash(seed, 1333)), y: patch.cells * (0.3 + 0.4 * hash(seed, 1335)), r };
+          sprinkle(s.cells, patch, seed, SEED_DENSITY + 0.1, disc2);
         }
       });
     }
@@ -12519,7 +13245,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var ATLAS_ROW = 2048;
   var NEAR_KM2 = 3e-4;
   var vec32 = (values) => `vec3(${values.map((value) => value.toFixed(3)).join(", ")})`;
-  var vertexSource5 = `#version 300 es
+  var vertexSource6 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect;
@@ -12534,7 +13260,7 @@ void main() {
   float w = paniniDepth(aPos);
   gl_Position = vec4(dot(aPos, uRight) / (uPlane * uAspect), dot(aPos, uUp) / uPlane, w - 2. * ${NEAR_KM2}, w);
 }`;
-  var fragmentSource5 = `#version 300 es
+  var fragmentSource6 = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -12700,15 +13426,15 @@ void main() {
           for (let y = 0; y < patch.cells; y++) {
             for (let x = 0; x < patch.cells; x++) {
               const [ox, oy] = atlas.offsets[p];
-              const at = ((oy + y + 1) * atlas.width + ox + 1 + x) * 2;
-              data[at] = prev[y * patch.cells + x];
-              data[at + 1] = bright[y * patch.cells + x];
+              const at2 = ((oy + y + 1) * atlas.width + ox + 1 + x) * 2;
+              data[at2] = prev[y * patch.cells + x];
+              data[at2 + 1] = bright[y * patch.cells + x];
             }
           }
         });
         updateTexture(gl, tex, { width: atlas.width, height: atlas.height, format: gl.RG, type: gl.UNSIGNED_BYTE, data });
       };
-      const prog = program(gl, vertexSource5, fragmentSource5);
+      const prog = program(gl, vertexSource6, fragmentSource6);
       built.push(() => gl.deleteProgram(prog));
       const U = Object.fromEntries(UNIFORM_NAMES5.map((name) => [name, gl.getUniformLocation(prog, name)]));
       const vao = gl.createVertexArray();
@@ -12894,10 +13620,10 @@ void main() {
   var MIST_LIGHT_GAIN = 5;
   var MIST_LIGHT_SATURATION = 2.2;
   var vec33 = (values) => `vec3(${values.map((value) => value.toFixed(3)).join(", ")})`;
-  var vertexSource6 = `#version 300 es
+  var vertexSource7 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  var fragmentSource6 = `#version 300 es
+  var fragmentSource7 = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -12996,7 +13722,7 @@ void main() {
   function createMist(gl, { vistaDepth }) {
     const built = [];
     try {
-      const prog = program(gl, vertexSource6, fragmentSource6);
+      const prog = program(gl, vertexSource7, fragmentSource7);
       built.push(() => gl.deleteProgram(prog));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
@@ -13120,21 +13846,21 @@ void main() {
     return eyeAboveGroundKm(key) * 1e3 + d * d / (2 * moonRadius) * 1e3;
   }
   function towerBounds(t = WHITE_TOWER, key = "pole") {
-    const eye = footBelowEye(t, key), D = t.distance * 1e3, rad4 = Math.PI / 180;
+    const eye = footBelowEye(t, key), D = t.distance * 1e3, rad5 = Math.PI / 180;
     const { top } = crownOf(t);
     const reach = Math.max(t.baseR * (1.1 + t.finReach), t.crystal * 1.6) * 1.2;
     const spireTop = t.spires > 0 ? t.height * t.spireScale * SPIRE_TALLEST * 1.05 : 0;
     const high = Math.max(Math.atan2(top - eye, D - reach), Math.atan2(spireTop - eye, D * SPIRE_NEAR));
-    const side = t.spires > 0 ? SPIRE_SPREAD * rad4 + Math.atan2(t.height * t.spireScale * SPIRE_TALLEST * 0.1, D * SPIRE_NEAR) : 0;
+    const side = t.spires > 0 ? SPIRE_SPREAD * rad5 + Math.atan2(t.height * t.spireScale * SPIRE_TALLEST * 0.1, D * SPIRE_NEAR) : 0;
     return {
-      azimuth: Math.max(Math.atan2(reach, D - reach), side) + 1 * rad4,
-      low: Math.atan2(-eye, D * SPIRE_NEAR) - 1 * rad4,
-      high: high + 1 * rad4
+      azimuth: Math.max(Math.atan2(reach, D - reach), side) + 1 * rad5,
+      low: Math.atan2(-eye, D * SPIRE_NEAR) - 1 * rad5,
+      high: high + 1 * rad5
     };
   }
 
   // js/oikoumene/gl/white-tower.js
-  var vertexSource7 = `#version 300 es
+  var vertexSource8 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var n = (value) => Number(value).toFixed(5);
@@ -13155,7 +13881,7 @@ vec3 addedOverSky(vec3 x) { return toDisplay(NIGHT_SKY + x) - toDisplay(NIGHT_SK
 // The halo's slow flicker (one value for the whole halo, so both passes agree at the tower's edge).
 float haloFlicker(float s) { return .85 + .15 * sin(s * 2.3) * sin(s * 1.7 + 1.); }`;
   }
-  function fragmentSource7(t) {
+  function fragmentSource8(t) {
     return `#version 300 es
 // White Tower
 precision highp float;
@@ -13691,7 +14417,7 @@ void main() {
     return Math.max(u.lights, (_a2 = u.eclipse) != null ? _a2 : 0);
   };
   function whiteTowerShaderSources(tower = WHITE_TOWER) {
-    return { vertex: vertexSource7, fragment: fragmentSource7(tower) };
+    return { vertex: vertexSource8, fragment: fragmentSource8(tower) };
   }
   function createWhiteTower(gl, tower = WHITE_TOWER) {
     const built = [];
@@ -13704,7 +14430,7 @@ void main() {
         if (!pending) {
           if (!allowCompile)
             return false;
-          pending = startProgram(gl, vertexSource7, fragmentSource7(tower), "White Tower");
+          pending = startProgram(gl, vertexSource8, fragmentSource8(tower), "White Tower");
           return false;
         }
         if (!programReady(gl, pending))
@@ -13718,7 +14444,7 @@ void main() {
         }
         pending = null;
         return Boolean(prog);
-      }, view = function(L, frame, u) {
+      }, view2 = function(L, frame, u) {
         var _a2;
         gl.uniform2f(L.uResolution, u.width, u.height);
         gl.uniform1f(L.uPixel, frame.pixel);
@@ -13734,7 +14460,7 @@ void main() {
       };
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
-      const glowProg = program(gl, vertexSource7, glowSource(tower));
+      const glowProg = program(gl, vertexSource8, glowSource(tower));
       built.push(() => gl.deleteProgram(glowProg));
       const G = Object.fromEntries(GLOW_UNIFORMS.map((name) => [name, gl.getUniformLocation(glowProg, name)]));
       const bounds = towerBounds(tower);
@@ -13757,12 +14483,12 @@ void main() {
             gl.useProgram(glowProg);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE);
-            view(G, frame, u);
+            view2(G, frame, u);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
           gl.useProgram(prog);
           gl.disable(gl.BLEND);
-          view(U, frame, u);
+          view2(U, frame, u);
           gl.uniform1f(U.uDay, frame.day);
           gl.uniform3fv(U.uSun, frame.sun);
           gl.uniform3fv(U.uSkyColor, frame.skyColor);
@@ -13820,10 +14546,10 @@ void main() {
   var SEAM_DEG = 6;
 
   // js/oikoumene/gl/treeline.js
-  var vertexSource8 = `#version 300 es
+  var vertexSource9 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-  function fragmentSource8(mask) {
+  function fragmentSource9(mask) {
     return `#version 300 es
 precision highp float;
 uniform vec2 uResolution;
@@ -13963,7 +14689,7 @@ void main() {
     let ready = false;
     const built = [];
     try {
-      const prog = program(gl, vertexSource8, fragmentSource8(mask));
+      const prog = program(gl, vertexSource9, fragmentSource9(mask));
       built.push(() => gl.deleteProgram(prog));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
@@ -14059,7 +14785,7 @@ void main() {
     return [-1, 1].map((s) => [a[0] * along + side[0] * off * s, a[1] * along + side[1] * off * s, b]);
   })();
   function parkTreeMesh(ground, trees = PARK_TREES, pylons = GATE_PYLONS) {
-    const positions = [], normals = [], local = [], shadow = [], indices = [];
+    const positions = [], normals = [], local = [], shadow2 = [], indices = [];
     const tuft = (seed, i, j) => {
       const v = Math.sin(seed * 12.9898 + i * 78.233 + j * 37.719) * 43758.5453;
       return v - Math.floor(v);
@@ -14078,7 +14804,7 @@ void main() {
           const n3 = [s, c, -slope], len = Math.hypot(...n3);
           normals.push(n3[0] / len, n3[1] / len, n3[2] / len);
           local.push(a * 4, z * 1e3, kind);
-          shadow.push(0);
+          shadow2.push(0);
         }
       }
       for (let i = 0; i < rings; i++)
@@ -14092,13 +14818,13 @@ void main() {
       positions.push(x, y, ground + 2e-4);
       normals.push(0, 0, 1);
       local.push(0, 0, 3);
-      shadow.push(height);
+      shadow2.push(height);
       for (let j = 0; j <= 16; j++) {
         const a = j / 16 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
         positions.push(x + r * s, y + r * c, ground + 2e-4);
         normals.push(s, c, 0);
         local.push(1, 0, 3);
-        shadow.push(height);
+        shadow2.push(height);
       }
       for (let j = 0; j < 16; j++)
         indices.push(start, start + 1 + j, start + 2 + j);
@@ -14137,7 +14863,7 @@ void main() {
           positions.push(px, py, ground + z);
           normals.push(nu * c + nv * s, -nu * s + nv * c, 0);
           local.push(k * half * 1e3, z * 1e3, kind);
-          shadow.push(0);
+          shadow2.push(0);
         }
         indices.push(start2, start2 + 1, start2 + 2, start2, start2 + 2, start2 + 3);
       }
@@ -14147,7 +14873,7 @@ void main() {
         positions.push(px, py, ground + z1);
         normals.push(0, 0, 1);
         local.push(u * 1e3, z1 * 1e3, kind);
-        shadow.push(0);
+        shadow2.push(0);
       }
       indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
     };
@@ -14163,14 +14889,14 @@ void main() {
       positions: new Float32Array(positions),
       normals: new Float32Array(normals),
       local: new Float32Array(local),
-      shadowHeight: new Float32Array(shadow),
+      shadowHeight: new Float32Array(shadow2),
       indices: new Uint16Array(indices)
     };
   }
 
   // js/oikoumene/gl/park-trees.js
   var NEAR_KM3 = 3e-4;
-  var vertexSource9 = `#version 300 es
+  var vertexSource10 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp, uSun;
 uniform float uPlane, uAspect;
@@ -14196,7 +14922,7 @@ void main() {
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM3}, w);
 }`;
-  var fragmentSource9 = `#version 300 es
+  var fragmentSource10 = `#version 300 es
 precision highp float;
 uniform vec3 uSun;
 uniform float uDay;
@@ -14249,7 +14975,7 @@ void main() {
 }`;
   var UNIFORMS = ["uForward", "uRight", "uUp", "uSun", "uPlane", "uAspect", "uPanini", "uDay", "uPass"];
   function createParkTrees(gl) {
-    const prog = program(gl, vertexSource9, fragmentSource9);
+    const prog = program(gl, vertexSource10, fragmentSource10);
     const U = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const mesh = parkTreeMesh(-(TOWER.floorKm + EYE_KM));
     const vao = gl.createVertexArray();
@@ -14314,9 +15040,9 @@ void main() {
   // js/oikoumene/sim/city.js
   var rad3 = Math.PI / 180;
   function cityCircle(key = "near") {
-    const city = surfaceTerrainStyles[key].city;
-    const b = city.bearing * rad3;
-    return { east: city.range * Math.sin(b), north: city.range * Math.cos(b), radius: city.radius };
+    const city2 = surfaceTerrainStyles[key].city;
+    const b = city2.bearing * rad3;
+    return { east: city2.range * Math.sin(b), north: city2.range * Math.cos(b), radius: city2.radius };
   }
   var RING_IN = 0.11;
   var RING_WIDTH = 0.16;
@@ -14450,8 +15176,8 @@ void main() {
     };
     const nodeAt = (k, x, y) => {
       const { c } = netCircles[k];
-      const f5 = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
-      return k * N + (Math.round(f5) % N + N) % N;
+      const f9 = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
+      return k * N + (Math.round(f9) % N + N) % N;
     };
     netCircles.forEach(({ r }, k) => {
       for (let j = 0; j < N; j++)
@@ -14622,11 +15348,11 @@ void main() {
         return null;
       };
       const step = 4e-3;
-      const grow = (x, y, heading, along, limit, width, depth) => {
-        let turn = (random() - 0.5) * 0.5;
+      const grow = (x, y, heading, along, limit, width, depth2) => {
+        let turn2 = (random() - 0.5) * 0.5;
         while (along < limit) {
-          turn = turn * 0.85 + (random() - 0.5) * 0.35;
-          heading += turn;
+          turn2 = turn2 * 0.85 + (random() - 0.5) * 0.35;
+          heading += turn2;
           const out = Math.atan2(y - cy, x - cx);
           let off = Math.atan2(Math.sin(heading - out), Math.cos(heading - out));
           if (Math.abs(off) > 1.2)
@@ -14646,8 +15372,8 @@ void main() {
             seed(b, along + (1 - t) * l);
             return;
           }
-          if (depth < 2 && random() < 0.06)
-            grow(x, y, heading + (random() < 0.5 ? -1 : 1) * (0.5 + 0.4 * random()), along, along + (limit - along) * (0.45 + 0.35 * random()), w * 0.7, depth + 1);
+          if (depth2 < 2 && random() < 0.06)
+            grow(x, y, heading + (random() < 0.5 ? -1 : 1) * (0.5 + 0.4 * random()), along, along + (limit - along) * (0.45 + 0.35 * random()), w * 0.7, depth2 + 1);
         }
       };
       for (let k = 0; k < SPILL_COUNT; k++) {
@@ -14724,12 +15450,12 @@ void main() {
         positions.set([east + r * Math.cos(a), north + r * Math.sin(a), levelZ], (1 + (k - 1) * segments + s) * 3);
       }
     const indices = [];
-    const at = (k, s) => k === 0 ? 0 : 1 + (k - 1) * segments + s % segments;
+    const at2 = (k, s) => k === 0 ? 0 : 1 + (k - 1) * segments + s % segments;
     for (let s = 0; s < segments; s++)
-      indices.push(0, at(1, s), at(1, s + 1));
+      indices.push(0, at2(1, s), at2(1, s + 1));
     for (let k = 1; k < rings; k++)
       for (let s = 0; s < segments; s++)
-        indices.push(at(k, s), at(k + 1, s), at(k + 1, s + 1), at(k, s), at(k + 1, s + 1), at(k, s + 1));
+        indices.push(at2(k, s), at2(k + 1, s), at2(k + 1, s + 1), at2(k, s), at2(k + 1, s + 1), at2(k, s + 1));
     return { positions, indices: new Uint32Array(indices) };
   }
   var ROSETTE_SPACING = 0.26;
@@ -14902,12 +15628,12 @@ void main() {
     };
     const quad = (a, b, c, d, n3, kind, along = [0, 0]) => {
       const base = positions.length / 3;
-      const at = [along[0], along[1], along[1], along[0]];
+      const at2 = [along[0], along[1], along[1], along[0]];
       [a, b, c, d].forEach((p, k) => {
         positions.push(...p);
         normals.push(...n3);
         kinds.push(kind);
-        gnosis.push(part[0], at[k], part[2]);
+        gnosis.push(part[0], at2[k], part[2]);
       });
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
@@ -14921,11 +15647,11 @@ void main() {
         let out = [t[1], -t[0], 0], ol = Math.hypot(...out);
         out = ol < 1e-6 ? [1, 0, 0] : out.map((v) => v / ol);
         const up = [out[1] * t[2] - out[2] * t[1], out[2] * t[0] - out[0] * t[2], out[0] * t[1] - out[1] * t[0]];
-        const at = (u, v) => [p[0] + out[0] * u + up[0] * v, p[1] + out[1] * u + up[1] * v, p[2] + out[2] * u + up[2] * v];
-        const scale = (_a2 = p[3]) != null ? _a2 : 1;
-        const hw = width / 2 * scale, ht = thickness / 2 * scale;
+        const at2 = (u, v) => [p[0] + out[0] * u + up[0] * v, p[1] + out[1] * u + up[1] * v, p[2] + out[2] * u + up[2] * v];
+        const scale2 = (_a2 = p[3]) != null ? _a2 : 1;
+        const hw = width / 2 * scale2, ht = thickness / 2 * scale2;
         const inner = flange ? ht : 0;
-        return { corners: [at(-ht + inner, -hw), at(ht + inner, -hw), at(ht + inner, hw), at(-ht + inner, hw)], out, up };
+        return { corners: [at2(-ht + inner, -hw), at2(ht + inner, -hw), at2(ht + inner, hw), at2(-ht + inner, hw)], out, up };
       });
       for (let k = 0; k < rings.length - 1; k++) {
         const A = rings[k].corners, B = rings[k + 1].corners, { out, up } = rings[k];
@@ -14945,11 +15671,11 @@ void main() {
         const index2 = CONFLUENCE_ANGLES.findIndex((a) => Math.abs(Math.cos(a * deg) - Math.cos(p.angle)) < 1e-9 && Math.abs(Math.sin(a * deg) - Math.sin(p.angle)) < 1e-9);
         const gold = [GNOSIS_PART.confluenceGold, -1, index2], stone = [GNOSIS_PART.confluencePier, -1, index2];
         const c = Math.cos(p.angle), s = Math.sin(p.angle);
-        const at = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c];
+        const at2 = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c];
         const GOLD_KIND = KIND2.confluence + 100;
         const h = p.length / 2, pier = 0.03, pierTop = 0.17;
         for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          const [x, y] = at2(u * (h - pier / 2), v * (h - pier / 2));
           part = stone;
           box(x, y, p.angle, pier, pier, 0, pierTop, KIND2.confluence);
           part = gold;
@@ -14957,7 +15683,7 @@ void main() {
           box(x, y, p.angle, 0.01, 0.01, pierTop + 8e-3, pierTop + 0.1, GOLD_KIND);
         }
         for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
-          const [x, y] = at(u * (h - pier / 2), v * (h - pier / 2));
+          const [x, y] = at2(u * (h - pier / 2), v * (h - pier / 2));
           part = stone;
           box(x, y, p.angle + a * deg, p.length - pier, 0.014, pierTop - 0.022, pierTop, KIND2.confluence);
         }
@@ -14967,20 +15693,20 @@ void main() {
         for (let k = 0; k < tiers; k++) {
           const half = h * (0.95 - 0.72 * k / tiers), z2 = base + k * rise;
           for (const [u, v, a] of [[0, -1, 0], [0, 1, 0], [-1, 0, 90], [1, 0, 90]]) {
-            const [x, y] = at(u * half, v * half);
+            const [x, y] = at2(u * half, v * half);
             box(x, y, p.angle + a * deg, 2 * half + 0.01, 0.01, z2, z2 + 0.01, GOLD_KIND);
           }
           if (prev !== null)
             for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
               const mid = (half + prev) / 2;
-              const [x, y] = at(u * mid, v * mid);
+              const [x, y] = at2(u * mid, v * mid);
               box(x, y, p.angle, 8e-3, 8e-3, z2 - rise, z2, GOLD_KIND);
             }
           prev = half;
         }
         for (let k = 0; k < 16; k++) {
           const a = k / 16 * 2 * Math.PI, rr = h * 0.78;
-          const [x, y] = at(rr * Math.cos(a), rr * Math.sin(a));
+          const [x, y] = at2(rr * Math.cos(a), rr * Math.sin(a));
           box(x, y, p.angle + a + Math.PI / 2, 2 * Math.PI * rr / 16 + 4e-3, 8e-3, base + 2.5 * rise, base + 2.5 * rise + 0.01, GOLD_KIND);
         }
         box(p.x, p.y, p.angle + 45 * deg, 0.014, 0.014, base + (tiers - 1) * rise, base + tiers * rise + 0.16, GOLD_KIND);
@@ -14988,11 +15714,11 @@ void main() {
       }
       let z = 0;
       for (let k = 0; k < p.steps; k++) {
-        const shrink = 1 - k / (p.steps + 1);
+        const shrink2 = 1 - k / (p.steps + 1);
         const share = p.steps === 1 ? 1 : k === p.steps - 1 ? 0.12 : 0.88 / (p.steps - 1);
         const top = z + p.height * share;
         const crown = p.steps > 1 && k === p.steps - 1 ? 100 : 0;
-        box(p.x, p.y, p.angle, p.length * shrink, p.depth * shrink, z, top, KIND2[p.kind] + 10 * p.tone + crown);
+        box(p.x, p.y, p.angle, p.length * shrink2, p.depth * shrink2, z, top, KIND2[p.kind] + 10 * p.tone + crown);
         z = top;
       }
     }
@@ -15097,7 +15823,7 @@ void main() {
 precision highp float;
 out vec4 fragColor;
 void main() { fragColor = vec4(1.); }`;
-  var vertexSource10 = `#version 300 es
+  var vertexSource11 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect, uLevelZ;
@@ -15123,7 +15849,7 @@ void main() {
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - 2. * ${NEAR_KM4.toFixed(4)}, w);
 }`;
-  var fragmentSource10 = `#version 300 es
+  var fragmentSource11 = `#version 300 es
 precision highp float;
 uniform vec3 uSun, uSkyColor, uLowColor;
 uniform float uDay, uFarSkylight;
@@ -15260,12 +15986,12 @@ void main() {
   function lightFrame(sun, centre) {
     const forward = [-sun[0], -sun[1], -sun[2]];
     const up0 = Math.abs(forward[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
-    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const unit2 = (v) => {
+    const cross4 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit3 = (v) => {
       const l = Math.hypot(...v);
       return v.map((x) => x / l);
     };
-    const right = unit2(cross3(forward, up0)), up = cross3(right, forward);
+    const right = unit3(cross4(forward, up0)), up = cross4(right, forward);
     return { centre, right, up, forward };
   }
   function createAcademy(gl, key = "near") {
@@ -15284,7 +16010,7 @@ void main() {
     }
   }
   function buildAcademy(gl, key, built) {
-    const prog = program(gl, vertexSource10, fragmentSource10);
+    const prog = program(gl, vertexSource11, fragmentSource11);
     built.push(() => gl.deleteProgram(prog));
     const U = Object.fromEntries(UNIFORMS2.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const shadowProg = program(gl, shadowVertexSource, shadowFragmentSource);
@@ -15309,7 +16035,7 @@ void main() {
     gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const circle = cityCircle(key);
-    let light = null, lightKey = "", shadowOn = false;
+    let light2 = null, lightKey = "", shadowOn = false;
     const vao = gl.createVertexArray();
     built.push(() => gl.deleteVertexArray(vao));
     const buffers = [];
@@ -15338,16 +16064,16 @@ void main() {
       gl.bindVertexArray(null);
       count = mesh.indices.length;
     };
-    const bindShadow = (glx, V, unit2) => {
-      glx.activeTexture(glx.TEXTURE0 + unit2);
+    const bindShadow = (glx, V, unit3) => {
+      glx.activeTexture(glx.TEXTURE0 + unit3);
       glx.bindTexture(glx.TEXTURE_2D, shadowMap);
-      glx.uniform1i(V.uShadowMap, unit2);
-      glx.uniform1f(V.uShadowOn, shadowOn && light ? 1 : 0);
-      if (light) {
-        glx.uniform3fv(V.uShadowCentre, light.centre);
-        glx.uniform3fv(V.uShadowRight, light.right);
-        glx.uniform3fv(V.uShadowUp, light.up);
-        glx.uniform3fv(V.uShadowForward, light.forward);
+      glx.uniform1i(V.uShadowMap, unit3);
+      glx.uniform1f(V.uShadowOn, shadowOn && light2 ? 1 : 0);
+      if (light2) {
+        glx.uniform3fv(V.uShadowCentre, light2.centre);
+        glx.uniform3fv(V.uShadowRight, light2.right);
+        glx.uniform3fv(V.uShadowUp, light2.up);
+        glx.uniform3fv(V.uShadowForward, light2.forward);
       }
     };
     return {
@@ -15364,7 +16090,7 @@ void main() {
         if (lk === lightKey)
           return;
         lightKey = lk;
-        light = lightFrame(frame.sun, [circle.east, circle.north, levelZ - (circle.east ** 2 + circle.north ** 2) / (2 * moonRadius)]);
+        light2 = lightFrame(frame.sun, [circle.east, circle.north, levelZ - (circle.east ** 2 + circle.north ** 2) / (2 * moonRadius)]);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
         gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
         gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -15375,10 +16101,10 @@ void main() {
         gl.polygonOffset(2, 4);
         gl.useProgram(shadowProg);
         gl.uniform1f(SU.uLevelZ, levelZ);
-        gl.uniform3fv(SU.uShadowCentre, light.centre);
-        gl.uniform3fv(SU.uShadowRight, light.right);
-        gl.uniform3fv(SU.uShadowUp, light.up);
-        gl.uniform3fv(SU.uShadowForward, light.forward);
+        gl.uniform3fv(SU.uShadowCentre, light2.centre);
+        gl.uniform3fv(SU.uShadowRight, light2.right);
+        gl.uniform3fv(SU.uShadowUp, light2.up);
+        gl.uniform3fv(SU.uShadowForward, light2.forward);
         gl.bindVertexArray(vao);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
         gl.bindVertexArray(null);
@@ -15515,10 +16241,10 @@ void main() {
         out.push(i);
     return out;
   }
-  function pulsePlan(inFlight, settings = FILIGREE, jitter = 0.5) {
+  function pulsePlan(inFlight, settings = FILIGREE, jitter2 = 0.5) {
     const fill = inFlight / settings.target;
     const count = Math.max(0, Math.min(settings.perPulse, Math.round(settings.perPulse * (1.15 - fill))));
-    const wait = settings.interval * (0.2 + 0.8 * Math.min(2.5, fill) ** 1.5) * (0.8 + 0.4 * jitter);
+    const wait = settings.interval * (0.2 + 0.8 * Math.min(2.5, fill) ** 1.5) * (0.8 + 0.4 * jitter2);
     return { count, wait };
   }
   function bloomRings(seed, settings = FILIGREE) {
@@ -15539,10 +16265,10 @@ void main() {
     FILIGREE_CROWNS.forEach(([sx, sy], crown) => {
       for (let l = 0; l < settings.layers; l++) {
         const R1 = (0.12 + 0.5 * settings.ringSize) * (1 - 0.2 * l), k = [5, 6, 7, 8, 9, 11, 12, 13][Math.floor(r() * 8)];
-        const d = R1 * (0.25 + 0.5 * r()), sign = l % 2 ? 1 : -1, turn = r() * 2 * Math.PI, q = R1 / k * (k + sign);
+        const d = R1 * (0.25 + 0.5 * r()), sign = l % 2 ? 1 : -1, turn2 = r() * 2 * Math.PI, q = R1 / k * (k + sign);
         const z = CROWN_Z + 0.012 * l;
         ring(crown, (t) => {
-          const u = t + turn;
+          const u = t + turn2;
           return [sx + q * Math.cos(u) - sign * d * Math.cos((k + sign) * u), sy + q * Math.sin(u) - d * Math.sin((k + sign) * u)];
         }, z);
         if (l === 0 && settings.seals)
@@ -15568,6 +16294,7 @@ void main() {
   var FLARE_FADE = 1.2;
   var MAX_DROPS = 16;
   var HEART_FADE = 8e-3;
+  var RIVER_DRAW = 0.02;
   var HEART_REST = 0.3;
   var HEAD_PX = 9;
   var AGE_STOPS = [[0, 275, 100, 62], [0.5, 222, 92, 66], [1, 228, 30, 86]];
@@ -15579,7 +16306,7 @@ void main() {
   };
   var AGE_RGB = AGE_STOPS.map(([t, h, s, l]) => [t, ...hslToRgb(h, s, l)]);
   var f3 = (v) => v.toFixed(4);
-  var vertexSource11 = `#version 300 es
+  var vertexSource12 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect, uLevelZ;
@@ -15640,7 +16367,7 @@ void main() {
   vPx = drawn;
   vDepth = length(atB ? pb : pa);
 }`;
-  var fragmentSource11 = `#version 300 es
+  var fragmentSource12 = `#version 300 es
 precision highp float;
 uniform float uGlow, uDay;
 in float vAlpha;
@@ -15751,7 +16478,7 @@ void main() {
     }
   }
   function buildFiligree(gl, { trace, key = "near", settings = FILIGREE } = {}, built) {
-    const prog = program(gl, vertexSource11, fragmentSource11);
+    const prog = program(gl, vertexSource12, fragmentSource12);
     built.push(() => gl.deleteProgram(prog));
     const U = Object.fromEntries(UNIFORMS3.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const headProg = program(gl, headVertexSource, headFragmentSource);
@@ -15788,6 +16515,7 @@ void main() {
     const nextPulse = [Infinity, Infinity, Infinity, Infinity];
     const pulses = [0, 0, 0, 0];
     let open = [false, false, false, false], lastCall = false;
+    let heartFed = 0;
     let arrivals = [], heartCharge = 0, fed = false, lastCallAt = null, lastUpdate = null;
     let rings = [];
     const pulsedAt = [-Infinity, -Infinity, -Infinity, -Infinity];
@@ -15906,11 +16634,12 @@ void main() {
           slots[i] = null;
       });
       const dt = lastUpdate === null ? 0 : Math.max(0, now2 - lastUpdate);
-      heartCharge *= Math.exp(-dt * HEART_FADE);
+      heartCharge *= Math.exp(-dt * (HEART_FADE + RIVER_DRAW));
       for (const a of arrivals) {
         const reach = a.at + DRAIN_S;
         if (reach <= now2 && reach > now2 - dt) {
           heartCharge += 1;
+          heartFed++;
           fed = true;
         }
       }
@@ -15925,12 +16654,12 @@ void main() {
           continue;
         flare[a.vortex] += Math.exp(-age * FLARE_FADE);
         if (age < DRAIN_S) {
-          const f5 = age / DRAIN_S;
-          drops.push({ vortex: a.vortex, f: f5 ** 1.4, strength: 1 - 0.3 * f5 });
+          const f9 = age / DRAIN_S;
+          drops.push({ vortex: a.vortex, f: f9 ** 1.4, strength: 1 - 0.3 * f9 });
         }
       }
       const heart = Math.max(1 - Math.exp(-heartCharge * 0.6), fed ? HEART_REST : 0);
-      return { drops: drops.slice(-MAX_DROPS), flare: flare.map((v) => Math.min(1.5, v)), heart };
+      return { drops: drops.slice(-MAX_DROPS), flare: flare.map((v) => Math.min(1.5, v)), heart, charge: heartCharge, arrived: heartFed, fed };
     }
     return {
       receive,
@@ -16059,14 +16788,1510 @@ void main() {
     };
   }
 
+  // js/oikoumene/sim/calendar.js
+  var eclipseSigns = [
+    "Warp-and-Weft",
+    "Key-and-Gate",
+    "Lantern-and-Eye",
+    "Beating Heart",
+    "Duelist\u2019s Mask",
+    "Unburnt Book",
+    "Sundered Wolf",
+    "Hollow Skull",
+    "Golden Lion",
+    "Fiend Engine",
+    "Soldier-and-Brother",
+    "Falling Leaf",
+    "Dreaming Serpent"
+  ];
+  var solarMonths = [
+    "Pachnon",
+    "Glaukon",
+    "Selason",
+    "Auxesis",
+    "Epiklysis",
+    "Ardeusis",
+    "Ombroessa",
+    "Anthoessa",
+    "Koralloessa",
+    "Eschareion",
+    "Typheion",
+    "Kaumateion",
+    "Sykophoria",
+    "Botryophoria",
+    "Stachyophoria",
+    "Phyllokrypta",
+    "Omichlokrypta",
+    "Spodokrypta"
+  ];
+  var yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
+  var yearEndDays = ["Ken\u014Dsis", "Anapsis", "Z\u0113t\u0113sis", "Euthyna", "Nostos"];
+  var monthLength = 20;
+
+  // js/oikoumene/sim/land-year.js
+  var TABLE = [
+    ["Pachnon", 0.1, 0.9],
+    ["Glaukon", 0.1, 1],
+    ["Selason", 0.3, 0.8],
+    ["Auxesis", 0.55, 0.45],
+    ["Epiklysis", 0.9, 0.2],
+    ["Ardeusis", 1, 0.05],
+    ["Ombroessa", 1, 0],
+    ["Anthoessa", 0.6, 0],
+    ["Koralloessa", 0.25, 0],
+    ["Eschareion", -0.1, 0],
+    ["Typheion", -0.3, 0],
+    ["Kaumateion", -0.9, 0],
+    ["Sykophoria", -1, 0],
+    ["Botryophoria", -0.75, 0],
+    ["Stachyophoria", -0.5, 0],
+    ["Phyllokrypta", -0.1, 0.06],
+    ["Omichlokrypta", 0.15, 0.35],
+    ["Spodokrypta", 0.15, 0.7],
+    ["year-end", 0.1, 0.85]
+  ];
+  var MIDDLES = TABLE.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : (solarMonths.length * monthLength + solarYear) / 2);
+  function byMonth(day, column) {
+    const next = MIDDLES.findIndex((middle) => middle > day), to = next < 0 ? 0 : next, from = wrap(to - 1, MIDDLES.length);
+    const start = MIDDLES[from] - (next === 0 ? solarYear : 0), end = MIDDLES[to] + (next < 0 ? solarYear : 0);
+    return mix(TABLE[from][column], TABLE[to][column], smooth(start, end, day));
+  }
+  var blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+  var SOIL = [0.43, 0.31, 0.2];
+  var STUBBLE = [0.8, 0.7, 0.43];
+  var ASH = [0.2, 0.185, 0.18];
+  var GOLD = [0.98, 0.73, 0.15];
+  var CROP_SHARES = [0.28, 0.16, 0.16, 0.12, 0.2, 0.08];
+  var GRAINS = [true, true, false, false, true, false];
+  function crops(day, lush) {
+    const grain = (sown, up, green, ripens, ripe, gold) => blend(blend(SOIL, green, smooth(sown, up, day)), gold, smooth(ripens, ripe, day));
+    const dry = Math.max(0, -lush);
+    const flax = blend(blend(SOIL, [0.34, 0.52, 0.2], smooth(60, 95, day)), [0.4, 0.47, 0.66], smooth(118, 135, day));
+    return [
+      grain(34, 78, [0.4, 0.6, 0.17], 204, 234, [0.8, 0.66, 0.24]),
+      grain(8, 38, [0.55, 0.64, 0.19], 244, 276, GOLD),
+      blend(blend([0.15, 0.4, 0.12], [0.2, 0.34, 0.15], 1 - smooth(20, 70, day) * (1 - smooth(315, 345, day))), GOLD, 0.5 * smooth(255, 280, day) * (1 - smooth(296, 318, day))),
+      blend([0.52, 0.35, 0.21], [0.36, 0.46, 0.18], 0.6 * Math.max(0, lush)),
+      grain(14, 46, [0.33, 0.55, 0.16], 252, 281, [0.93, 0.66, 0.13]),
+      blend(blend(flax, [0.66, 0.57, 0.3], smooth(212, 238, day)), SOIL, smooth(300, 325, day) * (1 - 0.3 * dry))
+    ];
+  }
+  function landYearAt(time) {
+    const day = wrap(time, solarYear), lush = byMonth(day, 1);
+    const standing = crops(day, lush);
+    const cut = smooth(281, 299, day);
+    const stubble = blend(blend(STUBBLE, ASH, smooth(326, 344, day)), SOIL, smooth(352, solarYear, day));
+    const mean = [0, 1, 2].map((i) => standing.reduce((sum, colour, k) => sum + CROP_SHARES[k] * (GRAINS[k] ? mix(colour[i], stubble[i], cut) : colour[i]), 0));
+    const harvest = smooth(258, 262, day) * (1 - smooth(279, 283, day));
+    return {
+      lush,
+      snow: byMonth(day, 2),
+      crops: standing,
+      stubble,
+      cut,
+      fields: mean,
+      leaf: smooth(66, 120, day) * (1 - smooth(298, 324, day)),
+      turned: smooth(250, 278, day),
+      blossom: smooth(56, 68, day) * (1 - smooth(84, 98, day)),
+      fruit: smooth(226, 242, day) * (1 - smooth(262, 276, day)),
+      fall: smooth(270, 302, day) * (1 - smooth(352, solarYear, day)),
+      bare: Math.max(1 - smooth(60, 100, day), smooth(300, 328, day)),
+      flowers: smooth(112, 144, day) * (1 - smooth(160, 182, day)),
+      broom: smooth(82, 104, day) * (1 - smooth(138, 164, day)),
+      heather: smooth(282, 304, day) * (1 - smooth(320, 344, day)),
+      harvest,
+      night: roundDay(Math.floor(time - 0.5), 0.5)
+    };
+  }
+
+  // js/oikoumene/sim/anyder.js
+  var SPRING = [[2.35, 4.9], [2.05, 4.1], [1.35, 3.35], [1.5, 2.5], [2.05, 1.7], [1.75, 0.75], [1.1, 0.1], [1.3, -0.85], [1.35, -1.6], [0.95, -2.35]];
+  var FALLS = [[0.16, 0.16], [0.37, 0.22], [0.6, 0.14]];
+  var BENDS = 3.5;
+  var SWING = 1.4;
+  var APEX = [-0.75, -19.2];
+  var ARMS = [
+    { of: 0, leaves: -26, aside: 1.5, width: 0.074, phase: 0.4 },
+    { of: 0, leaves: 16, aside: -1.75, width: 0.064, phase: 2.6 },
+    { of: 2, leaves: 0.34, aside: -0.8, width: 0.036, phase: 5.2 },
+    { of: 1, leaves: 0.42, aside: 0.68, width: 0.03, phase: 1.1 }
+  ];
+  var OXBOWS = [2, 3];
+  var STEP = 0.02;
+  var at = (points, k) => points[clamp2(k, 0, points.length - 1)];
+  function spline(points) {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [a, b, c, d] = [at(points, i - 1), points[i], points[i + 1], at(points, i + 2)];
+      const n3 = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / STEP));
+      for (let k = 0; k < n3; k++) {
+        const t = k / n3;
+        out.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
+      }
+    }
+    out.push(points.at(-1));
+    return out;
+  }
+  function even(points) {
+    const out = [points[0]];
+    let left = STEP;
+    for (let i = 1; i < points.length; i++) {
+      let [ax, ay] = points[i - 1];
+      const [bx, by] = points[i];
+      let length = Math.hypot(bx - ax, by - ay);
+      while (length >= left) {
+        const t = left / length;
+        ax = mix(ax, bx, t);
+        ay = mix(ay, by, t);
+        out.push([ax, ay]);
+        length -= left;
+        left = STEP;
+      }
+      left -= length;
+    }
+    return out;
+  }
+  function meander(from, to) {
+    const n3 = 900, straight = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    let x = 0, y = 0;
+    const path = [[0, 0]];
+    for (let i = 0; i < n3; i++) {
+      const t = (i + 0.5) / n3;
+      const swing = SWING * smooth(0, 0.16, t) * (1 - 0.75 * smooth(0.86, 1, t)) * (0.82 + 0.36 * noise(t * 5 + 3, 8.5));
+      const heading = -Math.PI / 2 + swing * Math.sin(2 * Math.PI * (BENDS * t + 0.22 * (noise(t * 4 + 1, 2.5) - 0.5)));
+      x += Math.cos(heading) / n3;
+      y += Math.sin(heading) / n3;
+      path.push([x, y]);
+    }
+    const scale2 = straight / Math.hypot(x, y);
+    const ex = to[0] - from[0] - x * scale2, ey = to[1] - from[1] - y * scale2;
+    return path.map(([px, py], i) => [from[0] + px * scale2 + ex * i / n3, from[1] + py * scale2 + ey * i / n3]);
+  }
+  var shorePast = (island2, [x, y]) => Math.hypot(x, y) - islandShore(island2, Math.atan2(x, y));
+  var course = null;
+  function anyderCourse(key = "near") {
+    if (course)
+      return course;
+    const { island: island2, river } = surfaceTerrainStyles[key];
+    const [first, last] = river.scratch;
+    const inCity = river.points.slice(first, last + 1);
+    const upper = spline([...SPRING, inCity[0]]);
+    const below = meander(inCity.at(-1), APEX);
+    const heading = [below.at(-1)[0] - below.at(-12)[0], below.at(-1)[1] - below.at(-12)[1]];
+    const turn2 = Math.hypot(...heading);
+    const toSea = spline([APEX, [APEX[0] + heading[0] / turn2 * 0.7, APEX[1] + heading[1] / turn2 * 0.7 - 0.2], [-0.7, -20.9], [-0.62, -22.2], [-0.6, -25.5]]);
+    const line = even([...upper, ...inCity, ...below.slice(1), ...toSea.slice(1)]);
+    const points = [];
+    for (const p of line) {
+      points.push(p);
+      if (shorePast(island2, p) > 0.9)
+        break;
+    }
+    {
+      const [head, sea2] = [points.findIndex((p) => p[1] < APEX[1]), points.findIndex((p) => shorePast(island2, p) >= 0)];
+      for (let i = head; i < points.length; i++) {
+        const t = clamp2((i - head) / (sea2 - head), 0, 1);
+        points[i] = [points[i][0] - 0.1 * Math.sin(t * 8.5) * smooth(0, 0.3, t) * smooth(1, 0.75, t), points[i][1]];
+      }
+    }
+    const s = points.map((_, i) => i * STEP);
+    const nearest2 = ([x, y]) => {
+      let best = Infinity, index2 = 0;
+      points.forEach(([px, py], i) => {
+        const d = Math.hypot(px - x, py - y);
+        if (d < best) {
+          best = d;
+          index2 = i;
+        }
+      });
+      return index2;
+    };
+    const enter = nearest2(inCity[0]), leave = nearest2(inCity.at(-1)), apex = nearest2(APEX);
+    const mouth = points.findIndex((p) => shorePast(island2, p) >= 0);
+    const city2 = island2.level, sea = ISLAND_SEA_KM;
+    const drop = FALLS.reduce((sum, [, height]) => sum + height, 0);
+    const top = river.spring;
+    const level = points.map((_, i) => {
+      if (i <= enter) {
+        const t2 = i / enter;
+        const falls = FALLS.reduce((sum, [where2, height]) => sum + height * (1 - smooth(where2 - 4e-3, where2 + 4e-3, t2)), 0);
+        return city2 + 2e-3 + (top - city2 - drop) * (1 - t2) ** 1.75 + falls;
+      }
+      if (i <= leave)
+        return mix(city2 + 2e-3, city2 - 4e-3, (i - enter) / (leave - enter));
+      const t = clamp2((i - leave) / (mouth - leave), 0, 1);
+      return sea + 1e-3 + (city2 - 5e-3 - sea) * (1 - t) ** 2.1;
+    });
+    const flare = (i, end) => 1 + 0.9 * smooth(end - 26, end + 12, i);
+    const half = points.map((_, i) => {
+      if (i <= enter)
+        return river.width / 2 * mix(0.2, 1, smooth(0, 0.9, i / enter));
+      if (i <= leave)
+        return river.width / 2;
+      const t = (i - leave) / (mouth - leave);
+      return river.width / 2 * (1 + 0.75 * smooth(0.04, 0.6, t)) * (1 - 0.3 * smooth(apex - 5, apex + 30, i)) * flare(i, mouth);
+    });
+    const main = { kind: "river", points, s, level, half };
+    const reaches = [main];
+    for (const { of, leaves, aside, width, phase } of ARMS) {
+      const parent = reaches[of], parentEnd = parent.points.findIndex((p) => shorePast(island2, p) >= 0);
+      const from = of ? Math.round(leaves * parentEnd) : apex + leaves;
+      const [ax, ay] = parent.points[from], [px, py] = parent.points[from - 4], run = Math.hypot(ax - px, ay - py);
+      const bearing = Math.atan2(points[mouth][0] + aside, points[mouth][1]), r = islandShore(island2, bearing);
+      const end = [r * Math.sin(bearing), r * Math.cos(bearing)], far = Math.hypot(end[0] - ax, end[1] - ay);
+      const u = [(ax - px) / run * far * 1.05, (ay - py) / run * far * 1.05], v = [Math.sin(bearing) * far * 0.9, Math.cos(bearing) * far * 0.9];
+      const side = [-(end[1] - ay) / far, (end[0] - ax) / far];
+      const line2 = [];
+      for (let k = 0; k <= 60; k++) {
+        const t = k / 60, a = 2 * t ** 3 - 3 * t * t + 1, b = t ** 3 - 2 * t * t + t, d = t ** 3 - t * t;
+        const wander = 0.042 * far * Math.sin(t * 11 + phase) * Math.sin(Math.PI * t) ** 2;
+        line2.push([0, 1].map((j) => a * [ax, ay][j] + b * u[j] + (1 - a) * end[j] + d * v[j] + side[j] * wander));
+      }
+      const arm = [];
+      for (const p of even([...line2, [0, 1].map((j) => end[j] * (1 + 2 / r))])) {
+        arm.push(p);
+        if (shorePast(island2, p) > 0.9)
+          break;
+      }
+      const last2 = arm.findIndex((p) => shorePast(island2, p) >= 0);
+      reaches.push({
+        kind: "arm",
+        points: arm,
+        s: arm.map((_, i) => parent.s[from] + i * STEP),
+        level: arm.map((_, i) => mix(parent.level[from], sea + 1e-3, clamp2(i / last2, 0, 1))),
+        half: arm.map((_, i) => width * flare(i, last2))
+      });
+    }
+    const turns = [];
+    for (let i = leave + 20; i < apex; i++) {
+      const bend = (k) => Math.atan2(points[k + 6][1] - points[k - 6][1], points[k + 6][0] - points[k - 6][0]);
+      const now2 = bend(i) - bend(i - 1), next = bend(i + 1) - bend(i);
+      if (now2 * next < 0)
+        turns.push(i);
+    }
+    const lakes = OXBOWS.filter((k) => turns[k + 1]).map((k) => {
+      const middle = Math.round((turns[k] + turns[k + 1]) / 2), p = points[middle], q = points[middle + 1];
+      const a = points[turns[k]], b = points[turns[k + 1]];
+      const out = [p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2], far = Math.hypot(...out);
+      const u = [out[0] / far, out[1] / far], v = [q[0] - p[0], q[1] - p[1]], n3 = Math.hypot(...v);
+      const r = 0.36, centre = [p[0] + u[0] * 0.5, p[1] + u[1] * 0.5];
+      const line2 = Array.from({ length: 61 }, (_, i) => {
+        const angle = (i / 60 - 0.5) * 3.5;
+        return [0, 1].map((j) => centre[j] + u[j] * r * Math.cos(angle) * 1.1 + v[j] / n3 * r * Math.sin(angle));
+      });
+      return { kind: "lake", points: line2, s: line2.map((_, i) => i * STEP), level: line2.map(() => level[middle] + 2e-3), half: line2.map((_, i) => 0.05 * Math.sqrt(Math.max(0, 1 - ((i - 30) / 30) ** 2))) };
+    });
+    course = { main, reaches: [...reaches, ...lakes], enter, leave, apex, mouth, step: STEP };
+    return course;
+  }
+
+  // js/oikoumene/gl/river-light.js
+  var LIGHT_SPEED = 0.4;
+  var LIGHT_UNIT = 4;
+  var LIGHT_POINTS = 256;
+  var LIGHT_REACH = 31;
+  var HEART_ALONG = (() => {
+    const { enter, leave, step } = anyderCourse();
+    return (enter + leave) / 2 * step;
+  })();
+  var RIVER_CARRIES_GLSL = `
+uniform sampler2D uRiverLight;
+// How much of the heart's light is passing s km along the course (0 above the heart).
+float riverCarries(float s) {
+  float d = s - ${HEART_ALONG.toFixed(4)};
+  return d < 0. ? 0. : textureLod(uRiverLight, vec2(d / ${LIGHT_REACH.toFixed(1)}, .5), 0.).r;
+}`;
+  var riverGlow = (frame) => gnosisState(frame).brightness;
+  var RIVER_REST = 0.42;
+  function createRiverLight() {
+    const TICK = 0.25, TICKS = Math.ceil(LIGHT_REACH / LIGHT_SPEED / TICK) + 8;
+    const sent = new Float32Array(TICKS), out = new Float32Array(LIGHT_POINTS);
+    let tick = null, last = null, seen = null, surge2 = 0, swell = 0, rest = 0, now2 = 0;
+    return {
+      step(seconds, { charge = 0, arrived = 0, fed = false } = {}) {
+        const dt = last === null ? 0 : Math.max(0, seconds - last);
+        last = seconds;
+        surge2 = surge2 * Math.exp(-dt / 1.3) + Math.max(0, seen === null ? 0 : arrived - seen) * 0.5;
+        seen = arrived;
+        swell += (surge2 - swell) * (1 - Math.exp(-dt / 0.45));
+        rest += ((fed ? RIVER_REST : 0) - rest) * (1 - Math.exp(-dt / 6));
+        now2 = Math.max(rest, 1 - Math.exp(-(charge * 0.09 + swell * 0.7)));
+        const t = Math.floor(seconds / TICK);
+        if (tick === null)
+          tick = t;
+        for (let k = Math.max(tick + 1, t - TICKS + 1); k <= t; k++)
+          sent[k % TICKS] = now2;
+        tick = Math.max(tick, t);
+        for (let i = 0; i < LIGHT_POINTS; i++) {
+          const at2 = (seconds - (i + 0.5) / LIGHT_POINTS * LIGHT_REACH / LIGHT_SPEED) / TICK, k = Math.floor(at2);
+          const read = (n3) => n3 < 0 || n3 <= tick - TICKS ? 0 : n3 > tick ? now2 : sent[n3 % TICKS];
+          out[i] = read(k) + (read(k + 1) - read(k)) * (at2 - k);
+        }
+        return out;
+      }
+    };
+  }
+
+  // js/oikoumene/gl/land.js
+  var SECTORS = 56;
+  var SECTOR_COLUMNS = 32;
+  var RINGS = 560;
+  var COLUMNS = SECTORS * SECTOR_COLUMNS;
+  var EYE_KM2 = 8;
+  var NEAR_KM6 = 1;
+  var BAND_ROWS = 256;
+  var f4 = (v) => v.toFixed(5);
+  var ringDistance = (k, shore) => EYE_KM2 * Math.tan(k / RINGS * Math.atan(shore / EYE_KM2));
+  function landPoints(land, island2) {
+    const out = new Float32Array(SECTORS * (SECTOR_COLUMNS + 1) * (RINGS + 1) * 4);
+    let o = 0;
+    for (let sector2 = 0; sector2 < SECTORS; sector2++)
+      for (let column = 0; column <= SECTOR_COLUMNS; column++) {
+        const bearing = (sector2 * SECTOR_COLUMNS + column) % COLUMNS / COLUMNS * 2 * Math.PI;
+        const s = Math.sin(bearing), c = Math.cos(bearing), shore = islandShore(island2, bearing);
+        for (let k = 0; k <= RINGS; k++) {
+          const r = ringDistance(k, shore), east = r * s, north = r * c;
+          out[o++] = east;
+          out[o++] = north;
+          out[o++] = k === RINGS ? ISLAND_SEA_KM : landHeight(land, east, north);
+          out[o++] = shore - r;
+        }
+      }
+    return out;
+  }
+  function sectorIndices() {
+    const out = new Uint32Array(SECTOR_COLUMNS * RINGS * 6);
+    let o = 0;
+    for (let k = 0; k < RINGS; k++)
+      for (let column = 0; column < SECTOR_COLUMNS; column++) {
+        const a = column * (RINGS + 1) + k, b = a + RINGS + 1;
+        out[o++] = a;
+        out[o++] = b;
+        out[o++] = a + 1;
+        out[o++] = a + 1;
+        out[o++] = b;
+        out[o++] = b + 1;
+      }
+    return out;
+  }
+  var LAND_PLACE_GLSL = `
+vec3 groundPlace(vec3 a) { return vec3(a.xy, a.z - uEyeZ - dot(a.xy, a.xy) / ${(2 * moonRadius).toFixed(1)}); }
+vec4 groundClip(vec3 p, float bias) {
+  float w = paniniDepth(p);
+  return vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w - ${(2 * NEAR_KM6).toFixed(2)} * (1. + bias / max(w, 1.)), w);
+}`;
+  var LAND_NOISE_GLSL = `
+float landHash(ivec2 p) {
+  uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return float((h ^ (h >> 16)) & 0xffffffu) / 16777215.;
+}
+float landNoise(vec2 p) {
+  vec2 i = floor(p), u = p - i;
+  ivec2 k = ivec2(i);
+  u = u * u * (3. - 2. * u);
+  return mix(mix(landHash(k), landHash(k + ivec2(1, 0)), u.x), mix(landHash(k + ivec2(0, 1)), landHash(k + ivec2(1, 1)), u.x), u.y);
+}`;
+  var LAND_LIGHT_GLSL = `
+vec3 landLight(vec3 colour, float lit, float open, float depth) {
+  float skylight = .24 * uDay * smoothstep(18., 82., depth) + uFarSkylight;
+  // Low sun reddens what it lights.
+  vec3 sun = mix(vec3(1., .74, .52), vec3(1.), smoothstep(.02, .35, uSun.z));
+  return colour * ((.14 + .36 * uDay) * open + skylight + .52 * uDay * lit * sun);
+}
+vec3 landHaze(vec3 colour, float depth) {
+  return mix(colour, uSkyColor + uLowColor * .35, (1. - exp(-depth * .009)) * (.24 + .32 * uDay));
+}`;
+  var LAND_SHADOW_GLSL = `
+vec2 landUV(vec2 p) { return vec2(p.x + ${f4(LAND_REACH)}, ${f4(LAND_REACH)} - p.y) / ${f4(2 * LAND_REACH)}; }
+// How much of the sun's disc clears the land toward it: a walk up the sun's ray in widening steps.
+float landShadow(vec3 g, vec3 n) {
+  if (uSun.z < -.02 || uDay <= 0.) return 0.;
+  vec2 ahead = uSun.xy / max(length(uSun.xy), 1e-4);
+  float rise = uSun.z / max(length(uSun.xy), 1e-4), clear = 1., t = .05;
+  for (int i = 0; i < 15 * uOne; i++) {
+    float ground = textureLod(uLandHeight, landUV(g.xy + ahead * t), 0.).r;
+    // (The sun is half a degree wide, taken wider: the land's steps are coarse.)
+    clear = min(clear, (g.z + .008 + rise * t - ground) / (.02 + t * .035) + .5);
+    t *= 1.42;
+  }
+  return clamp(clear, 0., 1.);
+}`;
+  var vertexSource13 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uEyeZ;
+layout(location = 0) in vec4 aPos;
+out vec3 vPos;
+out vec4 vGround;
+${PROJECTION_GLSL}
+${LAND_PLACE_GLSL}
+void main() {
+  vPos = groundPlace(aPos.xyz);
+  vGround = aPos;
+  gl_Position = groundClip(vPos, 0.);
+}`;
+  var { island, city } = surfaceTerrainStyles.near;
+  var rad4 = Math.PI / 180;
+  var peaks = [[island.volcano.bearing, island.volcano.range, island.volcano.radius], ...island.cones].map(([b, r, radius]) => `vec3(${f4(r * Math.sin(b * rad4))}, ${f4(r * Math.cos(b * rad4))}, ${f4(radius)})`);
+  var fragmentSource13 = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 uSun, uSkyColor, uLowColor;
+uniform float uDay, uFarSkylight;
+uniform int uOne;
+uniform sampler2D uLandMap;      // the normal (xy), how much water gathers, how hollow the ground is
+uniform highp sampler2D uLandHeight;
+uniform sampler2D uLandUse;      // scripts/lib/land-use-bake.mjs
+uniform float uRiverGlow;
+// The time of year (sim/land-year.js): lush, vines' leaves, their turning, blossom | fruit, trees turned, bare, meadow
+// flowers | snow, how much is cut, unused \xD72; the crops as they stand, what is left of them cut, and the fields' mean.
+uniform vec4 uYear[3];
+uniform vec3 uCrops[6], uStubble, uFieldMean;
+uniform vec3 uMarks[2];          // places (km east, north) and their radii
+in vec3 vPos;
+in vec4 vGround;
+out vec4 fragColor;
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}
+${GNOSIS_GLSL}
+${RIVER_CARRIES_GLSL}
+const vec3 PEAKS[${peaks.length}] = vec3[${peaks.length}](${peaks.join(", ")});
+${LAND_SHADOW_GLSL}
+// The height blended smoothly between the map's points (a cubic B-spline in four reads), so lines drawn by height curve.
+float smoothHeight(vec2 p) {
+  vec2 size = vec2(textureSize(uLandHeight, 0)), q = landUV(p) * size - .5, i = floor(q), t = q - i, o = 1. - t;
+  vec2 w0 = o * o * o / 6., w1 = (4. - 3. * t * t * (2. - t)) / 6., w3 = t * t * t / 6., w2 = 1. - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (i - .5 + w1 / g0) / size, b = (i + 1.5 + w3 / g1) / size;
+  return g0.y * (g0.x * textureLod(uLandHeight, vec2(a.x, a.y), 0.).r + g1.x * textureLod(uLandHeight, vec2(b.x, a.y), 0.).r)
+    + g1.y * (g0.x * textureLod(uLandHeight, vec2(a.x, b.y), 0.).r + g1.x * textureLod(uLandHeight, vec2(b.x, b.y), 0.).r);
+}
+// How much of a pixel px wide a line halfKm to either side covers, off km from its middle: thin lines grow faint with
+// distance and never flicker.
+float lineCover(float off, float halfKm, float px) {
+  float soft = max(px, .0008) * .6;
+  return (1. - smoothstep(halfKm, halfKm + soft * 2., off)) * min(1., (halfKm * 2. + soft) / (halfKm * 2. + soft * 2.));
+}
+// The worked land (step 2): irregular parcels about PARCEL km across, each fields, vines or orchard by what its middle
+// suits, or left wild. Gives its colour, how much of it there is here (cover), the light of the Anyder's water in its
+// channels (glow level), and how far its vines' terraces step the ground (step).
+const float PARCEL = .31, TERRACE = .0135;
+vec3 workedLand(vec2 p, float tall, vec2 slope, float small, vec2 dx, vec2 dy, out float cover, out float glow, out float terrace, out vec3 wildSide) {
+  cover = 0.; glow = 0.; terrace = 0.; wildSide = vec3(0., 0., 9.);
+  vec2 q = (p + .05 * (vec2(landNoise(p / .21 + 60.), landNoise(p / .21 - 60.)) - .5)) / PARCEL, cell = floor(q), middle = vec2(0.), across = vec2(0.);
+  float near = 9., next = 9.;
+  ivec2 id = ivec2(0), beside = ivec2(0);
+  for (int k = 0; k < 9 * uOne; k++) {
+    ivec2 c = ivec2(cell) + ivec2(k / 3 - 1, k - 3 * (k / 3) - 1);
+    vec2 at = vec2(c) + .14 + .72 * vec2(landHash(c), landHash(c + 977));
+    // Each parcel is drawn out along the way its strips run, some more than others, and some are larger: so no two are
+    // alike, and they don't pack like cells.
+    vec2 there = clamp(landUV(at * PARCEL), vec2(.001), vec2(.999));
+    float lie = textureLod(uLandUse, vec2(there.x * .5, there.y), 0.).b * 3.1416, drawn = 1. + .9 * landHash(c + 401);
+    vec2 o = q - at, l = vec2(cos(lie), sin(lie));
+    float d = length(vec2(dot(o, l) / drawn, (o.x * l.y - o.y * l.x) * mix(1., drawn, .4))) - .22 * landHash(c + 613);
+    if (d < near) { next = near; beside = id; across = middle; near = d; middle = at; id = c; } else if (d < next) { next = d; beside = c; across = at; }
+  }
+  // About how far the parcel's edge is (km).
+  float edge = (next - near) * .5 * PARCEL;
+  vec2 uv = clamp(landUV(middle * PARCEL), vec2(.001), vec2(.999));
+  vec3 use = textureLod(uLandUse, vec2(uv.x * .5, uv.y), 0.).rgb;
+  vec2 water = textureLod(uLandUse, vec2(uv.x * .5 + .5, uv.y), 0.).rg;
+  float chance = .14 + .66 * landHash(id + 31), kind = landHash(id + 77);
+  bool field = use.r > chance && use.r >= use.g * .8, vine = !field && use.g > chance;
+  if (!field && !vine) return vec3(0.);
+  // The nearest land beside it, if that is left wild: which way, and how far (trees there shade this parcel).
+  vec2 there = clamp(landUV(across * PARCEL), vec2(.001), vec2(.999));
+  vec2 suits = textureLod(uLandUse, vec2(there.x * .5, there.y), 0.).rg;
+  float bar = .14 + .66 * landHash(beside + 31);
+  if (max(suits.x, suits.y) <= bar) wildSide = vec3(normalize(across - middle), edge);
+  float px = max(length(dx), length(dy)), tone = landHash(id + 5);
+  float away = water.r * ${f4(USE_AWAY)}, along = water.g * ${f4(USE_ALONG)};
+  cover = smoothstep(0., .004 + px * .5, edge);
+  // The river's light comes out along the channels, later the farther they lie from it.
+  float carried = riverCarries(along + away * 5.) * uRiverGlow;
+  vec3 colour;
+  if (vine && kind > .2) {
+    // Terraces along the contours: a pale wall at each step, rows of vines between.
+    float steepness = max(length(slope), .012), k = tall / TERRACE;
+    float pxUp = (abs(dot(dx, slope)) + abs(dot(dy, slope))) / steepness;    // the pixel's reach across the contours (km)
+    float off = (.5 - abs(fract(k) - .5)) * TERRACE / steepness;
+    float wall = lineCover(off, .0022, pxUp), rows = k * 5.;
+    float gap = TERRACE / 5. / steepness, seen = 1. - smoothstep(gap * .22, gap * .6, pxUp);
+    float row = mix(.5, smoothstep(.18, .42, abs(fract(rows) - .5)), seen);
+    vec3 leaf = mix(vec3(.085, .30, .085), vec3(.235, .42, .075), .35 * tone + .65 * landNoise(p / .9 + 90.)) * (.86 + .28 * small), soil = mix(vec3(.56, .42, .25), vec3(.36, .45, .20), .45 * (1. - uYear[0].y) * smoothstep(-.1, .5, uYear[0].x));
+    // Each vineyard turns in its own time and to its own colour: crimson, russet, amber, gold; and drops its leaves.
+    float own = .55 * landHash(id + 201) + .45 * landNoise(p / 1.3 + 40.), hue = fract(landHash(id + 233) + .25 * landNoise(p / .5));
+    float turned = smoothstep(own * .6, own * .6 + .4, uYear[0].z), leafy = smoothstep(own * .5, own * .5 + .5, uYear[0].y);
+    vec3 autumn = hue < .38 ? vec3(.56, .075, .09) : hue < .62 ? vec3(.70, .22, .07) : hue < .85 ? vec3(.84, .46, .08) : vec3(.80, .64, .16);
+    leaf = mix(leaf, autumn * (.8 + .4 * small), turned);
+    leaf = mix(vec3(.30, .23, .17), leaf, leafy);
+    colour = mix(soil, leaf, (.4 + .6 * row) * mix(.45, 1., leafy));
+    // The step's shade below its wall, then the wall.
+    float fall = fract(k);
+    colour *= 1. - .3 * smoothstep(.6, 1., fall) * (1. - smoothstep(.3, 1.2, pxUp / (TERRACE / steepness)));
+    colour = mix(colour, vec3(.84, .76, .58), wall * .66);
+    terrace = .3 * (fall - .5) * (1. - smoothstep(.2, .6, pxUp / (TERRACE / steepness)));
+    glow = carried * exp(-away / 2.6) * (.10 + .85 * lineCover(off, .0035, pxUp) + .16 * (1. - row) * seen);
+  } else if (vine || kind > .86) {
+    // Orchards and olive groves: round crowns in loose lines over pale grass.
+    float turn = landHash(id + 21) * 3.1416;
+    vec2 d = vec2(cos(turn), sin(turn)), g = vec2(dot(p, d), p.x * d.y - p.y * d.x) / .019;
+    ivec2 tree = ivec2(floor(g));
+    vec2 in_ = fract(g) - .5 - .22 * (vec2(landHash(tree), landHash(tree + 55)) - .5);
+    float seen = 1. - smoothstep(.004, .011, px), crown = mix(.5, 1. - smoothstep(.26, .38, length(in_)), seen);
+    bool olive = landHash(id + 3) > .5;
+    vec3 leaf = olive ? vec3(.33, .42, .28) : vec3(.14, .30, .11);
+    if (!olive) {
+      // Fruit trees: blossom on the bare wood, figs, a yellow autumn.
+      float own = landHash(id + 211), each = landHash(tree + 91);
+      // (Figs: a clear violet, for a dull one among yellow grass reads as brown; some trees ripen less, and stay green.
+      // Far off, where the crowns merge, about what they come to.)
+      float ripe = smoothstep(own * .75, own * .75 + .25, uYear[1].x) * mix(.72, smoothstep(.12, .40, each), seen);
+      leaf = mix(leaf, mix(vec3(.40, .13, .58), vec3(.56, .20, .62), fract(each * 7.)), ripe * .92);
+      leaf = mix(leaf, vec3(.76, .55, .13), smoothstep(own * .5, own * .5 + .5, uYear[1].y) * .85);
+      leaf = mix(leaf, vec3(.37, .30, .24), uYear[1].z);
+      leaf = mix(leaf, mix(vec3(1., .84, .88), vec3(1., .56, .72), step(.4, own)), smoothstep(own * .4, own * .4 + .5, uYear[0].w) * .95);
+    }
+    colour = mix(mix(vec3(.46, .56, .21), vec3(.64, .58, .27), clamp(tone - .45 * uYear[0].x, 0., 1.)) * (.92 + .16 * small), leaf, crown * .85 + (olive ? 0. : .25 * max(uYear[0].w, smoothstep(.3, .8, uYear[1].x)) * (1. - seen)));
+    glow = carried * exp(-away / 2.) * (.1 + .22 * (1. - crown));
+  } else {
+    // Fields: long strips running back from the water, every one its own crop.
+    float turn = use.b * 3.1416;
+    vec2 d = vec2(cos(turn), sin(turn)), side = vec2(-d.y, d.x);
+    float wide = mix(.026, .052, landHash(id + 41)), v = dot(p - middle * PARCEL, side) + .006 * (landNoise(p / .16) - .5), pxV = abs(dot(dx, side)) + abs(dot(dy, side));
+    float strip = floor(v / wide), in_ = abs(fract(v / wide) - .5) * wide;
+    float crop = fract(mix(landHash(ivec2(id.x * 57 + int(strip), id.y)), kind / .86, .3) * 1.35);
+    int sort = crop < .28 ? 0 : crop < .44 ? 1 : crop < .60 ? 2 : crop < .72 ? 3 : crop < .92 ? 4 : 5;
+    vec3 grown = uCrops[sort];
+    // Grain comes down strip by strip.
+    bool grain = sort < 2 || sort == 4;
+    if (grain) grown = mix(grown, uStubble * (.92 + .16 * tone), smoothstep(0., .06, uYear[2].y * 1.06 - landHash(ivec2(int(strip) + 71, id.x * 13 + id.y))));
+    vec3 whole = uFieldMean * mix(vec3(1.18, 1.04, 1.), vec3(.82, .96, .95), tone);
+    float seen = 1. - smoothstep(wide * .35, wide * 1.1, pxV);
+    colour = mix(whole, grown, seen * .9) * (.93 + .14 * small);
+    // Furrows along it.
+    colour *= 1. + .1 * (smoothstep(.15, .85, abs(fract(v / .0045) * 2. - 1.)) - .5) * (1. - smoothstep(.0008, .0024, pxV));
+    // Between strips a ditch: water in some, a green margin in the rest.
+    float ditch = lineCover(wide * .5 - in_, .0016, pxV);
+    colour = mix(colour, landHash(ivec2(int(strip), id.x + id.y * 31)) > .5 ? vec3(.16, .34, .33) : vec3(.18, .31, .12), ditch * .75);
+    glow = carried * exp(-away / 1.7) * (.12 + 1.1 * lineCover(wide * .5 - in_, .0026, pxV));
+  }
+  // Hedges and lanes between parcels, darker and wider in places; the feeding channels run along them too.
+  // (Between some neighbours, none: their rows run on into each other, as terraces do round a whole hillside.)
+  float pair = landHash(id + beside);
+  float bound = lineCover(edge, mix(.0015, .0045, fract(pair * 7.)), px) * (vine ? .35 : .65) * step(vine ? .45 : .2, pair);
+  colour = mix(colour, pair > .85 ? vec3(.66, .58, .40) : vec3(.12, .25, .085), bound);
+  glow += carried * exp(-away / 2.2) * .9 * lineCover(edge, .004, px);
+  return colour;
+}
+// Treetops: round crowns on a loose grid size km apart, where the wood (its strength at p) reaches; a few stand out
+// alone beyond its edge. Gives the height of the crown over p (0 none, about 1 the top), the way its side leans, and whose.
+void treetops(vec2 p, float size, float wood, out float top, out vec2 lean, out ivec2 tree) {
+  vec2 q = p / size, cell = floor(q);
+  top = 0.; lean = vec2(0.); tree = ivec2(cell);
+  for (int k = 0; k < 9 * uOne; k++) {
+    ivec2 c = ivec2(cell) + ivec2(k / 3 - 1, k - 3 * (k / 3) - 1);
+    float own = landHash(c + 1301), wide = mix(.50, .80, landHash(c + 1777));
+    if (wood + .20 * own * own * own * own * own <= .015) continue;
+    vec2 o = (q - vec2(c) - .2 - .6 * vec2(landHash(c + 1403), landHash(c + 1511))) / wide;
+    float d = dot(o, o);
+    if (d >= 1.) continue;
+    float h = sqrt(1. - d) * mix(.7, 1.1, landHash(c + 1609));
+    if (h > top) { top = h; lean = o; tree = c; }
+  }
+}
+// The land-use picture's last channel, blended between its points: above 0 old lava, below 0 ground trodden bare.
+float landMark(vec2 p) {
+  vec2 q = landUV(p) * ${f4(LAND_USE_SIZE)} - .5, i = floor(q), t = q - i;
+  ivec2 k = clamp(ivec2(i), ivec2(0), ivec2(${LAND_USE_SIZE - 2})) + ivec2(${LAND_USE_SIZE}, 0);
+  t = t * t * (3. - 2. * t);
+  return (mix(mix(texelFetch(uLandUse, k, 0).b, texelFetch(uLandUse, k + ivec2(1, 0), 0).b, t.x),
+    mix(texelFetch(uLandUse, k + ivec2(0, 1), 0).b, texelFetch(uLandUse, k + ivec2(1, 1), 0).b, t.x), t.y) * 255. - 128.) / 127.;
+}
+void main() {
+  vec2 p = vGround.xy;
+  float depth = length(vPos), px = max(length(dFdx(p)), length(dFdy(p)));
+  vec4 map = texture(uLandMap, landUV(p));
+  vec3 n = vec3(map.xy * 2. - 1., 0.);
+  n.z = sqrt(max(.04, 1. - dot(n.xy, n.xy)));
+  float gathers = map.b, hollow = map.a * 2. - 1., height = vGround.z, inland = vGround.w;
+  float steep = 1. - n.z;
+  // How far up the volcano or a cone this is.
+  float up = 0.;
+  for (int i = 0; i < ${peaks.length} * uOne; i++) {
+    float d = min(1., length(p - PEAKS[i].xy) / PEAKS[i].z);
+    up = max(up, i == 0 ? 1. - pow(d, ${f4(island.volcano.power)}) : .72 * pow(1. - d, 1.1));
+  }
+  // Woods: in the hollows and along the streams, on the steeper hillsides, in clumps on the open ground; not high up.
+  // And the old forest, about the mountain's skirts on the side away from the city. Taken here, and as far toward the sun
+  // as a tree's shadow falls.
+  float broad = 0., middle = 0., small = 0., wood = 0., sunward = 0., old = 0.;
+  // (A crown is seen across as much as along the slanting view: the mean of the pixel's two sides.)
+  float pxTree = sqrt(length(dFdx(p)) * length(dFdy(p)));
+  float shadeKm = min(.11, .034 * length(uSun.xy) / max(uSun.z, .05));
+  for (int i = 0; i < 2 * uOne; i++) {
+    vec2 g = i == 0 ? p : p + normalize(uSun.xy + 1e-5) * shadeKm;
+    float b = landNoise(g / 2.9 + 3.), m = landNoise(g / .62 - 7.), l = landNoise(g / .17 + 11.);
+    vec2 away = g - PEAKS[0].xy;
+    float ring = length(away) + 1.6 * (b - .5) + .9 * (m - .5), o = smoothstep(5.6, 6.5, ring) * smoothstep(12.2, 10.6, ring) * smoothstep(-.35, .05, away.y / max(length(away), .1) + .3 * (b - .5));
+    // (Its edge broken into bays and spinneys, down to what a pixel can hold.)
+    float ragged = .15 * (mix(.5, landNoise(g / .082 + 90.), 1. - smoothstep(.03, .07, pxTree)) - .5) + .07 * (mix(.5, landNoise(g / .036 - 50.), 1. - smoothstep(.013, .03, pxTree)) - .5);
+    float w = .46 * b + .37 * m + .17 * l + ragged + .13 * smoothstep(.3, .75, gathers) + .2 * max(hollow, 0.) + .16 * smoothstep(.02, .12, steep) - .62
+      - .9 * smoothstep(.33, .52, up + .1 * (m - .5)) - .5 * smoothstep(.5, .15, inland) + .42 * o;
+    // Poplars and willows in a ribbon along the streams.
+    w = max(w, (.16 * smoothstep(.60, .74, gathers) - .06 + .10 * (l - .5)) * smoothstep(.2, .6, inland) - .4 * smoothstep(.3, .4, up));
+    if (i == 0) { broad = b; middle = m; small = l; wood = w; old = o; } else sunward = w;
+  }
+  float finest = mix(.5, landNoise(p / .047), 1. - smoothstep(.012, .03, px));
+  float edge = .010 + pxTree * .7;
+  float trees = smoothstep(-edge, edge, wood);
+  // Their crowns: single trees, and (larger) the old forest's, which elsewhere stand for clumps from farther off.
+  float seenTree = 1. - smoothstep(.0075, .015, pxTree), seenClump = 1. - smoothstep(.017, .036, pxTree), top = 0., clump = 0.;
+  vec2 lean = vec2(0.), clumpLean = vec2(0.);
+  ivec2 tree = ivec2(0), clumpTree = ivec2(0);
+  if (wood > -.2 && seenClump > 0.) {
+    for (int i = 0; i < 2 * uOne; i++) {
+      float h; vec2 o; ivec2 c;
+      treetops(p, i == 0 ? .027 : .052, wood, h, o, c);
+      if (i == 0) { top = h; lean = o; tree = c; } else { clump = h; clumpLean = o; clumpTree = c; }
+    }
+  }
+  float asOld = smoothstep(.25, .5, old), one = seenTree * (1. - asOld), many = seenClump * mix(.5 * (1. - .7 * seenTree), 1., asOld);
+  float crown = mix(top, clump, asOld), seenCrown = mix(seenTree, seenClump, asOld);
+  trees = mix(trees, max(smoothstep(.02, .3, crown), smoothstep(.035, .09, wood)), seenCrown);
+  // Where the trees of a wood's far side from the sun lay their shade: on open ground, and dark in the gaps.
+  float shade = smoothstep(-.005, .03, sunward) * (1. - trees);
+  float stream0 = smoothstep(.58, .70, gathers);
+  // Grass, greener where it is wet, golden on the dry crests.
+  float dry = clamp(.5 + .9 * (middle - .5) + .5 * (broad - .5) - .8 * hollow - .5 * smoothstep(.2, .6, gathers), 0., 1.);
+  float lush = uYear[0].x;
+  dry = clamp(dry - .42 * max(lush, 0.) - .34 * min(lush, 0.), 0., 1.);
+  vec3 grass = mix(mix(vec3(.31, .49, .19), lush > 0. ? vec3(.21, .50, .17) : vec3(.47, .50, .23), abs(lush) * .7), mix(vec3(.66, .58, .27), vec3(.74, .64, .34), max(-lush, 0.)), dry) * (.9 + .2 * small);
+  // Anthoessa's flowers: drifts of them over the open ground, each a colour.
+  if (uYear[1].w > 0.) {
+    // (Two kinds in every meadow, in flecks and streaks through the green, thicker here and there.)
+    float drift = smoothstep(.36, .74, .55 * landNoise(p / .95 + 130.) + .45 * landNoise(p / .24 + 60.));
+    float fleck = mix(.5, smoothstep(.46, .66, landNoise(p / vec2(.030, .019) + 8.)), 1. - smoothstep(.008, .022, px));
+    float kind = landNoise(p / 2.3 - 70.), other = step(.5, landNoise(p / .075 + 300.));
+    vec3 poppy = mix(vec3(1., .46, .50), vec3(.95, .22, .16), 1. - smoothstep(.008, .022, px)), yellow = vec3(.98, .86, .24), pale = vec3(.97, .93, .90), violet = vec3(.64, .42, .88);
+    vec3 petals = mix(mix(poppy, yellow, smoothstep(.36, .44, kind)), mix(violet, pale, smoothstep(.58, .66, kind)), smoothstep(.46, .54, kind));
+    petals = mix(petals, kind < .5 ? pale : yellow, other * .55);
+    grass = mix(grass, petals, drift * fleck * uYear[1].w * .8);
+  }
+  // The mountain: heath and scree, rust, then dark rock streaked with sulphur.
+  float bands = up + .1 * (middle - .5) + .05 * (small - .5);
+  vec3 slope = mix(grass, vec3(.60, .45, .21), smoothstep(.36, .5, bands));
+  slope = mix(slope, vec3(.50, .235, .145), smoothstep(.5, .66, bands));
+  slope = mix(slope, vec3(.19, .155, .155), smoothstep(.73, .88, bands));
+  slope = mix(slope, vec3(.80, .74, .25), smoothstep(.86, .95, up) * smoothstep(.5, .75, middle) * .7);
+  vec3 ground = slope;
+  // Heath: low cushions of scrub with stony ground between them, along the woods' edges, on dry ground no one has worked,
+  // and in a belt up the mountain between the last trees and the cinders, where it thins out bush by bush.
+  float climb = smoothstep(.30, .42, bands) * (1. - smoothstep(.50, .70, bands));
+  float moor = smoothstep(.64, .84, .62 * landNoise(p / 2.1 + 520.) + .4 * dry + .3 * steep) * smoothstep(.5, 1.2, inland);
+  float heath = max(max(1.15 * climb, .85 * moor), .80 * smoothstep(-.17, -.02, wood) * smoothstep(.3, .7, inland) * (1. - stream0)) - .5 + .55 * (middle - .5) + .45 * (small - .5);
+  float scrub = smoothstep(-.12, .22, heath) * (1. - trees), seenBush = 1. - smoothstep(.0045, .0095, pxTree), bushes = 0.;
+  vec2 bushLean = vec2(0.);
+  if (scrub > .01) {
+    float thick = mix(.30, .86, smoothstep(0., .45, heath)), bush = 0.;
+    ivec2 whose = ivec2(0);
+    if (seenBush > 0.) treetops(p, .015, 1., bush, bushLean, whose);
+    float own = landHash(whose + 61), patchy = landNoise(p / .06 + 700.);
+    bush *= step(landHash(whose + 53), thick * smoothstep(0., .3, scrub));
+    // Broom lower and in the open, heather higher up, the rest grey-green and sweet-smelling.
+    float kind = .50 * landNoise(p / .62 + 840.) + .24 * landNoise(p / .15 - 840.) + .26 * mix(mix(.5, patchy, 1. - smoothstep(.02, .05, pxTree)), own, seenBush) + .22 * (climb * smoothstep(.40, .55, bands) - .5 * climb);
+    float mingle = mix(.11, .03, seenBush), heathery = smoothstep(.54 - mingle, .54 + mingle, kind), broomy = 1. - smoothstep(.41 - mingle, .41 + mingle, kind);
+    vec3 leaf = mix(vec3(.27, .34, .20), vec3(.43, .47, .31), mix(patchy, own, seenBush * .7));
+    leaf = mix(leaf, mix(mix(vec3(.22, .36, .13), vec3(.36, .42, .20), patchy), vec3(1., .82, .13), uYear[2].z * .92), broomy);
+    leaf = mix(leaf, mix(mix(vec3(.33, .30, .22), vec3(.40, .36, .28), patchy), mix(vec3(.60, .27, .60), vec3(.80, .46, .74), own), uYear[2].w * .92), heathery);
+    leaf *= mix(1., .55 + .55 * smoothstep(0., .9, bush), seenBush * .8);
+    vec3 stony = mix(ground, mix(vec3(.50, .45, .34), vec3(.64, .59, .48), finest), .45 * (1. - climb));
+    bushes = mix(.66 * thick * mix(.8, smoothstep(.30, .55, patchy + .3 * thick), 1. - smoothstep(.02, .05, pxTree)), smoothstep(.02, .25, bush), seenBush) * scrub;
+    ground = mix(mix(ground, stony, scrub * .8), leaf, bushes);
+    bushes *= seenBush;
+  }
+  // Bare rock where it is too steep for soil.
+  float rock = smoothstep(.2, .34, steep + .08 * (small - .5)) * (1. - .6 * smoothstep(.5, .7, up));
+  rock *= 1. - .8 * trees;
+  ground = mix(ground, vec3(.36, .33, .29) * (.8 + .4 * finest), rock * .8);
+  // Leaves: dark evergreen oak on most hillsides, umbrella pines on the dry ridges and near the sea, pale poplars by the
+  // streams; the old forest darker and bluer than any, with a few great crowns standing out of it.
+  float tone = mix(mix(.5, landHash(asOld > .5 ? clumpTree + 9 : tree + 9), seenCrown), small, .35);
+  vec3 leaves = mix(vec3(.075, .185, .085), vec3(.18, .325, .125), tone);
+  float pines = smoothstep(.12, .32, max(-hollow * 1.2, .5 * smoothstep(2.2, 1., inland)) + .5 * (middle - .5)) * (1. - asOld);
+  float stream = stream0 * (1. - asOld);
+  leaves = mix(leaves, mix(vec3(.13, .29, .14), vec3(.27, .42, .18), tone), pines * .85);
+  leaves = mix(leaves, mix(vec3(.24, .40, .14), vec3(.42, .54, .24), tone), stream);
+  leaves = mix(leaves, mix(vec3(.035, .115, .085), vec3(.085, .215, .12), tone) * (tone > .86 ? 1.5 : 1.), asOld);
+  float crowns = mix(.5, crown, seenCrown);
+  leaves *= mix(1., .42 + .72 * smoothstep(0., .9, crown), seenCrown * .85) * (.93 + .14 * finest);
+  // From far off, the canopy's larger swells and hollows.
+  float swell = landNoise(p / .13 + 400.) * .6 + landNoise(p / .31 - 400.) * .4;
+  leaves *= mix(1., .62 + .76 * swell, 1. - .6 * seenCrown);
+  // Most of it evergreen; the rest, in stands, turns and is bare by winter, and comes back bright.
+  float stand = landNoise(p / .75 + 210.) + .25 * (small - .5), sheds = smoothstep(.50, .62, stand + .22 * (landHash(tree + 77) - .5) * seenTree) * (1. - asOld);
+  sheds = max(sheds, stream * .9);
+  vec3 turning = mix(vec3(.52, .21, .08), vec3(.66, .46, .12), smoothstep(.35, .65, landNoise(p / .3 - 33.)));
+  vec3 shed = mix(leaves * mix(1., 1.35, max(lush, 0.)), turning * (.7 + .5 * crowns), smoothstep(0., .8, uYear[1].y));
+  shed = mix(shed, vec3(.25, .205, .17) * (.8 + .4 * crowns), uYear[1].z);
+  leaves = mix(leaves, shed, sheds);
+  ground = mix(ground, leaves, trees * (1. - rock));
+  // Streams too small for the Anyder's name: a thread of water under the trees.
+  float brook = smoothstep(.66, .84, gathers) * smoothstep(0., .3, inland) * (1. - smoothstep(.012, .035, px));
+  ground = mix(ground, vec3(.17, .36, .36), brook * .55);
+  // Worked land, over the meadows and what woods it has cleared.
+  vec2 hill = -n.xy / n.z;
+  float cover, terraceStep, gnosisLevel;
+  vec3 wildSide;
+  vec3 worked = workedLand(p, smoothHeight(p), hill, small, dFdx(p), dFdy(p), cover, gnosisLevel, terraceStep, wildSide);
+  // (A wood's shade on worked land comes only from over its wild side.)
+  shade = mix(shade, smoothstep(0., .03, wood) * (1. - smoothstep(.6, 1., wildSide.z / max(shadeKm * dot(wildSide.xy, normalize(uSun.xy + 1e-5)), 1e-4))), cover);
+  ground = mix(ground, worked, cover);
+  trees *= 1. - cover; bushes *= 1. - cover;
+  n.xy += normalize(hill + 1e-4) * terraceStep * cover;
+  // Old lava: black and wrinkled across its run, rust at the margins, lichen and the first scrub taking it back.
+  float mark = landMark(p);
+  float flow = mark + (.5 * (middle - .5) + .4 * (small - .5) + .22 * (finest - .5)) * smoothstep(.02, .3, mark);
+  float lava = smoothstep(.30 - edge * 2., .34 + edge * 2., flow);
+  if (lava > 0.) {
+    float rope = mix(.5, landNoise(p / .035 + 6. * vec2(middle, small)), 1. - smoothstep(.01, .03, px));
+    vec3 cold = mix(vec3(.085, .078, .088), vec3(.20, .175, .17), .6 * rope + .4 * small);
+    cold = mix(cold, vec3(.34, .19, .12), (1. - smoothstep(.34, .52, flow)) * .7);
+    cold = mix(cold, vec3(.36, .40, .22), smoothstep(.56, .74, .6 * broad + .4 * finest) * .55);
+    ground = mix(ground, cold, lava);
+    trees *= 1. - lava; cover *= 1. - lava;
+    n.xy += (vec2(rope, finest) - .5) * .5 * lava;
+  }
+  // Snow on the mountain, thin on the steep ribs, thick in the gullies.
+  float snowline = 1.02 - .62 * uYear[2].x, snow = uYear[2].x <= 0. ? 0.
+    : smoothstep(0., .07, up - snowline + .16 * (middle - .5) + .10 * (small - .5) + .07 * hollow) * (1. - .75 * smoothstep(.30, .5, steep + .2 * (small - .5)));
+  ground = mix(ground, vec3(.90, .93, .98), snow * .94);
+  // Villages: earth, gardens and yards between the houses.
+  float trodden = smoothstep(.16, .5, -mark + (.3 * (small - .5) + .2 * (finest - .5)) * smoothstep(.02, .3, -mark));
+  ground = mix(ground, mix(vec3(.66, .57, .40), vec3(.27, .40, .16), smoothstep(.42, .62, finest)), trodden * .85);
+  trees *= 1. - trodden; cover *= 1. - trodden;
+  // (Two places out in the wild country.)
+  float held = 0.;
+  for (int i = 0; i < 2 * uOne; i++) {
+    vec2 o = p - uMarks[i].xy;
+    float r = length(o) / uMarks[i].z, pr = px / uMarks[i].z;
+    if (uMarks[i].z <= 0. || r > 1.4) continue;
+    float within = 1. - smoothstep(1. - pr, 1. + pr, r);
+    if (i == 0) {
+      float ring = lineCover(abs(r - 1.), .05, pr) + .7 * lineCover(abs(r - .62), .03, pr);
+      ground = mix(ground, vec3(.40, .55, .25), within);
+      ground = mix(ground, vec3(.09, .22, .10), min(1., ring) * .8);
+      held += min(1., ring) * .5 + within * .05;
+    } else {
+      float turns = r * 3.5 - atan(o.y, o.x) / 6.28319, cut = abs(fract(turns) - .5) / 3.5;
+      ground = mix(ground, vec3(.36, .46, .20), within * .8);
+      ground = mix(ground, vec3(.90, .88, .80), lineCover(cut, .022, pr) * within * .9);
+    }
+    trees *= 1. - within; cover *= 1. - within;
+  }
+  // The beach.
+  float beach = 1. - smoothstep(.1, .2, inland + .09 * (middle - .5) + .04 * (small - .5));
+  ground = mix(ground, vec3(${ISLE_SAND.map((v) => f4(v / 255)).join(", ")}) * (.97 + .06 * small), beach);
+  // The crowns' round sides.
+  trees *= 1. - beach; bushes *= (1. - beach) * (1. - lava) * (1. - trodden) * (1. - snow) * (1. - rock);
+  n.xy += bushLean * bushes * .5;
+  n.xy += (lean * one * .75 + clumpLean * many * .75) * trees * smoothstep(0., .1, max(one * top, many * clump));
+  // Relief finer than the map: folds of the ground, bumpier under trees.
+  float bump = mix(.05, .16 * (1. - seenCrown), trees) * (1. - beach) * (1. - smoothstep(.01, .04, px));
+  float t0 = landNoise(p / .05 + 20.);
+  n.xy += vec2(t0 - landNoise(p / .05 + vec2(20.6, 20.)), t0 - landNoise(p / .05 + vec2(20., 20.6))) * bump * 2.;
+  // The mountain's bare flanks, scored down the slope: ribs and rills at two widths.
+  float bare = smoothstep(.3, .55, up) * (1. - beach);
+  if (bare > 0.) {
+    vec2 down = normalize(n.xy + 1e-4), side = vec2(-down.y, down.x);
+    for (int i = 0; i < 2 * uOne; i++) {
+      float wide = i == 0 ? .34 : .12, e = .35;
+      vec2 q = p / wide + 50. * float(i);
+      float r0 = landNoise(q + landNoise(q * .5) * 1.5), r1 = landNoise(q + side * e + landNoise((q + side * e) * .5) * 1.5), r2 = landNoise(q + down * e + landNoise((q + down * e) * .5) * 1.5);
+      float seen = (1. - smoothstep(.12, .4, px / wide)) * bare * .55;
+      n.xy += (side * (r0 - r1) * 1.5 + down * (r0 - r2) * .6) * seen;
+      ground *= 1. - .3 * seen * smoothstep(.55, .25, r0);
+    }
+  }
+  n = normalize(n);
+  float open = clamp(1. - .5 * max(hollow, 0.) + .12 * min(hollow, 0.), .5, 1.1);
+  float lit = max(0., dot(n, uSun)) * landShadow(vec3(p, height), n);
+  lit *= 1. - .72 * shade * (1. - smoothstep(.02, .06, px));
+  open *= 1. - .12 * shade;
+  float haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
+  // (Fainter than the river's own, which leads; and only a tinge by day.)
+  vec3 glow = gnosisColour(min(gnosisLevel, 1.) * .52) * mix(1., .25, uDay) * cover * (1. - haze * .6);
+  glow += gnosisColour(held) * (1. - smoothstep(.02, .3, uDay));
+  fragColor = vec4(landHaze(landLight(ground, lit, open, depth), depth) + glow, 1.);
+}`;
+  var mapFragmentSource = `#version 300 es
+precision highp float;
+uniform sampler2D uRaw;
+uniform int uOne;
+out vec4 fragColor;
+float heightAt(ivec2 p) {
+  vec3 c = texelFetch(uRaw, clamp(p, ivec2(0), textureSize(uRaw, 0) - 1), 0).rgb * 255.;
+  return ${f4(LAND_LOW)} + (c.r * 256. + c.g) * ${(LAND_HIGH - LAND_LOW).toFixed(3)} / 65535.;
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  float texel = ${f4(2 * LAND_REACH)} / float(textureSize(uRaw, 0).x);
+  vec2 slope = vec2(0.);
+  for (int k = -1; k <= uOne; k++) {
+    float w = k == 0 ? 2. : 1.;
+    slope += w * vec2(heightAt(p + ivec2(1, k)) - heightAt(p + ivec2(-1, k)), heightAt(p + ivec2(k, -1)) - heightAt(p + ivec2(k, 1)));
+  }
+  slope /= 8. * texel;
+  float here = heightAt(p), about = 0.;
+  for (int i = 0; i < 16 * uOne; i++) {
+    float angle = float(i) * 2.39996, r = 3. + float(i) * .8;
+    about += heightAt(p + ivec2(round(vec2(cos(angle), sin(angle)) * r))) / 16.;
+  }
+  // The streams a texel wide, softened so they don't show the grid.
+  float gathers = 0.;
+  for (int k = 0; k < 9 * uOne; k++) {
+    ivec2 q = ivec2(k / 3 - 1, k - 3 * (k / 3) - 1);
+    gathers += texelFetch(uRaw, clamp(p + q, ivec2(0), textureSize(uRaw, 0) - 1), 0).b * (q == ivec2(0) ? .25 : q.x == 0 || q.y == 0 ? .125 : .0625);
+  }
+  vec3 n = normalize(vec3(-slope, 1.));
+  fragColor = vec4(n.xy * .5 + .5, gathers, clamp((about - here) / .06, -1., 1.) * .5 + .5);
+}`;
+  var UNIFORMS4 = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uEyeZ", "uSun", "uSkyColor", "uLowColor", "uDay", "uFarSkylight", "uOne", "uLandMap", "uLandHeight", "uLandUse", "uRiverGlow", "uRiverLight", "uMarks", "uYear", "uCrops", "uStubble", "uFieldMean"];
+  function sectorsInView(frame, aspect, eyeZ) {
+    const limit = frame.plane * aspect * 1.04;
+    const seen = new Uint8Array(SECTORS);
+    for (let sector2 = 0; sector2 < SECTORS; sector2++) {
+      let left = false, right = false, within = false;
+      for (const side of [0, 1])
+        for (const r of [0.5, 3, 6, 10, 15, 22, 26]) {
+          const b = (sector2 + side) / SECTORS * 2 * Math.PI, p = [r * Math.sin(b), r * Math.cos(b), -eyeZ * 0.95];
+          const w = paniniDepth(p, frame);
+          if (w <= 0.01)
+            continue;
+          const x = (p[0] * frame.right[0] + p[1] * frame.right[1] + p[2] * frame.right[2]) / w;
+          if (x < -limit)
+            left = true;
+          else if (x > limit)
+            right = true;
+          else
+            within = true;
+        }
+      if (within || left && right)
+        seen[sector2] = 1;
+    }
+    return [...seen.keys()].filter((k) => seen[k] || seen[(k + 1) % SECTORS] || seen[(k + SECTORS - 1) % SECTORS]);
+  }
+  var SUMMER = landYearAt(235);
+  function createLand(gl) {
+    const made = [];
+    const keep = (thing, free) => {
+      made.push(() => free.call(gl, thing));
+      return thing;
+    };
+    const prog = keep(program(gl, vertexSource13, fragmentSource13), gl.deleteProgram);
+    const U = Object.fromEntries(UNIFORMS4.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const vao = keep(gl.createVertexArray(), gl.deleteVertexArray);
+    const points = keep(gl.createBuffer(), gl.deleteBuffer), indices = keep(gl.createBuffer(), gl.deleteBuffer);
+    let steps = [], marks2 = new Float32Array(6), ready = false, map = null, heights = null, worked = null;
+    const texture2 = (format, size, levels, filter, width = size) => {
+      const t = keep(gl.createTexture(), gl.deleteTexture);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, levels, format, width, size);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    const drawMap = (raw, size) => {
+      const bake = program(gl, `#version 300 es
+layout(location = 0) in vec2 position;
+void main() { gl_Position = vec4(position, 0., 1.); }`, mapFragmentSource);
+      const triangle = fullscreenTriangle(gl), target = gl.createFramebuffer();
+      const viewport = gl.getParameter(gl.VIEWPORT);
+      map = texture2(gl.RGBA8, size, Math.floor(Math.log2(size)) + 1, gl.LINEAR_MIPMAP_LINEAR);
+      const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (aniso)
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, 0);
+      gl.viewport(0, 0, size, size);
+      gl.disable(gl.BLEND);
+      gl.useProgram(bake);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, raw);
+      gl.uniform1i(gl.getUniformLocation(bake, "uRaw"), 0);
+      gl.uniform1i(gl.getUniformLocation(bake, "uOne"), 1);
+      gl.bindVertexArray(triangle);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(...viewport);
+      gl.bindTexture(gl.TEXTURE_2D, map);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.deleteFramebuffer(target);
+      gl.deleteProgram(bake);
+    };
+    return {
+      get ready() {
+        return ready;
+      },
+      setLand({ land, pixels, use = null, places = null }) {
+        var _a2;
+        (_a2 = places == null ? void 0 : places.marks) == null ? void 0 : _a2.slice(0, 2).forEach((mark, k) => marks2.set(mark, k * 3));
+        const { size } = land;
+        let raw = null;
+        const bands = (work) => Array.from({ length: Math.ceil(size / BAND_ROWS) }, (_, k) => () => {
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          work(k * BAND_ROWS, Math.min(BAND_ROWS, size - k * BAND_ROWS));
+        });
+        steps = [
+          () => {
+            gl.activeTexture(gl.TEXTURE0);
+            raw = texture2(gl.RGBA8, size, 1, gl.NEAREST);
+            heights = texture2(gl.R16F, size, 1, gl.LINEAR);
+          },
+          ...bands((row, rows) => {
+            gl.bindTexture(gl.TEXTURE_2D, raw);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, size, rows, gl.RGBA, gl.UNSIGNED_BYTE, pixels.subarray(row * size * 4, (row + rows) * size * 4));
+            gl.bindTexture(gl.TEXTURE_2D, heights);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, size, rows, gl.RED, gl.FLOAT, land.height.subarray(row * size, (row + rows) * size));
+          }),
+          () => {
+            const known = use && use.length === LAND_USE_SIZE ** 2 * 8;
+            worked = texture2(gl.RGBA8, known ? LAND_USE_SIZE : 1, 1, gl.NEAREST, known ? LAND_USE_SIZE * 2 : 2);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, known ? LAND_USE_SIZE * 2 : 2, known ? LAND_USE_SIZE : 1, gl.RGBA, gl.UNSIGNED_BYTE, known ? use : new Uint8Array(8));
+          },
+          () => drawMap(raw, size),
+          () => {
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, points);
+            gl.bufferData(gl.ARRAY_BUFFER, landPoints(land, island), gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sectorIndices(), gl.STATIC_DRAW);
+            gl.bindVertexArray(null);
+            ready = true;
+          }
+        ];
+      },
+      pump() {
+        const step = steps.shift();
+        if (!step)
+          return false;
+        gl.activeTexture(gl.TEXTURE0);
+        step();
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return ready && !steps.length;
+      },
+      bindHeights(location2) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, heights);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(location2, 1);
+      },
+      draw(frame, { width, height, eye, riverLight = null, year = SUMMER }) {
+        if (!ready || !eye)
+          return;
+        gl.useProgram(prog);
+        gl.disable(gl.BLEND);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, map);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, heights);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, worked);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(U.uLandUse, 2);
+        gl.uniform1f(U.uRiverGlow, riverLight ? riverGlow(frame) : 0);
+        riverLight == null ? void 0 : riverLight(U.uRiverLight);
+        gl.uniform3fv(U.uMarks, marks2);
+        gl.uniform4fv(U.uYear, [year.lush, year.leaf, year.turned, year.blossom, year.fruit, year.fall, year.bare, year.flowers, year.snow, year.cut, year.broom, year.heather]);
+        gl.uniform3fv(U.uCrops, year.crops.flat());
+        gl.uniform3fv(U.uStubble, year.stubble);
+        gl.uniform3fv(U.uFieldMean, year.fields);
+        gl.uniform1i(U.uLandMap, 0);
+        gl.uniform1i(U.uLandHeight, 1);
+        gl.uniform1i(U.uOne, 1);
+        setGroundView(gl, U, frame, width / height, eye);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, points);
+        const stride = 16, sectorBytes = (SECTOR_COLUMNS + 1) * (RINGS + 1) * stride;
+        for (const sector2 of sectorsInView(frame, width / height, eye.height)) {
+          gl.vertexAttribPointer(0, 4, gl.FLOAT, false, stride, sector2 * sectorBytes);
+          gl.drawElements(gl.TRIANGLES, SECTOR_COLUMNS * RINGS * 6, gl.UNSIGNED_INT, 0);
+        }
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+      },
+      destroy() {
+        for (const free of made.splice(0).reverse())
+          free();
+      }
+    };
+  }
+  function setGroundView(gl, U, frame, aspect, eye) {
+    var _a2;
+    gl.uniform3fv(U.uForward, frame.forward);
+    gl.uniform3fv(U.uRight, frame.right);
+    gl.uniform3fv(U.uUp, frame.up);
+    gl.uniform1f(U.uPlane, frame.plane);
+    gl.uniform1f(U.uAspect, aspect);
+    gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+    gl.uniform1f(U.uEyeZ, eye.height);
+    gl.uniform3fv(U.uSun, frame.sun);
+    gl.uniform3fv(U.uSkyColor, frame.skyColor);
+    gl.uniform3fv(U.uLowColor, frame.lowColor);
+    gl.uniform1f(U.uDay, frame.day);
+    gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+  }
+
+  // js/oikoumene/gl/anyder.js
+  var BANK_KM = 0.07;
+  var PLUME_KM = 5.4;
+  var WATER_SPEED = 0.016;
+  var f5 = (v) => v.toFixed(4);
+  var FALL_AT = (() => {
+    const { enter, step } = anyderCourse();
+    return FALLS.map(([where2]) => where2 * enter * step);
+  })();
+  var FALL_RAMP = (() => {
+    const { enter, step } = anyderCourse();
+    return 4e-3 * enter * step;
+  })();
+  var FALL_ROOM = 0.08;
+  var fallRoom = (s) => FALL_ROOM * Math.max(0, ...FALL_AT.map((at2) => Math.exp(-(((s - at2) / 0.16) ** 2))));
+  var HANDOVER = "-.34, -.02";
+  var RIVER_GLSL = `
+uniform float uRiverSeconds, uRiverGlow;
+${RIVER_CARRIES_GLSL}
+vec3 riverWater(float s, float a, float halfKm, float fall, vec2 dir, vec3 v, float depth, float px, float lit) {
+  float q = clamp(a / halfKm, -1., 1.), run = s - uRiverSeconds * ${f5(WATER_SPEED)} * step(0., fall);
+  float fineness = 1. - smoothstep(.01, .035, px), finest = 1. - smoothstep(.004, .012, px);
+  // Long lanes of current, and the chop on them, carried down.
+  float lanes = mix(.5, landNoise(vec2(run * 9., a * 48.)), fineness), chop = mix(.5, landNoise(vec2(run * 34. + 9., a * 110.)), finest);
+  float swirl = mix(.5, landNoise(vec2(run * 20. - 4., a * 34. + 7.)), fineness);
+  vec3 body = mix(vec3(.30, .50, .42), vec3(.075, .30, .33), smoothstep(0., .9, 1. - q * q));
+  body *= .72 + .56 * lanes;
+  vec3 colour = landLight(body, lit * .8, 1., depth);
+  vec3 n = normalize(vec3(dir * (chop - swirl) * .16 + vec2(-dir.y, dir.x) * (lanes - .5) * .14, 1.));
+  vec3 R = reflect(v, n);
+  float mirror = .05 + .95 * pow(1. - max(0., -dot(v, n)), 5.);
+  vec3 sky = mix(uSkyColor + uLowColor * .45, uSkyColor * .85, smoothstep(0., .55, R.z));
+  colour = mix(colour, sky, min(1., mirror * 1.6));
+  // Riffles: pale flecks where the chop breaks, so it reads as moving water even in flat light.
+  colour = mix(colour, landLight(vec3(.72, .84, .82), lit, 1., depth), .38 * smoothstep(.6, .82, .5 * chop + .5 * swirl) * fineness);
+  // The sun on it: a broad sheen where the river runs toward the light, and glints off the chop.
+  float facing = max(0., dot(R, uSun)), sunUp = smoothstep(-.01, .06, uSun.z);
+  vec3 warm = mix(vec3(1., .66, .42), vec3(1., .96, .88), smoothstep(.04, .35, uSun.z));
+  colour += warm * sunUp * lit * (pow(facing, 24.) * .30 + pow(facing, 220.) * 1.4 + pow(facing, 60.) * smoothstep(.62, .85, chop) * .8);
+  // White water where it falls.
+  float rough = smoothstep(.1, 1.1, fall);
+  float foam = smoothstep(.95 - .8 * rough, 1.1 - .5 * rough, .55 * lanes + .45 * chop + .12 * q * q) + smoothstep(.9, 1.8, fall) * (.55 + .45 * chop);
+  return mix(colour, landLight(vec3(.90, .94, .95), lit, 1., depth), clamp(foam, 0., 1.) * .88);
+}
+// How bright the strands are s km along and q (\u22121 to 1) across.
+float riverStrands(float s, float q, float carried, float px) {
+  float run = s - uRiverSeconds * ${f5(LIGHT_SPEED)};
+  // Strands of light wound together in the current, as bright as what the heart sent down.
+  float weave = landNoise(vec2(run * 2.1, 3.)) * 1.6 + q * 1.5;
+  float strand = pow(1. - abs(2. * landNoise(vec2(run * 3.6, weave + 11.)) - 1.), 3.);
+  float second = pow(1. - abs(2. * landNoise(vec2(run * 5.3 + 40., weave * 1.4 - 8.)) - 1.), 4.);
+  float detail = 1. - smoothstep(.03, .09, px);
+  // (Eased off at the top, so a great surge stays violet instead of burning out to white; the strands keep their contrast.)
+  return .78 * (1. - exp(-1.5 * carried)) * (.4 + mix(.45, .95 * strand + .55 * second, detail));
+}
+vec3 riverGnosis(float s, float a, float halfKm, float px) {
+  float carried = riverCarries(s);
+  if (uRiverGlow * carried <= .001) return vec3(0.);
+  float q = clamp(a / halfKm, -1., 1.);
+  return gnosisColour(riverStrands(s, q, carried, px)) * (1. - .75 * q * q) * uRiverGlow;
+}`;
+  var FIELDS = 13;
+  function riverRibbon(course2 = anyderCourse(), island2 = surfaceTerrainStyles.near.island) {
+    const vertices = [], indices = [];
+    const { enter, leave } = course2;
+    const heart = Math.round((enter + leave) / 2);
+    const meeting = course2.reaches.filter((r) => r.kind !== "lake");
+    const clearOf = (reach, x, y) => {
+      let best = 1;
+      if (reach.kind !== "lake") {
+        for (const other of meeting)
+          if (other !== reach) {
+            for (let k = other.kind === "river" ? course2.apex - 60 : 0; k < other.points.length; k++)
+              best = Math.min(best, Math.hypot(other.points[k][0] - x, other.points[k][1] - y) - other.half[k]);
+          }
+      }
+      return best;
+    };
+    for (const reach of course2.reaches) {
+      const { points, s, level, half, kind } = reach;
+      const first = vertices.length / FIELDS, last = points.length - 1;
+      const at2 = (k) => points[Math.max(0, Math.min(last, k))];
+      const heading = (k, w) => Math.atan2(at2(k + w)[1] - at2(k - w)[1], at2(k + w)[0] - at2(k - w)[0]);
+      points.forEach(([x, y], k) => {
+        const h = heading(k, 2), dx = Math.cos(h), dy = Math.sin(h);
+        let turn2 = heading(k + 5, 3) - heading(k - 5, 3);
+        turn2 = Math.atan2(Math.sin(turn2), Math.cos(turn2)) / (10 * course2.step);
+        const a = Math.max(0, k - 2), b = Math.min(last, k + 2);
+        const fall = kind === "lake" ? -1 : Math.max(0, (level[a] - level[b]) / ((b - a) * course2.step));
+        const past = Math.hypot(x, y) - islandShore(island2, Math.atan2(x, y));
+        const along = s[k] / course2.step;
+        const light2 = kind === "lake" || along < heart ? 0 : Math.exp(-Math.max(0, along - leave) * course2.step / 26);
+        for (const side of [1, -1]) {
+          const across = side * (half[k] + BANK_KM + (kind === "river" && k < enter ? fallRoom(s[k]) : 0));
+          const vx = x - dy * across, vy = y + dx * across, near2 = kind === "arm" || kind === "river" && k > course2.apex - 60;
+          vertices.push(vx, vy, level[k], s[k], across, half[k], fall, turn2, dx, dy, past, light2, near2 ? clearOf(reach, vx, vy) : 1);
+        }
+        if (k < last) {
+          const o = first + 2 * k;
+          indices.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+        }
+      });
+    }
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+  }
+  var riverMouths = (course2 = anyderCourse(), island2 = surfaceTerrainStyles.near.island) => course2.reaches.filter((r) => r.kind !== "lake").map(({ points }) => {
+    var _a2;
+    return (_a2 = points.find(([x, y]) => Math.hypot(x, y) >= islandShore(island2, Math.atan2(x, y)))) != null ? _a2 : points.at(-1);
+  });
+  var viewUniforms = `uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uEyeZ;
+${PROJECTION_GLSL}
+${LAND_PLACE_GLSL}`;
+  var lightUniforms = `uniform vec3 uSun, uSkyColor, uLowColor;
+uniform float uDay, uFarSkylight;
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}
+${GNOSIS_GLSL}
+${RIVER_GLSL}`;
+  var vertexSource14 = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aPlace;
+layout(location = 1) in vec4 aAcross;
+layout(location = 2) in vec4 aRun;
+layout(location = 3) in float aClear;
+out vec3 vPos;
+out vec2 vGround;
+out float vAlong;
+out vec4 vAcross, vRun;
+out float vClear;
+${viewUniforms}
+void main() {
+  vPos = groundPlace(aPlace.xyz);
+  vGround = aPlace.xy; vAlong = aPlace.w; vAcross = aAcross; vRun = aRun; vClear = aClear;
+  gl_Position = groundClip(vPos, .05);
+}`;
+  var FALLS_GLSL = `
+const float FALL_AT[${FALL_AT.length}] = float[${FALL_AT.length}](${FALL_AT.map(f5).join(", ")});
+// A fall, u km below it and a km across: the river slides glassy and quick to a ragged lip that curves back in the
+// middle, goes over in a curtain of white streaks, and lands in a round, deep pool that churns white where it lands and
+// trails foam downstream. Dark wet rock beside the drop, and bright moss round the pool where the spray keeps it wet.
+// Spray drifts from where it lands, catching the sun; where the sun is behind the observer at the right angle (42\xB0 from the
+// point opposite it), a slice of rainbow shows in it. Gives how thick the spray is, and its light.
+void falls(float u, float a, float halfKm, float px, float depth, float lit, vec3 v, float near, inout vec3 water, inout vec3 shore, inout float wet, inout float margin, out float mist, out vec3 mistLight) {
+  float q = a / halfKm, fine = 1. - smoothstep(.006, .02, px), t = uRiverSeconds;
+  float lip = -${f5(FALL_RAMP)} - .45 * halfKm * (1. - min(1., q * q)) + .014 * (landNoise(vec2(a * 75., 5.)) - .5);
+  // (The curtain lands as far below as the lip is above: the same curve.)
+  float foot = lip + ${f5(FALL_RAMP * 1.9)};
+  float poolR = halfKm * 1.5 + .03, poolAt = ${f5(FALL_RAMP * 0.9)} + poolR * .85;
+  vec2 o = vec2(u - poolAt, a);
+  float round_ = length(o) / poolR + .16 * (landNoise(vGround / .028 + 70.) - .5);
+  float edgeSoft = max(px / poolR, .02);
+  float pool = (1. - smoothstep(1. - edgeSoft, 1. + edgeSoft, round_)) * step(foot - .01, u);
+  // Before the lip: smooth and dark, in long streaks drawn together as it quickens.
+  float before = smoothstep(lip - .16, lip - .03, u) * (1. - step(lip, u));
+  float streak = mix(.5, landNoise(vec2(q * 6., (u - t * .05) * 4.)), fine);
+  vec3 glassy = landLight(mix(vec3(.035, .15, .16), vec3(.10, .29, .29), streak), lit, 1., depth);
+  vec3 R = reflect(v, vec3(0., 0., 1.));
+  glassy = mix(glassy, mix(uSkyColor + uLowColor * .45, uSkyColor * .85, smoothstep(0., .55, R.z)), .22);
+  water = mix(water, glassy, before * .85);
+  // The curtain: fine white strands falling, the dark cliff showing between them here and there.
+  float over = step(lip, u) * (1. - smoothstep(foot - .006, foot + .006, u));
+  float thread = 1. - smoothstep(.002, .006, px), strand = 1. - smoothstep(.006, .016, px);
+  float strands = mix(.5, landNoise(vec2(a * 160., (u - t * .3) * 14.)), strand) * .55 + mix(.5, landNoise(vec2(a * 520. + 9., (u - t * .5) * 30.)), thread) * .45;
+  float gaps = smoothstep(.36 + .12 * q * q, .22, strands) * smoothstep(.35, .65, landNoise(vec2(a * 45., 3.)) + .3 * q * q);
+  vec3 curtain = mix(vec3(.80, .86, .88), vec3(.97, .99, 1.), smoothstep(.45, .7, strands));
+  curtain = mix(curtain, vec3(.08, .09, .10), gaps * .85);
+  water = mix(water, landLight(curtain, max(lit, .05), 1., depth), over);
+  // The pool: deep, white where the curtain lands, foam drifting out of it.
+  float below = max(0., u - foot), crag = landNoise(vGround / .018 + 50.);
+  vec2 drift = o - vec2(t * .012, 0.);
+  float boil = mix(.55, landNoise(drift / .011) * .6 + landNoise(drift / .005 + 4.) * .4, strand);
+  float churn = smoothstep(.15, .65, boil + 1.1 * exp(-below / (poolR * .2)) - .45 - .5 * smoothstep(.3, 1., below / poolR));
+  // (A lace of foam carried round the pool's edge.)
+  churn = max(churn, smoothstep(.55, .8, boil) * smoothstep(.55, .95, round_) * .7);
+  float trail = smoothstep(poolAt, poolAt + poolR, u) * (1. - smoothstep(poolAt, poolAt + .4, u)) * smoothstep(.55, .8, mix(.5, landNoise(vec2(q * 5., (u - t * .03) * 9.)), fine));
+  vec3 deep = mix(vec3(.03, .13, .17), vec3(.07, .27, .30), smoothstep(1., .35, round_) * (.7 + .3 * boil));
+  vec3 sky = mix(uSkyColor + uLowColor * .45, uSkyColor * .85, smoothstep(0., .55, R.z));
+  // (Shallow over stones at its edge.)
+  deep = mix(deep, mix(vec3(.20, .36, .32), vec3(.36, .40, .34), crag), smoothstep(.78, 1., round_ + .12 * (boil - .5)) * .75);
+  water = mix(water, mix(landLight(deep, lit, 1., depth), sky, .16 + .1 * boil), pool * (1. - over));
+  water = mix(water, landLight(vec3(.90, .94, .95), max(lit, .04), 1., depth), clamp(churn * pool + trail * .6 * wet, 0., 1.) * .9 * (1. - over));
+  wet = max(wet, pool * near);
+  // Dark wet rock beside the drop; moss round the pool.
+  // (The cliff a ragged band along the drop, dying out away from the water.)
+  float out_ = abs(a) - halfKm;
+  float side = smoothstep(lip - .03 - .03 * crag, lip, u) * (1. - smoothstep(foot - .01, foot + .025 * crag, u)) * (1. - smoothstep(.015, .045 + .03 * crag, out_));
+  float moss = (1. - smoothstep(1., 1.7, round_)) * step(foot - .02, u);
+  vec3 rock = mix(vec3(.07, .07, .08), vec3(.17, .16, .16), mix(.5, landNoise(vGround / .012), fine));
+  shore = mix(shore, landLight(rock, lit, .9, depth) + vec3(.9) * lit * .06 * fine, side * near);
+  shore = mix(shore, landLight(mix(vec3(.13, .33, .10), vec3(.24, .45, .14), landNoise(vGround / .02 + 30.)), lit, 1., depth), moss * (1. - side) * near);
+  margin = max(margin, max(side, moss) * near);
+  // The spray: thickest where the curtain lands, billowing as it drifts downstream and spreads.
+  float on = u - foot + .015, wide = poolR * (.75 + 1.6 * max(on, 0.));
+  float billow = mix(.5, landNoise(vec2(u - t * .022, a * 1.4) / .028) * .6 + landNoise(vec2(u - t * .04, a) / .011 + 7.) * .4, strand);
+  float edge = halfKm + ${f5(BANK_KM)} + ${f5(FALL_ROOM)} * exp(-(u / .16) * (u / .16));
+  mist = smoothstep(-.03, .01, on) * exp(-max(on, 0.) / .1) * exp(-1.6 * (a / wide) * (a / wide)) * (.35 + .9 * billow) * .5
+    * (1. - smoothstep(edge - .07, edge - .01, abs(a))) * near;
+  // (Brighter looking toward the sun, through it.)
+  float toward = max(0., dot(v, uSun)), sunUp = smoothstep(-.02, .08, uSun.z);
+  mistLight = landLight(vec3(.93, .95, .97), max(lit, .03), 1., depth) * (1. + 1.5 * pow(toward, 6.) * sunUp);
+  // The bow: violet inside (40.6\xB0) to red outside (42.4\xB0), and a fainter second one, its colours the other way, outside it.
+  float from = degrees(acos(clamp(dot(v, -uSun), -1., 1.)));
+  float h1 = (from - 40.6) / 1.8, h2 = (52.4 - from) / 3.;
+  vec3 bow = vec3(0.);
+  for (int k = 0; k < 2; k++) {
+    float h = k == 0 ? h1 : h2, hue = .78 * (1. - clamp(h, 0., 1.));
+    vec3 c = clamp(vec3(abs(hue * 6. - 3.) - 1., 2. - abs(hue * 6. - 2.), 2. - abs(hue * 6. - 4.)), 0., 1.);
+    bow += c * smoothstep(-.25, .1, h) * (1. - smoothstep(.9, 1.25, h)) * (k == 0 ? .9 : .3);
+  }
+  mistLight = mix(mistLight, mistLight * .75, min(1., length(bow))) + bow * sunUp * uDay * smoothstep(.0, .2, lit) * 2.2;
+}`;
+  var fragmentSource14 = `#version 300 es
+precision highp float;
+precision highp int;
+in vec3 vPos;
+in vec2 vGround;
+in float vAlong;
+in vec4 vAcross, vRun;
+in float vClear;
+uniform float uArm;              // 1 for the arms, drawn after the river itself
+out vec4 fragColor;
+${lightUniforms}
+${FALLS_GLSL}
+void main() {
+  float depth = length(vPos), a = vAcross.x, halfKm = vAcross.y;
+  vec3 v = vPos / depth;
+  float px = fwidth(a);
+  vec2 stretch = vec2(fwidth(vAlong), px);
+  vec2 dir = normalize(vRun.xy);
+  // The banks waver a little.
+  float bank = halfKm * (1. + .16 * (landNoise(vGround / .11) - .5));
+  float soft = max(px * .75, .002), wet = 1. - smoothstep(bank - soft, bank + soft, abs(a));
+  // How far from the nearest fall (km along; below it if positive), on the mountain reach only.
+  float u = 9.;
+  for (int i = 0; i < ${FALL_AT.length}; i++) { float d = vAlong - FALL_AT[i]; if (abs(d) < abs(u)) u = d; }
+  float nearFall = vAcross.z >= 0. && vAlong < ${f5(FALL_AT.at(-1) + 1)} ? 1. - smoothstep(.3, .45, abs(u)) : 0.;
+  float lit = max(0., uSun.z) * smoothstep(-.02, .05, uSun.z);
+  // Bars of sand inside the bends.
+  float inside = a / halfKm * sign(vAcross.w), bend = smoothstep(.7, 2.6, abs(vAcross.w)) * step(0., vAcross.z) * (1. - smoothstep(.04, .12, vAcross.z));
+  float bar = smoothstep(0., .12, inside + .75 * bend - 1.02 + .25 * (landNoise(vGround / .06 + 3.) - .5)) * step(.01, bend) * smoothstep(.03, .16, vClear);
+  vec3 sand = vec3(${ISLE_SAND.map((v) => f5(v / 255 * 0.92)).join(", ")}) * (.92 + .14 * landNoise(vGround / .025));
+  vec3 reeds = mix(vec3(.15, .27, .11), vec3(.30, .38, .16), landNoise(vGround / .04 + 8.));
+  float margin = 1. - smoothstep(0., ${f5(BANK_KM)} * (.55 + .4 * landNoise(vGround / .09 + 5.)), abs(a) - bank);
+  // No banks where another arm's water lies; and an arm's own water gives way to the river's a little inside it.
+  margin *= smoothstep(-.004, .02, vClear);
+  wet *= mix(1., smoothstep(-.075, -.02, vClear), uArm);
+  // Nearing the sea: sand on either side, the water paler and greener as it shoals, clouded with what it carries.
+  float past = vRun.z, coast = smoothstep(-.34, -.06, past), drifts = landNoise(vGround / .13 + 30.), q = a / max(halfKm, .004);
+  vec3 shore = landLight(mix(reeds, sand, max(max(bar, .25 * step(.3, bend)), coast)), lit, 1., depth);
+  vec3 water = riverWater(vAlong, a, max(halfKm, .004), vAcross.z * (1. - nearFall), dir, v, depth, max(stretch.x * .35, stretch.y), lit);
+  vec3 shoal = mix(vec3(.16, .66, .72), vec3(.56, .78, .66), smoothstep(.35, .8, drifts + .25 * q * q) * .6);
+  water = mix(water, landLight(shoal, lit * .9, 1., depth), smoothstep(-.85, -.03, past) * .9);
+  water = mix(water, landLight(sand, lit, 1., depth), bar * .95);
+  float mist = 0.;
+  vec3 mistLight = vec3(0.);
+  if (nearFall > 0.) falls(u, a, halfKm, px, depth, lit, v, nearFall, water, shore, wet, margin, mist, mistLight);
+  vec3 colour = landHaze(mix(shore, water, wet), depth);
+  float haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
+  // Out past the waterline the river loses itself in the sea.
+  // (Soonest at its sides, in tongues: no edge of the river is left standing in the water.)
+  float reach = past + .24 * q * q + .34 * (drifts - .5) + .16 * (landNoise(vGround / .045) - .5);
+  float gone = (1. - smoothstep(-.06, .20, reach) * smoothstep(-.03, .02, past)) * (1. - .45 * smoothstep(-.02, .05, past)), cover = max(wet, margin * .85 * (1. - smoothstep(-.12, .01, past))) * gone;
+  vec3 glow = riverGnosis(vAlong, a, max(halfKm, .004), px) * wet * (1. - bar * .8) * vRun.w;
+  // A little of it on the banks.
+  glow += gnosisColour(.32 * riverCarries(vAlong)) * uRiverGlow * vRun.w * margin * (1. - wet) * .5;
+  // (The spray over whatever is there.)
+  fragColor = vec4(mix(colour * cover, landHaze(mistLight, depth), mist) + glow * (1. - smoothstep(${HANDOVER}, past)) * (1. - haze * .6), mix(cover, 1., mist));
+}`;
+  var MOUTHS = 5;
+  var MOUTH_REACH = [4.4, 3.3, 3.1, 2.2, 2];
+  var FLARE = [-0.52, 0.24];
+  var plumeVertexSource = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aAt;
+uniform vec4 uMouths[${MOUTHS}];
+out vec3 vPos;
+out vec2 vGround;
+${viewUniforms}
+void main() {
+  vGround = uMouths[0].xy + aAt * ${f5(PLUME_KM * 1.2)};
+  vPos = groundPlace(vec3(vGround, ${f5(ISLAND_SEA_KM)}));
+  gl_Position = groundClip(vPos, .05);
+}`;
+  var plumeFragmentSource = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uMouths[${MOUTHS}];       // each mouth (east, north), and the way its water runs
+uniform vec4 uMouthFlow[${MOUTHS}];    // km along the river there, the half-width before it opens, the light left in it, its reach
+uniform int uOne;
+in vec3 vPos;
+in vec2 vGround;
+out vec4 fragColor;
+${lightUniforms}
+void main() {
+  vec2 warp = vec2(landNoise(vGround * 1.1 + vec2(0., uRiverSeconds * .02)), landNoise(vGround * 1.1 + vec2(31., -uRiverSeconds * .017))) - .5;
+  float px = length(fwidth(vGround)) * .5;
+  vec3 light = vec3(0.);
+  for (int i = 0; i < ${MOUTHS} * uOne; i++) {
+    vec4 mouth = uMouths[i], flow = uMouthFlow[i];
+    vec2 q = vGround - mouth.xy;
+    // (It starts to wander only once it is clear of the mouth.)
+    q += warp * 1.1 * smoothstep(.15, 2., dot(q, mouth.zw));
+    float out_ = dot(q, mouth.zw), side = dot(q, vec2(-mouth.w, mouth.z)), past = max(0., out_);
+    float wide = flow.y * (1. + .9 * smoothstep(${f5(FLARE[0])}, ${f5(FLARE[1])}, out_)) + .42 * past * smoothstep(0., .7, past);
+    float here = smoothstep(${HANDOVER}, out_) * exp(-past / flow.w) * (1. - smoothstep(${f5(PLUME_KM * 0.6)}, ${f5(PLUME_KM)}, past));
+    float a = side / wide;
+    if (here <= .001 || abs(a) > 2.2) continue;
+    // (Over the reef it runs at half speed.)
+    float run = past - uRiverSeconds * ${f5(LIGHT_SPEED * 0.5)}, loose = smoothstep(.1, 1.3, past);
+    float tongue = pow(1. - abs(2. * landNoise(vec2(run * 1.5 + float(i) * 17., a * 1.5 + 40.)) - 1.), 3.);
+    float s = flow.x + out_ + past, carried = riverCarries(s);
+    float level = mix(riverStrands(s, clamp(a, -1., 1.), carried, px), .78 * (1. - exp(-1.5 * carried)) * (.42 + 1.55 * tongue), loose);
+    light += gnosisColour(level * here) * exp(-1.4 * a * a) * (1. - smoothstep(1.4, 2.2, abs(a))) * flow.z;
+  }
+  float depth = length(vPos), haze = (1. - exp(-depth * .009)) * (.24 + .32 * uDay);
+  fragColor = vec4(light * uRiverGlow * (1. - haze * .6), 0.);
+}`;
+  function mouthFlows(course2 = anyderCourse(), island2 = surfaceTerrainStyles.near.island) {
+    const places = [], flows = [];
+    course2.reaches.filter((r) => r.kind !== "lake").slice(0, MOUTHS).forEach(({ points, s, half }, i) => {
+      const k = points.findIndex(([x2, y2]) => Math.hypot(x2, y2) >= islandShore(island2, Math.atan2(x2, y2)));
+      const [x, y] = points[k], [px, py] = points[k - 8], run = Math.hypot(x - px, y - py);
+      const open = Math.min(1, Math.max(0, -FLARE[0] / (FLARE[1] - FLARE[0])));
+      places.push(x, y, (x - px) / run, (y - py) / run);
+      flows.push(s[k], half[k] / (1 + 0.9 * open * open * (3 - 2 * open)), Math.exp(-(s[k] - course2.leave * course2.step) / 26), MOUTH_REACH[i]);
+    });
+    return { places: new Float32Array(places), flows: new Float32Array(flows) };
+  }
+  var VIEW = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uEyeZ", "uSun", "uSkyColor", "uLowColor", "uDay", "uFarSkylight", "uRiverSeconds", "uRiverGlow", "uRiverLight"];
+  var riverSeconds = (seconds) => seconds % 36e3;
+  function createAnyder(gl) {
+    const made = [];
+    const keep = (thing, free) => {
+      made.push(() => free.call(gl, thing));
+      return thing;
+    };
+    const locate = (prog2, names) => Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(prog2, name)]));
+    const prog = keep(program(gl, vertexSource14, fragmentSource14), gl.deleteProgram), U = locate(prog, [...VIEW, "uArm"]);
+    const plume = keep(program(gl, plumeVertexSource, plumeFragmentSource), gl.deleteProgram), P2 = locate(plume, [...VIEW, "uMouths", "uOne", "uMouthFlow"]);
+    const { vertices, indices } = riverRibbon(), riverIndices = (anyderCourse().main.points.length - 1) * 6;
+    const mesh = (data, elements, sizes) => {
+      const vao = keep(gl.createVertexArray(), gl.deleteVertexArray);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, keep(gl.createBuffer(), gl.deleteBuffer));
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const stride = sizes.reduce((a, b) => a + b) * 4;
+      let offset2 = 0;
+      sizes.forEach((size, k) => {
+        gl.enableVertexAttribArray(k);
+        gl.vertexAttribPointer(k, size, gl.FLOAT, false, stride, offset2);
+        offset2 += size * 4;
+      });
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, keep(gl.createBuffer(), gl.deleteBuffer));
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, elements, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return vao;
+    };
+    const ribbon = mesh(vertices, indices, [4, 4, 4, 1]);
+    const sheet = mesh(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), new Uint32Array([0, 1, 2, 2, 1, 3]), [2]);
+    const mouths = mouthFlows();
+    const light2 = createRiverLight(), lightTexture = keep(gl.createTexture(), gl.deleteTexture);
+    gl.activeTexture(gl.TEXTURE0 + LIGHT_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, lightTexture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, LIGHT_POINTS, 1);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    gl.activeTexture(gl.TEXTURE0);
+    const bindLight = (location2) => {
+      gl.activeTexture(gl.TEXTURE0 + LIGHT_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, lightTexture);
+      gl.uniform1i(location2, LIGHT_UNIT);
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    return {
+      carry(seconds, drain) {
+        const values = light2.step(seconds, drain != null ? drain : {});
+        gl.activeTexture(gl.TEXTURE0 + LIGHT_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, lightTexture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LIGHT_POINTS, 1, gl.RED, gl.FLOAT, values);
+        gl.activeTexture(gl.TEXTURE0);
+      },
+      bindLight,
+      draw(frame, { width, height, eye, seconds = 0 }) {
+        if (!eye)
+          return;
+        const glow = riverGlow(frame);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        const pass = (prog2, U2, vao, count) => {
+          gl.useProgram(prog2);
+          setGroundView(gl, U2, frame, width / height, eye);
+          gl.uniform1f(U2.uRiverSeconds, riverSeconds(seconds));
+          gl.uniform1f(U2.uRiverGlow, glow);
+          bindLight(U2.uRiverLight);
+          if (U2.uMouths) {
+            gl.uniform4fv(U2.uMouths, mouths.places);
+            gl.uniform4fv(U2.uMouthFlow, mouths.flows);
+            gl.uniform1i(U2.uOne, 1);
+          }
+          gl.bindVertexArray(vao);
+          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+        };
+        pass(prog, U, ribbon, riverIndices);
+        gl.uniform1f(U.uArm, 1);
+        gl.drawElements(gl.TRIANGLES, indices.length - riverIndices, gl.UNSIGNED_INT, riverIndices * 4);
+        gl.uniform1f(U.uArm, 0);
+        if (glow > 1e-3)
+          pass(plume, P2, sheet, 6);
+        gl.bindVertexArray(null);
+        gl.depthMask(true);
+        gl.disable(gl.DEPTH_TEST);
+      },
+      destroy() {
+        for (const free of made.splice(0).reverse())
+          free();
+      }
+    };
+  }
+
   // js/oikoumene/gl/city-floor.js
-  var BENDS = FILIGREE_VORTICES;
+  var BENDS2 = FILIGREE_VORTICES;
   var LENSES = cityLenses();
   var LENS_RIM_SLOPE = 0.95;
   var LENS_MIRROR = 0.34;
   var LENS_GIANT = [0.93, 0.8, 0.62];
   var LENS_GIANT_NIGHT = 0.025;
-  var f4 = (v) => v.toFixed(4);
+  var f6 = (v) => v.toFixed(4);
+  var { points: RIVER_POINTS, scratch: RIVER_LEGS, width: RIVER_WIDTH } = surfaceTerrainStyles.near.river;
+  var LEGS = [];
+  {
+    const { enter, step } = anyderCourse();
+    let along = enter * step;
+    for (let k = RIVER_LEGS[0]; k < RIVER_LEGS[1]; k++) {
+      const [a, b] = [RIVER_POINTS[k], RIVER_POINTS[k + 1]];
+      LEGS.push({ a, b, along });
+      along += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+  }
   var IRIS_RATIO = IRIS_FRACTION / PUPIL_FRACTION;
   var WELL_LENS = 0.3;
   var WELL_POOL = 0.8;
@@ -16076,7 +18301,7 @@ void main() {
   var LAP_REACH = 1.1;
   var NET_PULSE = 0.42;
   var NET_PULSE_SPEED = 0.022;
-  var vertexSource12 = `#version 300 es
+  var vertexSource15 = `#version 300 es
 precision highp float;
 uniform vec3 uForward, uRight, uUp;
 uniform float uPlane, uAspect, uLevelZ;
@@ -16090,7 +18315,7 @@ void main() {
   float w = paniniDepth(p);
   gl_Position = vec4(dot(p, uRight) / (uPlane * uAspect), dot(p, uUp) / uPlane, w * .5, w);
 }`;
-  var fragmentSource12 = `#version 300 es
+  var fragmentSource15 = `#version 300 es
 precision highp float;
 uniform sampler2D uFloor;
 uniform vec3 uSun, uSkyColor, uLowColor;
@@ -16113,6 +18338,8 @@ uniform float uHeart;
 in vec3 vPos;
 out vec4 fragColor;
 ${SHADOW_GLSL}
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}
 // What a lens mirrors in direction R: the sky (paler low down, the ground's dark below the horizon), the giant lit by
 // the sun with its phase, and the sun's glint.
 // \`soft\`: the change in R's direction across a pixel (radians), to smooth the giant's limb.
@@ -16131,7 +18358,7 @@ vec3 lensReflection(vec3 R, float soft) {
     float lit = smoothstep(-.04, .18, dot(N, uSun));
     // A hint of its bands, across its disc as the lens sees it.
     float band = .9 + .1 * sin(q.z * 19.);
-    vec3 giant = vec3(${LENS_GIANT.map(f4).join(", ")}) * band * (${f4(LENS_GIANT_NIGHT)} + lit * (.75 + .25 * qq));
+    vec3 giant = vec3(${LENS_GIANT.map(f6).join(", ")}) * band * (${f6(LENS_GIANT_NIGHT)} + lit * (.75 + .25 * qq));
     sky = mix(sky, giant, onGiant);
   }
   float sunUp = smoothstep(-.02, .03, uSun.z);
@@ -16149,16 +18376,51 @@ float noise3(vec3 p) {
 float ring(float ang, float r, float w) { return noise3(vec3(cos(ang) * r, sin(ang) * r, w)); }
 // Gnosis's colour for a level 0\u20131+: deep, then the bright purple, then hot at the top.
 ${GNOSIS_GLSL}
+${RIVER_GLSL}
+const vec4 LEGS[${LEGS.length}] = vec4[${LEGS.length}](${LEGS.map(({ a, b }) => `vec4(${[...a, ...b].map(f6).join(", ")})`).join(", ")});
+const float LEG_ALONG[${LEGS.length}] = float[${LEGS.length}](${LEGS.map(({ along }) => f6(along)).join(", ")});
+// The river at a point of the floor, over the bake's flat water (\`painted\`: the floor's own colour): its colour lit,
+// with how much of it shows here in a; and the light it carries past the heart.
+vec4 cityRiver(vec3 p, vec3 painted, float px, float lit, inout vec3 glow) {
+  float best = 1e9, s = 0., across = 0., carried = 1.;
+  vec2 dir = vec2(0., -1.);
+  for (int i = 0; i < ${LEGS.length} * uOne; i++) {
+    vec2 leg = LEGS[i].zw - LEGS[i].xy, q = p.xy - LEGS[i].xy;
+    float span = length(leg);
+    vec2 d = leg / span;
+    float t = clamp(dot(q, d), 0., span), off = length(q - d * t);
+    if (off < best) { best = off; s = LEG_ALONG[i] + t; dir = d; across = q.y * d.x - q.x * d.y; }
+  }
+  float halfKm = ${f6(RIVER_WIDTH / 2)};
+  // The three pools: water spreading in slow rings from the bends' vortices and the heart.
+  for (int i = 0; i < 3 * uOne; i++) {
+    vec2 centre = i == 0 ? uBendA : i == 1 ? uBendB : uHeartAt, q = p.xy - centre;
+    float r = length(q);
+    if (r > .36) continue;
+    best = 0.; halfKm = .42; dir = q / max(r, .001); across = .7 * q.x * q.y / max(r, .05); s = LEG_ALONG[1] + r + float(i) * 7.;
+    // (The heart and the upper pool have their own light, below; the lower pool passes the river's on.)
+    carried = length(centre - LEGS[2].xy) < .1 ? .55 : 0.;
+    if (carried > 0.) s = LEG_ALONG[2] + .1 + r;
+  }
+  if (best > halfKm * 1.02) return vec4(0.);
+  vec3 off = (painted - vec3(${[44, 104, 118].map((v) => f6(v / 255)).join(", ")})) * vec3(1., 1., 1.);
+  float shown = 1. - smoothstep(.05, .16, length(off));
+  if (shown <= 0.) return vec4(0.);
+  float depth = length(p);
+  vec3 water = riverWater(s, across, halfKm, .004, dir, p / depth, depth, px, lit);
+  glow += riverGnosis(s, across, halfKm, px) * shown * carried * smoothstep(${f6((LEGS[1].along + LEGS[2].along) / 2 + 0.2)}, ${f6((LEGS[1].along + LEGS[2].along) / 2 + 0.42)}, s);
+  return vec4(water, shown);
+}
 // The liquid in an iris pool: s the distance from the lens's centre in pupil radii, ang the angle round it,
 // fine how much of the ripples' detail the pixel can show, k the lens's own phase.
 float pool(float s, float ang, float fine, float k) {
   float t = uSeconds;
   // Wavering rings travelling outward from the lens, bent by a slow swirl.
   float warp = ring(ang, 1.2, k + t * .05) * 1.4;
-  float rings = .5 + .5 * sin(6.2832 * (s * ${f4(RIPPLE_RINGS)} - t * ${f4(RIPPLE_SPEED * RIPPLE_RINGS)}) + warp * 3.);
+  float rings = .5 + .5 * sin(6.2832 * (s * ${f6(RIPPLE_RINGS)} - t * ${f6(RIPPLE_SPEED * RIPPLE_RINGS)}) + warp * 3.);
   float churn = ring(ang, 1.6, k + s * 2. - t * .3) * ring(ang + 1., 3.2, s * 3.5 - t * .45 - k);
   float source = exp(-(s - 1.) * 1.1);
-  float meniscus = smoothstep(${f4(IRIS_RATIO)} - .55, ${f4(IRIS_RATIO)} - .04, s);
+  float meniscus = smoothstep(${f6(IRIS_RATIO)} - .55, ${f6(IRIS_RATIO)} - .04, s);
   float breathe = .85 + .15 * sin(t * .5 + k * 1.7);
   return breathe * (.42 + .55 * source + .4 * meniscus + fine * (.22 * rings + .5 * churn - .2));
 }
@@ -16168,7 +18430,7 @@ float pool(float s, float ang, float fine, float k) {
 vec4 lens(vec3 p, float px, out vec3 glow) {
   glow = vec3(0.);
   vec4 surface = vec4(0.);
-  float reach = ${f4(IRIS_RATIO + LAP_REACH)};
+  float reach = ${f6(IRIS_RATIO + LAP_REACH)};
   for (int i = 0; i < ${LENSES.length} * uOne; i++) {
     vec2 d = p.xy - uLenses[i].xy;
     float a = uLenses[i].z;
@@ -16179,27 +18441,27 @@ vec4 lens(vec3 p, float px, out vec3 glow) {
     float fine = 1. - smoothstep(.08, .3, px / a);
     if (uWake > 0.) {
       // This eye's own wake, and how far its light has welled out (pupil radii; ragged, a little ahead in places).
-      float w = clamp((uWake - fract(k * .618) * ${f4(WELL_STAGGER)}) / ${f4(1 - WELL_STAGGER)}, 0., 1.);
-      float front = w < ${f4(WELL_LENS)} ? w / ${f4(WELL_LENS)}
-        : 1. + (${f4(IRIS_RATIO)} - 1.) * smoothstep(0., 1., (w - ${f4(WELL_LENS)}) / ${f4(WELL_POOL - WELL_LENS)});
+      float w = clamp((uWake - fract(k * .618) * ${f6(WELL_STAGGER)}) / ${f6(1 - WELL_STAGGER)}, 0., 1.);
+      float front = w < ${f6(WELL_LENS)} ? w / ${f6(WELL_LENS)}
+        : 1. + (${f6(IRIS_RATIO)} - 1.) * smoothstep(0., 1., (w - ${f6(WELL_LENS)}) / ${f6(WELL_POOL - WELL_LENS)});
       float rag = (ring(ang, 1.8, k + uSeconds * .08) - .5) * .35 * smoothstep(1., 1.3, front);
       float ahead = s - front - rag;
       float filled = 1. - smoothstep(-.12, .04, ahead);
       // The crest: a bright swell riding the front, gone once the pool is full.
-      float crest = exp(-ahead * ahead / .02) * (1. - smoothstep(${f4(WELL_POOL - 0.05)}, ${f4(WELL_POOL + 0.1)}, w)) * step(.001, w);
-      float brimmed = smoothstep(${f4(WELL_POOL - 0.05)}, 1., w);
+      float crest = exp(-ahead * ahead / .02) * (1. - smoothstep(${f6(WELL_POOL - 0.05)}, ${f6(WELL_POOL + 0.1)}, w)) * step(.001, w);
+      float brimmed = smoothstep(${f6(WELL_POOL - 0.05)}, 1., w);
       if (s < 1.) {
         // The lens lit from within: brightest at its heart, slowly turning light inside the glass.
         float swirl = ring(ang + uSeconds * .2, 1.2, k + s * 3. - uSeconds * .25);
         glow += gnosisColour((.75 + .55 * (1. - s * s) + fine * .25 * (swirl - .5)) * filled + .5 * crest) * uGnosis;
-      } else if (s < ${f4(IRIS_RATIO)}) {
-        float edge = 1. - smoothstep(${f4(IRIS_RATIO)} - px / a, ${f4(IRIS_RATIO)}, s);
+      } else if (s < ${f6(IRIS_RATIO)}) {
+        float edge = 1. - smoothstep(${f6(IRIS_RATIO)} - px / a, ${f6(IRIS_RATIO)}, s);
         glow += gnosisColour(pool(s, ang, fine, k) * filled + .6 * crest) * uGnosis * edge;
       } else {
         // Lapping over the gold rim in slow tongues, and a soft light on the garden round it.
         float lap = smoothstep(.5, .85, ring(ang, 2.2, uSeconds * .12 + k));
-        float past = s - ${f4(IRIS_RATIO)};
-        float tongue = lap * (1. - smoothstep(0., ${f4(LAP_REACH)} * (.4 + .6 * lap), past));
+        float past = s - ${f6(IRIS_RATIO)};
+        float tongue = lap * (1. - smoothstep(0., ${f6(LAP_REACH)} * (.4 + .6 * lap), past));
         float halo = exp(-past * 3.2) * .3;
         glow += gnosisColour((.55 * tongue + halo) * brimmed) * uGnosis;
       }
@@ -16207,16 +18469,16 @@ vec4 lens(vec3 p, float px, out vec3 glow) {
     if (s > 1.05) continue;
     float cover = 1. - smoothstep(a - px, a, dist);
     // The dome's normal: tilting outward linearly to LENS_RIM_SLOPE at the rim.
-    float tilt = min(s, 1.) * ${f4(LENS_RIM_SLOPE)};
+    float tilt = min(s, 1.) * ${f6(LENS_RIM_SLOPE)};
     vec3 n = vec3(d / max(dist, 1e-7) * sin(tilt), cos(tilt));
     vec3 v = normalize(p);
     vec3 R = reflect(v, n);
     float cosine = max(0., -dot(v, n));
-    float mirror = ${f4(LENS_MIRROR)} + (1. - ${f4(LENS_MIRROR)}) * pow(1. - cosine, 5.);
+    float mirror = ${f6(LENS_MIRROR)} + (1. - ${f6(LENS_MIRROR)}) * pow(1. - cosine, 5.);
     // The glass itself: near black, a faint violet depth; its inner light shows less where it mirrors more.
     vec3 body = vec3(.012, .008, .02);
     glow *= mix(1., 1. - mirror, cover);
-    surface = vec4(body + lensReflection(R, 2. * ${f4(LENS_RIM_SLOPE)} * px / a) * mirror, cover);
+    surface = vec4(body + lensReflection(R, 2. * ${f6(LENS_RIM_SLOPE)} * px / a) * mirror, cover);
   }
   return surface;
 }
@@ -16239,11 +18501,13 @@ void main() {
   vec2 footprint = fwidth(vPos.xy);
   vec3 glow;
   vec4 l = lens(vPos, max(footprint.x, footprint.y), glow);
+  vec4 river = cityRiver(vPos, floorColour.rgb, max(footprint.x, footprint.y) * .6, max(0., uSun.z) * sunShadow(vPos, vec3(0., 0., 1.)), glow);
+  lit = mix(lit, river.rgb, river.a);
   lit = mix(lit, l.rgb, l.a);
   // The network: twin canals of liquid light along the sigil's circles, filling from the pools behind a crest.
   if (uNetOn > 0. && uNetFront > 0.) {
     vec4 m = texture(uNetMask, uv);
-    float network = uGnosis * smoothstep(${f4(WELL_POOL)}, 1., uWake);
+    float network = uGnosis * smoothstep(${f6(WELL_POOL)}, 1., uWake);
     if (m.r + m.g > .002) {
       ivec2 size = textureSize(uNetDistance, 0);
       vec2 q = texelFetch(uNetDistance, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).rg * 255.;
@@ -16253,15 +18517,15 @@ void main() {
         float k = floor((code - ${SPIRE_CODE}.) / ${SPIRE_SPAN}.);
         float along = (code - ${SPIRE_CODE}. - k * ${SPIRE_SPAN}.) / ${SPIRE_SPAN - 1}.;
         float sp = k < .5 ? uSpire.x : k < 1.5 ? uSpire.y : k < 2.5 ? uSpire.z : uSpire.w;
-        float level = climb(along, clamp(sp / ${f4(SPIRE_SLUICE)}, 0., 1.) * 1.1, .08);
+        float level = climb(along, clamp(sp / ${f6(SPIRE_SLUICE)}, 0., 1.) * 1.1, .08);
         level *= .7 + .3 * sin(6.2832 * (along * 3. - uSeconds * .2));
         glow += (gnosisColour(level) * m.r + gnosisColour(level * .55) * m.g * .3) * network;
       } else if (code < ${SPIRE_CODE}.) {
         float D = code / ${SPIRE_CODE - 1}. * uNetScale;
         float ahead = D - uNetFront;
-        float filled = 1. - smoothstep(-${f4(NET_CREST)}, 0., ahead);
-        float crest = exp(-ahead * ahead / ${f4(NET_CREST * NET_CREST)});
-        float pulse = .5 + .5 * sin(6.2832 * (D / ${f4(NET_PULSE)} - uSeconds * ${f4(NET_PULSE_SPEED / NET_PULSE)}));
+        float filled = 1. - smoothstep(-${f6(NET_CREST)}, 0., ahead);
+        float crest = exp(-ahead * ahead / ${f6(NET_CREST * NET_CREST)});
+        float pulse = .5 + .5 * sin(6.2832 * (D / ${f6(NET_PULSE)} - uSeconds * ${f6(NET_PULSE_SPEED / NET_PULSE)}));
         float level = filled * (.62 + .38 * pulse) + .85 * crest;
         glow += (gnosisColour(level) * m.r + gnosisColour(level * .55) * m.g * .3) * network;
       }
@@ -16274,8 +18538,8 @@ void main() {
       if (code < 65534.5) {
         float S = code / 65534. * uSilverScale;
         float ahead = S - uSilverFront;
-        float level = (1. - smoothstep(-${f4(SILVER_CREST)}, 0., ahead)) * (.7 + .3 * sin(6.2832 * (S / .3 - uSeconds * .08)))
-          + .9 * exp(-ahead * ahead / ${f4(SILVER_CREST * SILVER_CREST)});
+        float level = (1. - smoothstep(-${f6(SILVER_CREST)}, 0., ahead)) * (.7 + .3 * sin(6.2832 * (S / .3 - uSeconds * .08)))
+          + .9 * exp(-ahead * ahead / ${f6(SILVER_CREST * SILVER_CREST)});
         glow += silverColour(level * .85) * m.b * network;
       }
     }
@@ -16314,15 +18578,15 @@ void main() {
     if (uHeart > 0. && dh < .34) {
       float ripple = .8 + .2 * sin(dh * 45. - uSeconds * 2.);
       float shimmer = .85 + .15 * sin(uSeconds * 1.3 + dh * 20.);
-      // Daylight dims it to a shimmer.
-      float heart = uHeart * mix(1., .22, smoothstep(.05, .5, uDay)) * shimmer;
+      // Daylight dims it a little (its rest is already a shimmer): the river it feeds still runs bright.
+      float heart = uHeart * mix(1., .75, smoothstep(.05, .5, uDay)) * shimmer;
       glow += gnosisColour((.35 + .9 * heart) * ripple) * heart * (1. - smoothstep(.26, .32, dh)) * gate;
     }
   }
   vec3 col = mix(lit, uSkyColor + uLowColor * .35, haze) + glow * (1. - haze * .6);
   fragColor = vec4(col * alpha, alpha);
 }`;
-  var UNIFORMS4 = [
+  var UNIFORMS5 = [
     "uForward",
     "uRight",
     "uUp",
@@ -16359,12 +18623,15 @@ void main() {
     "uHeartAt",
     "uVortexFlare",
     "uHeart",
+    "uRiverSeconds",
+    "uRiverGlow",
+    "uRiverLight",
     ...SHADOW_UNIFORMS
   ];
   var CITY_BAND_ROWS = 256;
   function createCityFloor(gl, key = "near") {
-    const prog = program(gl, vertexSource12, fragmentSource12);
-    const U = Object.fromEntries(UNIFORMS4.map((name) => [name, gl.getUniformLocation(prog, name)]));
+    const prog = program(gl, vertexSource15, fragmentSource15);
+    const U = Object.fromEntries(UNIFORMS5.map((name) => [name, gl.getUniformLocation(prog, name)]));
     const mesh = cityFloorMesh(key);
     const circle = cityCircle(key);
     const vao = gl.createVertexArray();
@@ -16391,7 +18658,7 @@ void main() {
           tex = next;
         } });
       },
-      setGnosis({ size, masks, distance: distance2, scale, maxCost, silverScale }) {
+      setGnosis({ size, masks, distance: distance2, scale: scale2, maxCost, silverScale }) {
         const pending = { mask: null, distance: null };
         const finish = () => {
           if (!pending.mask || !pending.distance)
@@ -16400,7 +18667,7 @@ void main() {
             gl.deleteTexture(net.mask);
             gl.deleteTexture(net.distance);
           }
-          net = { mask: pending.mask, distance: pending.distance, scale, maxCost, silverScale };
+          net = { mask: pending.mask, distance: pending.distance, scale: scale2, maxCost, silverScale };
         };
         uploads.push({ size, data: masks, mip: true, row: 0, tex: null, done: (t) => {
           pending.mask = t;
@@ -16447,7 +18714,7 @@ void main() {
         uploads.shift();
         job.done(job.tex);
       },
-      draw(frame, { site, width, height, eye, shadow, seconds = 0, drain = null }) {
+      draw(frame, { site, width, height, eye, shadow: shadow2, seconds = 0, drain = null, riverLight = null }) {
         var _a2, _b2, _c2, _d2;
         if (site !== key || !tex || eye === void 0)
           return;
@@ -16456,8 +18723,8 @@ void main() {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.uniform1i(U.uFloor, 0);
-        if (shadow)
-          shadow(gl, U, 1);
+        if (shadow2)
+          shadow2(gl, U, 1);
         else
           gl.uniform1f(U.uShadowOn, 0);
         gl.uniform3fv(U.uForward, frame.forward);
@@ -16474,6 +18741,9 @@ void main() {
         gl.uniform1f(U.uRadius, circle.radius);
         gl.uniform1f(U.uDay, frame.day);
         gl.uniform1f(U.uFarSkylight, frame.farSkylight);
+        gl.uniform1f(U.uRiverSeconds, riverSeconds(seconds));
+        gl.uniform1f(U.uRiverGlow, riverLight ? riverGlow(frame) : 0);
+        riverLight == null ? void 0 : riverLight(U.uRiverLight);
         gl.uniform3fv(U.uGiant, frame.giant);
         gl.uniform1f(U.uGiantSize, frame.size);
         gl.uniform1i(U.uOne, 1);
@@ -16483,13 +18753,13 @@ void main() {
         gl.uniform1f(U.uWake, night.wake);
         gl.uniform1f(U.uSeconds, seconds);
         const dropData = new Float32Array(MAX_DROPS * 3);
-        ((_b2 = drain == null ? void 0 : drain.drops) != null ? _b2 : []).forEach(({ vortex, f: f5, strength }, i) => {
-          const [bx, by] = BENDS[vortex];
-          dropData.set([circle.east + bx * (1 - f5), circle.north + by * (1 - f5), strength], i * 3);
+        ((_b2 = drain == null ? void 0 : drain.drops) != null ? _b2 : []).forEach(({ vortex, f: f9, strength }, i) => {
+          const [bx, by] = BENDS2[vortex];
+          dropData.set([circle.east + bx * (1 - f9), circle.north + by * (1 - f9), strength], i * 3);
         });
         gl.uniform3fv(U.uDrops, dropData);
-        gl.uniform2f(U.uBendA, circle.east + BENDS[0][0], circle.north + BENDS[0][1]);
-        gl.uniform2f(U.uBendB, circle.east + BENDS[1][0], circle.north + BENDS[1][1]);
+        gl.uniform2f(U.uBendA, circle.east + BENDS2[0][0], circle.north + BENDS2[0][1]);
+        gl.uniform2f(U.uBendB, circle.east + BENDS2[1][0], circle.north + BENDS2[1][1]);
         gl.uniform2f(U.uHeartAt, circle.east, circle.north);
         gl.uniform2fv(U.uVortexFlare, (_c2 = drain == null ? void 0 : drain.flare) != null ? _c2 : [0, 0]);
         gl.uniform1f(U.uHeart, (_d2 = drain == null ? void 0 : drain.heart) != null ? _d2 : 0);
@@ -16531,6 +18801,1447 @@ void main() {
     };
   }
 
+  // js/oikoumene/gl/places.js
+  var LAMP = 4;
+  var ROAD = 7;
+  var HOUSE_PX = 2.2;
+  var HOUSE_GROWTH = 2.1;
+  var FOOT_KM = 8e-3;
+  var HOUSE_MESH = (() => {
+    const out = [], tri = (n3, ...points) => {
+      for (const p of points)
+        out.push(...p, ...n3);
+    };
+    const quad = (n3, a, b, c, d) => {
+      tri(n3, a, b, c);
+      tri(n3, a, c, d);
+    };
+    for (const s of [-1, 1]) {
+      quad([s, 0, 0], [s, -1, 0], [s, 1, 0], [s, 1, 1], [s, -1, 1]);
+      quad([0, s, 0], [-1, s, 0], [1, s, 0], [1, s, 1], [-1, s, 1]);
+      tri([0, s, 0], [-1, s, 1], [1, s, 1], [0, s, 2]);
+      quad([s, 0, 1], [s, -1, 1], [s, 1, 1], [0, 1, 2], [0, -1, 2]);
+    }
+    return new Float32Array(out);
+  })();
+  function roadRibbons(roads) {
+    const vertices = [], indices = [];
+    for (const { wide, sunk, points } of roads) {
+      const n3 = points.length / 3, first = vertices.length / ROAD;
+      for (let i = 0; i < n3; i++) {
+        const a = Math.max(0, i - 1) * 3, b = Math.min(n3 - 1, i + 1) * 3, dx = points[b] - points[a], dy = points[b + 1] - points[a + 1], l = Math.hypot(dx, dy) || 1;
+        for (const side of [-1, 1])
+          vertices.push(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], side, -dy / l, dx / l, sunk ? -wide : wide);
+        if (i < n3 - 1) {
+          const o = first + 2 * i;
+          indices.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+        }
+      }
+    }
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+  }
+  var view = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 uForward, uRight, uUp, uSun, uSkyColor, uLowColor;
+uniform float uPlane, uAspect, uEyeZ, uDay, uFarSkylight, uHeightPx;
+${PROJECTION_GLSL}
+${LAND_PLACE_GLSL}
+// A pixel's size (km) at p.
+float pixelAt(vec3 p) { return 2. * uPlane * max(paniniDepth(p), .1) / uHeightPx; }`;
+  var light = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 uSun, uSkyColor, uLowColor;
+uniform float uDay, uFarSkylight;
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}`;
+  var shadow = `uniform int uOne;
+uniform highp sampler2D uLandHeight;
+${LAND_SHADOW_GLSL}`;
+  var roadVertex = `${view}
+layout(location = 0) in vec4 aPlace;
+layout(location = 1) in vec3 aAcross;
+out vec3 vRoad;                  // across it (km), its half-width, a pixel (km)
+out vec4 vAt;
+flat out float vSunk;
+${shadow}
+out float vLit;
+void main() {
+  vec3 p = groundPlace(aPlace.xyz);
+  float px = pixelAt(p), wide = abs(aAcross.z) * .5 + px * 1.5;
+  vRoad = vec3(aPlace.w * wide, abs(aAcross.z) * .5, px);
+  vSunk = step(aAcross.z, 0.);
+  vAt = vec4(aPlace.xy, length(p), 0.);
+  vLit = landShadow(aPlace.xyz, vec3(0., 0., 1.)) * max(0., uSun.z);
+  gl_Position = groundClip(groundPlace(vec3(aPlace.xy + aAcross.xy * aPlace.w * wide, aPlace.z)), .09);
+}`;
+  var roadFragment = `${light}
+in vec3 vRoad;
+in vec4 vAt;
+flat in float vSunk;
+in float vLit;
+uniform float uFade;
+out vec4 fragColor;
+void main() {
+  float soft = max(fwidth(vRoad.x), .0008), cover = 1. - smoothstep(vRoad.y - soft * .5, vRoad.y + soft * .8, abs(vRoad.x));
+  cover *= min(1., (vRoad.y * 2. + soft * .6) / (soft * 1.4));
+  float worn = landNoise(vAt.xy / .06);
+  vec3 colour = mix(vec3(.86, .77, .58), vec3(.72, .63, .44), worn);
+  if (vSunk > .5) {
+    // Under the sea by now, most of it.
+    float out_ = length(vAt.xy) - uFade;
+    float gap = smoothstep(.2, .42, landNoise(vAt.xy / .19 + 4.));
+    colour = mix(vec3(.62, .59, .50), vec3(.42, .66, .60), smoothstep(-.15, .1, out_));
+    cover *= mix(mix(.35, .8, gap), .7 * gap, smoothstep(-.1, .15, out_)) * (1. - smoothstep(.7, 2.3, out_));
+  }
+  fragColor = vec4(landHaze(landLight(colour, vLit, 1., vAt.z), vAt.z), cover * .88);
+}`;
+  var houseVertex = `${view}
+layout(location = 0) in vec3 aCorner;
+layout(location = 1) in vec3 aFace;
+layout(location = 2) in vec4 aAt;       // east, north, height, turn
+layout(location = 3) in vec4 aSize;     // width, length, walls, roof
+layout(location = 4) in float aKind;
+${shadow}
+flat out vec3 vNormal;
+flat out float vKind, vRoof, vLit, vTone;
+out vec4 vAt;
+void main() {
+  vec3 at = groundPlace(aAt.xyz);
+  float grow = clamp(${HOUSE_PX.toFixed(2)} * pixelAt(at) / aSize.x, 1., ${HOUSE_GROWTH.toFixed(2)});
+  vec4 size = aSize * grow;
+  vec2 c = aCorner.xy * size.xy * .5;
+  float up = aCorner.z < .5 ? -${FOOT_KM.toFixed(4)} : aCorner.z < 1.5 ? size.z : size.z + size.w;
+  bool sail = aKind > 7.5 && aKind < 8.5;
+  // (A cypress: a spire of leaves.)
+  if (aKind > 8.5) c *= aCorner.z > 1.5 ? .0 : aCorner.z < .5 ? .7 : 1.;
+  if (sail && aFace.z + aCorner.z > 1.5) { c.x *= .12; if (aCorner.z > 1.5) c.y *= .15; }
+  vec3 n = aFace.z > .5 ? normalize(vec3(aFace.x * size.w, 0., size.x * .5)) : vec3(aFace.xy, 0.);
+  if (sail && aFace.z > .5) n = vec3(aFace.x, 0., .3);
+  // (The length lies along the turn.)
+  vec2 l = vec2(cos(aAt.w), sin(aAt.w)), s = vec2(l.y, -l.x);
+  vNormal = normalize(vec3(s * n.x + l * n.y, n.z));
+  vKind = aKind; vRoof = aFace.z; vTone = landHash(ivec2(aAt.xy * 4000.));
+  vLit = landShadow(aAt.xyz + vec3(0., 0., .006), vec3(0., 0., 1.));
+  vec3 g = vec3(aAt.xy + s * c.x + l * c.y, aAt.z + up);
+  vec3 p = groundPlace(g);
+  vAt = vec4(c, up, length(p));
+  gl_Position = groundClip(p, .03);
+}`.replace("flat out vec3 vNormal;", `${LAND_NOISE_GLSL}
+flat out vec3 vNormal;`);
+  var houseFragment = `${light}
+uniform float uNight;
+flat in vec3 vNormal;
+flat in float vKind, vRoof, vLit, vTone;
+in vec4 vAt;
+out vec4 fragColor;
+void main() {
+  int kind = int(vKind + .5);
+  vec3 roof = kind == 0 ? vec3(.74, .40, .20) : kind == 1 ? vec3(.63, .31, .16) : kind == 2 ? vec3(.80, .56, .34)
+    : kind == 3 ? vec3(.13, .24, .60) : kind == 4 ? vec3(.09, .42, .38) : kind == 5 ? vec3(.62, .53, .30) : kind == 6 ? vec3(.46, .44, .41) : kind == 7 ? vec3(.40, .30, .20) : kind == 8 ? vec3(.93, .88, .76) : vec3(.14, .30, .145);
+  vec3 wall = kind == 9 ? vec3(.10, .23, .11) : kind == 6 ? vec3(.40, .385, .36) : kind >= 7 ? vec3(.34, .24, .16) : mix(vec3(1., .97, .90), vec3(.98, .90, .75), vTone);
+  vec3 colour = vRoof > .5 ? roof * (.88 + .24 * vTone) : wall;
+  // Darker toward the ground, so it stands on it.
+  colour *= mix(.72, 1., smoothstep(0., .005, vAt.z));
+  float lit = max(0., dot(vNormal, uSun)) * vLit;
+  vec3 c = landHaze(landLight(colour, lit, .8 + .25 * vNormal.z, vAt.w), vAt.w);
+  // Lamplight on the walls of some.
+  if (kind < 6 && vRoof < .5) c += vec3(1., .60, .25) * .26 * uNight * step(.35, fract(vTone * 7.3));
+  fragColor = vec4(c, 1.);
+}`;
+  var lampVertex = `${view}
+layout(location = 0) in vec4 aLamp;     // east, north, height, strength
+${LAND_NOISE_GLSL}
+uniform float uNight, uSeconds, uHarvest;
+out float vBright;
+flat out float vSize;
+void main() {
+  vec3 p = groundPlace(aLamp.xyz);
+  float px = pixelAt(p), own = landHash(ivec2(aLamp.xy * 4000.));
+  // The small ones go out one by one as the night deepens, and are lit again before the dawn; not at the grape harvest.
+  float late = smoothstep(.12, .75, -uSun.z), awake = aLamp.w >= .95 ? 1. : 1. - .85 * (1. - uHarvest) * smoothstep(own - .12, own + .12, late);
+  // Steady, with a slight waver.
+  float waver = .92 + .08 * sin(uSeconds * (1.3 + own) + own * 40.);
+  float radius = .030 * sqrt(aLamp.w) / px;                      // its halo on the ground, in pixels
+  vSize = clamp(radius * 2., 5., 72.);
+  vBright = uNight * awake * waver * sqrt(aLamp.w) * mix(.62, 1., smoothstep(2., 7., vSize));
+  gl_Position = vBright > .004 ? groundClip(p, .06) : vec4(2., 2., 2., 1.);
+  gl_PointSize = vSize;
+}`;
+  var lanternVertex = `${view}
+layout(location = 0) in vec4 aWalk;     // east, north, the way along the rows (radians), how far (km)
+layout(location = 1) in vec2 aWho;      // whose vineyard, and the lantern's own number
+${LAND_NOISE_GLSL}
+${shadow}
+uniform float uNight, uSeconds, uHarvest;
+uniform int uWhich;
+out float vBright;
+flat out float vSize;
+void main() {
+  float own = landHash(ivec2(aWho)), pace = uSeconds * (.0045 + .004 * own) / aWalk.w + own * 7.;
+  // (Stopping a while at each end.)
+  float along = smoothstep(.06, .94, abs(fract(pace) * 2. - 1.)) - .5;
+  vec2 g = aWalk.xy + vec2(cos(aWalk.z), sin(aWalk.z)) * along * aWalk.w;
+  vec3 p = groundPlace(vec3(g, textureLod(uLandHeight, landUV(g), 0.).r + .004));
+  float out_ = step(landHash(ivec2(int(aWho.x) + 500, uWhich)), .62);
+  vSize = clamp(.034 / pixelAt(p), 5., 30.);
+  vBright = uNight * uHarvest * out_ * (.82 + .18 * sin(uSeconds * (2.1 + own) + own * 50.)) * .85;
+  gl_Position = vBright > .004 ? groundClip(p, .06) : vec4(2., 2., 2., 1.);
+  gl_PointSize = vSize;
+}`;
+  var lampFragment = `#version 300 es
+precision highp float;
+in float vBright;
+flat in float vSize;
+out vec4 fragColor;
+void main() {
+  vec2 q = gl_PointCoord * 2. - 1.;
+  float r = length(q), px = r * vSize * .5;
+  if (r > 1.) discard;
+  float core = exp(-px * px * .9), halo = (1. - r) * (1. - r) * .20;
+  fragColor = vec4((vec3(1., .80, .50) * core * .95 + vec3(1., .52, .18) * halo) * vBright, 0.);
+}`;
+  var VIEW2 = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uEyeZ", "uSun", "uSkyColor", "uLowColor", "uDay", "uFarSkylight", "uHeightPx", "uOne", "uLandHeight", "uNight", "uSeconds", "uFade", "uHarvest", "uWhich"];
+  var lampNight = (day) => {
+    const t = Math.min(1, Math.max(0, (0.42 - day) / 0.34));
+    return t * t * (3 - 2 * t);
+  };
+  function createPlaces(gl, places) {
+    var _a2;
+    const made = [];
+    const keep = (thing, free) => {
+      made.push(() => free.call(gl, thing));
+      return thing;
+    };
+    try {
+      const build = (vertex, fragment) => {
+        const prog = keep(program(gl, vertex, fragment), gl.deleteProgram);
+        return { prog, U: Object.fromEntries(VIEW2.map((name) => [name, gl.getUniformLocation(prog, name)])) };
+      };
+      const roadP = build(roadVertex, roadFragment), houseP = build(houseVertex, houseFragment), lampP = build(lampVertex, lampFragment), lanternP = build(lanternVertex, lampFragment);
+      const attributes = (data, sizes, { first = 0, divisor = 0 } = {}) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, keep(gl.createBuffer(), gl.deleteBuffer));
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        const stride = sizes.reduce((a, b) => a + b) * 4;
+        let offset2 = 0;
+        sizes.forEach((size, k) => {
+          gl.enableVertexAttribArray(first + k);
+          gl.vertexAttribPointer(first + k, size, gl.FLOAT, false, stride, offset2);
+          if (divisor)
+            gl.vertexAttribDivisor(first + k, divisor);
+          offset2 += size * 4;
+        });
+      };
+      const array = (fill) => {
+        const vao = keep(gl.createVertexArray(), gl.deleteVertexArray);
+        gl.bindVertexArray(vao);
+        fill();
+        gl.bindVertexArray(null);
+        return vao;
+      };
+      const ribbons = roadRibbons(places.roads);
+      const roads = array(() => {
+        attributes(ribbons.vertices, [4, 3]);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, keep(gl.createBuffer(), gl.deleteBuffer));
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ribbons.indices, gl.STATIC_DRAW);
+      });
+      const houses = array(() => {
+        attributes(HOUSE_MESH, [3, 3]);
+        attributes(new Float32Array(places.houses.flat()), [4, 4, 1], { first: 2, divisor: 1 });
+      });
+      const lamps = array(() => attributes(new Float32Array(places.lamps.flat()), [LAMP]));
+      const walks = (_a2 = places.lanterns) != null ? _a2 : [], lanterns = array(() => attributes(new Float32Array(walks.flat()), [4, 2]));
+      return {
+        draw(frame, { width, height, eye, seconds = 0, bindHeights, year = null }) {
+          if (!eye)
+            return;
+          const night = lampNight(frame.day);
+          const start = ({ prog, U }, vao) => {
+            var _a3, _b2;
+            gl.useProgram(prog);
+            setGroundView(gl, U, frame, width / height, eye);
+            gl.uniform1f(U.uHeightPx, height);
+            gl.uniform1i(U.uOne, 1);
+            gl.uniform1f(U.uNight, night);
+            gl.uniform1f(U.uSeconds, seconds % 36e3);
+            gl.uniform1f(U.uFade, places.shore);
+            gl.uniform1f(U.uHarvest, (_a3 = year == null ? void 0 : year.harvest) != null ? _a3 : 0);
+            gl.uniform1i(U.uWhich, (_b2 = year == null ? void 0 : year.night) != null ? _b2 : 0);
+            if (U.uLandHeight)
+              bindHeights(U.uLandHeight);
+            gl.bindVertexArray(vao);
+          };
+          gl.enable(gl.DEPTH_TEST);
+          gl.enable(gl.BLEND);
+          gl.depthMask(false);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
+          start(roadP, roads);
+          gl.drawElements(gl.TRIANGLES, ribbons.indices.length, gl.UNSIGNED_INT, 0);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          start(houseP, houses);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, HOUSE_MESH.length / 6, places.houses.length);
+          gl.enable(gl.BLEND);
+          if (night > 4e-3) {
+            gl.depthMask(false);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            start(lampP, lamps);
+            gl.drawArrays(gl.POINTS, 0, places.lamps.length);
+            if ((year == null ? void 0 : year.harvest) > 0 && walks.length) {
+              start(lanternP, lanterns);
+              gl.drawArrays(gl.POINTS, 0, walks.length);
+            }
+            gl.depthMask(true);
+          }
+          gl.bindVertexArray(null);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.disable(gl.DEPTH_TEST);
+        },
+        destroy() {
+          for (const free of made.splice(0).reverse())
+            free();
+        }
+      };
+    } catch (error) {
+      for (const free of made.splice(0).reverse())
+        free();
+      throw error;
+    }
+  }
+
+  // js/oikoumene/gl/storm-volume.js
+  var STORM_NOISE_SIZE = 64;
+  var STORM_DETAIL_SIZE = 32;
+  var STORM_VOLUME = {
+    top: 12.5,
+    cell: 11,
+    density: 14,
+    anvil: 25,
+    grow: 12,
+    billow: 2.4,
+    erode: 0.45,
+    steps: 260,
+    lightSteps: 5
+  };
+  var f7 = (value) => value.toFixed(5);
+  var STORM_VOLUME_GLSL = `
+uniform vec4 uVolume;        // on (0/1), tallest tops (km above the eye), towers' size (km), density
+uniform vec4 uVolumeShape;   // anvil reach (km), grows over (km), billows' size (km), erosion
+uniform ivec2 uVolumeSteps;  // steps, light steps
+uniform highp sampler3D uStormBase, uStormDetail;
+
+struct Column { float vigour, top, anvil; };
+// The storm at a point (km east, north, up): how strong its tower is there (0\u20131), how tall, and the anvil above.
+// Each height reads the ground's field a little displaced (by broad 3D noise, and leaning downwind as it rises): read
+// straight up, the towers were columns with vertical walls, streaked up their sides.
+Column columnAt(vec3 at) {
+  Column c;
+  float rise = max(at.z - uStormCloud.z, 0.);
+  vec2 p = at.xy - uFront.xy * rise * .3
+         + (textureLod(uStormBase, vec3(at.xy / 23., at.z / 11. + .37), 1.).gb - .55) * 4.;
+  float along = dot(p, uFront.xy), across = dot(p, vec2(-uFront.y, uFront.x));
+  float lead = uStorm.x + uStorm.y + stormShift(across, 0.), trail = uStorm.x - uStorm.y + stormShift(across, 1.);
+  float behind = lead - along, depth = max(lead - trail, 1.);
+  float inBand = smoothstep(0., 4., behind) * smoothstep(0., 6., along - trail);
+  float age = behind / depth;
+  float grow = smoothstep(0., uVolumeShape.y, behind) * (1. - .55 * smoothstep(.35, 1., age));
+  // Domed: a Worley field peaks at each cell's middle.
+  float cells = textureLod(uStormBase, vec3(p / (uVolume.z * 4.), .5), 0.).g * .75
+              + textureLod(uStormBase, vec3(p / (uVolume.z * 1.7), .25), 0.).b * .25;
+  c.vigour = inBand * grow * pow(clamp((cells - .2) / .7, 0., 1.), 1.6);
+  float base = uStormCloud.z;
+  c.top = base + 2.5 + (uVolume.y - base - 2.5) * sqrt(c.vigour);
+  // The anvil: from the older towers forward past the leading edge, thinning out ahead.
+  c.anvil = smoothstep(-depth * .7, -depth * .2, -behind) * (1. - smoothstep(0., max(uVolumeShape.x, .1), along - lead))
+          * smoothstep(-6., 4., along - trail);
+  return c;
+}
+
+// Density (per km) at a point (km east, north, up from the eye), at a footprint (km); without the detail when cheap.
+float stormDensity(vec3 p, Column c, float footprint, bool cheap) {
+  float base = uStormCloud.z;
+  if (p.z < base - .1) return 0.;
+  float h = (p.z - base) / max(c.top - base, .1);
+  // (Weak towers are no cloud at all: given a floor, they spread a pale veil between the strong ones.)
+  float profile = smoothstep(-.02, .06, h) * (1. - smoothstep(.62, 1.02, h)) * smoothstep(.0, .5, c.vigour);
+  // (Thin: a thick anvil blacked out the whole sky beneath it.)
+  float anvilH = uVolume.y - .8;
+  float anvil = c.anvil * smoothstep(anvilH - 1.1, anvilH - .5, p.z) * (1. - smoothstep(anvilH + .1, anvilH + .6, p.z)) * .45;
+  float coverage = max(profile, anvil);
+  if (coverage <= .01) return 0.;
+  // Billows rise through the towers as the storm travels (by its own travel, so scrubbing agrees).
+  float tile = uVolumeShape.z * 6.;
+  vec3 q = vec3(p.xy - uFront.xy * uStorm.x * .14, p.z - uStorm.x * .11) / tile;
+  float lod = max(0., log2(footprint / tile * ${f7(STORM_NOISE_SIZE)}));
+  vec4 n = textureLod(uStormBase, q, lod);
+  float fbm = n.g * .625 + n.b * .25 + n.a * .125;
+  float shape = clamp((n.r - (fbm - 1.)) / (2. - fbm), 0., 1.);
+  float d = clamp((shape - (1. - coverage)) / max(coverage, .01), 0., 1.);
+  // The anvil is a smooth sheet (eroded, it broke into specks against the sky).
+  if (profile < anvil) return anvil * smoothstep(.35, .75, shape) * .3 * uVolume.w;
+  if (!cheap && d > 0.) {
+    float detailTile = tile / 5.3;
+    vec3 dn = textureLod(uStormDetail, q * 5.3, max(0., log2(footprint / detailTile * ${f7(STORM_DETAIL_SIZE)}))).rgb;
+    float detail = dn.r * .625 + dn.g * .25 + dn.b * .125;
+    // Wispy at the base, billowy higher up.
+    detail = mix(detail, 1. - detail, clamp(h * 4., 0., 1.));
+    d = clamp((d - detail * uVolumeShape.w) / max(1. - detail * uVolumeShape.w, .01), 0., 1.);
+  }
+  return d * uVolume.w;
+}
+
+float stormPhase(float c, float g) { return (1. - g * g) / pow(1. + g * g - 2. * g * c, 1.5) / 12.566; }
+
+// The storm along a ray (r, unit), split where the ray meets the layer (split: km across the ground): what lies before
+// it (front) and beyond it (back), each premultiplied colour and transmittance.
+void marchStorm(vec3 r, float split, float pixel, out vec4 front, out vec4 back) {
+  front = vec4(0., 0., 0., 1.);
+  back = vec4(0., 0., 0., 1.);
+  if (uVolume.x <= 0. || uStorm.w <= 0.) return;
+  float across = max(length(r.xy), 1e-4), base = uStormCloud.z;
+  // Interleaved gradient noise: each pixel starts its steps a little apart, which hides their bands.
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  vec3 sunColour = vec3(1., .93, .82) * 2.6 * mix(vec3(1., .55, .3), vec3(1.), smoothstep(.02, .35, uSun.z)) * uDay;
+  vec3 skyAmbient = uSkyColor * .8 + uLowColor * .15 + .01, groundAmbient = vec3(.04, .055, .05) * uDay + .004;
+  float cosSun = dot(r, uSun);
+  float phase = mix(stormPhase(cosSun, .6), stormPhase(cosSun, -.25), .45);
+  vec3 light = vec3(0.);
+  float through = 1., l = .3 + jitter * .5;
+  bool split_ = false;
+  for (int i = 0; i < 400 * uOne; i++) {
+    if (i >= uVolumeSteps.x || l > 220.) break;
+    float s = l * across, z = r.z * l + uK * s * s;
+    if (!split_ && s >= split) { split_ = true; front = vec4(light, through); light = vec3(0.); through = 1.; }
+    if (through < .01) { if (split_) break; l = split / across; continue; }
+    // (Coarser than about 1/170 of the distance, the jittered starts showed as a screen of dots.)
+    float stride = max(.12, l * .006);
+    if (z > uVolume.y + 1.5) { if (r.z > 0.) break; l += stride * 2.; continue; }
+    vec3 p = vec3(r.xy * l, z);
+    Column col = columnAt(p);
+    // Over empty air (no tower here, or above it; and not in the anvil's layer), stride.
+    bool inTower = col.vigour > .01 && z < col.top + .3 && z > base - .1;
+    bool inAnvil = col.anvil > .01 && z > uVolume.y - 2.6 && z < uVolume.y + 1.;
+    // (Only while the stride's far end is empty too: landing inside a tower from a long stride, each pixel's jittered
+    // start went in at a different depth, and thin cloud showed as a screen of dots.)
+    if (!inTower && !inAnvil) {
+      float skip = max(stride * 3., .8), ls = (l + skip) * across, lz = r.z * (l + skip) + uK * ls * ls;
+      Column next = columnAt(vec3(r.xy * (l + skip), lz));
+      bool empty = !(next.vigour > .01 && lz < next.top + .3 && lz > base - .1) && !(next.anvil > .01 && lz > uVolume.y - 2.6 && lz < uVolume.y + 1.);
+      l += empty ? skip : stride;
+      continue;
+    }
+    // (Filtered to the step as well as the pixel: finer noise, read every few hundred metres along the ray, changed
+    // at random as the storm moved, and the towers flickered in patches.)
+    float d = stormDensity(p, col, max(l * pixel, stride), false);
+    if (d > 0.) {
+      // Toward the sun: a few steps, each longer than the last.
+      float depth = 0., step_ = .25;
+      vec3 at = p;
+      for (int j = 0; j < 10 * uOne; j++) {
+        if (j >= uVolumeSteps.y) break;
+        at += uSun * step_;
+        depth += stormDensity(at, columnAt(at), step_, j > 1) * step_;
+        step_ *= 1.9;
+      }
+      float lit = exp(-depth) + .35 * exp(-depth * .3) + .12 * exp(-depth * .08);
+      float powder = 1. - exp(-d * 2.);
+      float up = clamp((z - base) / (uVolume.y - base), 0., 1.);
+      vec3 c = sunColour * phase * lit * mix(1., powder, .5) * 4. + mix(groundAmbient, skyAmbient, sqrt(up));
+      c += vec3(.85, .34, .17) * uBlush * up * lit;
+      // Lightning within it.
+      float near = length(p.xy - uFlash.xy);
+      c += vec3(.72, .74, 1.) * uFlash.z * 2.2 * exp(-near * near / 150.) * (.4 + up);
+      float absorb = exp(-d * stride);
+      // Into the air with distance.
+      c = mix(c, murk(0.), 1. - exp(-s * .006));
+      light += through * c * (1. - absorb);
+      through *= absorb;
+    }
+    l += stride;
+  }
+  if (split_) back = vec4(light, through);
+  else front = vec4(light, through);
+}
+`;
+  var GENERATOR = `#version 300 es
+precision highp float;
+precision highp int;
+uniform int uKind, uLayer, uSize, uOne;
+out vec4 fragColor;
+float hashCell(ivec3 c, int seed) {
+  uvec3 v = uvec3(c) * uvec3(1597334673u, 3812015801u, 2798796415u);
+  uint n = (v.x ^ v.y ^ v.z ^ (uint(seed) * 747796405u)) * 1597334673u;
+  n ^= n >> 16; n *= 2246822519u; n ^= n >> 13;
+  return float(n) / 4294967295.;
+}
+// (No % on negative ints.)
+ivec3 wrapCell(ivec3 c, int n) { return c - n * ivec3(floor(vec3(c) / float(n))); }
+float worley(vec3 x, int cells, int seed) {
+  vec3 f = x * float(cells);
+  ivec3 i = ivec3(floor(f));
+  float best = 9.;
+  for (int k = 0; k < 27 * uOne; k++) {
+    ivec3 c = i + ivec3(k - 3 * (k / 3), (k / 3) - 3 * (k / 9), k / 9) - 1;
+    ivec3 w = wrapCell(c, cells);
+    vec3 at = vec3(c) + vec3(hashCell(w, seed), hashCell(w, seed + 1), hashCell(w, seed + 2));
+    best = min(best, dot(at - f, at - f));
+  }
+  return 1. - min(1., sqrt(best));
+}
+float perlin(vec3 x, int period, int seed) {
+  vec3 f = x * float(period);
+  ivec3 i = ivec3(floor(f));
+  vec3 t = f - vec3(i), u = t * t * t * (t * (t * 6. - 15.) + 10.);
+  float sum = 0.;
+  for (int k = 0; k < 8 * uOne; k++) {
+    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2);
+    ivec3 w = wrapCell(i + o, period);
+    float a = hashCell(w, seed) * 6.2831853, b = hashCell(w, seed + 7) * 2. - 1., r = sqrt(1. - b * b);
+    vec3 d = t - vec3(o);
+    float g = cos(a) * r * d.x + sin(a) * r * d.y + b * d.z;
+    vec3 wt = mix(1. - u, u, vec3(o));
+    sum += g * wt.x * wt.y * wt.z;
+  }
+  return sum;
+}
+void main() {
+  vec3 x = vec3(gl_FragCoord.xy, float(uLayer) + .5) / float(uSize);
+  if (uKind == 1) {
+    fragColor = vec4(worley(x, 4, 41), worley(x, 8, 43), worley(x, 16, 45), 1.);
+    return;
+  }
+  float p = 0., amp = 1., total = 0.;
+  for (int o = 0; o < 4 * uOne; o++) { p += amp * perlin(x, 4 << o, 11 + o); total += amp; amp *= .5; }
+  p = p / total * .5 + .5;
+  vec3 w = vec3(0.);
+  for (int k = 0; k < 9 * uOne; k++) {
+    int band = k / 3, octave = k - 3 * band;
+    float v = worley(x, (4 << band) << octave, 3 + 2 * k);
+    float share = octave == 0 ? .625 : (octave == 1 ? .25 : .125);
+    if (band == 0) w.x += v * share; else if (band == 1) w.y += v * share; else w.z += v * share;
+  }
+  fragColor = vec4(clamp((p - (w.x - 1.)) / (2. - w.x), 0., 1.), w);
+}`;
+  var GENERATOR_VERTEX = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  function createStormNoise(gl) {
+    const built = [];
+    const release = () => {
+      for (const r of built.reverse()) {
+        try {
+          r();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      built.length = 0;
+    };
+    try {
+      const prog = program(gl, GENERATOR_VERTEX, GENERATOR, "storm noise");
+      built.push(() => gl.deleteProgram(prog));
+      const vao = fullscreenTriangle(gl);
+      built.push(() => gl.deleteVertexArray(vao));
+      const fbo = gl.createFramebuffer();
+      built.push(() => gl.deleteFramebuffer(fbo));
+      const lastFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING), lastViewport = gl.getParameter(gl.VIEWPORT);
+      const blending = gl.isEnabled(gl.BLEND);
+      gl.disable(gl.BLEND);
+      gl.useProgram(prog);
+      gl.bindVertexArray(vao);
+      gl.uniform1i(gl.getUniformLocation(prog, "uOne"), 1);
+      const make = (kind, size) => {
+        const texture2 = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_3D, texture2);
+        gl.texStorage3D(gl.TEXTURE_3D, Math.log2(size) + 1, gl.RGBA8, size, size, size);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.viewport(0, 0, size, size);
+        gl.uniform1i(gl.getUniformLocation(prog, "uKind"), kind);
+        gl.uniform1i(gl.getUniformLocation(prog, "uSize"), size);
+        for (let layer = 0; layer < size; layer++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture2, 0, layer);
+          gl.uniform1i(gl.getUniformLocation(prog, "uLayer"), layer);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, lastFramebuffer);
+        gl.bindTexture(gl.TEXTURE_3D, texture2);
+        gl.generateMipmap(gl.TEXTURE_3D);
+        for (const [key, value] of [
+          [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+          [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+          [gl.TEXTURE_WRAP_S, gl.REPEAT],
+          [gl.TEXTURE_WRAP_T, gl.REPEAT],
+          [gl.TEXTURE_WRAP_R, gl.REPEAT]
+        ])
+          gl.texParameteri(gl.TEXTURE_3D, key, value);
+        gl.bindTexture(gl.TEXTURE_3D, null);
+        return texture2;
+      };
+      const base = make(0, STORM_NOISE_SIZE);
+      built.push(() => gl.deleteTexture(base));
+      const detail = make(1, STORM_DETAIL_SIZE);
+      built.push(() => gl.deleteTexture(detail));
+      gl.bindVertexArray(null);
+      gl.viewport(...lastViewport);
+      if (blending)
+        gl.enable(gl.BLEND);
+      gl.deleteProgram(prog);
+      built.splice(0, 1);
+      return { base, detail, destroy: release };
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
+  // js/oikoumene/sim/alsos-mist.js
+  var FOG_BUILD_PER_HOUR = 0.22;
+  var FOG_BURN_PER_HOUR = 0.9;
+  var FOG_HISTORY_HOURS = 30;
+  var FOG_STEP_HOURS = 0.25;
+  var FOG_ECLIPSE_BOOST = 2.5;
+  var FOG_LOW_KM = -0.45;
+  var HIGH_DAY_TOP_KM = 0.035;
+  var alsos = sites.alsos;
+  var where = locationFor(alsos.lat, alsos.lon, 0);
+  var CLIMATE = [
+    ["Pachnon", 0.8, 1.4, -0.12, 0, 3, 0.3, 5e-3, 0.25, -1],
+    ["Glaukon", 0.8, 1.3, -0.1, 0.05, 3.5, 0.35, 5e-3, 0.2, -0.9],
+    ["Selason", 0.9, 1.1, -0.08, 0.1, 4, 0.4, 0.01, 0.12, -0.6],
+    ["Auxesis", 1, 1, -0.06, 0.2, 4.5, 0.45, 0.015, 0.05, -0.1],
+    ["Epiklysis", 1.3, 0.55, -0.035, 0.25, 5.5, 0.65, 0.03, 0, 0.8],
+    ["Ardeusis", 1.3, 0.55, -0.035, 0.35, 5, 0.6, 0.03, 0, 0.9],
+    ["Ombroessa", 1.35, 0.5, -0.03, 0.3, 6.5, 0.75, 0.04, 0, 1],
+    ["Anthoessa", 1, 0.8, -0.05, 0.55, 4, 0.45, 0.01, 0, 0.4],
+    ["Koralloessa", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
+    ["Eschareion", 0.35, 1.4, -0.13, 1, 3, 0.35, 0, 0, 0],
+    ["Typheion", 0.4, 1.3, -0.12, 1, 4, 0.5, 0, 0, 0],
+    ["Kaumateion", 0.35, 1.4, -0.13, 0.95, 3, 0.35, 0, 0, 0],
+    ["Sykophoria", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
+    ["Botryophoria", 0.8, 1, -0.07, 0.6, 4, 0.45, 0.01, 0, 0.1],
+    ["Stachyophoria", 1, 0.9, -0.06, 0.45, 4.5, 0.5, 0.015, 0, 0.2],
+    ["Phyllokrypta", 1.25, 0.7, -0.04, 0.3, 3.5, 0.4, 0.06, 0.15, 0.3],
+    ["Omichlokrypta", 1.5, 0.5, -0.025, 0.2, 1.8, 0.15, 0.3, 0.35, 0.5],
+    ["Spodokrypta", 1.3, 0.65, -0.04, 0.1, 2.5, 0.25, 0.08, 0.3, -0.4],
+    ["year-end", 1.3, 0.6, -0.035, 0.05, 1.5, 0.15, 0.08, 0.3, -0.5]
+  ].map(([name, fog, burn, top, haze, wind, gust, high, floor, tone]) => ({ name, fog, burn, top, haze, wind, gust, high, floor, tone }));
+  var CLIMATE_KEYS = ["fog", "burn", "top", "haze", "wind", "gust", "high", "floor", "tone"];
+  var CLIMATE_DAYS = CLIMATE.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : solarMonths.length * monthLength + (solarYear - solarMonths.length * monthLength) / 2);
+  function climateAt(time) {
+    const day = (time % solarYear + solarYear) % solarYear;
+    let i = CLIMATE_DAYS.findIndex((d) => d > day) - 1;
+    if (i === -2)
+      i = CLIMATE.length - 1;
+    const from = i < 0 ? CLIMATE.length - 1 : i, to = (from + 1) % CLIMATE.length;
+    const start = CLIMATE_DAYS[from] - (i < 0 ? solarYear : 0);
+    const end = CLIMATE_DAYS[to] + (to === 0 && i >= 0 ? solarYear : 0);
+    const f9 = smooth(0, 1, (day - start) / (end - start));
+    const out = { name: f9 < 0.5 ? CLIMATE[from].name : CLIMATE[to].name };
+    for (const key of CLIMATE_KEYS)
+      out[key] = mix(CLIMATE[from][key], CLIMATE[to][key], f9);
+    return out;
+  }
+  function spellAt(time) {
+    return roundPeriodic((t) => 0.35 + 1.3 * clamp2(0.7 * noise(t / 3.2, 17.3) + 0.3 * noise(t / 1.1, -4.1), 0, 1), time);
+  }
+  var LOCAL_NOON = (() => {
+    let best = -2, at2 = 0;
+    for (let m = 0; m < 1440; m += 5) {
+      const z = skyAt(newYearTotality + 100 + m / 1440, where).sun[2];
+      if (z > best) {
+        best = z;
+        at2 = m / 1440;
+      }
+    }
+    return ((newYearTotality + 100 + at2) % 1 + 1) % 1;
+  })();
+  function highDayAt(time) {
+    const night = Math.floor(time - LOCAL_NOON);
+    return hash(roundDay(night, LOCAL_NOON), 9157) < climateAt(night + LOCAL_NOON + 0.5).high ? 1 : 0;
+  }
+  function burning(sky) {
+    var _a2;
+    return smooth(0, 0.57, sky.sun[2]) * (1 - clamp2((_a2 = sky.coverage) != null ? _a2 : 0, 0, 1));
+  }
+  function fogAt(time, sky = (t) => skyAt(t, where)) {
+    var _a2;
+    let fog = 0;
+    for (let hours = FOG_HISTORY_HOURS; hours > 0; hours -= FOG_STEP_HOURS) {
+      const s = sky(time - hours / 24);
+      const night = 1 - smooth(-0.06, 0.05, s.sun[2]);
+      const eclipse = Math.max(0, clamp2((_a2 = s.coverage) != null ? _a2 : 0, 0, 1) - night);
+      const at2 = time - hours / 24;
+      const climate = climateAt(at2), spell = spellAt(at2);
+      const witching = witchingAt(at2);
+      const readiness = Math.max(climate.fog * spell, highDayAt(at2) * 1.6, witching * 1.8);
+      const floor = Math.max(climate.floor, 0.45 * witching);
+      const build = FOG_BUILD_PER_HOUR * readiness * (night + FOG_ECLIPSE_BOOST * eclipse);
+      fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - floor));
+      fog = clamp2(fog, 0, 1);
+    }
+    return fog;
+  }
+  var SNOW_CHANCE = { Pachnon: 0.25, Glaukon: 0.15, Selason: 0.05, Spodokrypta: 0.1, "year-end": 0.1 };
+  var SNOW_FALLS = 0.55;
+  var SNOW_FADE_DAYS = 0.9;
+  function snowAt(time) {
+    var _a2;
+    let lying = 0;
+    const latest = Math.floor(time - LOCAL_NOON);
+    for (let night = latest; night > latest - 4; night--) {
+      const chance = (_a2 = SNOW_CHANCE[climateAt(night + LOCAL_NOON + 0.5).name]) != null ? _a2 : 0;
+      if (!(hash(roundDay(night, LOCAL_NOON), 4421) < chance))
+        continue;
+      const age = time - (night + LOCAL_NOON + SNOW_FALLS);
+      lying = Math.max(lying, age < 0 ? smooth(-0.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS));
+    }
+    return lying;
+  }
+  function witchingAt(time) {
+    const day = (time % solarYear + solarYear) % solarYear;
+    const start = solarMonths.length * monthLength, span = solarYear - start;
+    if (day < start)
+      return 0;
+    return Math.pow(Math.sin(Math.PI * (day - start) / span), 0.6);
+  }
+  function fogState(fog, time) {
+    const climate = climateAt(time);
+    const spell = spellAt(time);
+    const high = highDayAt(time);
+    const top = high ? HIGH_DAY_TOP_KM : climate.top + 0.02 * (spell - 1);
+    return {
+      level: mix(FOG_LOW_KM, top, Math.pow(fog, 0.8)),
+      amount: smooth(0.02, 0.3, fog),
+      haze: climate.haze * clamp2(1.25 - 0.5 * spell, 0, 1),
+      tone: climate.tone,
+      climate,
+      spell,
+      high,
+      solarDay: (time % solarYear + solarYear) % solarYear,
+      rime: clamp2(-1.5 * climate.tone - 0.5, 0, 1) * smooth(0.45, 0.85, fog),
+      snow: snowAt(time),
+      witching: witchingAt(time)
+    };
+  }
+  function createFogClock(sky) {
+    let lastTime = null, last = null;
+    return (time) => {
+      if (time !== lastTime) {
+        lastTime = time;
+        last = fogState(fogAt(time, sky), time);
+      }
+      return last;
+    };
+  }
+  var MIST_WIND_HEADING = 0.6;
+  var MIST_WIND_SWING = 0.45;
+  var MIST_WIND_SPEED = 45e-4;
+  var MIST_DRIFT_WRAP = 2e3;
+  function windAt(seconds, climate = null) {
+    var _a2;
+    const gust = (_a2 = climate == null ? void 0 : climate.gust) != null ? _a2 : 0.4;
+    const mean = climate ? climate.wind / 1e3 : MIST_WIND_SPEED;
+    const heading = MIST_WIND_HEADING + MIST_WIND_SWING * (0.5 + gust) / 0.9 * 2 * (noise(seconds / 700, 3.1) - 0.5);
+    const speed = mean * (1 - gust + 2 * gust * noise(seconds / 90, 7.7));
+    return { direction: [Math.cos(heading), Math.sin(heading)], speed };
+  }
+  function createMistWind() {
+    let last = null;
+    const drift = [0, 0];
+    return (seconds, climate = null, witching = 0) => {
+      const wind = windAt(seconds, climate);
+      const dt = last === null ? 0 : clamp2(seconds - last, 0, 0.25);
+      last = seconds;
+      const along = 1 - 2 * witching;
+      drift[0] = (drift[0] + along * wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      drift[1] = (drift[1] + along * wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP;
+      return { drift: [drift[0], drift[1]], direction: wind.direction, speed: wind.speed };
+    };
+  }
+
+  // js/oikoumene/sim/alsos-sky.js
+  var ALSOS_SKY = [
+    ["Pachnon", 0.35, 0.2, 2.6, 0, 0, 0],
+    ["Glaukon", 0.35, 0.2, 2.6, 0, 0, 0],
+    ["Selason", 0.4, 0.25, 2.2, 0.05, 0, 0],
+    ["Auxesis", 0.45, 0.3, 1.5, 0.2, 0, 0.1],
+    ["Epiklysis", 0.72, 0.55, 0.55, 0.25, 0.05, 0.5],
+    ["Ardeusis", 0.75, 0.6, 0.45, 0.3, 0.1, 0.6],
+    ["Ombroessa", 0.78, 0.6, 0.4, 0.3, 0.12, 0.6],
+    ["Anthoessa", 0.5, 0.35, 0.9, 0.55, 0.15, 0.15],
+    ["Koralloessa", 0.25, 0.2, 1.4, 0.8, 0.2, 0],
+    ["Eschareion", 0.12, 0.2, 1.7, 1, 0.35, 0],
+    ["Typheion", 0.15, 0.22, 1.6, 1, 0.4, 0],
+    ["Kaumateion", 0.12, 0.2, 1.7, 1, 0.35, 0],
+    ["Sykophoria", 0.2, 0.25, 1.4, 0.8, 0.25, 0],
+    ["Botryophoria", 0.3, 0.3, 1.2, 0.5, 0.1, 0],
+    ["Stachyophoria", 0.4, 0.35, 1, 0.3, 0.05, 0.05],
+    ["Phyllokrypta", 0.55, 0.45, 0.7, 0.1, 0, 0.2],
+    ["Omichlokrypta", 0.8, 0.55, 0.35, 0, 0, 0.35],
+    ["Spodokrypta", 0.55, 0.4, 0.8, 0, 0, 0.15],
+    ["year-end", 0.5, 0.4, 0.9, 0, 0, 0.1]
+  ];
+  var KEYS = ["cover", "dark", "base", "heap", "storm", "drizzle"];
+  var MIDDLES2 = ALSOS_SKY.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : (solarMonths.length * monthLength + solarYear) / 2);
+  function byMonth2(time) {
+    const day = (time % solarYear + solarYear) % solarYear;
+    const next = MIDDLES2.findIndex((m) => m > day), to = next < 0 ? 0 : next, from = (to - 1 + MIDDLES2.length) % MIDDLES2.length;
+    const start = MIDDLES2[from] - (next === 0 ? solarYear : 0), end = MIDDLES2[to] + (next < 0 ? solarYear : 0);
+    const t = smooth(start, end, day);
+    return Object.fromEntries(KEYS.map((key, k) => [key, mix(ALSOS_SKY[from][k + 1], ALSOS_SKY[to][k + 1], t)]));
+  }
+  var localHour = (time) => ((time - LOCAL_NOON + 0.5) % 1 + 1) % 1;
+  var FRONT_DIRECTION = [Math.cos(MIST_WIND_HEADING), Math.sin(MIST_WIND_HEADING)];
+  var STORM_SPEED = 22 * 24;
+  var STORM_HALF_KM = [30, 60];
+  var STORM_EDGE_KM = 22;
+  var STORM_CEILING_LAG_KM = 8;
+  var STORM_HOUR = 0.62;
+  var FRONT_LEAD = 2.5 / 24;
+  var FRONT_REACH_KM = STORM_SPEED * FRONT_LEAD;
+  var STORM_SKY = { cover: 0.9, dark: 0.88, base: 0.8, rain: 0.85 };
+  function plainSkyAt(time) {
+    const m = byMonth2(time), hour = localHour(time);
+    const since = ((time - LOCAL_NOON) % 1 + 1) % 1;
+    const clear = mix(highDayAt(time - 0.2), highDayAt(time), smooth(0, 0.15, since));
+    const spell = (spellAt(time) - 0.35) / 1.3;
+    let cover = m.cover * mix(0.45, 1.35, spell) * (1 - 0.7 * clear);
+    let dark = m.dark * mix(0.6, 1.2, spell) * (1 - 0.5 * clear);
+    const base = m.base * mix(1.15, 0.85, spell);
+    const build = smooth(0.42, 0.62, hour) * (1 - smooth(0.7, 0.85, hour)) * m.heap;
+    cover = mix(cover, 0.3 + 0.4 * m.heap, build * 0.8);
+    dark = Math.max(dark, 0.35 * build);
+    const drizzle = m.drizzle * smooth(0.45, 0.75, dark) * (1 - clear);
+    return { cover: clamp2(cover, 0, 0.95), dark: clamp2(dark, 0, 1), base: Math.max(0.3, base), rain: drizzle * 0.45 };
+  }
+  function stormFront(time) {
+    const midnight = LOCAL_NOON - 0.5, day = Math.round(time - midnight - STORM_HOUR), m = byMonth2(day + LOCAL_NOON);
+    const keyed = roundDay(day, midnight);
+    if (hash(keyed, 4421) >= m.storm || highDayAt(day + LOCAL_NOON))
+      return null;
+    const overhead = day + midnight + STORM_HOUR + 0.06 * (hash(keyed, 977) - 0.5);
+    const half = STORM_HALF_KM[0] + (STORM_HALF_KM[1] - STORM_HALF_KM[0]) * hash(keyed, 1291);
+    const since = time - overhead, phase = [hash(keyed, 31), hash(keyed, 57)].map((h) => h * 2 * Math.PI);
+    const swing = (km, perDay, phase2) => km * (Math.sin(2 * Math.PI * perDay * since + phase2) - Math.sin(phase2));
+    return { centre: since * STORM_SPEED + swing(6, 3, phase[0]) + swing(2, 7, phase[1]), half };
+  }
+  var stormOver = (front, along = 0) => {
+    if (!front)
+      return 0;
+    const from = along - front.centre;
+    return 1 - smooth(front.half, front.half + STORM_EDGE_KM, Math.abs(from) + (from > 0 ? STORM_CEILING_LAG_KM : 0));
+  };
+  function alsosSkyAt(time) {
+    const plain = plainSkyAt(time), front = stormFront(time), storm = stormOver(front);
+    const at2 = Object.fromEntries(Object.keys(STORM_SKY).map((key) => [key, mix(plain[key], STORM_SKY[key], storm)]));
+    return __spreadProps(__spreadValues({}, at2), {
+      storm,
+      front: { storm: front, now: plain, up: plainSkyAt(time + FRONT_LEAD), down: plainSkyAt(time - FRONT_LEAD) }
+    });
+  }
+
+  // js/oikoumene/gl/clouds.js
+  var CLOUD_NOISE_SIZE = 256;
+  var TILES = [61, 23, 7.3];
+  var SHARES = [0.55, 0.3, 0.15];
+  var NOISE_DEVIATION = 0.18;
+  var SHAPE_DEVIATION = NOISE_DEVIATION * Math.hypot(...SHARES);
+  function cloudThreshold(cover) {
+    const c = clamp2(cover, 2e-3, 0.998);
+    return 0.5 - Math.log(c / (1 - c)) * 0.5513 * SHAPE_DEVIATION;
+  }
+  function cloudNoise(size = CLOUD_NOISE_SIZE) {
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const gradient = (x, y, period, salt) => {
+      const angle = hash(wrap(x, period) + salt * 17.3, wrap(y, period) - salt * 5.9) * Math.PI * 2;
+      return [Math.cos(angle), Math.sin(angle)];
+    };
+    const layers = [[4, 5, false], [5, 5, true], [6, 5, false]].map(([first, octaves, billow], channel) => {
+      const out = new Float32Array(size * size);
+      for (let octave = 0, period = first, gain = 1; octave < octaves; octave++, period *= 2, gain *= 0.52) {
+        const corners = Array.from({ length: period * period }, (_, i) => gradient(i % period, Math.floor(i / period), period, channel * 10 + octave));
+        for (let j = 0; j < size; j++)
+          for (let i = 0; i < size; i++) {
+            const x = i / size * period, y = j / size * period, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+            const at2 = (a, b) => {
+              const g = corners[(y0 + b) % period * period + (x0 + a) % period];
+              return g[0] * (fx - a) + g[1] * (fy - b);
+            };
+            const u = fade(fx), v = fade(fy);
+            const value = (at2(0, 0) * (1 - u) + at2(1, 0) * u) * (1 - v) + (at2(0, 1) * (1 - u) + at2(1, 1) * u) * v;
+            out[j * size + i] += gain * (billow ? -Math.abs(value) * 2 : value);
+          }
+      }
+      const mean = out.reduce((sum, value) => sum + value, 0) / out.length;
+      const deviation = Math.sqrt(out.reduce((sum, value) => sum + (value - mean) ** 2, 0) / out.length);
+      return out.map((value) => 0.5 + (value - mean) / deviation * NOISE_DEVIATION);
+    });
+    let level = { size, data: Float32Array.from({ length: size * size * 4 }, (_, i) => i % 4 === 3 ? 1 : layers[i % 4][i >> 2]) };
+    const levels = [level];
+    while (level.size > 1) {
+      const from = level, half = from.size / 2;
+      level = { size: half, data: Float32Array.from({ length: half * half * 4 }, (_, i) => {
+        const c = i % 4, x = (i >> 2) % half * 2, y = Math.floor((i >> 2) / half) * 2;
+        const at2 = (a, b) => from.data[((y + b) * from.size + x + a) * 4 + c];
+        return (at2(0, 0) + at2(1, 0) + at2(0, 1) + at2(1, 1)) / 4;
+      }) };
+      levels.push(level);
+    }
+    return levels;
+  }
+  var FLASH_SLOT_S = 3.5;
+  function cloudFlash(seconds, rate) {
+    const slot = Math.floor(seconds / FLASH_SLOT_S), key = wrap(slot, 65536);
+    if (!(rate > 0) || hash(key, 811) >= rate)
+      return { x: 0, y: 0, strength: 0, bolt: 0, seed: 0 };
+    const bearing = hash(key, 127) * Math.PI * 2, bolt = hash(key, 1523) < 0.65 ? 1 : 0;
+    const distance2 = (bolt ? 14 : 8) + 55 * hash(key, 389) ** 1.5;
+    const since = seconds - (slot + 0.1 + 0.3 * hash(key, 541)) * FLASH_SLOT_S;
+    let strength = 0;
+    for (const [at2, size] of [[0, 0.55], [0.38 + 0.1 * hash(key, 673), 1], [0.85 + 0.2 * hash(key, 977), hash(key, 61) < 0.5 ? 0.6 : 0]]) {
+      const t = since - at2;
+      if (t > 0)
+        strength = Math.max(strength, size * Math.min(1, t / 0.04) * Math.exp(-Math.max(0, t - 0.04) / 0.22));
+    }
+    return { x: Math.sin(bearing) * distance2, y: Math.cos(bearing) * distance2, strength: strength * (0.55 + 0.25 * bolt + 0.2 * hash(key, 233)), bolt, seed: hash(key, 4099) };
+  }
+  var cloudDimming = ({ cover, dark }) => 1 - cover * (SHADE + (SHADE_DARK - SHADE) * dark);
+  var SHADE = 0.4;
+  var SHADE_DARK = 0.62;
+  var SHIFT_LEVEL = 3;
+  var BEND_TRAVEL = 1800;
+  var STORM_WALL2 = false;
+  var f8 = (value) => value.toFixed(5);
+  var vertexSource16 = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var fragmentSource16 = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform vec2 uResolution;
+uniform float uPixel, uVistaRowScale, uDay, uBlush, uCoverage, uK, uSeaZ, uSeconds;
+uniform vec3 uForward, uRight, uUp, uSun, uSkyColor, uLowColor, uFlash;
+uniform vec2 uBolt;           // 1 with a bolt, its seed
+uniform ivec2 uVistaSize;
+uniform int uOne, uPart;      // 0 sky, 1 ground, 2 env, 3 lightning's light on the ground
+uniform int uFlatSea;         // 1 where the ground below is the sea's flat level (Synydron), 0 over land (the Alsos)
+uniform vec4 uCloud;          // threshold, darkness, base (km above the eye), rain
+uniform vec3 uDrift;          // km east and north; and the cover (0\u20131)
+// Weather that travels (the Alsos, sim/alsos-sky.js): downwind (east, north) and the slide's reach (km; 0 for none);
+// the plain weather that far upwind and downwind (as uCloud); a storm band (middle km downwind, half depth, edge,
+// present 0/1) and its own sky.
+uniform vec3 uFront;
+uniform vec4 uCloudUp, uCloudDown, uStorm, uStormCloud;
+uniform vec2 uStormHere;      // stormShift's own value where the observer is (leading, trailing), from the CPU
+uniform sampler2D uVistaDepth, uNoise;
+out vec4 fragColor;
+const float TAU = 6.283185307179586;
+${VISTA_TEXEL_GLSL}
+${PROJECTION_GLSL}
+${OCEAN_GLSL_ENV}
+
+vec3 noiseAt(vec2 p, float tile, float footprint) {
+  return textureLod(uNoise, p / tile, max(0., log2(footprint / tile * ${f8(CLOUD_NOISE_SIZE)}))).rgb;
+}
+// The layer's shape at a point (km, east and north), about .5 \xB1 ${f8(SHAPE_DEVIATION)}; the cloud is where it passes the threshold.
+float cloudShape(vec2 p, float footprint) {
+  vec2 q = p - uDrift.xy;
+  // The smaller shapes ride a little faster, so the layer changes as it goes rather than sliding as one.
+  vec2 turned = mat2(.8, .6, -.6, .8) * (p - uDrift.xy * 1.13);
+  return noiseAt(q, ${f8(TILES[0])}, footprint).r * ${f8(SHARES[0])} + noiseAt(turned, ${f8(TILES[1])}, footprint).g * ${f8(SHARES[1])}
+       + noiseAt(p.yx - uDrift.yx * 1.3, ${f8(TILES[2])}, footprint).b * ${f8(SHARES[2])};
+}
+// How far a storm's edge (0 its leading, 1 its trailing) stands ahead of a straight line, across the wind (km): broad
+// bulges and lags, changing as the storm travels; none where the observer is, so the storm keeps its time overhead.
+// Gentle (read from a coarse mip level, about \xB110 km over 100\u2013200 km): the face is found by stepping from the straight
+// line, which only settles while the edge bends gently (sharper, the drawing broke into streaks).
+float stormShift(float across, float side) {
+  float slow = uStorm.x / ${f8(BEND_TRAVEL)} + side * 3.7;
+  float at = (textureLod(uNoise, vec2(across / 170., slow), ${f8(SHIFT_LEVEL)}).r - .5) * 60.
+           + (textureLod(uNoise, vec2(across / 90. + 9.3, slow * 1.6 + 2.1), ${f8(SHIFT_LEVEL)}).g - .5) * 20.;
+  return at - (side < .5 ? uStormHere.x : uStormHere.y);
+}
+// The weather over a point (km east and north): threshold, darkness, base, rain, as uCloud.
+vec4 weatherAt(vec2 p) {
+  if (uFront.z <= 0.) return uCloud;
+  float along = dot(p, uFront.xy), k = clamp(-along / uFront.z, -1., 1.);
+  vec4 w = k > 0. ? mix(uCloud, uCloudUp, k) : mix(uCloud, uCloudDown, -k);
+  if (uStorm.w <= 0.) return w;
+  // Its edges bulge and lag along their length, each its own way; and they are ragged, the rags riding with the clouds.
+  float across = dot(p, vec2(-uFront.y, uFront.x));
+  float rag = (textureLod(uNoise, (p - uDrift.xy) / ${f8(TILES[0])}, 3.).r - .5) * .8 * uStorm.z;
+  // (The ceiling begins a little inside the leading edge, behind the first towers: sim/alsos-sky.js STORM_CEILING_LAG_KM.)
+  float lead = uStorm.x + uStorm.y + stormShift(across, 0.) - ${f8(STORM_CEILING_LAG_KM)}, trail = uStorm.x - uStorm.y + stormShift(across, 1.);
+  float over = (1. - smoothstep(lead, lead + uStorm.z, along + rag)) * smoothstep(trail - uStorm.z, trail, along + rag);
+  return mix(w, uStormCloud, over);
+}
+// The share of sky under cloud at a weather (cloudThreshold undone), counting a storm's whole ceiling.
+float coverOf(vec4 w) {
+  float c = 1. / (1. + exp((w.x - .5) / ${f8(0.5513 * SHAPE_DEVIATION)}));
+  return max(c, clamp((w.y - .55) / .3, 0., 1.));
+}
+// A storm's ceiling is whole (its few thin places showed as bright blue specks toward the horizon).
+float cloudAmount(float shape, float soft, vec4 w) {
+  return max(smoothstep(w.x - .035 - soft, w.x + .06 + soft, shape), smoothstep(.55, .85, w.y));
+}
+
+// The air toward the horizon: the open sky's own colour there, or a storm's murk.
+vec3 murk(float dark) {
+  vec3 open = uSkyColor + uLowColor * .8;
+  vec3 storm = vec3(.33, .375, .4) * (.04 + .8 * uDay) + uLowColor * .12;
+  return mix(open, storm, dark);
+}
+${STORM_VOLUME_GLSL}
+
+// Where the ray meets the layer (km across), or the sea; the layer curves with the world.
+float layerDistance(float slope, float height) { return 2. * height / (slope + sqrt(slope * slope + 4. * uK * height)); }
+
+// Rain under the layer, along a ray out to a distance: vertical shafts standing on the sea, in fields a few km to tens
+// of km wide. Returns how much they hide.
+float rainAlong(vec2 ahead, float slope, float far) {
+  float from = 6., to = min(far, 90.);
+  if ((uCloud.w <= 0. && uStorm.w <= 0. && uFront.z <= 0.) || to <= from) return 0.;
+  const int STEPS = 14;
+  float ratio = pow(to / from, 1. / float(STEPS)), d = from, depth = 0.;
+  for (int i = 0; i < STEPS * uOne; i++) {
+    float stride = d * (ratio - 1.);
+    vec2 at = ahead * (d + stride * .5);
+    float shaft = noiseAt(at - uDrift.xy, 37., stride * .6).r;
+    depth += smoothstep(.58, .8, shaft) * stride * weatherAt(at).w;
+    d *= ratio;
+  }
+  // Falling streaks, by bearing (whole tiles round the horizon).
+  float bearing = atan(ahead.x, ahead.y) / TAU;
+  float streak = textureLod(uNoise, vec2(bearing * 24. + slope * .5, slope * .9 + uSeconds * .05), 1.).b;
+  return 1. - exp(-depth * .14 * (.55 + .9 * streak));
+}
+
+// A bolt from the layer to the sea, d km out along its bearing: a jagged line with branches, at least a pixel wide. The
+// plane it stands in faces the eye. behind: how far the ray goes before it meets the ground (km; large for the sky).
+float jag(float h, float seed) {
+  float sum = 0., gain = 1., scale = 4.;
+  for (int i = 0; i < 4 * uOne; i++) {
+    float x = h * scale, at = floor(x);
+    vec2 ends = fract(sin(vec2(at, at + 1.) * 12.9898 + seed * 78.233 + float(i) * 37.7) * 43758.5453);
+    sum += (mix(ends.x, ends.y, x - at) - .5) * gain;
+    gain *= .5; scale *= 2.3;
+  }
+  return sum;
+}
+float boltLight(vec2 ahead, float slope, float across, float pixel, float behind) {
+  if (uFlash.z <= 0. || uBolt.x <= 0.) return 0.;
+  float far = length(uFlash.xy);
+  vec2 toward = uFlash.xy / far;
+  float facing = dot(ahead, toward);
+  if (facing < .3) return 0.;
+  float d = far / facing;
+  if (behind < d * .985) return 0.;
+  float z = slope * d + uK * d * d, x = dot(ahead, vec2(toward.y, -toward.x)) * d;
+  float h = (z - uSeaZ) / (weatherAt(uFlash.xy).z - uSeaZ);
+  if (h < -.01 || h > 1.02) return 0.;
+  float seed = uBolt.y * 97., wide = max(pixel * d / across * .75, .022);
+  float line = jag(h, seed) * 2.4;
+  float off = abs(x - line);
+  float light = exp(-off * off / (wide * wide)) + .16 * exp(-off / .22) + .05 * exp(-off / 1.1);
+  // Branches, leaving downward and dying out.
+  for (int i = 0; i < 5 * uOne; i++) {
+    vec3 u = fract(sin(vec3(1., 2., 3.) * 17.17 + seed * 3.1 + float(i) * 9.73) * 43758.5453);
+    float from = .3 + .65 * u.x, run = .14 + .25 * u.y, t = (from - h) / run;
+    if (t < 0. || t > 1.) continue;
+    float lean = (u.z < .5 ? -1. : 1.) * (1.6 + 3. * u.y);
+    float branch = jag(from, seed) * 2.4 + lean * t * run * 2.6 + (jag(h * 1.7, seed + 5. + float(i)) - jag(from * 1.7, seed + 5. + float(i))) * 1.1;
+    off = abs(x - branch);
+    light += (1. - t) * (.55 * exp(-off * off / (wide * wide * .5)) + .06 * exp(-off / .16));
+  }
+  return light * smoothstep(1.02, .97, h);
+}
+
+// A storm away from the observer stands as a wall: its near face, across the wind and gently bent (stormShift),
+// towering from its base to billowing tops, with rain beneath. The towers belong to the ground under the face (a field
+// fixed to the world), so as the face reaches a place a tower rises there, peaks and sinks: the storm grows forward
+// rather than sliding. Its billows climb as it comes. Premultiplied colour and cover; t: how far along the ground (km).
+vec4 stormFace(vec2 ahead, float slope, float pixel, out float t) {
+  t = 1e9;
+  float reach = uStorm.y + .5 * uStorm.z, edgeSide = uStorm.x < 0. ? 0. : 1.;
+  if (uStorm.w <= 0. || abs(uStorm.x) < reach) return vec4(0.);
+  float straight = uStorm.x - sign(uStorm.x) * reach, facing = dot(ahead, uFront.xy);
+  if (facing * straight <= 0. || abs(facing) < .02) return vec4(0.);
+  vec2 perp = vec2(-uFront.y, uFront.x);
+  float faceAt = straight;
+  t = faceAt / facing;
+  for (int i = 0; i < 4 * uOne; i++) {
+    faceAt = straight + stormShift(dot(ahead * t, perp), edgeSide);
+    if (faceAt * straight <= 0.) return vec4(0.);
+    t = faceAt / facing;
+  }
+  vec2 ground = ahead * t;
+  float z = slope * t + uK * t * t, across = dot(ground, perp);
+  float base = uStormCloud.z, foot = pixel * t;
+  if (z < base - 1.5 || z > 15.) return vec4(0.);
+  // The towers: heights from a broad field over the ground (towers some 5 to 15 km across), read where the face
+  // stands now. (Finer, they stood up as spires.)
+  float tower = textureLod(uNoise, ground / ${f8(TILES[0])} + vec2(.31, .77), 2.).r;
+  float top = 6. + 6. * smoothstep(.25, .75, tower);
+  // Billows across the face and up it, climbing as the storm comes (by its own travel, so scrubbing agrees).
+  vec2 q = vec2(across, z * 1.6 - abs(uStorm.x) * .35) * .45 - uDrift.xy * .05;
+  float billow = noiseAt(q, ${f8(TILES[1])}, foot * .45).g * .75 + noiseAt(q * 1.9, ${f8(TILES[1])}, foot * .85).g * .25;
+  float edge = top + (billow - .5) * 4.;
+  float cover = smoothstep(edge + .3 + foot, edge - .3 - foot, z);
+  // Beneath its base: the rain, a greyer, thinner curtain.
+  float under = smoothstep(base + .2, base - .3, z);
+  float rain = .55 + .35 * noiseAt(vec2(across * 3., uSeconds * .03), 7.3, foot).b;
+  cover = mix(cover, rain * .8, under);
+  // Dark at the base, sunlit toward the tops; bulges lit from the sun's side; a low sun's red on the tops.
+  float up = smoothstep(base, top, z);
+  vec2 q2 = q + vec2(0., .35);
+  float side = billow - noiseAt(q2, ${f8(TILES[1])}, foot * .45).g * .75 - noiseAt(q2 * 1.9, ${f8(TILES[1])}, foot * .85).g * .25;
+  float sunward = dot(-sign(facing) * uFront.xy, uSun.xy);
+  vec3 low = vec3(.07, .085, .1), high = vec3(.86, .87, .9);
+  vec3 colour = mix(low, high, pow(up, 2.2) * (.5 + .5 * clamp(sunward + .5, 0., 1.))) * clamp(1. + side * 1.6, .75, 1.25) * uDay;
+  colour += uLowColor * (.08 + .15 * up) + vec3(.85, .34, .17) * uBlush * up * up;
+  colour = mix(colour, murk(.88) * .8, under);
+  // Lightning within it.
+  float near = length(ground - uFlash.xy);
+  colour += vec3(.72, .74, 1.) * uFlash.z * 2.2 * exp(-near * near / 150.) * (.4 + up);
+  // Into the air with distance.
+  colour = mix(colour, murk(0.), 1. - exp(-t * .006));
+  // (Out to 160 km: the day's storm is chosen when it is further off than that. Gone as its face reaches the
+  // observer: there the layer's own storm takes over.)
+  cover *= (1. - smoothstep(110., 160., t)) * smoothstep(0., 8., abs(faceAt));
+  return vec4(colour * cover, cover);
+}
+
+void main() {
+  vec3 r = uPart == 2 ? envDir(gl_FragCoord.xy / vec2(${f8(ENV_WIDTH)}, ${f8(ENV_HEIGHT)}))
+                      : paniniRay((gl_FragCoord.xy - .5 * uResolution) * uPixel);
+  float pixel = uPart == 2 ? TAU / ${f8(ENV_WIDTH)} : uPixel;
+  float across = max(length(r.xy), 1e-4), slope = r.z / across;
+  vec2 ahead = r.xy / across;
+  fragColor = vec4(0.);
+
+  float ground = uPart == 2 ? 0. : texelFetch(uVistaDepth, vistaTexel(r), 0).r;
+  // (Blended between the vista's rows, which straight down are wide rings about the observer: read from the nearest
+  // one, the shadow jumped from ring to ring as the clouds drifted, and rippled outward. Where a row is sky, the nearest.)
+  if (ground > 0.) {
+    float g = asinh(r.z / ${VISTA_ROW_BEND.toFixed(4)}) / ${Math.asinh(1 / VISTA_ROW_BEND).toFixed(6)};
+    // (Row i is centred where (g + 1) \xB7 scale is i: vistaTexel rounds.)
+    float at = clamp((g + 1.) * uVistaRowScale, 0., float(uVistaSize.y - 1));
+    ivec2 k = vistaTexel(r);
+    int r0 = int(floor(at)), r1 = min(r0 + 1, uVistaSize.y - 1);
+    float d0 = texelFetch(uVistaDepth, ivec2(k.x, r0), 0).r, d1 = texelFetch(uVistaDepth, ivec2(k.x, r1), 0).r;
+    if (d0 > 0. && d1 > 0.) ground = mix(d0, d1, fract(at));
+  }
+  if (uPart == 1 || uPart == 3) {
+    if (ground <= 0.) return;
+    // The sea exactly, not the vista's coarse steps.
+    float reach = slope * slope + 4. * uK * uSeaZ;
+    if (uFlatSea == 1 && slope < 0. && reach > 0.) {
+      float sea = (-slope - sqrt(reach)) / (2. * uK);
+      // (Eased from one to the other: at a sharp limit the far scene's rows fell on either side of it, and striped the land.)
+      ground = mix(sea, ground, smoothstep(.05, .22, abs(sea - ground) / sea));
+    }
+    // The layer's shadow: up the sun's ray from here to it. Broad and soft, and only while the sun lights the ground.
+    vec2 p = ahead * ground;
+    float struck = length(p - uFlash.xy);
+    // Lightning's light on what is there: drawn to multiply it (blend DST_COLOR, ONE).
+    if (uPart == 3) {
+      float wide = uFront.z > 0. ? .25 * exp(-struck / 30.) : .25;
+      fragColor = vec4(vec3(.8, .86, 1.) * min(1., uFlash.z * (wide + 1.1 * exp(-struck / 14.))), 0.);
+      return;
+    }
+    vec4 here = weatherAt(p);
+    float height = here.z - (slope * ground + uK * ground * ground);
+    vec2 above = p + uSun.xy / max(uSun.z, .12) * height;
+    vec4 aloft = weatherAt(above);
+    float shadow = cloudAmount(cloudShape(above, max(1.2, ground * uPixel * 4.)), .03, aloft);
+    // Separate shadows only under a sun well up: a low one's lie too long and soft to tell apart, and far ones merge.
+    float mean = uFront.z > 0. ? coverOf(aloft) : uDrift.z;
+    shadow = mix(mean, shadow, smoothstep(.04, .3, uSun.z) * (1. - smoothstep(120., 260., ground)));
+    float lost = shadow * mix(${f8(SHADE)}, ${f8(SHADE_DARK)}, aloft.y) * smoothstep(0., .3, uDay);
+    // A low sun shines in under separate clouds (not under a storm's, whole to the horizon).
+    lost *= mix(mix(.25, 1., smoothstep(.03, .22, uSun.z)), 1., aloft.y);
+    float through = 1. - lost;
+    // A storm's murk with distance (the darker of here and the observer's), and its rain.
+    float dark = uFront.z > 0. ? here.y : uCloud.y;
+    vec3 air = murk(dark), wet = mix(air, air * .5, dark);
+    float veil = dark * (1. - exp(-ground * .012));
+    float rain = rainAlong(ahead, slope, ground);
+    float clear = (1. - veil) * (1. - rain);
+    // Lightning lights the murk and the rain round about it.
+    vec3 flash = vec3(.72, .74, 1.) * uFlash.z * .6 * exp(-struck / 25.) * (1. - clear);
+    flash += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, ground) * uFlash.z * 1.5 * (1. - .5 * rain);
+    fragColor = vec4(air * veil * (1. - rain) + wet * rain + flash, 1. - through * clear);
+    return;
+  }
+
+  if (ground > 0.) return;
+  // The layer's base sags where it is thick: met again at the lowered height (twice is enough at this scale).
+  vec4 w = uCloud;
+  float d = layerDistance(slope, w.z), shape = .5, footprint = 1.;
+  for (int i = 0; i < 2 * uOne; i++) {
+    w = weatherAt(ahead * d);
+    float grazing = max((slope + 2. * uK * d) * across, .004);
+    float range = length(vec2(d, w.z));
+    // Nearly the stretched length along the view: filtered by less, far cloud broke into fine level stripes.
+    footprint = range * pixel / pow(grazing, .85);
+    // At the very edge the broad noise's own tile spans only a few pixels: smoothed out altogether.
+    footprint *= mix(1., 3., smoothstep(2.5, 7., footprint));
+    shape = cloudShape(ahead * d, footprint);
+    // (Not where the view grazes the layer: there a small sag moves the meeting point by kilometres, and the cloud
+    // broke into specks.)
+    float sag = clamp((shape - w.x) * 2., 0., 1.) * smoothstep(.08, .4, slope);
+    d = layerDistance(slope, w.z * (1. - .3 * sag));
+  }
+  vec2 p = ahead * d;
+  w = weatherAt(p);
+  vec3 air = murk(w.y), wet = mix(air, air * .5, w.y);
+  // (Over land, softer edges toward the horizon: flattened by perspective, hard ones read as level slivers.)
+  float amount = cloudAmount(shape, min(footprint * .015, .12) + (uFlatSea == 0 ? .09 * (1. - smoothstep(.04, .4, slope)) : 0.), w);
+  float thick = max(0., shape - w.x + .05) * 5.;
+  // Its underside: bright where thin, dark where thick, its folds lit from the sun's side.
+  vec2 sunward = uSun.xy / max(length(uSun.xy), 1e-3);
+  float fold = (shape - cloudShape(p + sunward * max(.5, footprint), footprint)) * 5. * (1. - smoothstep(60., 160., d));
+  float light = exp(-thick * (.55 + 1.1 * w.y));
+  vec3 bright = vec3(.84, .87, .92) * uDay + uLowColor * .25;
+  vec3 deep = mix(vec3(.42, .46, .53), vec3(.13, .16, .175), w.y) * uDay + uLowColor * .1;
+  vec3 colour = mix(deep, bright, light) * clamp(1. + fold * .9, .55, 1.6);
+  // The sun behind it, through its thin parts; and a low sun's red on its underside.
+  float toSun = max(dot(r, uSun), 0.);
+  colour += vec3(1., .86, .66) * uDay * (1. - uCoverage) * light * (.5 * pow(toSun, 24.) + .9 * pow(toSun, 300.));
+  colour += vec3(.85, .34, .17) * uBlush * (.15 + .5 * pow(toSun, 3.)) * (1. - .75 * w.y) * (.6 + clamp(fold, -.35, .6));
+  // Lightning within it.
+  float near = length(p - uFlash.xy);
+  colour += vec3(.72, .74, 1.) * uFlash.z * 2.4 * (exp(-near * near / 60.) + .3 * exp(-near / 22.) + .05) * (.35 + 1.3 * light + fold);
+  colour = max(colour, 0.);
+  // Into the air with distance, and the rain in front of it.
+  colour = mix(colour, air, 1. - exp(-d * mix(.0065, .012, w.y)));
+  float alpha = amount * mix(1. - .25 * light, 1., w.y);
+  // Over land (the Alsos), the layer seen nearly edge-on piles into a soft bank, as distant cloud does, rather than
+  // breaking into level stripes across the giant: there its own shapes give way to the cover's mean, shaded mid-tone.
+  if (uFlatSea == 0) {
+    float low = 1. - smoothstep(.015, .2, slope);
+    float bank = smoothstep(0., .9, coverOf(w)) * (.85 + .3 * (cloudShape(ahead * d, footprint * 8.) - .5));
+    colour = mix(colour, mix(mix(deep, bright, .55), air, .35), low);
+    alpha = mix(alpha, clamp(bank, 0., 1.), low);
+  }
+  // Far off, separate clouds go into the haze and the sky's own colour is left: there the noise's tiles, a few pixels
+  // apart, drew even stripes and arcs along the horizon. A storm's ceiling is whole, and goes to murk instead.
+  alpha *= mix(1. - smoothstep(70., 190., d), 1., smoothstep(.55, .85, w.y));
+  float rain = rainAlong(ahead, slope, d);
+  wet += vec3(.72, .74, 1.) * uFlash.z * .5 * exp(-near / 25.);
+  vec3 seen = colour * alpha * (1. - rain) + wet * rain;
+  seen += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, 1e6) * uFlash.z * 1.5 * (1. - .5 * rain);
+  float cover = 1. - (1. - alpha) * (1. - rain);
+  // The storm's towers and anvil: what lies nearer than the layer in front of it, the rest behind.
+  vec4 before, beyond;
+  marchStorm(r, d, pixel, before, beyond);
+  seen = before.rgb + before.a * (seen + (1. - cover) * beyond.rgb);
+  cover = 1. - before.a * (1. - cover) * beyond.a;
+  // A storm's wall: in front of the layer where it is nearer, else behind it.
+  float faceT;
+  vec4 face = ${STORM_WALL2 ? "stormFace(ahead, slope, pixel, faceT)" : "vec4(0.); faceT = 1e9"};
+  if (face.a > 0.) {
+    // (Eased between in front and behind over a few km: a sharp switch drew blocks along the horizon.)
+    float ahead_ = smoothstep(4., -4., faceT - d);
+    seen = mix(seen + (1. - cover) * face.rgb, face.rgb + (1. - face.a) * seen, ahead_);
+    cover = 1. - (1. - cover) * (1. - face.a);
+  }
+  fragColor = vec4(seen, cover);
+}`;
+  var UNIFORM_NAMES9 = [
+    "uResolution",
+    "uPixel",
+    "uVistaRowScale",
+    "uDay",
+    "uBlush",
+    "uCoverage",
+    "uK",
+    "uSeaZ",
+    "uSeconds",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uSun",
+    "uSkyColor",
+    "uLowColor",
+    "uFlash",
+    "uBolt",
+    "uVistaSize",
+    "uOne",
+    "uPart",
+    "uCloud",
+    "uDrift",
+    "uVistaDepth",
+    "uNoise",
+    "uPanini",
+    "uFlatSea",
+    "uFront",
+    "uCloudUp",
+    "uCloudDown",
+    "uStorm",
+    "uStormCloud",
+    "uStormHere",
+    "uVolume",
+    "uVolumeShape",
+    "uVolumeSteps",
+    "uStormBase",
+    "uStormDetail"
+  ];
+  var VISTA_UNIT = 14;
+  var NOISE_UNIT = 15;
+  var STORM_BASE_UNIT = 12;
+  var STORM_DETAIL_UNIT = 13;
+  var PARTS = { sky: 0, ground: 1, env: 2, light: 3 };
+  function createClouds(gl, { vistaDepth }) {
+    const built = [];
+    try {
+      const prog = program(gl, vertexSource16, fragmentSource16, "clouds");
+      built.push(() => gl.deleteProgram(prog));
+      const vao = fullscreenTriangle(gl);
+      built.push(() => gl.deleteVertexArray(vao));
+      const noise2 = gl.createTexture();
+      built.push(() => gl.deleteTexture(noise2));
+      const levels = cloudNoise();
+      const top = levels[SHIFT_LEVEL];
+      const noiseAt = (u, v, c) => {
+        const x = wrap(u * top.size - 0.5, top.size), y = wrap(v * top.size - 0.5, top.size);
+        const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+        const at2 = (i, j) => top.data[(wrap(y0 + j, top.size) * top.size + wrap(x0 + i, top.size)) * 4 + c];
+        return (at2(0, 0) * (1 - fx) + at2(1, 0) * fx) * (1 - fy) + (at2(0, 1) * (1 - fx) + at2(1, 1) * fx) * fy;
+      };
+      const shiftHere = (centre, side) => {
+        const slow = centre / BEND_TRAVEL + side * 3.7;
+        return (noiseAt(0, slow, 0) - 0.5) * 60 + (noiseAt(9.3, slow * 1.6 + 2.1, 1) - 0.5) * 20;
+      };
+      gl.activeTexture(gl.TEXTURE0 + NOISE_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, noise2);
+      gl.texStorage2D(gl.TEXTURE_2D, levels.length, gl.RGBA16F, CLOUD_NOISE_SIZE, CLOUD_NOISE_SIZE);
+      levels.forEach(({ size, data }, level) => gl.texSubImage2D(gl.TEXTURE_2D, level, 0, 0, size, size, gl.RGBA, gl.FLOAT, data));
+      for (const [key, value] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.REPEAT],
+        [gl.TEXTURE_WRAP_T, gl.REPEAT]
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, key, value);
+      gl.activeTexture(gl.TEXTURE0);
+      const U = Object.fromEntries(UNIFORM_NAMES9.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      gl.useProgram(prog);
+      gl.uniform1i(U.uVistaDepth, VISTA_UNIT);
+      gl.uniform1i(U.uNoise, NOISE_UNIT);
+      gl.uniform1i(U.uStormBase, STORM_BASE_UNIT);
+      gl.uniform1i(U.uStormDetail, STORM_DETAIL_UNIT);
+      let stormNoise = null;
+      const volume = __spreadValues({}, STORM_VOLUME);
+      return {
+        draw(frame, part, u) {
+          var _a2, _b2, _c2, _d2;
+          const { front } = u;
+          const { cover, dark, base, rain } = front ? front.now : u.weather;
+          const storm = front == null ? void 0 : front.storm;
+          if (cover < 0.01 && rain <= 0 && !storm && !(front && front.up.cover >= 0.01))
+            return;
+          let flash;
+          if (front) {
+            flash = cloudFlash(u.seconds, storm ? 0.6 * (1 - smooth(40, 120, Math.abs(storm.centre) - storm.half)) : 0);
+            if (flash.strength > 0) {
+              const along = storm.centre + (flash.seed - 0.5) * 2 * front.half, across = (hash(Math.floor(flash.seed * 1e6), 71) - 0.5) * 90;
+              const [e, n3] = front.direction;
+              flash = __spreadProps(__spreadValues({}, flash), { x: e * along - n3 * across, y: n3 * along + e * across });
+            }
+          } else
+            flash = cloudFlash(u.seconds, rain * dark * 0.75);
+          const vista = vistaDepth();
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.uniform2f(U.uResolution, u.width, u.height);
+          gl.uniform1f(U.uPixel, frame.pixel);
+          gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+          for (const [name, value] of [
+            ["uForward", frame.forward],
+            ["uRight", frame.right],
+            ["uUp", frame.up],
+            ["uSun", frame.sun],
+            ["uSkyColor", frame.skyColor],
+            ["uLowColor", frame.lowColor]
+          ])
+            gl.uniform3fv(U[name], value);
+          gl.uniform1f(U.uDay, frame.day);
+          gl.uniform1f(U.uBlush, frame.blush);
+          gl.uniform1f(U.uCoverage, frame.coverage);
+          gl.uniform1f(U.uK, u.curvatureK);
+          gl.uniform1f(U.uSeaZ, u.seaZ);
+          gl.uniform1i(U.uFlatSea, u.flatSea === false ? 0 : 1);
+          const packed = (w) => [cloudThreshold(w.cover), w.dark, w.base, w.rain];
+          gl.uniform3f(U.uFront, ...front ? [...front.direction, front.reach] : [0, 0, 0]);
+          gl.uniform4f(U.uCloudUp, ...packed(front ? front.up : u.weather));
+          gl.uniform4f(U.uCloudDown, ...packed(front ? front.down : u.weather));
+          gl.uniform4f(U.uStorm, storm ? storm.centre : 0, (_b2 = front == null ? void 0 : front.half) != null ? _b2 : 0, (_c2 = front == null ? void 0 : front.edge) != null ? _c2 : 1, storm ? 1 : 0);
+          gl.uniform4f(U.uStormCloud, ...packed((_d2 = front == null ? void 0 : front.sky) != null ? _d2 : u.weather));
+          gl.uniform2f(U.uStormHere, storm ? shiftHere(storm.centre, 0) : 0, storm ? shiftHere(storm.centre, 1) : 0);
+          gl.uniform1f(U.uSeconds, wrap(u.seconds, 1200));
+          gl.uniform1i(U.uOne, 1);
+          gl.uniform1i(U.uPart, PARTS[part]);
+          const volumeOn = !!(u.volume && storm && part === "sky");
+          if (volumeOn && !stormNoise) {
+            stormNoise = createStormNoise(gl);
+            built.push(() => stormNoise.destroy());
+            gl.useProgram(prog);
+            gl.bindVertexArray(vao);
+          }
+          gl.uniform4f(U.uVolume, volumeOn ? 1 : 0, volume.top, volume.cell, volume.density);
+          gl.uniform4f(U.uVolumeShape, volume.anvil, volume.grow, volume.billow, volume.erode);
+          gl.uniform2i(U.uVolumeSteps, volume.steps, volume.lightSteps);
+          if (volumeOn) {
+            gl.activeTexture(gl.TEXTURE0 + STORM_BASE_UNIT);
+            gl.bindTexture(gl.TEXTURE_3D, stormNoise.base);
+            gl.activeTexture(gl.TEXTURE0 + STORM_DETAIL_UNIT);
+            gl.bindTexture(gl.TEXTURE_3D, stormNoise.detail);
+          }
+          gl.uniform4f(U.uCloud, cloudThreshold(cover), dark, base, rain);
+          gl.uniform3f(U.uDrift, u.drift[0], u.drift[1], Math.max(cover, clamp2((dark - 0.55) / 0.3, 0, 1)));
+          gl.uniform2f(U.uBolt, flash.bolt, flash.seed);
+          gl.uniform3f(U.uFlash, flash.x, flash.y, flash.strength);
+          gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
+          gl.uniform1f(U.uVistaRowScale, vista.rowScale);
+          gl.activeTexture(gl.TEXTURE0 + VISTA_UNIT);
+          gl.bindTexture(gl.TEXTURE_2D, vista.texture);
+          gl.activeTexture(gl.TEXTURE0 + NOISE_UNIT);
+          gl.bindTexture(gl.TEXTURE_2D, noise2);
+          if (part === "ground" && flash.strength > 0.01) {
+            gl.uniform1i(U.uPart, PARTS.light);
+            gl.blendFunc(gl.DST_COLOR, gl.ONE);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.uniform1i(U.uPart, PARTS.ground);
+          }
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindVertexArray(null);
+        },
+        volume,
+        destroy() {
+          for (const release of built)
+            release();
+        }
+      };
+    } catch (error) {
+      for (const release of built.reverse()) {
+        try {
+          release();
+        } catch (releaseError) {
+          console.error(releaseError);
+        }
+      }
+      throw error;
+    }
+  }
+
   // js/oikoumene/sim/egregore.js
   var EGREGORE = {
     heightKm: 4,
@@ -16553,11 +20264,11 @@ void main() {
   };
   var toLatLon = (v) => [Math.asin(clamp2(v[2], -1, 1)) / rad2, Math.atan2(v[1], v[0]) / rad2];
   var arc = (a, b) => Math.acos(clamp2(dot2(a, b), -1, 1));
-  function slerp(a, b, f5) {
+  function slerp(a, b, f9) {
     const w = arc(a, b);
     if (w < 1e-9)
       return a.slice();
-    const s = Math.sin(w), ka = Math.sin((1 - f5) * w) / s, kb = Math.sin(f5 * w) / s;
+    const s = Math.sin(w), ka = Math.sin((1 - f9) * w) / s, kb = Math.sin(f9 * w) / s;
     return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
   }
   function generator(seed) {
@@ -16601,7 +20312,7 @@ void main() {
     const stops = chosen.map((key) => ({ key, v: offset(siteVector(key), rng() * 360, near2 + (far - near2) * rng()) }));
     return [{ key: "dock", v: DOCK }, ...stops, { key: "dock", v: DOCK }];
   }
-  function legPath(a, b, meander, rng, land) {
+  function legPath(a, b, meander2, rng, land) {
     const length = arc(a, b) * moonRadius;
     const steps = Math.max(1, Math.round(length / WAYPOINT_KM));
     const points = [a];
@@ -16611,7 +20322,7 @@ void main() {
       const side = Math.hypot(...axis) > 1e-9 ? unit(axis) : unit(cross2(on, [1, 0, 0]));
       let pick = on;
       for (let tries = 0; tries < 6; tries++) {
-        const push = (rng() * 2 - 1) * meander / moonRadius;
+        const push = (rng() * 2 - 1) * meander2 / moonRadius;
         const candidate = unit(on.map((c, k) => c * Math.cos(push) + side[k] * Math.sin(push)));
         pick = candidate;
         if (land(candidate))
@@ -16628,9 +20339,9 @@ void main() {
     const stops = tourStops(year);
     const dwell = EGREGORE.dwellDays * (stops.length - 2);
     const travelDays = DOCK_DAY - dwell;
-    const legsFor = (meander) => {
+    const legsFor = (meander2) => {
       const rng = generator(year * 104729 + 7);
-      return stops.slice(1).map((stop, i) => legPath(stops[i].v, stop.v, meander, rng, land));
+      return stops.slice(1).map((stop, i) => legPath(stops[i].v, stop.v, meander2, rng, land));
     };
     let low = 0, high = MAX_MEANDER_KM, paths = legsFor(0);
     const total = (ps) => ps.reduce((sum, p) => sum + pathLength(p), 0);
@@ -16680,11 +20391,11 @@ void main() {
         tours.set(year, buildTour(year, maps));
       return tours.get(year);
     };
-    function at(time) {
+    function at2(time) {
       var _a2;
       const inRound = wrap(time, calendarRound);
       const year = Math.floor(inRound / solarYear), day = inRound - year * solarYear;
-      const turn = wrap(tau * time / EGREGORE.turnDays, tau);
+      const turn2 = wrap(tau * time / EGREGORE.turnDays, tau);
       let vector = DOCK, docked = day >= DOCK_DAY, over = null;
       if (!docked) {
         const t = tour(year);
@@ -16698,7 +20409,7 @@ void main() {
         }
       }
       const [lat, lon] = toLatLon(vector);
-      return { vector, lat, lon, turn, docked, over };
+      return { vector, lat, lon, turn: turn2, docked, over };
     }
     function visitsBetween(from, to) {
       const out = [];
@@ -16712,7 +20423,7 @@ void main() {
       }
       return out;
     }
-    return { at, tour, visitsBetween };
+    return { at: at2, tour, visitsBetween };
   }
   function egregoreFrom(where2, position) {
     const centreKm = moonRadius + EGREGORE.baseKm + EGREGORE.heightKm / 2;
@@ -16743,11 +20454,11 @@ void main() {
     haze: 400
   };
   var EGREGORE_RANGE_KM = 320;
-  var vertexSource13 = `#version 300 es
+  var vertexSource17 = `#version 300 es
 layout(location = 0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var n2 = (value) => Number(value).toFixed(5);
-  function fragmentSource13(look) {
+  function fragmentSource17(look) {
     return `#version 300 es
 // Egregore
 precision highp float;
@@ -16872,7 +20583,7 @@ void main() {
   fragColor = vec4(toDisplay(crystal), 1.);
 }`;
   }
-  var UNIFORMS5 = [
+  var UNIFORMS6 = [
     "uResolution",
     "uPixel",
     "uDay",
@@ -16907,13 +20618,13 @@ void main() {
         }
         gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
       };
-      const prog = program(gl, vertexSource13, fragmentSource13(EGREGORE_LOOK));
+      const prog = program(gl, vertexSource17, fragmentSource17(EGREGORE_LOOK));
       built.push(() => gl.deleteProgram(prog));
       const vao = fullscreenTriangle(gl);
       built.push(() => gl.deleteVertexArray(vao));
       const frameTexture = gl.createTexture();
       built.push(() => gl.deleteTexture(frameTexture));
-      const U = Object.fromEntries(UNIFORMS5.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      const U = Object.fromEntries(UNIFORMS6.map((name) => [name, gl.getUniformLocation(prog, name)]));
       let size = [0, 0];
       return {
         draw(frame, u) {
@@ -16971,208 +20682,119 @@ void main() {
     }
   }
 
-  // js/oikoumene/sim/calendar.js
-  var eclipseSigns = [
-    "Warp-and-Weft",
-    "Key-and-Gate",
-    "Lantern-and-Eye",
-    "Beating Heart",
-    "Duelist\u2019s Mask",
-    "Unburnt Book",
-    "Sundered Wolf",
-    "Hollow Skull",
-    "Golden Lion",
-    "Fiend Engine",
-    "Soldier-and-Brother",
-    "Falling Leaf",
-    "Dreaming Serpent"
+  // js/oikoumene/sim/sea-climate.js
+  var TABLE2 = [
+    ["Pachnon", 9.5, 0.65, 1.3, 330, 140, 0.4, 16, 0.72, 0.35, 2.2],
+    ["Glaukon", 9, 0.65, 1.2, 330, 140, 0.35, 15, 0.68, 0.3, 2.2],
+    ["Selason", 7.5, 0.6, 1, 300, 130, 0.25, 14, 0.55, 0.2, 2.5],
+    ["Auxesis", 6.5, 0.6, 0.85, 290, 120, 0.15, 12, 0.42, 0.1, 2.8],
+    ["Epiklysis", 7, 0.7, 0.85, 280, 120, 0.3, 14, 0.55, 0.2, 2.4],
+    ["Ardeusis", 6, 0.6, 0.75, 280, 120, 0.15, 12, 0.42, 0.1, 2.8],
+    ["Ombroessa", 6.5, 0.7, 0.7, 260, 120, 0.25, 13, 0.5, 0.2, 2.5],
+    ["Anthoessa", 4.5, 0.55, 0.4, 240, 120, 0.05, 10, 0.25, 0, 3.4],
+    ["Koralloessa", 0.8, 0.8, 0.08, 240, 100, 0, 0, 0, 0, 4],
+    ["Eschareion", 2.2, 0.7, 1.15, 480, 10, 0, 0, 0.1, 0, 4],
+    ["Typheion", 3, 0.6, 1.4, 440, 10, 0.75, 23, 0.35, 0.1, 2.8],
+    ["Kaumateion", 2.5, 0.6, 0.7, 380, 20, 0.08, 16, 0.2, 0, 3.6],
+    ["Sykophoria", 4, 0.5, 0.35, 260, 90, 0, 0, 0.16, 0, 3.8],
+    ["Botryophoria", 4.5, 0.5, 0.4, 250, 120, 0, 0, 0.22, 0, 3.5],
+    ["Stachyophoria", 6.5, 0.6, 0.75, 270, 120, 0.12, 13, 0.4, 0.1, 2.9],
+    ["Phyllokrypta", 8, 0.65, 1, 300, 130, 0.25, 14, 0.52, 0.2, 2.5],
+    ["Omichlokrypta", 9, 0.6, 1.2, 320, 140, 0.35, 15, 0.65, 0.3, 2.2],
+    ["Spodokrypta", 10, 0.65, 1.4, 340, 140, 0.45, 17, 0.75, 0.4, 2],
+    ["year-end", 9.5, 0.6, 1.3, 330, 140, 0.35, 16, 0.72, 0.35, 2.1]
   ];
-  var solarMonths = [
-    "Pachnon",
-    "Glaukon",
-    "Selason",
-    "Auxesis",
-    "Epiklysis",
-    "Ardeusis",
-    "Ombroessa",
-    "Anthoessa",
-    "Koralloessa",
-    "Eschareion",
-    "Typheion",
-    "Kaumateion",
-    "Sykophoria",
-    "Botryophoria",
-    "Stachyophoria",
-    "Phyllokrypta",
-    "Omichlokrypta",
-    "Spodokrypta"
-  ];
-  var yearDirections = ["Sunwise", "Widdershins", "Emberwise", "Rosewise"];
-  var yearEndDays = ["Ken\u014Dsis", "Anapsis", "Z\u0113t\u0113sis", "Euthyna", "Nostos"];
-  var monthLength = 20;
-
-  // js/oikoumene/sim/alsos-mist.js
-  var FOG_BUILD_PER_HOUR = 0.22;
-  var FOG_BURN_PER_HOUR = 0.9;
-  var FOG_HISTORY_HOURS = 30;
-  var FOG_STEP_HOURS = 0.25;
-  var FOG_ECLIPSE_BOOST = 2.5;
-  var FOG_LOW_KM = -0.45;
-  var HIGH_DAY_TOP_KM = 0.035;
-  var alsos = sites.alsos;
-  var where = locationFor(alsos.lat, alsos.lon, 0);
-  var CLIMATE = [
-    ["Pachnon", 0.8, 1.4, -0.12, 0, 3, 0.3, 5e-3, 0.25, -1],
-    ["Glaukon", 0.8, 1.3, -0.1, 0.05, 3.5, 0.35, 5e-3, 0.2, -0.9],
-    ["Selason", 0.9, 1.1, -0.08, 0.1, 4, 0.4, 0.01, 0.12, -0.6],
-    ["Auxesis", 1, 1, -0.06, 0.2, 4.5, 0.45, 0.015, 0.05, -0.1],
-    ["Epiklysis", 1.3, 0.55, -0.035, 0.25, 5.5, 0.65, 0.03, 0, 0.8],
-    ["Ardeusis", 1.3, 0.55, -0.035, 0.35, 5, 0.6, 0.03, 0, 0.9],
-    ["Ombroessa", 1.35, 0.5, -0.03, 0.3, 6.5, 0.75, 0.04, 0, 1],
-    ["Anthoessa", 1, 0.8, -0.05, 0.55, 4, 0.45, 0.01, 0, 0.4],
-    ["Koralloessa", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
-    ["Eschareion", 0.35, 1.4, -0.13, 1, 3, 0.35, 0, 0, 0],
-    ["Typheion", 0.4, 1.3, -0.12, 1, 4, 0.5, 0, 0, 0],
-    ["Kaumateion", 0.35, 1.4, -0.13, 0.95, 3, 0.35, 0, 0, 0],
-    ["Sykophoria", 0.6, 1.1, -0.09, 0.8, 3.5, 0.4, 3e-3, 0, 0],
-    ["Botryophoria", 0.8, 1, -0.07, 0.6, 4, 0.45, 0.01, 0, 0.1],
-    ["Stachyophoria", 1, 0.9, -0.06, 0.45, 4.5, 0.5, 0.015, 0, 0.2],
-    ["Phyllokrypta", 1.25, 0.7, -0.04, 0.3, 3.5, 0.4, 0.06, 0.15, 0.3],
-    ["Omichlokrypta", 1.5, 0.5, -0.025, 0.2, 1.8, 0.15, 0.3, 0.35, 0.5],
-    ["Spodokrypta", 1.3, 0.65, -0.04, 0.1, 2.5, 0.25, 0.08, 0.3, -0.4],
-    ["year-end", 1.3, 0.6, -0.035, 0.05, 1.5, 0.15, 0.08, 0.3, -0.5]
-  ].map(([name, fog, burn, top, haze, wind, gust, high, floor, tone]) => ({ name, fog, burn, top, haze, wind, gust, high, floor, tone }));
-  var CLIMATE_KEYS = ["fog", "burn", "top", "haze", "wind", "gust", "high", "floor", "tone"];
-  var CLIMATE_DAYS = CLIMATE.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : solarMonths.length * monthLength + (solarYear - solarMonths.length * monthLength) / 2);
-  function climateAt(time) {
-    const day = (time % solarYear + solarYear) % solarYear;
-    let i = CLIMATE_DAYS.findIndex((d) => d > day) - 1;
-    if (i === -2)
-      i = CLIMATE.length - 1;
-    const from = i < 0 ? CLIMATE.length - 1 : i, to = (from + 1) % CLIMATE.length;
-    const start = CLIMATE_DAYS[from] - (i < 0 ? solarYear : 0);
-    const end = CLIMATE_DAYS[to] + (to === 0 && i >= 0 ? solarYear : 0);
-    const f5 = smooth(0, 1, (day - start) / (end - start));
-    const out = { name: f5 < 0.5 ? CLIMATE[from].name : CLIMATE[to].name };
-    for (const key of CLIMATE_KEYS)
-      out[key] = mix(CLIMATE[from][key], CLIMATE[to][key], f5);
+  var KEYS2 = ["wind", "gust", "swell", "length", "toward", "chance", "storm", "cover", "dark", "base"];
+  var SEA_CLIMATE = TABLE2.map(([name, ...values]) => __spreadValues({ name }, Object.fromEntries(KEYS2.map((key, i) => [key, values[i]]))));
+  var YEAR_END = solarMonths.length * monthLength;
+  var MIDDLES3 = SEA_CLIMATE.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : (YEAR_END + solarYear) / 2);
+  function seaClimateAt(time) {
+    const day = wrap(time, solarYear);
+    const next = MIDDLES3.findIndex((middle) => middle > day);
+    const to = next < 0 ? 0 : next, from = wrap(to - 1, MIDDLES3.length);
+    const start = MIDDLES3[from] - (next === 0 ? solarYear : 0), end = MIDDLES3[to] + (next < 0 ? solarYear : 0);
+    const f9 = smooth(0.25, 0.75, (day - start) / (end - start));
+    const a = SEA_CLIMATE[from], b = SEA_CLIMATE[to];
+    const out = { name: f9 < 0.5 ? a.name : b.name };
+    for (const key of KEYS2)
+      out[key] = mix(a[key], b[key], f9);
+    if (!a.storm || !b.storm)
+      out.storm = a.storm || b.storm;
     return out;
   }
-  function spellAt(time) {
-    return roundPeriodic((t) => 0.35 + 1.3 * clamp2(0.7 * noise(t / 3.2, 17.3) + 0.3 * noise(t / 1.1, -4.1), 0, 1), time);
+  var STORM_SLOT_DAYS = 4;
+  var SLOTS = ROUND / STORM_SLOT_DAYS;
+  var SWELL_MARGIN_DAYS = 0.6;
+  var SKY_MARGIN_DAYS = 0.35;
+  var bump = (x, edge) => smooth(0, edge, 1 - Math.abs(x));
+  function newYearClear(time) {
+    const day = wrap(time + solarYear / 2, solarYear) - solarYear / 2;
+    return smooth(-9, -5.5, day) * (1 - smooth(7, 13, day));
   }
-  var LOCAL_NOON = (() => {
-    let best = -2, at = 0;
-    for (let m = 0; m < 1440; m += 5) {
-      const z = skyAt(newYearTotality + 100 + m / 1440, where).sun[2];
-      if (z > best) {
-        best = z;
-        at = m / 1440;
-      }
-    }
-    return ((newYearTotality + 100 + at) % 1 + 1) % 1;
-  })();
-  function highDayAt(time) {
-    const night = Math.floor(time - LOCAL_NOON);
-    return hash(roundDay(night, LOCAL_NOON), 9157) < climateAt(night + LOCAL_NOON + 0.5).high ? 1 : 0;
-  }
-  function burning(sky) {
-    var _a2;
-    return smooth(0, 0.57, sky.sun[2]) * (1 - clamp2((_a2 = sky.coverage) != null ? _a2 : 0, 0, 1));
-  }
-  function fogAt(time, sky = (t) => skyAt(t, where)) {
-    var _a2;
-    let fog = 0;
-    for (let hours = FOG_HISTORY_HOURS; hours > 0; hours -= FOG_STEP_HOURS) {
-      const s = sky(time - hours / 24);
-      const night = 1 - smooth(-0.06, 0.05, s.sun[2]);
-      const eclipse = Math.max(0, clamp2((_a2 = s.coverage) != null ? _a2 : 0, 0, 1) - night);
-      const at = time - hours / 24;
-      const climate = climateAt(at), spell = spellAt(at);
-      const witching = witchingAt(at);
-      const readiness = Math.max(climate.fog * spell, highDayAt(at) * 1.6, witching * 1.8);
-      const floor = Math.max(climate.floor, 0.45 * witching);
-      const build = FOG_BUILD_PER_HOUR * readiness * (night + FOG_ECLIPSE_BOOST * eclipse);
-      fog += FOG_STEP_HOURS * (build * (1 - fog) - FOG_BURN_PER_HOUR * climate.burn * burning(s) * Math.max(0, fog - floor));
-      fog = clamp2(fog, 0, 1);
-    }
-    return fog;
-  }
-  var SNOW_CHANCE = { Pachnon: 0.25, Glaukon: 0.15, Selason: 0.05, Spodokrypta: 0.1, "year-end": 0.1 };
-  var SNOW_FALLS = 0.55;
-  var SNOW_FADE_DAYS = 0.9;
-  function snowAt(time) {
-    var _a2;
-    let lying = 0;
-    const latest = Math.floor(time - LOCAL_NOON);
-    for (let night = latest; night > latest - 4; night--) {
-      const chance = (_a2 = SNOW_CHANCE[climateAt(night + LOCAL_NOON + 0.5).name]) != null ? _a2 : 0;
-      if (!(hash(roundDay(night, LOCAL_NOON), 4421) < chance))
-        continue;
-      const age = time - (night + LOCAL_NOON + SNOW_FALLS);
-      lying = Math.max(lying, age < 0 ? smooth(-0.1, 0, age) : Math.exp(-age / SNOW_FADE_DAYS));
-    }
-    return lying;
-  }
-  function witchingAt(time) {
-    const day = (time % solarYear + solarYear) % solarYear;
-    const start = solarMonths.length * monthLength, span = solarYear - start;
-    if (day < start)
-      return 0;
-    return Math.pow(Math.sin(Math.PI * (day - start) / span), 0.6);
-  }
-  function fogState(fog, time) {
-    const climate = climateAt(time);
-    const spell = spellAt(time);
-    const high = highDayAt(time);
-    const top = high ? HIGH_DAY_TOP_KM : climate.top + 0.02 * (spell - 1);
+  function stormAt(time) {
+    const slot = Math.floor((time - newYearTotality) / STORM_SLOT_DAYS), key = wrap(slot, SLOTS);
+    const centre = newYearTotality + (slot + 0.4 + 0.2 * hash(key, 4211)) * STORM_SLOT_DAYS;
+    const climate = seaClimateAt(centre);
+    if (newYearClear(centre) > 0.02 || hash(key, 7703) >= climate.chance)
+      return null;
     return {
-      level: mix(FOG_LOW_KM, top, Math.pow(fog, 0.8)),
-      amount: smooth(0.02, 0.3, fog),
-      haze: climate.haze * clamp2(1.25 - 0.5 * spell, 0, 1),
-      tone: climate.tone,
-      climate,
-      spell,
-      high,
-      solarDay: (time % solarYear + solarYear) % solarYear,
-      rime: clamp2(-1.5 * climate.tone - 0.5, 0, 1) * smooth(0.45, 0.85, fog),
-      snow: snowAt(time),
-      witching: witchingAt(time)
+      centre,
+      half: 0.5 + 0.5 * hash(key, 1931),
+      wind: climate.storm * (0.85 + 0.3 * hash(key, 5557)),
+      turn: hash(key, 3067) < 0.5 ? -1 : 1
     };
   }
-  function createFogClock(sky) {
-    let lastTime = null, last = null;
-    return (time) => {
-      if (time !== lastTime) {
-        lastTime = time;
-        last = fogState(fogAt(time, sky), time);
-      }
-      return last;
-    };
-  }
-  var MIST_WIND_HEADING = 0.6;
-  var MIST_WIND_SWING = 0.45;
-  var MIST_WIND_SPEED = 45e-4;
-  var MIST_DRIFT_WRAP = 2e3;
-  function windAt(seconds, climate = null) {
-    var _a2;
-    const gust = (_a2 = climate == null ? void 0 : climate.gust) != null ? _a2 : 0.4;
-    const mean = climate ? climate.wind / 1e3 : MIST_WIND_SPEED;
-    const heading = MIST_WIND_HEADING + MIST_WIND_SWING * (0.5 + gust) / 0.9 * 2 * (noise(seconds / 700, 3.1) - 0.5);
-    const speed = mean * (1 - gust + 2 * gust * noise(seconds / 90, 7.7));
-    return { direction: [Math.cos(heading), Math.sin(heading)], speed };
-  }
-  function createMistWind() {
-    let last = null;
-    const drift = [0, 0];
-    return (seconds, climate = null, witching = 0) => {
-      const wind = windAt(seconds, climate);
-      const dt = last === null ? 0 : clamp2(seconds - last, 0, 0.25);
-      last = seconds;
-      const along = 1 - 2 * witching;
-      drift[0] = (drift[0] + along * wind.direction[0] * wind.speed * dt) % MIST_DRIFT_WRAP;
-      drift[1] = (drift[1] + along * wind.direction[1] * wind.speed * dt) % MIST_DRIFT_WRAP;
-      return { drift: [drift[0], drift[1]], direction: wind.direction, speed: wind.speed };
+  function seaWeatherAt(time) {
+    const climate = seaClimateAt(time);
+    const varied = roundPeriodic((t) => noise(t / 1.7, 31.7), time) * 2 - 1;
+    const wander = roundPeriodic((t) => noise(t / 2.6, -12.3), time) * 2 - 1;
+    let wind = climate.wind * (1 + 0.4 * varied), swell = climate.swell * (1 + 0.2 * varied);
+    let bearing = 120 + 30 * wander, gust = climate.gust, blowing = 0;
+    const spell = smooth(0.56, 0.8, roundPeriodic((t) => noise(t / 2.3, 77.1), time));
+    const patchy = roundPeriodic((t) => noise(t / 0.9, -41.9), time);
+    let cover = clamp2(mix(climate.cover * (0.1 + 0.45 * patchy), climate.cover * 1.25, spell), 0, 0.92);
+    let dark = climate.dark * (0.4 + 0.6 * spell), base = climate.base, rain = 0;
+    const clear = newYearClear(time);
+    cover *= 1 - 0.75 * clear;
+    dark *= 1 - 0.8 * clear;
+    const storm = stormAt(time);
+    if (storm) {
+      const x = time - storm.centre;
+      blowing = bump(x / storm.half, 0.6);
+      wind = mix(wind, storm.wind, blowing);
+      gust = mix(gust, 0.75, blowing);
+      swell = Math.max(swell, mix(swell, Math.max(swell, storm.wind / 10), bump(x / (storm.half + SWELL_MARGIN_DAYS), 0.7)));
+      const force = clamp2(storm.wind / 21, 0, 1), over = bump((time - storm.centre) / (storm.half + SKY_MARGIN_DAYS), 0.6);
+      cover = mix(cover, 0.86 + 0.13 * force, smooth(0, 0.7, over));
+      dark = mix(dark, force, over);
+      base = mix(base, mix(1.8, 0.9, force), over);
+      rain = force * smooth(0.35, 0.9, over);
+      bearing += storm.turn * 70 * blowing * clamp2(x / storm.half, -1, 1);
+    }
+    const spacing = climate.length * 0.75;
+    const day = wrap(time, solarYear), koralloessa = solarMonths.indexOf("Koralloessa") * monthLength;
+    const bloom = smooth(koralloessa - 2, koralloessa + 7, day) * (1 - smooth(koralloessa + 17, koralloessa + 31, day));
+    return {
+      month: climate.name,
+      storm: blowing,
+      wind,
+      windBearing: wrap(bearing, 360),
+      gust,
+      swell,
+      swellLength: climate.length,
+      swellBearing: wrap(climate.toward, 360),
+      surf: Math.min(1.6, 0.3 + 0.7 * swell),
+      surfReach: 0.12 + 0.7 * swell,
+      surfSpacing: spacing,
+      surfSpeed: 12 * Math.sqrt(spacing / 220),
+      cover,
+      dark,
+      base,
+      rain,
+      bloom,
+      murk: smooth(0.8, 2.6, swell),
+      silt: clamp2(0.25 + 0.6 * rain, 0, 1),
+      clearness: 1.15 - 0.3 * smooth(0.3, 1.4, swell)
     };
   }
 
@@ -17227,19 +20849,19 @@ void main() {
     const site = sites[siteKey];
     if (!site)
       throw new Error(`Unknown observation site: ${siteKey}`);
-    const view = (_a2 = VIEW_OVERRIDES[siteKey]) != null ? _a2 : site;
-    return { azimuth: view.azimuth, elevation: view.elevation };
+    const view2 = (_a2 = VIEW_OVERRIDES[siteKey]) != null ? _a2 : site;
+    return { azimuth: view2.azimuth, elevation: view2.elevation };
   }
   function siteDefaults(siteKey) {
-    const view = siteViewDegrees(siteKey);
-    return { bearing: view.azimuth * rad2, altitude: view.elevation * rad2 };
+    const view2 = siteViewDegrees(siteKey);
+    return { bearing: view2.azimuth * rad2, altitude: view2.elevation * rad2 };
   }
   var settled = (position, velocity, goal) => Math.abs(goal - position) < SETTLE_POSITION && Math.abs(velocity) < SETTLE_VELOCITY;
-  function createSurfaceCamera({ bearing, altitude, fieldOfView: fieldOfView3 }) {
+  function createSurfaceCamera({ bearing, altitude, fieldOfView: fieldOfView2 }) {
     const state = {
       bearing: wrapBearing(bearing),
       altitude: clampAltitude(altitude),
-      fieldOfView: clampFov(fieldOfView3)
+      fieldOfView: clampFov(fieldOfView2)
     };
     const goal = { bearing: state.bearing, altitude: state.altitude };
     const velocity = { bearing: 0, altitude: 0 };
@@ -17247,9 +20869,9 @@ void main() {
     const pointers = /* @__PURE__ */ new Map();
     let drag = null;
     let pinch = null;
-    function setGoalAndState(view) {
-      state.bearing = goal.bearing = wrapBearing(view.bearing);
-      state.altitude = goal.altitude = clampAltitude(view.altitude);
+    function setGoalAndState(view2) {
+      state.bearing = goal.bearing = wrapBearing(view2.bearing);
+      state.altitude = goal.altitude = clampAltitude(view2.altitude);
       velocity.bearing = velocity.altitude = 0;
     }
     function step(dt) {
@@ -17268,9 +20890,9 @@ void main() {
       const defaults = siteDefaults(siteKey);
       setGoalAndState(defaults);
     }
-    function setView(view) {
-      setGoalAndState(view);
-      state.fieldOfView = fovGoal = clampFov(view.fieldOfView);
+    function setView(view2) {
+      setGoalAndState(view2);
+      state.fieldOfView = fovGoal = clampFov(view2.fieldOfView);
     }
     function pinchGeometry() {
       const [a, b] = [...pointers.values()];
@@ -17374,535 +20996,15 @@ void main() {
     return { state, step, reset, attach, setView };
   }
 
-  // js/oikoumene/sim/globe.js
+  // js/oikoumene/sim/orbit-geometry.js
   var sin4 = Math.sin;
   var cos4 = Math.cos;
-  var globeHeightScale = 3e-5;
-  function globeConstants(maps) {
-    const globePeakMetres = maps.elevation.reduce((highest, metres) => Math.max(highest, metres), 0);
-    const globeOuterRadius = 1.005 + globePeakMetres * globeHeightScale;
-    return { globeHeightScale, globePeakMetres, globeOuterRadius };
-  }
-  function globeRadiusAt(latitude, longitude, maps) {
-    const x = wrap(longitude / tau + 0.5, 1) * maps.width - 0.5;
-    const y = clamp2((0.5 - latitude / Math.PI) * maps.height - 0.5, 0, maps.height - 1);
-    const left = wrap(Math.floor(x), maps.width);
-    const right = (left + 1) % maps.width;
-    const north = Math.floor(y) * maps.width;
-    const south = Math.min(Math.floor(y) + 1, maps.height - 1) * maps.width;
-    const fraction = x - Math.floor(x);
-    const metres = mix(mix(maps.elevation[north + left], maps.elevation[north + right], fraction), mix(maps.elevation[south + left], maps.elevation[south + right], fraction), y - Math.floor(y));
-    return 1 + Math.max(0, metres) * globeHeightScale;
-  }
-  function cameraBasis(yaw, pitch) {
-    const view = [cos4(pitch) * cos4(yaw), cos4(pitch) * sin4(yaw), sin4(pitch)];
-    const right = [-sin4(yaw), cos4(yaw), 0];
-    return { view, right, up: cross2(view, right) };
-  }
-  var constantsCache = /* @__PURE__ */ new WeakMap();
-  function cachedConstants(maps) {
-    if (!constantsCache.has(maps))
-      constantsCache.set(maps, globeConstants(maps));
-    return constantsCache.get(maps);
-  }
-  function globeRay(u, v, basis, maps) {
-    const { globeOuterRadius: Ro } = cachedConstants(maps);
-    const s2 = u * u + v * v;
-    if (s2 >= Ro * Ro)
-      return null;
-    const { view, right, up } = basis;
-    const p = [0, 1, 2].map((i) => u * right[i] + v * up[i]);
-    let lat = 0, lon = 0;
-    const under = (d) => {
-      const x = p[0] + d * view[0], y = p[1] + d * view[1], z = p[2] + d * view[2];
-      const r = Math.sqrt(s2 + d * d);
-      lat = Math.asin(clamp2(z / r, -1, 1));
-      lon = Math.atan2(y, x);
-      return r <= globeRadiusAt(lat, lon, maps) + 1e-7;
-    };
-    const near2 = Math.sqrt(Ro * Ro - s2);
-    const far = s2 < 1 ? Math.sqrt(1 - s2) : -near2;
-    const stepSize = s2 < 0.88 ? 0.036 : 0.018;
-    const steps = Math.max(4, Math.ceil((near2 - far) / stepSize));
-    let above = near2, below = null;
-    for (let i = 1; i <= steps; i++) {
-      const d = mix(near2, far, i / steps);
-      if (under(d)) {
-        below = d;
-        break;
-      }
-      above = d;
-    }
-    if (below === null)
-      return null;
-    for (let k = 0; k < 5; k++) {
-      const m = 0.5 * (above + below);
-      if (under(m))
-        below = m;
-      else
-        above = m;
-    }
-    under(below);
-    return { depth: below, lat, lon };
-  }
-
-  // js/oikoumene/diagrams.js
-  var sin5 = Math.sin;
-  var cos5 = Math.cos;
-  var hypot = Math.hypot;
-  var stars = Array.from({ length: 1700 }, (_, i) => {
-    const z = 2 * hash(i, 357) - 1, theta = tau * hash(i, 122), ring = Math.sqrt(1 - z * z);
-    return { direction: [ring * cos5(theta), ring * sin5(theta), z], l: hash(i, 721) ** 3 };
-  });
-  function drawStars(ctx, width, height, { forward, right, up }, focalLength, transform, visibility) {
-    ctx.fillStyle = "#e8ddff";
-    for (const star of stars) {
-      const direction = transform ? transform(star.direction) : star.direction;
-      const depth = dot2(direction, forward);
-      if (depth <= 0)
-        continue;
-      const x = width / 2 + focalLength * dot2(direction, right) / depth;
-      const y = height / 2 - focalLength * dot2(direction, up) / depth;
-      if (x < 0 || x >= width || y < 0 || y >= height)
-        continue;
-      ctx.globalAlpha = star.l * (visibility ? visibility(direction) : 1);
-      const size = 0.65 + star.l * 0.85;
-      ctx.fillRect(x, y, size, size);
-    }
-    ctx.globalAlpha = 1;
-  }
-  function drawSpace(ctx, width, height, camera) {
-    ctx.fillStyle = "#040309";
-    ctx.fillRect(0, 0, width, height);
-    drawStars(ctx, width, height, __spreadProps(__spreadValues({}, camera), { forward: camera.view.map((value) => -value) }), height / 2);
-  }
-  var plainColour = [0.42, 0.36, 0.55];
-  var rimColour = [0.63, 0.32, 0.81];
-  function litSphere(sun, ambient) {
-    return (nx, ny, nz, limb, rgb) => {
-      const sunlit = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
-      const lighting = ambient + (1.025 - ambient) * sunlit ** 0.69;
-      const edge = 0.29 * limb ** 4 * sunlit;
-      for (let i = 0; i < 3; i++)
-        rgb[i] = mix(plainColour[i] * lighting, rimColour[i], edge);
-    };
-  }
-  function drawDrakon(ctx, center, radius, camera, axes, sun, art) {
-    const { devicePixelRatio, paintOpts, raster } = art;
-    const size = Math.min(240, Math.max(12, Math.ceil(radius * 2 * Math.min(devicePixelRatio || 1, 2))));
-    if (raster.canvas.width !== size || !raster.pixels) {
-      raster.canvas.width = raster.canvas.height = size;
-      raster.pixels = raster.context.createImageData(size, size);
-    }
-    const paint = paintOpts.cloud ? drakonSurface(axes, sun, 0.17, paintOpts) : litSphere(sun, 0.17);
-    const { view, right, up } = camera;
-    const { data } = raster.pixels;
-    const rgb = [0, 0, 0];
-    for (let row = 0; row < size; row++) {
-      const v = 1 - 2 * (row + 0.5) / size;
-      for (let col = 0; col < size; col++) {
-        const u = 2 * (col + 0.5) / size - 1;
-        const r2 = u * u + v * v, i = (row * size + col) * 4;
-        if (r2 >= 1) {
-          data[i + 3] = 0;
-          continue;
-        }
-        const z = Math.sqrt(1 - r2);
-        paint(u * right[0] + v * up[0] + z * view[0], u * right[1] + v * up[1] + z * view[1], u * right[2] + v * up[2] + z * view[2], 1 - z, rgb);
-        const rim = 0.085 * (1 - z) ** 8;
-        data[i] = (rgb[0] + rim) * 255;
-        data[i + 1] = (rgb[1] + rim * 0.6) * 255;
-        data[i + 2] = (rgb[2] + rim * 1.5) * 255;
-        data[i + 3] = 255 * clamp2((1 - Math.sqrt(r2)) * size / 2, 0, 1);
-      }
-    }
-    raster.context.putImageData(raster.pixels, 0, 0);
-    ctx.drawImage(raster.canvas, center[0] - radius, center[1] - radius, 2 * radius, 2 * radius);
-  }
-  function canvasFrame(element, devicePixelRatio) {
-    const width = element.clientWidth;
-    const height = element.clientHeight;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
-    if (element.width !== pixelWidth || element.height !== pixelHeight) {
-      element.width = pixelWidth;
-      element.height = pixelHeight;
-    }
-    const ctx = element.getContext("2d");
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.font = "11px system-ui, sans-serif";
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    return { ctx, width, height };
-  }
-  function strokePath(ctx, points, color, dash = [], lineWidth = 1) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  function disc(ctx, [x, y], radius, color, outline) {
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, tau);
-    if (color) {
-      ctx.fillStyle = color;
-      ctx.fill();
-    }
-    if (outline) {
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-  }
-  function drawSolarOrbit(element, geometry, camera, art) {
-    const { ctx, width, height } = canvasFrame(element, art.devicePixelRatio);
-    if (!width || !height)
-      return;
-    ctx.font = "12px system-ui, sans-serif";
-    const center = [width * 0.5, height * 0.5];
-    const basis = cameraBasis(camera.yaw, camera.pitch);
-    const { right, up } = basis;
-    drawSpace(ctx, width, height, basis);
-    const apsis = geometry.solar.longitude - geometry.solar.anomaly + Math.PI;
-    const diagramEccentricity = 0.46;
-    const majorAxis = [cos5(apsis), sin5(apsis), 0];
-    const radius = Math.min(height * 0.42 / (1 + diagramEccentricity * Math.abs(dot2(majorAxis, up))), width * 0.27);
-    const project = (vector) => [center[0] + radius * dot2(vector, right), center[1] - radius * dot2(vector, up)];
-    const atAngle = (anomaly) => {
-      const r = (1 - diagramEccentricity ** 2) / (1 + diagramEccentricity * cos5(anomaly));
-      return project([r * cos5(apsis + anomaly), r * sin5(apsis + anomaly), 0]);
-    };
-    const giant = atAngle(geometry.solar.anomaly);
-    strokePath(ctx, Array.from({ length: 97 }, (_, i) => atAngle(i * tau / 96)), "#806990");
-    drawArrow(ctx, atAngle(0.47), atAngle(0.65), "#e0b7ef");
-    strokePath(ctx, [center, giant], "#a07b63", [], 1.2);
-    const nodeLength = Math.min(radius * 0.63, width * 0.13);
-    const nodeEnds = (node) => {
-      const axis = [cos5(node), sin5(node), 0];
-      return [-1, 1].map((sign) => [
-        giant[0] + sign * dot2(axis, right) * nodeLength,
-        giant[1] - sign * dot2(axis, up) * nodeLength
-      ]);
-    };
-    strokePath(ctx, nodeEnds(geometry.nodes.actual), "#d2a2f3", [], 1.8);
-    drawEschara(ctx, center, 9);
-    const toward = [cos5(geometry.solar.longitude), sin5(geometry.solar.longitude), 0];
-    drawDrakon(ctx, giant, Math.min(17, height * 0.087), basis, geometry.drakonAxes, toward, art);
-  }
-  function drawEschara(ctx, center, radius) {
-    const glow = ctx.createRadialGradient(...center, radius * 0.4, ...center, radius * 4.2);
-    glow.addColorStop(0, "#fff4d5");
-    glow.addColorStop(0.22, "#ffd48cb8");
-    glow.addColorStop(0.52, "#f6a35c4a");
-    glow.addColorStop(1, "#e88a4100");
-    disc(ctx, center, radius * 4.2, glow);
-    disc(ctx, center, radius, "#ffdda4");
-    disc(ctx, center, radius * 0.72, "#fffbed");
-  }
-  var auroraFloor = 1e-3;
-  var auroraHalo = { width: 5, factor: 0.18 };
-  var auroraCore = { width: 1.2, factor: 0.55 };
-  var auroraFootprint = { radius: 3, factor: 0.6 };
-  var tubeRGB = (along, whiten = 0) => tubeColour(along).map((value) => Math.round(255 * (value + (1 - value) * whiten)));
-  var auroraAlpha = (factor, intensity) => clamp2(factor * intensity / BASELINE * 0.5, 0, 1);
-  var rgba = (colour, alpha) => `rgba(${colour[0]},${colour[1]},${colour[2]},${alpha})`;
-  function auroraSegments(arcs, depth) {
-    const back = [], front = [];
-    for (const arc2 of arcs) {
-      for (let i = 1; i < arc2.length; i++) {
-        const segment = [arc2[i - 1], arc2[i], (i - 0.5) / (arc2.length - 1)];
-        (depth(segment[0]) + depth(segment[1]) <= 0 ? back : front).push(segment);
-      }
-    }
-    return { back, front };
-  }
-  function strokeAuroraSegments(ctx, segments, project, glow) {
-    for (const [a, b, along] of segments) {
-      const points = [project(a), project(b)];
-      const pulse = tubePulse(along, glow.seconds, glow.surge);
-      const boost = 1 + 1.5 * pulse;
-      strokePath(ctx, points, rgba(tubeRGB(along), auroraAlpha(auroraHalo.factor * boost, glow.intensity)), [], auroraHalo.width * (1 + 0.4 * pulse));
-      strokePath(ctx, points, rgba(tubeRGB(along, 0.3 * Math.min(1, pulse)), auroraAlpha(auroraCore.factor * boost, glow.intensity)), [], auroraCore.width);
-    }
-  }
-  function drawMoonOrbit(element, geometry, coverage, camera, following, zenith, art, aurora = null) {
-    const { ctx, width, height } = canvasFrame(element, art.devicePixelRatio);
-    if (!width || !height)
-      return;
-    ctx.font = "12px system-ui, sans-serif";
-    const toward = [cos5(geometry.solar.longitude), sin5(geometry.solar.longitude), 0];
-    const center = [width * 0.5, height * 0.5];
-    if (following) {
-      const [x, y, z] = geometry.moon;
-      camera.yaw = Math.atan2(y, x);
-      camera.pitch = Math.atan2(z, hypot(x, y));
-    }
-    const basis = cameraBasis(camera.yaw, camera.pitch);
-    const { view, right, up } = basis;
-    drawSpace(ctx, width, height, basis);
-    const scale = Math.min(height * 0.39, width * 0.32);
-    const project = (vector) => [center[0] + scale * dot2(vector, right), center[1] - scale * dot2(vector, up)];
-    const depth = (vector) => dot2(vector, view);
-    const glow = (aurora == null ? void 0 : aurora.tube) && aurora.intensity > auroraFloor ? aurora : null;
-    const arcs = glow ? [glow.tube.north, glow.tube.south].map((arc2) => arc2.map((point2) => geometry.toSolarPlane(point2.map((value) => value / distance)))) : [];
-    const segments = glow ? auroraSegments(arcs, depth) : null;
-    const circle = Array.from({ length: 81 }, (_, i) => {
-      const a = i * tau / 80;
-      return [cos5(a), sin5(a), 0];
-    });
-    const orbit = circle.map((_, i) => geometry.toSolarPlane(orbitPoint(tau * i / 80)));
-    const bodyRadius = scale * giantRadius / distance;
-    const sx = dot2(toward, right), sy = -dot2(toward, up);
-    const projection = hypot(sx, sy);
-    if (projection > 0.08) {
-      const x = sx / projection, y = sy / projection;
-      const inset = Math.min(width, height) * 0.09;
-      const limit = Math.min((width / 2 - inset) / Math.abs(x), (height / 2 - inset) / Math.abs(y));
-      const offset2 = Math.min(scale * 1.9, limit);
-      ctx.globalAlpha = smooth(0.08, 0.28, projection);
-      drawEschara(ctx, [center[0] + x * offset2, center[1] + y * offset2], 6.5 / geometry.solar.range);
-      ctx.globalAlpha = 1;
-    }
-    strokePath(ctx, circle.map(project), "#a490b495", [3, 4]);
-    strokePath(ctx, orbit.map(project), "#9974b2", [], 1.45);
-    const moonRadiusOnScreen = Math.max(5.5, scale * moonRadius / distance * 1.2);
-    const moonInFront = depth(geometry.moon) >= 0;
-    if (!following && !moonInFront)
-      drawOrbitMoon(ctx, project, depth, geometry, coverage, scale, moonRadiusOnScreen, zenith);
-    if (glow)
-      strokeAuroraSegments(ctx, segments.back, project, glow);
-    drawDrakon(ctx, center, bodyRadius, basis, geometry.drakonAxes, toward, art);
-    for (let i = 1; i < orbit.length; i++) {
-      if (depth(orbit[i - 1]) + depth(orbit[i]) > 0) {
-        strokePath(ctx, [project(orbit[i - 1]), project(orbit[i])], "#d2a2f3", [], 2);
-      }
-    }
-    if (glow) {
-      strokeAuroraSegments(ctx, segments.front, project, glow);
-      for (const arc2 of arcs) {
-        const foot = arc2[arc2.length - 1];
-        if (depth(foot) >= 0)
-          disc(ctx, project(foot), auroraFootprint.radius, rgba(tubeRGB(1), auroraAlpha(auroraFootprint.factor, glow.intensity)));
-      }
-    }
-    if (!following && moonInFront)
-      drawOrbitMoon(ctx, project, depth, geometry, coverage, scale, moonRadiusOnScreen, zenith);
-  }
-  function drawOrbitMoon(ctx, project, depth, geometry, coverage, scale, moonRadiusOnScreen, zenith) {
-    const moon = project(geometry.moon);
-    const eclipsed = coverage > 1e-3;
-    if (eclipsed)
-      disc(ctx, moon, 12, "#e9bbfa30", "#ecbdf6");
-    disc(ctx, moon, moonRadiusOnScreen, eclipsed ? "#a882c6" : "#d6c8e6", "#f6e7ff");
-    const axis = geometry.toSurfaceFrame([0, 0, 1]);
-    const axisLength = (moonRadiusOnScreen + 9) / scale;
-    const poles = [-1, 1].map((sign) => project(geometry.moon.map((coordinate, i) => coordinate + sign * axis[i] * axisLength)));
-    const axisColor = "#eee6f49e";
-    if (hypot(poles[1][0] - poles[0][0], poles[1][1] - poles[0][1]) < 3) {
-      disc(ctx, moon, 2, null, axisColor);
-    } else {
-      strokePath(ctx, poles, "#30243e", [2, 2], 2.2);
-      strokePath(ctx, poles, axisColor, [2, 2], 1);
-    }
-    const normal = geometry.toSurfaceFrame(zenith);
-    const normalPoint = (length) => project(geometry.moon.map((coordinate, i) => coordinate + normal[i] * length));
-    const foot = normalPoint(moonRadiusOnScreen / scale);
-    const tip = normalPoint((moonRadiusOnScreen + 28) / scale);
-    strokePath(ctx, [foot, tip], "#ffce86", depth(normal) < 0 ? [3, 2] : [], 2);
-    disc(ctx, tip, 2.3, "#ffce86", "#3b2542");
-  }
-  function drawArrow(ctx, start, end, color) {
-    const dx = end[0] - start[0], dy = end[1] - start[1];
-    const length = hypot(dx, dy);
-    if (length < 1)
-      return;
-    const x = dx / length, y = dy / length;
-    strokePath(ctx, [start, end], color, [], 1.6);
-    strokePath(ctx, [
-      [end[0] - 7 * x + 4 * y, end[1] - 7 * y - 4 * x],
-      end,
-      [end[0] - 7 * x - 4 * y, end[1] - 7 * y + 4 * x]
-    ], color, [], 1.6);
-  }
-  var viewDefaults = {
-    systemOrbit: { yaw: -tau / 4, pitch: tau / 4 },
-    moonOrbit: { yaw: epochLongitude + 56 * rad2, pitch: 32 * rad2 }
-  };
-  function shadowIndex(reading) {
-    if (reading.coverage >= 0.999)
-      return 3;
-    if (reading.coverage > 1e-3)
-      return 2;
-    return alt(reading.sun) > -reading.solar.radius ? 0 : 1;
-  }
-  var fieldOfView = tau / 4;
-  var keySteps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
-  var keyStep = 8 * rad2;
-  var pitchLimit = tau / 4;
-  var defaultOffscreen = () => document.createElement("canvas");
-  function createDiagrams({
-    solarCanvas,
-    moonCanvas,
-    followButton,
-    resetButtons = [],
-    cameras,
-    followMoon = false,
-    onChange = () => {
-    },
-    getDevicePixelRatio = () => globalThis.devicePixelRatio,
-    makeOffscreen = defaultOffscreen
-  }) {
-    const toRadians2 = ({ yaw, pitch }) => ({ yaw: yaw * rad2, pitch: pitch * rad2 });
-    const views = {
-      systemOrbit: toRadians2(cameras.systemOrbit),
-      moonOrbit: toRadians2(cameras.moonOrbit)
-    };
-    let followingMoon = !!followMoon;
-    const visible = { eschara: true, drakon: true };
-    const rasters = {
-      eschara: makeRaster(makeOffscreen),
-      drakon: makeRaster(makeOffscreen)
-    };
-    const listeners = [];
-    const listen = (target, type, fn) => {
-      target.addEventListener(type, fn);
-      listeners.push(() => target.removeEventListener(type, fn));
-    };
-    let last = null;
-    const artFor = (key) => ({
-      devicePixelRatio: getDevicePixelRatio(),
-      paintOpts: { rotation: cloudRotation(last.time), cloud: last.cloud, weather: last.weather },
-      raster: rasters[key]
-    });
-    function drawSolar() {
-      drawSolarOrbit(solarCanvas, last.geometry, views.systemOrbit, artFor("eschara"));
-    }
-    function drawMoon() {
-      var _a2, _b2;
-      const { reading, geometry, location: location2 } = last;
-      drawMoonOrbit(moonCanvas, geometry, reading.coverage, views.moonOrbit, followingMoon, location2.zenith, artFor("drakon"), { tube: last.tube, intensity: last.aurora, seconds: (_b2 = (_a2 = last.weather) == null ? void 0 : _a2.seconds) != null ? _b2 : 0, surge: surgeLevel(last.time) });
-      const shadows = moonCanvas.dataset.labelShadows.split("|");
-      const shadow = shadows[shadowIndex(reading)];
-      moonCanvas.setAttribute("aria-label", moonCanvas.dataset.labelTemplate.split("{shadow}").join(shadow));
-    }
-    function redraw(id) {
-      if (!last)
-        return;
-      if (id === "systemOrbit" && visible.eschara)
-        drawSolar();
-      if (id === "moonOrbit" && visible.drakon)
-        drawMoon();
-    }
-    function setTracking(active) {
-      followingMoon = active;
-      followButton == null ? void 0 : followButton.setAttribute("aria-pressed", String(active));
-    }
-    function turnView(id, yaw, pitch) {
-      if (id === "moonOrbit" && followingMoon)
-        setTracking(false);
-      const camera = views[id];
-      camera.yaw = wrap(camera.yaw + yaw, tau);
-      camera.pitch = clamp2(camera.pitch + pitch, -pitchLimit, pitchLimit);
-      redraw(id);
-      onChange();
-    }
-    const panels = [
-      { id: "systemOrbit", element: solarCanvas },
-      { id: "moonOrbit", element: moonCanvas }
-    ];
-    for (const { id, element } of panels) {
-      let drag = null;
-      listen(element, "pointerdown", (event) => {
-        if (event.button !== 0 || drag)
-          return;
-        element.setPointerCapture(event.pointerId);
-        drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      });
-      listen(element, "pointermove", (event) => {
-        if ((drag == null ? void 0 : drag.id) !== event.pointerId)
-          return;
-        const sensitivity = fieldOfView / Math.max(element.clientHeight, 1);
-        turnView(id, (drag.x - event.clientX) * sensitivity, (event.clientY - drag.y) * sensitivity);
-        drag.x = event.clientX;
-        drag.y = event.clientY;
-      });
-      listen(element, "lostpointercapture", () => {
-        drag = null;
-      });
-      listen(element, "keydown", (event) => {
-        const step = keySteps[event.key];
-        if (!step)
-          return;
-        event.preventDefault();
-        turnView(id, step[0] * keyStep, step[1] * keyStep);
-      });
-    }
-    if (followButton) {
-      listen(followButton, "click", () => {
-        setTracking(!followingMoon);
-        redraw("moonOrbit");
-        onChange();
-      });
-      followButton.setAttribute("aria-pressed", String(followingMoon));
-    }
-    for (const button of resetButtons) {
-      const id = button.dataset.reset;
-      if (!(id in viewDefaults))
-        continue;
-      listen(button, "click", () => {
-        if (id === "moonOrbit")
-          setTracking(false);
-        views[id] = __spreadValues({}, viewDefaults[id]);
-        redraw(id);
-        onChange();
-      });
-    }
-    return {
-      draw({ time, reading, geometry, location: location2, cloud: cloud2, weather, tube = null, aurora = 0 }) {
-        last = { time, reading, geometry, location: location2, cloud: cloud2, weather, tube, aurora };
-        if (visible.eschara)
-          drawSolar();
-        if (visible.drakon)
-          drawMoon();
-      },
-      setVisible(key, isVisible) {
-        if (!(key in visible))
-          throw new Error(`Unknown diagram: ${key}`);
-        visible[key] = !!isVisible;
-      },
-      get cameras() {
-        return {
-          systemOrbit: { yaw: views.systemOrbit.yaw / rad2, pitch: views.systemOrbit.pitch / rad2 },
-          moonOrbit: { yaw: views.moonOrbit.yaw / rad2, pitch: views.moonOrbit.pitch / rad2 }
-        };
-      },
-      get followMoon() {
-        return followingMoon;
-      },
-      destroy() {
-        while (listeners.length)
-          listeners.pop()();
-      }
-    };
-  }
-  function makeRaster(makeOffscreen) {
-    const canvas2 = makeOffscreen();
-    return { canvas: canvas2, context: canvas2.getContext("2d"), pixels: null };
-  }
-
-  // js/oikoumene/sim/orbit-geometry.js
-  var sin6 = Math.sin;
-  var cos6 = Math.cos;
   function orbitGeometry(time, solar = solarOrbitAt(time)) {
     const nodes = nodeAngles(time, solar);
     const frame = moonFrame(time);
-    const ct = cos6(tilt), st = sin6(tilt);
+    const ct = cos4(tilt), st = sin4(tilt);
     const rotatePlane = (node) => {
-      const cn = cos6(node), sn = sin6(node);
+      const cn = cos4(node), sn = sin4(node);
       return ([x, y, z]) => {
         const inPlane = y * ct + z * st;
         return [x * cn - inPlane * sn, x * sn + inPlane * cn, -y * st + z * ct];
@@ -17940,21 +21042,1028 @@ void main() {
     return cover >= 0.999 ? 3 : cover > 1e-3 ? 2 : 1;
   }
 
+  // js/oikoumene/orrery-model.js
+  var TAU = Math.PI * 2;
+  var mod2 = (x, m) => (x % m + m) % m;
+  var clamp3 = (x, a, b) => Math.max(a, Math.min(b, x));
+  var smooth3 = (a, b, x) => {
+    const t = clamp3((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  var sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  var scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  var unit2 = (a) => scale(a, 1 / Math.hypot(...a));
+  var lerp3 = (a, b, t) => add(a, scale(sub(b, a), t));
+  var cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  var nearMark = (turn2, deg3) => {
+    const f9 = mod2(turn2, 1);
+    return Math.max(0, 1 - Math.min(f9, 1 - f9) * 360 / deg3);
+  };
+  var ORBIT_A = 460;
+  var ECC = 0.4;
+  var GIANT_R = 62;
+  var RING_R = 135;
+  var MOON_R = 22;
+  var MOON_OUT = RING_R + MOON_R * 1.15;
+  var SUN_R = 38;
+  var ARM_Z = -150;
+  var TRACK_Z = -172;
+  var CRANK = 1.45;
+  var ELEV = 34 * Math.PI / 180;
+  var sinE = Math.sin(ELEV);
+  var cosE = Math.cos(ELEV);
+  var project = ([x, y, z]) => [x, -y * sinE - z * cosE];
+  var depth = ([, y, z]) => -y * cosE + z * sinE;
+  var CAM_RIGHT = [1, 0, 0];
+  var CAM_UP = [0, sinE, cosE];
+  var CAM_TOWARD = [0, -cosE, sinE];
+  var trackRadius = (anomaly) => ORBIT_A * (1 - ECC * ECC) / (1 + ECC * Math.cos(anomaly));
+  var trackPoint = (anomaly, z = 0) => {
+    const r = trackRadius(anomaly);
+    return [r * Math.cos(anomaly), r * Math.sin(anomaly), z];
+  };
+  var KNOT_Z = (() => {
+    let low = -Infinity;
+    for (let i = 0; i < 180; i++)
+      low = Math.max(low, project(trackPoint(i / 180 * TAU, TRACK_Z))[1]);
+    return -(low + 46) / cosE;
+  })();
+  var FOOT_Z = KNOT_Z - 40;
+  var EXTENT = (() => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const take = (v) => {
+      const [x, y] = project(v);
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    };
+    for (let i = 0; i < 72; i++) {
+      const p = trackPoint(i / 72 * TAU);
+      for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]])
+        take(add(p, scale(d, MOON_OUT + MOON_R * 1.2)));
+    }
+    take([0, 0, FOOT_Z - 40]);
+    return { minX, maxX, minY, maxY };
+  })();
+  var turn = (a, [x, y, z]) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [x * c - y * s, x * s + y * c, z];
+  };
+  function orreryState(time) {
+    var _a2;
+    const g = orbitGeometry(time);
+    const apsis = g.solar.longitude - g.solar.anomaly + Math.PI;
+    const view2 = (v) => turn(-apsis, v);
+    const giant = trackPoint(g.solar.anomaly);
+    const sunDir = unit2(scale(giant, -1));
+    const inPlane = (v) => view2(g.toSolarPlane(v));
+    const moonDir = unit2(view2(g.moon));
+    const sep = Math.acos(clamp3(dot3(scale(moonDir, -1), sunDir), -1, 1));
+    const shadow2 = covered(sep, Math.asin(giantRadius / (Math.hypot(...g.moon) * distance)), (_a2 = g.solar.radius) != null ? _a2 : sunRadius);
+    const eclipseDay = mod2(mod2(time - newYearTotality, calendarRound), 260);
+    const season = Math.max(smooth3(-4, 4, eclipseDay) * (1 - smooth3(74, 82, eclipseDay)), smooth3(126, 134, eclipseDay) * (1 - smooth3(204, 212, eclipseDay)));
+    const axes = g.drakonAxes;
+    return {
+      time,
+      g,
+      apsis,
+      view: view2,
+      anomaly: g.solar.anomaly,
+      giant,
+      sunDir,
+      inPlane,
+      axis: unit2(inPlane([0, 0, 1])),
+      moonDir,
+      shadow: shadow2,
+      season,
+      prime: view2(axes.prime),
+      east: view2(axes.east),
+      north: view2(axes.north),
+      rotation: cloudRotation(time),
+      toBody: (n3) => {
+        const v = turn(apsis, n3);
+        return [dot3(v, g.toSurfaceFrame([1, 0, 0])), dot3(v, g.toSurfaceFrame([0, 1, 0])), dot3(v, g.toSurfaceFrame([0, 0, 1]))];
+      },
+      fromBody: (v) => view2(g.toSurfaceFrame(v))
+    };
+  }
+  var ringAngle = (s, v) => Math.atan2(dot3(v, s.inPlane([0, 1, 0])), dot3(v, s.inPlane([1, 0, 0])));
+  var ZERO = orreryState(newYearTotality);
+  var ZERO_MOON_ANGLE = ringAngle(ZERO, ZERO.moonDir);
+  function marks(s) {
+    return {
+      giant: nearMark((s.anomaly - ZERO.anomaly) / TAU, 5),
+      moon: nearMark((ringAngle(s, s.moonDir) - ZERO_MOON_ANGLE) / TAU, 8)
+    };
+  }
+  var MONTH_ANOMALY = Array.from({ length: 19 }, (_, m) => orreryState(newYearTotality + m * 20).anomaly);
+  var SEASON = ["#bcd3d9", "#93b07e", "#6fa3a0", "#cf8648", "#c9a24a", "#77708f"];
+  var YEAR_END2 = "#141a33";
+  var SPOKES = [0.35, 1.6, 2.85, 4.1, 5.35];
+  function shrink(data, width, height, channels, W, H) {
+    const out = new Float32Array(W * H * 3), fx = width / W, fy = height / H;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        let r = 0, g = 0, b = 0, n3 = 0;
+        const y0 = Math.min(height - 1, Math.floor(y * fy)), y1 = Math.max(y0 + 1, Math.floor((y + 1) * fy));
+        const x0 = Math.min(width - 1, Math.floor(x * fx)), x1 = Math.max(x0 + 1, Math.floor((x + 1) * fx));
+        for (let sy = y0; sy < y1; sy += 2)
+          for (let sx = x0; sx < x1; sx += 2) {
+            const k = (sy * width + sx) * channels;
+            r += data[k];
+            g += data[k + 1];
+            b += data[k + 2];
+            n3++;
+          }
+        out[(y * W + x) * 3] = r / n3;
+        out[(y * W + x) * 3 + 1] = g / n3;
+        out[(y * W + x) * 3 + 2] = b / n3;
+      }
+    return out;
+  }
+  function blur2(px, W, H, along, both) {
+    for (let pass = 0; pass < along + both; pass++) {
+      const next = new Float32Array(px.length), rows = pass < along ? 0 : 1, cols = pass < along ? 2 : 1;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++)
+          for (let ch = 0; ch < 3; ch++) {
+            let s = 0, n3 = 0;
+            for (let dy = -rows; dy <= rows; dy++)
+              for (let dx = -cols; dx <= cols; dx++) {
+                s += px[(Math.min(H - 1, Math.max(0, y + dy)) * W + mod2(x + dx, W)) * 3 + ch];
+                n3++;
+              }
+            next[(y * W + x) * 3 + ch] = s / n3;
+          }
+      px = next;
+    }
+    return px;
+  }
+  var W_ENAMEL = 144;
+  var H_ENAMEL = 72;
+  function moonEnamel(maps, k = 5) {
+    const px = blur2(shrink(maps.colors, maps.width, maps.height, 4, W_ENAMEL, H_ENAMEL), W_ENAMEL, H_ENAMEL, 0, 2);
+    const n3 = W_ENAMEL * H_ENAMEL, lum = (i) => px[i * 3] + px[i * 3 + 1] + px[i * 3 + 2];
+    const sorted = Array.from({ length: n3 }, (_, i) => i).sort((a, b) => lum(a) - lum(b));
+    let centres = Array.from({ length: k }, (_, j) => {
+      const i = sorted[Math.floor((j + 0.5) / k * n3)];
+      return [px[i * 3], px[i * 3 + 1], px[i * 3 + 2]];
+    });
+    for (let it = 0; it < 20; it++) {
+      const sum = centres.map(() => [0, 0, 0, 0]);
+      for (let i = 0; i < n3; i++) {
+        const best = nearest(centres, px[i * 3], px[i * 3 + 1], px[i * 3 + 2]);
+        sum[best][0] += px[i * 3];
+        sum[best][1] += px[i * 3 + 1];
+        sum[best][2] += px[i * 3 + 2];
+        sum[best][3]++;
+      }
+      centres = sum.map((s, j) => s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : centres[j]);
+    }
+    const mean = [0, 1, 2].map((ch) => centres.reduce((s, c) => s + c[ch], 0) / k);
+    const palette = centres.map((c) => c.map((v, ch) => Math.round(clamp3(mean[ch] + (v - mean[ch]) * 1.25, 0, 255))));
+    return { w: W_ENAMEL, h: H_ENAMEL, px, mode: "nearest", centres, palette, southUp: false };
+  }
+  function nearest(centres, r, g, b) {
+    let best = 0, bd = Infinity;
+    for (let j = 0; j < centres.length; j++) {
+      const m = centres[j], d = (r - m[0]) ** 2 + (g - m[1]) ** 2 + (b - m[2]) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = j;
+      }
+    }
+    return best;
+  }
+  function giantEnamel(cloud2) {
+    const px = blur2(shrink(cloud2.color, cloud2.width, cloud2.height, 3, W_ENAMEL, H_ENAMEL), W_ENAMEL, H_ENAMEL, 5, 1);
+    const n3 = W_ENAMEL * H_ENAMEL;
+    const L = (i) => 0.3 * px[i * 3] + 0.55 * px[i * 3 + 1] + 0.15 * px[i * 3 + 2];
+    const ls = Array.from({ length: n3 }, (_, i) => L(i)).sort((a, b) => a - b);
+    const ws = Array.from({ length: n3 }, (_, i) => px[i * 3] - px[i * 3 + 2]).sort((a, b) => a - b);
+    const q = (a, f9) => a[Math.floor(f9 * (a.length - 1))];
+    return {
+      w: W_ENAMEL,
+      h: H_ENAMEL,
+      px,
+      mode: "bands",
+      southUp: true,
+      bands: [q(ls, 0.3), q(ls, 0.6), q(ls, 0.85)],
+      warm: q(ws, 0.93),
+      warmL: q(ls, 0.55),
+      palette: [[52, 40, 104], [96, 74, 160], [134, 128, 214], [196, 182, 236], [238, 172, 138], [214, 128, 146]]
+    };
+  }
+  function enamelAt(e, lon, lat) {
+    const fx = mod2(lon / TAU + 0.5, 1) * e.w - 0.5, fy = clamp3((e.southUp ? lat / Math.PI + 0.5 : 0.5 - lat / Math.PI) * e.h - 0.5, 0, e.h - 1.001);
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const xa = mod2(x0, e.w), xb = mod2(x0 + 1, e.w), ya = y0 * e.w, yb = Math.min(e.h - 1, y0 + 1) * e.w;
+    const at2 = (ch) => {
+      const a = e.px[(ya + xa) * 3 + ch], b2 = e.px[(ya + xb) * 3 + ch], c = e.px[(yb + xa) * 3 + ch], d = e.px[(yb + xb) * 3 + ch];
+      return (a * (1 - tx) + b2 * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+    };
+    const r = at2(0), g = at2(1), b = at2(2);
+    if (e.mode === "bands") {
+      const l = 0.3 * r + 0.55 * g + 0.15 * b;
+      if (r - b > e.warm && l > e.warmL)
+        return 4;
+      return l < e.bands[0] ? 0 : l < e.bands[1] ? 1 : l < e.bands[2] ? 2 : 3;
+    }
+    return nearest(e.centres, r, g, b);
+  }
+  function stormInlay(lon, lat) {
+    const latitudeScale = Math.max(0.3, Math.cos(lat));
+    for (let i = 0; i < storms.length; i++) {
+      const eye = storms[i];
+      const around = mod2(lon - eye.x + Math.PI, TAU) - Math.PI;
+      const qx = around * latitudeScale / eye.w, qy = (lat - eye.y) / eye.h + 0.1 * qx;
+      const r = Math.hypot(qx, qy);
+      if (r > 0.95)
+        continue;
+      if (r < 0.2)
+        return 0;
+      const arm = mod2(r * 2.4 - eye.turn * Math.atan2(qy, qx) / TAU * 2, 1);
+      return arm < 0.5 ? i === 0 ? 5 : eye.warm > 0.5 ? 4 : 3 : i === 0 ? 4 : 2;
+    }
+    return -1;
+  }
+  function giantEnamelAt(e, s, n3) {
+    const lon = mod2(Math.atan2(dot3(n3, s.east), dot3(n3, s.prime)) + s.rotation + Math.PI, TAU) - Math.PI;
+    const lat = Math.asin(clamp3(dot3(n3, s.north), -1, 1));
+    const storm = stormInlay(lon, lat);
+    return storm >= 0 ? storm : enamelAt(e, lon, lat);
+  }
+  function moonEnamelAt(e, s, n3) {
+    const body = s.toBody(n3);
+    return enamelAt(e, Math.atan2(body[1], body[0]), Math.asin(clamp3(body[2], -1, 1)));
+  }
+  function layout(view2, device, readout) {
+    const unitPx = device.height / 1060;
+    const devX = (u) => device.left + (u + 500) * unitPx, devY = (u) => device.top + (u + 560) * unitPx;
+    const k = Math.max(0.05, Math.min((device.top - 30) * 0.75 / (EXTENT.maxY - EXTENT.minY), view2.width * 0.34 / (EXTENT.maxX - EXTENT.minX)));
+    const origin = [6 - EXTENT.minX * k, 4 - EXTENT.minY * k];
+    const crest2 = [devX(0), devY(-528)];
+    const knot = [origin[0], origin[1] + project([0, 0, KNOT_Z])[1] * k];
+    const base = readout.top + readout.height / 2;
+    const r = Math.max(30, Math.min(170 * unitPx * 1.5, (view2.height - 40) * 0.19));
+    const x = view2.width - 24 - r * 1.5, y = base - r * 2.28;
+    return { k, unitPx, origin, crest: crest2, knot, readoutRight: readout.right - 4, globe: { x, y, r, base, foot: x - r * 0.62 } };
+  }
+
+  // js/oikoumene/orrery.js
+  var clamp4 = (x, a, b) => Math.max(a, Math.min(b, x));
+  var SPEC = unit2([-0.4, 0.5, 1]);
+  function brassAcross(ctx, a, b, w) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len * w / 2, ny = dx / len * w / 2;
+    const g = ctx.createLinearGradient(a[0] + nx, a[1] + ny, a[0] - nx, a[1] - ny);
+    g.addColorStop(0, "#5a3f17");
+    g.addColorStop(0.3, "#f6e3ac");
+    g.addColorStop(0.55, "#c89a52");
+    g.addColorStop(1, "#4d3612");
+    return g;
+  }
+  function rod(ctx, a, b, w, cap = "round") {
+    ctx.lineCap = cap;
+    ctx.strokeStyle = "#3a2a0e";
+    ctx.lineWidth = w + 1.2;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+    ctx.strokeStyle = brassAcross(ctx, a, b, w);
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+  }
+  function ball(ctx, x, y, r, light2 = "#fff6d6", mid = "#c89a52", dark = "#4d3612") {
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    g.addColorStop(0, light2);
+    g.addColorStop(0.45, mid);
+    g.addColorStop(1, dark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+  }
+  function crystal(ctx, x, y, r, glow = 0, tint = [191, 243, 255]) {
+    if (glow > 0.01) {
+      const g2 = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+      g2.addColorStop(0, `rgba(${tint},${0.6 * glow})`);
+      g2.addColorStop(1, `rgba(${tint},0)`);
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r * 0.7, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r * 0.7, y);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+    g.addColorStop(0, "#f4feff");
+    g.addColorStop(0.5, "#9fd6ea");
+    g.addColorStop(1, "#8a7de0");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(234,252,255,.9)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+  function knuckle(ctx, p, r) {
+    ball(ctx, p[0], p[1], r);
+    ctx.strokeStyle = "#3a2a0e";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], r * 0.55, 0, TAU);
+    ctx.stroke();
+  }
+  function createEnamelSpheres(doc2, ratio) {
+    const cache = /* @__PURE__ */ new Map();
+    return function enamelSphere(ctx, x, y, radius, palette, sample, light2, dark) {
+      var _a2;
+      const size = Math.max(4, Math.ceil(radius * 2 * ratio()));
+      let entry = cache.get(size);
+      if (!entry) {
+        const canvas2 = doc2.createElement("canvas");
+        canvas2.width = canvas2.height = size;
+        const c2 = (_a2 = canvas2.getContext) == null ? void 0 : _a2.call(canvas2, "2d");
+        if (!(c2 == null ? void 0 : c2.createImageData) || !c2.putImageData)
+          return false;
+        entry = { canvas: canvas2, ctx: c2, image: c2.createImageData(size, size), ids: new Int16Array(size * size), lit: new Float32Array(size * size), spec: new Float32Array(size * size) };
+        cache.set(size, entry);
+      }
+      const { image, ids, lit, spec } = entry, data = image.data;
+      for (let j = 0; j < size; j++)
+        for (let i = 0; i < size; i++) {
+          const u = (i + 0.5) / size * 2 - 1, v = 1 - (j + 0.5) / size * 2, rr = u * u + v * v, k = j * size + i;
+          if (rr > 1) {
+            ids[k] = -1;
+            continue;
+          }
+          const w = Math.sqrt(1 - rr);
+          const n3 = [0, 1, 2].map((a) => CAM_RIGHT[a] * u + CAM_UP[a] * v + CAM_TOWARD[a] * w);
+          ids[k] = sample(n3);
+          lit[k] = light2(n3);
+          spec[k] = Math.pow(Math.max(0, u * SPEC[0] + v * SPEC[1] + w * SPEC[2]), 90);
+        }
+      for (let j = 0; j < size; j++)
+        for (let i = 0; i < size; i++) {
+          const k = j * size + i, p = k * 4, id = ids[k];
+          if (id < 0) {
+            data[p + 3] = 0;
+            continue;
+          }
+          const right = i + 1 < size ? ids[k + 1] : -1, down = j + 1 < size ? ids[k + size] : -1;
+          const wire = right >= 0 && right !== id || down >= 0 && down !== id;
+          const base = wire ? [226, 190, 112] : palette[id];
+          const l = lit[k], sp = spec[k] * (0.35 + 0.65 * l);
+          for (let ch = 0; ch < 3; ch++)
+            data[p + ch] = clamp4(base[ch] * (0.14 + 0.86 * l) + dark[ch] * (1 - l) + 150 * sp, 0, 255);
+          const u = (i + 0.5) / size * 2 - 1, v = 1 - (j + 0.5) / size * 2, rr = u * u + v * v;
+          data[p + 3] = rr > 0.9 ? 255 * clamp4((1 - rr) / 0.1, 0, 1) : 255;
+        }
+      entry.ctx.putImageData(image, 0, 0);
+      ctx.drawImage(entry.canvas, x - radius, y - radius, radius * 2, radius * 2);
+      ctx.strokeStyle = "rgba(240,215,154,.7)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, radius - 0.5, 0, TAU);
+      ctx.stroke();
+      return true;
+    };
+  }
+  function drawOrrery(ctx, s, o, k, now2, line, siteKey, enamel, enamelSphere) {
+    const P2 = (v) => {
+      const [x, y] = project(v);
+      return [o[0] + x * k, o[1] + y * k];
+    };
+    const items = [];
+    const put = (d, draw) => items.push({ d, draw });
+    const flush = (p, q) => {
+      const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+      return [[p[0] - dx / len * 0.6, p[1] - dy / len * 0.6], [q[0] + dx / len * 0.6, q[1] + dy / len * 0.6]];
+    };
+    const rod3 = (a, b, w, pieces = 6) => {
+      for (let i = 0; i < pieces; i++) {
+        const p = lerp3(a, b, i / pieces), q = lerp3(a, b, (i + 1) / pieces);
+        put(depth(lerp3(p, q, 0.5)), () => {
+          const [pp, qq] = flush(P2(p), P2(q));
+          rod(ctx, pp, qq, w * k, "butt");
+        });
+      }
+    };
+    const band = (a, b, w, dark, light2) => put(depth(lerp3(a, b, 0.5)), () => {
+      const [p, q] = flush(P2(a), P2(b));
+      ctx.lineCap = "butt";
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = w * k;
+      ctx.beginPath();
+      ctx.moveTo(...p);
+      ctx.lineTo(...q);
+      ctx.stroke();
+      ctx.strokeStyle = light2;
+      ctx.lineWidth = w * k * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(...p);
+      ctx.lineTo(...q);
+      ctx.stroke();
+    });
+    const knob = (v, r, colours = []) => put(depth(v) + 0.01, () => {
+      const [x, y] = P2(v);
+      ball(ctx, x, y, r * k, ...colours);
+    });
+    const lit = marks(s);
+    rod3([0, 0, FOOT_Z], [0, 0, -SUN_R * 0.8], 11, 10);
+    for (const z of [ARM_Z, TRACK_Z])
+      knob([0, 0, z], 10);
+    put(depth([0, 0, FOOT_Z]) - 1, () => {
+      const [x, y] = P2([0, 0, KNOT_Z]);
+      ball(ctx, x, y, 16 * k);
+      ctx.strokeStyle = "#3a2a0e";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 16 * k, 5 * k, 0, 0, TAU);
+      ctx.stroke();
+      const [fx, fy] = P2([0, 0, FOOT_Z]);
+      ctx.fillStyle = brassAcross(ctx, [fx, fy - 10 * k], [fx, fy + 20 * k], 12 * k);
+      ctx.beginPath();
+      ctx.moveTo(fx - 7 * k, fy - 6 * k);
+      ctx.lineTo(fx + 7 * k, fy - 6 * k);
+      ctx.lineTo(fx, fy + 18 * k);
+      ctx.closePath();
+      ctx.fill();
+      crystal(ctx, fx, fy + 22 * k, 5 * k, 0.2);
+    });
+    put(depth([0, 0, 0]), () => {
+      const [x, y] = P2([0, 0, 0]), R = SUN_R * k;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, R * (3 + 2 * line));
+      glow.addColorStop(0, `rgba(255,236,190,${0.55 + 0.4 * line})`);
+      glow.addColorStop(0.35, `rgba(255,210,140,${0.18 + 0.3 * line})`);
+      glow.addColorStop(1, "rgba(255,200,120,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, R * (3 + 2 * line), 0, TAU);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const a0 = i / 8 * TAU + now2 * 4e-5, a1 = (i + 1) / 8 * TAU + now2 * 4e-5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a0) * R, y + Math.sin(a0) * R * 0.92);
+        ctx.lineTo(x + Math.cos(a1) * R, y + Math.sin(a1) * R * 0.92);
+        ctx.closePath();
+        const l = 0.55 + 0.45 * Math.cos(a0 - 2.2);
+        ctx.fillStyle = `rgb(255,${Math.round(200 + 50 * l)},${Math.round(120 + 110 * l)})`;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,250,230,.8)";
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
+    });
+    for (let i = 0; i < 96; i++)
+      band(trackPoint(i / 96 * TAU, TRACK_Z), trackPoint((i + 1) / 96 * TAU, TRACK_Z), 7, "#5a3f17", "#e6c784");
+    for (const a of SPOKES)
+      rod3([0, 0, TRACK_Z], trackPoint(a, TRACK_Z), 4, 8);
+    MONTH_ANOMALY.forEach((an, m) => {
+      const v = trackPoint(an, TRACK_Z + 4);
+      put(depth(v) + 0.02, () => {
+        const [x, y] = P2(v), r = (m % 3 ? 4 : 6) * k;
+        ctx.fillStyle = m < 18 ? SEASON[Math.floor(m / 3)] : YEAR_END2;
+        ctx.strokeStyle = "#f0d79a";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * 0.6, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      });
+    });
+    {
+      const v = trackPoint(ZERO.anomaly, TRACK_Z), w = add(v, scale(unit2([v[0], v[1], 0]), 20));
+      put(depth(w) + 0.02, () => {
+        const [x, y] = P2(w);
+        crystal(ctx, x, y, 7 * k, lit.giant);
+      });
+    }
+    const G = s.giant, carriage = [G[0], G[1], ARM_Z];
+    {
+      const f9 = ORBIT_A * (1 - ECC) * 0.8 / Math.hypot(G[0], G[1]);
+      rod3([0, 0, ARM_Z], [G[0] * f9, G[1] * f9, ARM_Z], 12, 4);
+    }
+    rod3([0, 0, ARM_Z], carriage, 6, 10);
+    knob(carriage, 9);
+    rod3(carriage, [G[0], G[1], TRACK_Z + 3], 4, 1);
+    knob([G[0], G[1], TRACK_Z + 2], 6, ["#fff6d6", "#9b7a3e", "#3a2a0e"]);
+    const A = sub(G, scale(s.axis, GIANT_R * CRANK)), T = add(G, scale(s.axis, GIANT_R * CRANK));
+    const lowerEnd = A[2] < T[2] ? A : T, upperEnd = A[2] < T[2] ? T : A;
+    const postTop = [G[0], G[1], Math.min(lowerEnd[2] - 18, -GIANT_R * 0.9)];
+    rod3(carriage, postTop, 8, 3);
+    knob(postTop, 7);
+    rod3(postTop, lowerEnd, 6, 3);
+    knob(lowerEnd, 7);
+    rod3(lowerEnd, add(G, scale(unit2(sub(lowerEnd, G)), GIANT_R)), 5, 2);
+    rod3(add(G, scale(unit2(sub(upperEnd, G)), GIANT_R)), upperEnd, 5, 2);
+    knob(upperEnd, 7);
+    put(depth(upperEnd) + 0.03, () => {
+      const [x, y] = P2(add(upperEnd, scale(unit2(sub(upperEnd, G)), 12)));
+      crystal(ctx, x, y, 6 * k, 0.2);
+    });
+    const ringAt = (a) => add(G, scale(s.inPlane([Math.cos(a), Math.sin(a), 0]), RING_R));
+    for (let i = 0; i < 64; i++)
+      band(ringAt(i / 64 * TAU), ringAt((i + 1) / 64 * TAU), 5, "#6b4c1e", "#f0d79a");
+    for (const a of [Math.PI / 2, Math.PI / 2 + TAU / 3, Math.PI / 2 + 2 * TAU / 3])
+      rod3(upperEnd, ringAt(a), 3, 8);
+    for (const a of [0, Math.PI]) {
+      const v = ringAt(a);
+      put(depth(v) + 0.05, () => {
+        const [x, y] = P2(v);
+        crystal(ctx, x, y, 9 * k, 0.2 + 0.95 * s.season, [255, 226, 170]);
+      });
+    }
+    {
+      const v = ringAt(ZERO_MOON_ANGLE);
+      put(depth(v) + 0.04, () => {
+        const [x, y] = P2(v);
+        crystal(ctx, x, y, 5 * k, lit.moon);
+      });
+    }
+    const M = add(G, scale(s.moonDir, MOON_OUT));
+    rod3(lowerEnd, sub(M, scale(unit2(sub(M, lowerEnd)), MOON_R * 0.8)), 3.5, 8);
+    put(depth(G), () => {
+      const [x, y] = P2(G);
+      if (!enamel.giant || !enamelSphere(ctx, x, y, GIANT_R * k, enamel.giant.palette, (n3) => giantEnamelAt(enamel.giant, s, n3), (n3) => smooth3(-0.1, 0.3, dot3(n3, s.sunDir)), [16, 10, 40]))
+        ball(ctx, x, y, GIANT_R * k, "#b8a8e8", "#6a52a8", "#1c1438");
+      const behind = clamp4(dot3(s.sunDir, scale(CAM_TOWARD, -1)), 0, 1);
+      if (behind > 0.05) {
+        ctx.strokeStyle = `rgba(255,226,180,${0.6 * behind})`;
+        ctx.lineWidth = 1.8 * k;
+        ctx.beginPath();
+        ctx.arc(x, y, GIANT_R * k - 1, 0, TAU);
+        ctx.stroke();
+      }
+    });
+    put(depth(M), () => {
+      const [x, y] = P2(M), R = MOON_R * k;
+      if (s.shadow > 0.01) {
+        const gr = ctx.createRadialGradient(x, y, R * 0.9, x, y, R * 2.6);
+        gr.addColorStop(0, `rgba(190,170,255,${0.55 * s.shadow})`);
+        gr.addColorStop(1, "rgba(190,170,255,0)");
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(x, y, R * 2.6, 0, TAU);
+        ctx.fill();
+      }
+      if (!enamel.moon || !enamelSphere(ctx, x, y, R, enamel.moon.palette, (n3) => moonEnamelAt(enamel.moon, s, n3), (n3) => smooth3(-0.08, 0.2, dot3(n3, s.sunDir)) * (1 - 0.85 * s.shadow), [18, 14, 46]))
+        ball(ctx, x, y, R, "#cfe0d0", "#5d7f78", "#141a2e");
+      const site = sites[siteKey];
+      if (!site)
+        return;
+      const dir = s.fromBody(locationFor(site.lat, site.lon).zenith);
+      const facing = dot3(dir, CAM_TOWARD);
+      if (facing > -0.1) {
+        const tip = P2(add(M, scale(dir, MOON_R * 1.6))), at2 = P2(add(M, scale(dir, MOON_R)));
+        ctx.globalAlpha = smooth3(-0.1, 0.25, facing);
+        ctx.strokeStyle = "#f0d79a";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(...at2);
+        ctx.lineTo(...tip);
+        ctx.stroke();
+        crystal(ctx, tip[0], tip[1], 5 * k, 0.7);
+        ctx.globalAlpha = 1;
+      }
+    });
+    items.sort((a, b) => a.d - b.d);
+    for (const it of items)
+      it.draw();
+  }
+  function drawStand(ctx, { x, y, r, base }, now2) {
+    const u = r / 150, cupY = y + r * 1.52, knotY = y + r * 1.8;
+    const floatGlow = ctx.createRadialGradient(x, cupY - r * 0.1, 0, x, cupY - r * 0.1, r * 0.7);
+    floatGlow.addColorStop(0, `rgba(190,170,255,${0.35 + 0.08 * Math.sin(now2 * 2e-3)})`);
+    floatGlow.addColorStop(1, "rgba(190,170,255,0)");
+    ctx.fillStyle = floatGlow;
+    ctx.beginPath();
+    ctx.ellipse(x, cupY - r * 0.08, r * 0.75, r * 0.3, 0, 0, TAU);
+    ctx.fill();
+    const wire = (path, w = 1) => {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const [lw, col] of [[3.4 * u * w, "#4d3612"], [1.6 * u * w, "#f0d79a"]]) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        path();
+        ctx.stroke();
+      }
+    };
+    const curl = (cx, cy, r0, sense, turns = 1.6) => () => {
+      for (let i = 0; i <= 48; i++) {
+        const t = i / 48, a = sense * t * turns * TAU + Math.PI / 2 * sense, rr = r0 * t;
+        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+    };
+    for (const sg of [-1, 1]) {
+      const footX = x + sg * r * 0.62, footY = base - r * 0.07;
+      wire(() => {
+        ctx.moveTo(x, knotY);
+        ctx.bezierCurveTo(x + sg * r * 0.05, knotY + r * 0.3, x + sg * r * 0.6, knotY + r * 0.05, footX, footY);
+      }, 1.3);
+      wire(curl(footX + sg * r * 0.06, footY - r * 0.03, r * 0.07, sg));
+      ball(ctx, footX, footY + r * 0.02, 3.6 * u);
+      wire(() => {
+        ctx.moveTo(x + sg * r * 0.28, knotY + r * 0.2);
+        ctx.quadraticCurveTo(x + sg * r * 0.2, knotY + r * 0.38, x + sg * r * 0.1, knotY + r * 0.34);
+      });
+      wire(curl(x + sg * r * 0.1, knotY + r * 0.3, r * 0.04, -sg, 1.2));
+      wire(() => {
+        ctx.moveTo(x, knotY - r * 0.06);
+        ctx.bezierCurveTo(x + sg * r * 0.12, knotY - r * 0.04, x + sg * r * 0.38, cupY + r * 0.2, x + sg * r * 0.4, cupY + r * 0.03);
+      });
+      wire(curl(x + sg * r * 0.36, cupY + r * 0.1, r * 0.045, sg, 1.3));
+    }
+    wire(() => {
+      ctx.moveTo(x, knotY + r * 0.02);
+      ctx.lineTo(x, knotY + r * 0.2);
+    }, 0.8);
+    wire(() => {
+      ctx.arc(x, knotY + r * 0.3, r * 0.1, 0, TAU);
+    });
+    crystal(ctx, x, knotY + r * 0.3, 6 * u, 0.45 + 0.1 * Math.sin(now2 * 21e-4));
+    rod(ctx, [x, cupY + r * 0.03], [x, knotY], 7 * u);
+    ball(ctx, x, knotY, 8 * u);
+    crystal(ctx, x, knotY, 4 * u, 0.2);
+    ctx.fillStyle = brassAcross(ctx, [x - r * 0.5, cupY], [x + r * 0.5, cupY], r);
+    ctx.beginPath();
+    ctx.ellipse(x, cupY, r * 0.4, r * 0.1, 0, 0, Math.PI);
+    ctx.lineTo(x - r * 0.4, cupY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#f0d79a";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(x, cupY, r * 0.4, r * 0.1, 0, 0, TAU);
+    ctx.stroke();
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * TAU;
+      if (Math.sin(a) < -0.2)
+        continue;
+      ball(ctx, x + Math.cos(a) * r * 0.4, cupY + Math.sin(a) * r * 0.1, 2.2 * u);
+    }
+  }
+  var GIMBAL = { inner: 1.32, middle: 1.41, outer: 1.5, width: 0.05, depth: 0.026, loop: 0.15, loopOffset: 0.055, crystal: 1.266 };
+  var ROSE_R = GIMBAL.loop * 1.1;
+  var SEGMENTS = 72;
+  function gimbalParts(P2) {
+    const north = unit2(Math.abs(P2[2]) > 0.999 ? [1, 0, 0] : sub([0, 0, 1], scale(P2, P2[2])));
+    const east = cross3(P2, north);
+    return {
+      north,
+      east,
+      rings: [
+        { u: P2, v: north, r: GIMBAL.inner, ticks: false },
+        { u: P2, v: east, r: GIMBAL.middle, ticks: false },
+        { u: north, v: east, r: GIMBAL.outer, ticks: true }
+      ]
+    };
+  }
+  var mixRGB = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  var BRASS_DARK = [58, 40, 14];
+  var BRASS_MID = [176, 132, 64];
+  var BRASS_LIGHT = [248, 230, 176];
+  var brassShade = (l) => l < 0.5 ? mixRGB(BRASS_DARK, BRASS_MID, l * 2) : mixRGB(BRASS_MID, BRASS_LIGHT, (l - 0.5) * 2);
+  function drawGimbal(backCtx, frontCtx, g, P2) {
+    const { centre, radius, basis } = g;
+    const scr = (v) => [centre[0] + dot3(v, basis.right) * radius, centre[1] - dot3(v, basis.up) * radius];
+    const toward = (v) => dot3(v, basis.view);
+    const light2 = unit2(add(add(scale(basis.up, 0.5), scale(basis.right, -0.35)), scale(basis.view, 0.8)));
+    const w = Math.max(0.7, radius / 150);
+    const items = [];
+    const put = (d, draw) => items.push({ d, draw });
+    const { east, rings } = gimbalParts(P2);
+    const hw = GIMBAL.width / 2, hd = GIMBAL.depth / 2;
+    const quad = (corners, shade) => (ctx) => {
+      const fill = `rgb(${brassShade(shade)})`;
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = fill;
+      ctx.lineWidth = 0.7;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(...corners[0]);
+      for (const c of corners.slice(1))
+        ctx.lineTo(...c);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    const faceShade = (normal, base) => {
+      const lit = Math.max(0, dot3(normal, light2));
+      return clamp4(base + 0.6 * lit + 0.4 * Math.pow(lit, 30), 0, 1);
+    };
+    for (const ring of rings) {
+      const n3 = cross3(ring.u, ring.v), r = ring.r;
+      const through = ring.u === P2;
+      const reach = (d) => Math.asin(Math.min(1, d / r));
+      const ahead = reach(GIMBAL.loopOffset + GIMBAL.loop), behind = reach(GIMBAL.loop - GIMBAL.loopOffset), rose = reach(ROSE_R);
+      const cuts = through ? [[0, ahead], [TAU - behind, TAU], [Math.PI - rose, Math.PI + rose]] : [];
+      const pieces = (a0, a1) => {
+        let parts = [[a0, a1]];
+        for (const [c0, c1] of cuts)
+          parts = parts.flatMap(([s0, s1]) => [[s0, Math.min(s1, c0)], [Math.max(s0, c1), s1]].filter(([x, y]) => y - x > 1e-6));
+        return parts;
+      };
+      const side = toward(n3) >= 0 ? 1 : -1;
+      const flatNormal = scale(n3, side);
+      const at2 = (a) => add(scale(ring.u, Math.cos(a)), scale(ring.v, Math.sin(a)));
+      for (let i = 0; i < SEGMENTS; i++) {
+        for (const [a0, a1] of pieces(i / SEGMENTS * TAU, (i + 1) / SEGMENTS * TAU)) {
+          const e0 = at2(a0), e1 = at2(a1), mid = at2((a0 + a1) / 2);
+          const p = (e, radial2, axial) => scr(add(scale(e, radial2), scale(n3, axial)));
+          const flat = [p(e0, r - hw, side * hd), p(e0, r + hw, side * hd), p(e1, r + hw, side * hd), p(e1, r - hw, side * hd)];
+          const out = toward(mid) >= 0 ? 1 : -1;
+          const rim = r + out * hw;
+          const edge = [p(e0, rim, hd), p(e1, rim, hd), p(e1, rim, -hd), p(e0, rim, -hd)];
+          const edgeNormal = scale(mid, out);
+          const flatFirst = Math.abs(toward(flatNormal)) < Math.abs(toward(edgeNormal));
+          const faces = [[flat, faceShade(flatNormal, 0.26)], [edge, faceShade(edgeNormal, out > 0 ? 0.14 : 0.06) * 0.82]];
+          if (!flatFirst)
+            faces.reverse();
+          const tick = ring.ticks && i % (SEGMENTS / 24) === 0 && a0 === i / SEGMENTS * TAU;
+          put(toward(scale(mid, r)), (ctx) => {
+            for (const [corners, shade] of faces)
+              quad(corners, shade)(ctx);
+            if (tick) {
+              ctx.strokeStyle = "#3a2a0e";
+              ctx.lineWidth = 0.9 * w;
+              ctx.lineCap = "butt";
+              ctx.beginPath();
+              ctx.moveTo(...p(e0, r - hw * 0.7, side * hd));
+              ctx.lineTo(...p(e0, r + hw * 0.7, side * hd));
+              ctx.stroke();
+            }
+          });
+        }
+      }
+      if (!through)
+        continue;
+      const loopCentre = add(scale(P2, GIMBAL.crystal), scale(ring.v, GIMBAL.loopOffset)), roseCentre = scale(P2, -GIMBAL.crystal);
+      for (const [angle, target] of [
+        [ahead, add(loopCentre, scale(ring.v, GIMBAL.loop))],
+        [-behind, sub(loopCentre, scale(ring.v, GIMBAL.loop))],
+        [Math.PI - rose, add(roseCentre, scale(ring.v, ROSE_R))],
+        [Math.PI + rose, sub(roseCentre, scale(ring.v, ROSE_R))]
+      ]) {
+        const from = scale(at2(angle), r);
+        put(toward(lerp3(from, target, 0.5)) + 0.15, (ctx) => rod(ctx, scr(from), scr(target), 2.6 * w));
+      }
+    }
+    for (const s of [1, -1]) {
+      const X = scale(east, s);
+      const a = scale(X, GIMBAL.middle), b = scale(X, GIMBAL.outer + 0.05);
+      put(toward(scale(X, (GIMBAL.middle + GIMBAL.outer) / 2)) + 1e-3, (ctx) => rod(ctx, scr(a), scr(b), 4.2 * w));
+      for (const [r, size] of [[GIMBAL.middle, 5.2], [GIMBAL.outer, 6.4], [GIMBAL.outer + 0.05, 4]]) {
+        put(toward(scale(X, r)) + 2e-3, (ctx) => {
+          const [x, y] = scr(scale(X, r));
+          ball(ctx, x, y, size * w);
+        });
+      }
+    }
+    const { north } = gimbalParts(P2);
+    const loop = (centre2, size) => Array.from({ length: 49 }, (_, i) => {
+      const a = i / 48 * TAU;
+      return scr(add(centre2, add(scale(north, size * Math.cos(a)), scale(east, size * Math.sin(a)))));
+    });
+    [[GIMBAL.inner, north], [GIMBAL.middle, east]].forEach(([r, along], k) => {
+      const c = add(scale(P2, GIMBAL.crystal), scale(along, GIMBAL.loopOffset)), pts = loop(c, GIMBAL.loop);
+      put(toward(scale(P2, r)) + 0.2 + k * 1e-3, (ctx) => {
+        ctx.lineJoin = "round";
+        for (const [lw, col] of [[3.6 * w, "#2e200a"], [2.2 * w, "#c89a52"], [0.9 * w, "#f6e3ac"]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+          ctx.closePath();
+          ctx.stroke();
+        }
+      });
+    });
+    {
+      const c = scale(P2, -GIMBAL.crystal), R = ROSE_R / 0.96;
+      const at2 = (a, r) => scr(add(c, add(scale(north, r * Math.cos(a)), scale(east, r * Math.sin(a)))));
+      const points = Array.from({ length: 8 }, (_, k) => {
+        const a = k * Math.PI / 4, len = (k % 2 ? 0.57 : 0.925) * R, half = (k % 2 ? 0.069 : 0.106) * R;
+        const base = Math.atan2(half, 0);
+        return [at2(a + base, half), at2(a, len), at2(a - base, half)];
+      });
+      const ring = Array.from({ length: 49 }, (_, i) => at2(i / 48 * TAU, 0.96 * R));
+      put(toward(scale(P2, -GIMBAL.inner)) + 0.2, (ctx) => {
+        const [x, y] = scr(c), glow = ctx.createRadialGradient(x, y, 0, x, y, R * radius * 0.5);
+        glow.addColorStop(0, "rgba(214,196,255,.7)");
+        glow.addColorStop(1, "rgba(190,170,255,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, R * radius * 0.5, 0, TAU);
+        ctx.fill();
+        ctx.lineJoin = "miter";
+        for (const [lw, col] of [[2.6 * w, "#2e200a"], [1.5 * w, "#c89a52"], [0.6 * w, "#f6e3ac"]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ring.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+          ctx.closePath();
+          ctx.stroke();
+          ctx.beginPath();
+          for (const [b0, tip, b1] of points) {
+            ctx.moveTo(...b0);
+            ctx.lineTo(...tip);
+            ctx.lineTo(...b1);
+          }
+          ctx.stroke();
+        }
+        ball(ctx, x, y, Math.max(1.2, 0.07 * R * radius), "#fff6d6", "#c89a52", "#3a2a0e");
+      });
+    }
+    items.sort((a, b) => a.d - b.d);
+    for (const it of items) {
+      const ctx = it.d >= 0 ? frontCtx : backCtx;
+      if (ctx)
+        it.draw(ctx);
+    }
+  }
+  function createOrrery({ machine, rings, ringsBack = null, getDevicePixelRatio = () => globalThis.devicePixelRatio || 1 }) {
+    var _a2, _b2, _c2, _d2, _e2, _f, _g;
+    const ctx = (_b2 = (_a2 = machine == null ? void 0 : machine.getContext) == null ? void 0 : _a2.call(machine, "2d")) != null ? _b2 : null;
+    const ringsCtx = (_d2 = (_c2 = rings == null ? void 0 : rings.getContext) == null ? void 0 : _c2.call(rings, "2d")) != null ? _d2 : null;
+    const backCtx = (_f = (_e2 = ringsBack == null ? void 0 : ringsBack.getContext) == null ? void 0 : _e2.call(ringsBack, "2d")) != null ? _f : null;
+    const doc2 = (_g = machine == null ? void 0 : machine.ownerDocument) != null ? _g : globalThis.document;
+    const ratio = () => Math.min(getDevicePixelRatio() || 1, 2);
+    const enamelSphere = (doc2 == null ? void 0 : doc2.createElement) ? createEnamelSpheres(doc2, ratio) : () => false;
+    const enamel = { moon: null, giant: null };
+    let tracked = null;
+    let ringsKey = null;
+    function fit(canvas2, context) {
+      const w = canvas2.clientWidth, h = canvas2.clientHeight;
+      if (!w || !h)
+        return false;
+      const dpr2 = ratio();
+      const pw = Math.round(w * dpr2), ph = Math.round(h * dpr2);
+      if (canvas2.width !== pw || canvas2.height !== ph) {
+        canvas2.width = pw;
+        canvas2.height = ph;
+      }
+      context.setTransform(dpr2, 0, 0, dpr2, 0, 0);
+      context.clearRect(0, 0, w, h);
+      return true;
+    }
+    function draw({ time, now: now2, siteKey, line = 0, place, showOrrery = true, showGlobe = true }) {
+      if (!ctx || !fit(machine, ctx) || !place)
+        return;
+      const { k, unitPx, origin, crest: crest2, knot } = place;
+      if (showOrrery) {
+        rod(ctx, crest2, knot, 9 * unitPx);
+        if (line > 0.01) {
+          ctx.strokeStyle = `rgba(191,243,255,${0.85 * line})`;
+          ctx.lineWidth = 3 * unitPx;
+          ctx.beginPath();
+          ctx.moveTo(...crest2);
+          ctx.lineTo(...knot);
+          ctx.stroke();
+        }
+        knuckle(ctx, crest2, 9 * unitPx);
+        drawOrrery(ctx, orreryState(time), origin, k, now2, line, siteKey, enamel, enamelSphere);
+        knuckle(ctx, knot, 9 * unitPx);
+        if (line > 0.01) {
+          ctx.strokeStyle = `rgba(255,236,190,${0.7 * line})`;
+          ctx.lineWidth = 3 * unitPx;
+          ctx.beginPath();
+          ctx.moveTo(...knot);
+          ctx.lineTo(...origin);
+          ctx.stroke();
+        }
+      }
+      if (showGlobe) {
+        drawStand(ctx, place.globe, now2);
+        rod(ctx, [place.readoutRight, place.globe.base], [place.globe.foot, place.globe.base], 12 * unitPx);
+      }
+    }
+    function drawRings({ globe = null, egregore = null, dt = 0, show = true }) {
+      if (egregore)
+        tracked = unit2(tracked ? lerp3(tracked, egregore, 1 - Math.exp(-dt / 0.6)) : egregore);
+      if (!show || !globe || !tracked) {
+        ringsKey = null;
+        return;
+      }
+      const key = [...globe.centre, globe.radius, ...globe.basis.view, ...globe.basis.up, ...tracked, rings == null ? void 0 : rings.clientWidth, rings == null ? void 0 : rings.clientHeight, ratio()].map((v) => Math.round(v * 1e4)).join(",");
+      if (key === ringsKey)
+        return;
+      ringsKey = key;
+      const front = ringsCtx && fit(rings, ringsCtx), back = backCtx && fit(ringsBack, backCtx);
+      drawGimbal(back ? backCtx : null, front ? ringsCtx : null, globe, tracked);
+    }
+    return {
+      draw,
+      drawRings,
+      setEnamel(which, value) {
+        enamel[which] = value;
+      },
+      destroy() {
+      }
+    };
+  }
+
+  // js/oikoumene/sim/globe.js
+  var sin5 = Math.sin;
+  var cos5 = Math.cos;
+  var globeHeightScale = 3e-5;
+  function globeConstants(maps) {
+    const globePeakMetres = maps.elevation.reduce((highest, metres) => Math.max(highest, metres), 0);
+    const globeOuterRadius = 1.005 + globePeakMetres * globeHeightScale;
+    return { globeHeightScale, globePeakMetres, globeOuterRadius };
+  }
+  function globeRadiusAt(latitude, longitude, maps) {
+    const x = wrap(longitude / tau + 0.5, 1) * maps.width - 0.5;
+    const y = clamp2((0.5 - latitude / Math.PI) * maps.height - 0.5, 0, maps.height - 1);
+    const left = wrap(Math.floor(x), maps.width);
+    const right = (left + 1) % maps.width;
+    const north = Math.floor(y) * maps.width;
+    const south = Math.min(Math.floor(y) + 1, maps.height - 1) * maps.width;
+    const fraction = x - Math.floor(x);
+    const metres = mix(mix(maps.elevation[north + left], maps.elevation[north + right], fraction), mix(maps.elevation[south + left], maps.elevation[south + right], fraction), y - Math.floor(y));
+    return 1 + Math.max(0, metres) * globeHeightScale;
+  }
+  function cameraBasis(yaw, pitch) {
+    const view2 = [cos5(pitch) * cos5(yaw), cos5(pitch) * sin5(yaw), sin5(pitch)];
+    const right = [-sin5(yaw), cos5(yaw), 0];
+    return { view: view2, right, up: cross2(view2, right) };
+  }
+  var constantsCache = /* @__PURE__ */ new WeakMap();
+  function cachedConstants(maps) {
+    if (!constantsCache.has(maps))
+      constantsCache.set(maps, globeConstants(maps));
+    return constantsCache.get(maps);
+  }
+  function globeRay(u, v, basis, maps) {
+    const { globeOuterRadius: Ro } = cachedConstants(maps);
+    const s2 = u * u + v * v;
+    if (s2 >= Ro * Ro)
+      return null;
+    const { view: view2, right, up } = basis;
+    const p = [0, 1, 2].map((i) => u * right[i] + v * up[i]);
+    let lat = 0, lon = 0;
+    const under = (d) => {
+      const x = p[0] + d * view2[0], y = p[1] + d * view2[1], z = p[2] + d * view2[2];
+      const r = Math.sqrt(s2 + d * d);
+      lat = Math.asin(clamp2(z / r, -1, 1));
+      lon = Math.atan2(y, x);
+      return r <= globeRadiusAt(lat, lon, maps) + 1e-7;
+    };
+    const near2 = Math.sqrt(Ro * Ro - s2);
+    const far = s2 < 1 ? Math.sqrt(1 - s2) : -near2;
+    const stepSize = s2 < 0.88 ? 0.036 : 0.018;
+    const steps = Math.max(4, Math.ceil((near2 - far) / stepSize));
+    let above = near2, below = null;
+    for (let i = 1; i <= steps; i++) {
+      const d = mix(near2, far, i / steps);
+      if (under(d)) {
+        below = d;
+        break;
+      }
+      above = d;
+    }
+    if (below === null)
+      return null;
+    for (let k = 0; k < 5; k++) {
+      const m = 0.5 * (above + below);
+      if (under(m))
+        below = m;
+      else
+        above = m;
+    }
+    under(below);
+    return { depth: below, lat, lon };
+  }
+
   // js/oikoumene/gl/globe.js
   var globeLight = [[0.62, 0.64, 0.78], [1.05, 1.04, 1.02], [0.86, 0.72, 0.93], [0.62, 0.44, 0.76]];
-  var fieldOfView2 = tau / 4;
-  var keySteps2 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
-  var keyStep2 = 8 * rad2;
-  var pitchLimit2 = tau / 4;
+  var fieldOfView = tau / 4;
+  var keySteps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  var keyStep = 8 * rad2;
+  var pitchLimit = tau / 4;
   var spotTolerance = 0.035;
   var resetView = { yaw: 0, pitch: 14 };
-  var auroraFloor2 = 1e-3;
+  var auroraFloor = 1e-3;
   var auroraInterval = 33;
-  var vertexSource14 = `#version 300 es
+  var vertexSource18 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource14(mapWidth2, mapHeight2) {
+  function fragmentSource18(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -18170,7 +22279,7 @@ void main() {
     "uTrail"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource14, fragmentSource14(maps.width, maps.height));
+    made.prog = program(gl, vertexSource18, fragmentSource18(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -18236,7 +22345,7 @@ void main() {
     getDevicePixelRatio = () => globalThis.devicePixelRatio
   }) {
     const staticLabel = canvas2.getAttribute("aria-label");
-    let view = { yaw: camera.yaw * rad2, pitch: camera.pitch * rad2 };
+    let view2 = { yaw: camera.yaw * rad2, pitch: camera.pitch * rad2 };
     let visible = true;
     let dirty = true;
     let renderedKey = null;
@@ -18290,6 +22399,7 @@ void main() {
       if (staticLabel != null)
         canvas2.setAttribute("aria-label", staticLabel);
     });
+    let lastGeometry = null;
     function render({ time, reading, frame, siteKey, tube = null, aurora = 0, egregore = null }, ratio) {
       var _a2, _b2, _c2, _d2;
       const cssWidth = canvas2.clientWidth, cssHeight = canvas2.clientHeight;
@@ -18301,7 +22411,7 @@ void main() {
         canvas2.height = pixelHeight;
       }
       const { gl: gl2, prog, vao, textures, uniforms } = gpu;
-      const basis = cameraBasis(view.yaw, view.pitch);
+      const basis = cameraBasis(view2.yaw, view2.pitch);
       const solar = (_a2 = reading == null ? void 0 : reading.solar) != null ? _a2 : solarOrbitAt(time);
       const bodyFrame = frame != null ? frame : moonFrame(time);
       const sun = starAt(time, bodyFrame, solar);
@@ -18310,6 +22420,7 @@ void main() {
       const Ro = constants.globeOuterRadius;
       const radius = Math.min(cssWidth * 0.43, cssHeight * 0.44, 0.49 * Math.min(cssWidth, cssHeight) / Ro);
       const center = [cssWidth / 2, cssHeight / 2];
+      lastGeometry = { centre: center, radius, basis };
       gl2.viewport(0, 0, pixelWidth, pixelHeight);
       gl2.useProgram(prog);
       gl2.uniform3fv(uniforms.uView, basis.view);
@@ -18317,7 +22428,7 @@ void main() {
       gl2.uniform3fv(uniforms.uUp, basis.up);
       gl2.uniform2f(uniforms.uCentrePx, pixelWidth / 2, pixelHeight / 2);
       gl2.uniform1f(uniforms.uRadiusPx, radius * ratio);
-      const glowing = Boolean(tube) && aurora > auroraFloor2;
+      const glowing = Boolean(tube) && aurora > auroraFloor;
       const entries = tube ? [bodyFrame.toBody(tube.entry.north), bodyFrame.toBody(tube.entry.south)] : [[0, 0, 0], [0, 0, 0]];
       gl2.uniform3fv(uniforms.uAuroraEntry, [...entries[0], ...entries[1]]);
       gl2.uniform1f(uniforms.uAuroraI, glowing ? aurora : 0);
@@ -18327,8 +22438,8 @@ void main() {
       gl2.uniform3fv(uniforms.uGiant, giant);
       gl2.uniform1f(uniforms.uSolarRadius, solar.radius);
       gl2.uniform1f(uniforms.uSineRadius, sineRadius);
-      textures.forEach((texture2, unit2) => {
-        gl2.activeTexture(gl2.TEXTURE0 + unit2);
+      textures.forEach((texture2, unit3) => {
+        gl2.activeTexture(gl2.TEXTURE0 + unit3);
         gl2.bindTexture(gl2.TEXTURE_2D, texture2);
       });
       gl2.clearColor(0, 0, 0, 0);
@@ -18344,9 +22455,9 @@ void main() {
         const height = globeRadiusAt(alt(direction), Math.atan2(direction[1], direction[0]), maps);
         const horizontal = height * dot2(direction, basis.right);
         const vertical = height * dot2(direction, basis.up);
-        const depth = height * dot2(direction, basis.view);
+        const depth2 = height * dot2(direction, basis.view);
         const ray = globeRay(horizontal, vertical, basis, maps);
-        const spotVisible = depth >= 0 && (ray === null || ray.depth <= depth + spotTolerance);
+        const spotVisible = depth2 >= 0 && (ray === null || ray.depth <= depth2 + spotTolerance);
         if (!spotVisible && (doc2 == null ? void 0 : doc2.activeElement) === button)
           canvas2.focus();
         button.hidden = !spotVisible;
@@ -18368,9 +22479,9 @@ void main() {
       if (last)
         draw(last);
     }
-    function turn(yaw, pitch) {
-      view.yaw = wrap(view.yaw + yaw, tau);
-      view.pitch = clamp2(view.pitch + pitch, -pitchLimit2, pitchLimit2);
+    function turn2(yaw, pitch) {
+      view2.yaw = wrap(view2.yaw + yaw, tau);
+      view2.pitch = clamp2(view2.pitch + pitch, -pitchLimit, pitchLimit);
       dirty = true;
       onChange();
       refresh();
@@ -18385,8 +22496,8 @@ void main() {
     listen(canvas2, "pointermove", (event) => {
       if ((drag == null ? void 0 : drag.id) !== event.pointerId)
         return;
-      const sensitivity = fieldOfView2 / Math.max(canvas2.clientHeight, 1);
-      turn((drag.x - event.clientX) * sensitivity, (event.clientY - drag.y) * sensitivity);
+      const sensitivity = fieldOfView / Math.max(canvas2.clientHeight, 1);
+      turn2((drag.x - event.clientX) * sensitivity, (event.clientY - drag.y) * sensitivity);
       drag.x = event.clientX;
       drag.y = event.clientY;
     });
@@ -18394,15 +22505,15 @@ void main() {
       drag = null;
     });
     listen(canvas2, "keydown", (event) => {
-      const step = keySteps2[event.key];
+      const step = keySteps[event.key];
       if (!step)
         return;
       event.preventDefault();
-      turn(step[0] * keyStep2, step[1] * keyStep2);
+      turn2(step[0] * keyStep, step[1] * keyStep);
     });
     if (resetButton) {
       listen(resetButton, "click", () => {
-        view = { yaw: resetView.yaw * rad2, pitch: resetView.pitch * rad2 };
+        view2 = { yaw: resetView.yaw * rad2, pitch: resetView.pitch * rad2 };
         dirty = true;
         onChange();
         refresh();
@@ -18414,8 +22525,8 @@ void main() {
         return;
       last = args;
       const ratio = currentRatio();
-      const key = [args.time, view.yaw, view.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
-      const glowing = Boolean(args.tube) && args.aurora > auroraFloor2;
+      const key = [args.time, view2.yaw, view2.pitch, args.siteKey, canvas2.clientWidth, canvas2.clientHeight, ratio].join("|");
+      const glowing = Boolean(args.tube) && args.aurora > auroraFloor;
       const now2 = (_d2 = args.now) != null ? _d2 : (_c2 = (_b2 = (_a2 = globalThis.performance) == null ? void 0 : _a2.now) == null ? void 0 : _b2.call(_a2)) != null ? _c2 : 0;
       if (glowing) {
         if (!dirty && now2 - renderedAt < auroraInterval)
@@ -18438,8 +22549,11 @@ void main() {
           dirty = true;
         visible = shown;
       },
+      get geometry() {
+        return lastGeometry;
+      },
       get camera() {
-        return { yaw: view.yaw / rad2, pitch: view.pitch / rad2 };
+        return { yaw: view2.yaw / rad2, pitch: view2.pitch / rad2 };
       },
       destroy() {
         if (destroyed)
@@ -18461,8 +22575,8 @@ void main() {
   // js/oikoumene/astrolabe-model.js
   var ROUND2 = calendarRound;
   var MINUTE = 1 / 1440;
-  var mod2 = (x, m) => (x % m + m) % m;
-  var wrapCivil = (civil) => mod2(civil, ROUND2);
+  var mod3 = (x, m) => (x % m + m) % m;
+  var wrapCivil = (civil) => mod3(civil, ROUND2);
   var RATES = [1 / 86400, 1 / 1440, 10 / 1440, 1 / 24, 6 / 24, 1, 5, 20, 60];
   var NOTCH_MAX = RATES.length;
   var DEFAULT_NOTCH = 1;
@@ -18476,6 +22590,9 @@ void main() {
     return `${amount} a second, ${direction}`;
   }
   var RING_PERIOD = { day: 0.5, eclipse: eclipseYear, solar: solarYear, round: ROUND2 };
+  function keepClock(raw, clock) {
+    return clock + Math.round(raw - clock);
+  }
   function ringKeyTarget(ring, key, { civil, shiftKey = false }) {
     const later = key === "ArrowUp" || key === "ArrowRight";
     const earlier = key === "ArrowDown" || key === "ArrowLeft";
@@ -18511,11 +22628,11 @@ void main() {
     const solarDate = p.day === null ? p.month : `${p.day} ${p.month}`;
     return `${eclipseSigns[p.sign]} ${solarDate}, ${p.direction} ${p.solarYear}\xB7${p.eclipseYear}, ${p.hours}:${p.minutes}`;
   }
-  var near = (f5, widthDegrees) => Math.max(0, 1 - Math.min(f5, 1 - f5) * 360 / widthDegrees);
+  var near = (f9, widthDegrees) => Math.max(0, 1 - Math.min(f9, 1 - f9) * 360 / widthDegrees);
   function realignment(civil) {
     const t = wrapCivil(civil);
-    const lenses = [near(t / ROUND2, 1.2), near(mod2(t, solarYear) / solarYear, 2.5), near(mod2(t, eclipseYear) / eclipseYear, 3)];
-    return { lenses, line: Math.min(...lenses, near(mod2(t, 0.5) / 0.5, 4)) };
+    const lenses = [near(t / ROUND2, 1.2), near(mod3(t, solarYear) / solarYear, 2.5), near(mod3(t, eclipseYear) / eclipseYear, 3)];
+    return { lenses, line: Math.min(...lenses, near(mod3(t, 0.5) / 0.5, 4)) };
   }
   var LOG_TOP = Math.log1p(60 * 1440);
   var governorLevel = (rate) => Math.log1p(Math.abs(rate) * 1440) / LOG_TOP;
@@ -18559,12 +22676,12 @@ void main() {
   function seeds(table, siteKey, civil) {
     const site = table.sites[siteKey];
     return eventsIn(table, civil - eclipseYear / 2, civil + eclipseYear / 2).map((event) => ({
-      angle: mod2(event.day, eclipseYear) / eclipseYear,
+      angle: mod3(event.day, eclipseYear) / eclipseYear,
       lit: Boolean(site == null ? void 0 : site.seen[event.index])
     }));
   }
   var DISC_AHEAD = 11.5 / 24;
-  function disc2(table, siteKey, civil) {
+  function disc(table, siteKey, civil) {
     const site = table.sites[siteKey];
     if (!site)
       return null;
@@ -18573,7 +22690,7 @@ void main() {
       if (dt < -1 / 24 || dt > DISC_AHEAD)
         continue;
       return {
-        angle: mod2(moment, 0.5) / 0.5,
+        angle: mod3(moment, 0.5) / 0.5,
         lit,
         fade: dt < 0 ? 1 + dt * 24 : Math.min(1, (DISC_AHEAD - dt) * 48),
         meet: Math.max(0, 1 - Math.abs(dt) * 1440 / 20)
@@ -18594,8 +22711,6 @@ void main() {
   var isNotch = (value) => Number.isInteger(value) && Math.abs(value) <= NOTCH_MAX;
   var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   var defaultCameras = () => ({
-    systemOrbit: { yaw: -90, pitch: 90 },
-    moonOrbit: { yaw: epochLongitude / rad2 + 56, pitch: 32 },
     moonGlobe: { yaw: 0, pitch: 14 }
   });
   var restoreCamera = (value, fallback) => {
@@ -18607,13 +22722,12 @@ void main() {
   function defaultState({ narrow = false } = {}) {
     const site = defaultView(defaultSite);
     return {
-      panels: { eschara: !narrow, drakon: !narrow, oikoumene: !narrow },
+      panels: { orrery: !narrow, oikoumene: !narrow },
       site: defaultSite,
       simDay: newYearTotality,
       notch: DEFAULT_NOTCH,
       view: { bearing: site.bearing, altitude: site.altitude, fieldOfView: DEFAULT_FOV },
-      cameras: defaultCameras(),
-      followMoon: false
+      cameras: defaultCameras()
     };
   }
   function restoreState(raw, { narrow = false } = {}) {
@@ -18630,31 +22744,27 @@ void main() {
       return fallback;
     const site = siteOrder.includes(saved.site) ? saved.site : defaultSite;
     const fallbackView = defaultView(site);
-    const view = isPlainObject(saved.view) ? saved.view : {};
+    const view2 = isPlainObject(saved.view) ? saved.view : {};
     const panels = isPlainObject(saved.panels) ? saved.panels : {};
     const panelState = (key) => typeof panels[key] === "boolean" ? panels[key] : !narrow;
     const cameras = isPlainObject(saved.cameras) ? saved.cameras : {};
     const defaultCams = defaultCameras();
     return {
       panels: {
-        eschara: panelState("eschara"),
-        drakon: panelState("drakon"),
+        orrery: panelState("orrery"),
         oikoumene: panelState("oikoumene")
       },
       site,
       simDay: isFiniteNumber(saved.simDay) ? newYearTotality + wrapCivil(saved.simDay - newYearTotality) : fallback.simDay,
       notch: isNotch(saved.notch) ? saved.notch : fallback.notch,
       view: {
-        bearing: isFiniteNumber(view.bearing) ? wrap(view.bearing, 360) : fallbackView.bearing,
-        altitude: isFiniteNumber(view.altitude) && view.altitude >= -89.9 && view.altitude <= 89.9 ? view.altitude : fallbackView.altitude,
-        fieldOfView: isFiniteNumber(view.fieldOfView) && view.fieldOfView >= 20 ? Math.min(view.fieldOfView, MAX_FOV) : DEFAULT_FOV
+        bearing: isFiniteNumber(view2.bearing) ? wrap(view2.bearing, 360) : fallbackView.bearing,
+        altitude: isFiniteNumber(view2.altitude) && view2.altitude >= -89.9 && view2.altitude <= 89.9 ? view2.altitude : fallbackView.altitude,
+        fieldOfView: isFiniteNumber(view2.fieldOfView) && view2.fieldOfView >= 20 ? Math.min(view2.fieldOfView, MAX_FOV) : DEFAULT_FOV
       },
       cameras: {
-        systemOrbit: restoreCamera(cameras.systemOrbit, defaultCams.systemOrbit),
-        moonOrbit: restoreCamera(cameras.moonOrbit, defaultCams.moonOrbit),
         moonGlobe: restoreCamera(cameras.moonGlobe, defaultCams.moonGlobe)
-      },
-      followMoon: typeof saved.followMoon === "boolean" ? saved.followMoon : fallback.followMoon
+      }
     };
   }
   var serializeState = (state) => JSON.stringify(state);
@@ -18669,11 +22779,11 @@ void main() {
       return null;
     }
   }
-  function safeStorage(area = storageArea()) {
+  function safeStorage(area = storageArea(), key = STORAGE_KEY) {
     return {
       read() {
         try {
-          const value = area == null ? void 0 : area.getItem(STORAGE_KEY);
+          const value = area == null ? void 0 : area.getItem(key);
           return typeof value === "string" ? value : null;
         } catch (e) {
           return null;
@@ -18681,7 +22791,7 @@ void main() {
       },
       write(value) {
         try {
-          area == null ? void 0 : area.setItem(STORAGE_KEY, value);
+          area == null ? void 0 : area.setItem(key, value);
         } catch (e) {
         }
       }
@@ -18712,6 +22822,42 @@ void main() {
         var _a3, _b3;
         (_b3 = (_a3 = globalThis.window) == null ? void 0 : _a3.removeEventListener) == null ? void 0 : _b3.call(_a3, "pagehide", onPageHide);
         flush();
+      }
+    };
+  }
+  function pinNearness(distance2, range3 = SPOT_GLOW_RANGE) {
+    const t = Math.max(0, 1 - distance2 / range3);
+    return t * t * (3 - 2 * t);
+  }
+  var SPOT_GLOW_RANGE = 140;
+  function createPinGlow(root, { range: range3 = SPOT_GLOW_RANGE } = {}) {
+    var _a2, _b2;
+    const pins = [...root.querySelectorAll("[data-site]")];
+    const set = (pin, value) => {
+      var _a3, _b3;
+      return (_b3 = (_a3 = pin.style) == null ? void 0 : _a3.setProperty) == null ? void 0 : _b3.call(_a3, "--oik-near", value.toFixed(3));
+    };
+    const onMove = (event) => {
+      for (const pin of pins) {
+        if (pin.hidden || !pin.getBoundingClientRect) {
+          set(pin, 0);
+          continue;
+        }
+        const r = pin.getBoundingClientRect();
+        set(pin, pinNearness(Math.hypot(event.clientX - (r.left + r.width / 2), event.clientY - (r.top + r.height / 2)), range3));
+      }
+    };
+    const onLeave = () => {
+      for (const pin of pins)
+        set(pin, 0);
+    };
+    (_a2 = root.addEventListener) == null ? void 0 : _a2.call(root, "pointermove", onMove);
+    (_b2 = root.addEventListener) == null ? void 0 : _b2.call(root, "pointerleave", onLeave);
+    return {
+      destroy() {
+        var _a3, _b3;
+        (_a3 = root.removeEventListener) == null ? void 0 : _a3.call(root, "pointermove", onMove);
+        (_b3 = root.removeEventListener) == null ? void 0 : _b3.call(root, "pointerleave", onLeave);
       }
     };
   }
@@ -18803,7 +22949,7 @@ void main() {
     return `<polygon points="${f22(cx + ox)},${f22(cy + oy)} ${f22(cx + px)},${f22(cy + py)} ${f22(cx - ox)},${f22(cy - oy)} ${f22(cx - px)},${f22(cy - py)}" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".8"/>`;
   }
   var DIRECTION = ["#e8cf8a", "#8fa9c9", "#c4643f", "#cf8a9c"];
-  var SEASON = ["#bcd3d9", "#93b07e", "#6fa3a0", "#cf8648", "#c9a24a", "#77708f"];
+  var SEASON2 = ["#bcd3d9", "#93b07e", "#6fa3a0", "#cf8648", "#c9a24a", "#77708f"];
   var defs = `<defs>
 <radialGradient id="${P}brass" cx="0" cy="0" r="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f4dfa6"/><stop offset=".55" stop-color="#c89a52"/><stop offset=".8" stop-color="#e2c27e"/><stop offset="1" stop-color="#7c5a27"/></radialGradient>
 <linearGradient id="${P}brassLin" x1="0" y1="-480" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f6e3ac"/><stop offset=".5" stop-color="#b98a45"/><stop offset="1" stop-color="#e9cc8c"/></linearGradient>
@@ -18840,7 +22986,7 @@ void main() {
   function solarRing() {
     const o = [`<circle r="394" fill="#3a2a10"/><circle r="391" fill="${url("brass")}"/>`];
     for (let s = 0; s < 6; s++)
-      o.push(`<path d="${sector(304, 370, s * 60 / SOLAR + 15e-4, (s + 1) * 60 / SOLAR - 15e-4)}" fill="${SEASON[s]}" stroke="#4d3612" stroke-width="1.4"/>`);
+      o.push(`<path d="${sector(304, 370, s * 60 / SOLAR + 15e-4, (s + 1) * 60 / SOLAR - 15e-4)}" fill="${SEASON2[s]}" stroke="#4d3612" stroke-width="1.4"/>`);
     o.push(`<path d="${sector(300, 391, 360 / SOLAR, 0.99999)}" fill="#141a33" stroke="#4d3612" stroke-width="1.2"/>`);
     for (let d = 0; d < 5; d++)
       o.push(lozenge(347, (360 + d + 0.5) / SOLAR, 22, 3.6));
@@ -18938,8 +23084,8 @@ ${[-1, 1].map((s) => [0, 1, 2, 3, 4].map((i) => `<line x1="0" y1="-476" x2="${s 
       if (u < 1)
         o += `<line x1="${f22(x + r0 * c)}" y1="${f22(y + r0 * s)}" x2="${f22(x + (r - 1) * c)}" y2="${f22(y + (r - 1) * s)}" stroke="#c89a52" stroke-width="${f22(1.4 + 1.6 * u)}" stroke-linecap="round"/>`;
     }
-    const a0 = gaugeAngle(0), at = (rr, dx, dy) => `${f22(x + rr * Math.cos(a0) + dx)},${f22(y + rr * Math.sin(a0) + dy)}`;
-    o += `<polygon points="${at(r - 12, 0, -4)} ${at(r - 7, 3, 0)} ${at(r - 12, 0, 4)} ${at(r - 17, -3, 0)}" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".7"/>`;
+    const a0 = gaugeAngle(0), at2 = (rr, dx, dy) => `${f22(x + rr * Math.cos(a0) + dx)},${f22(y + rr * Math.sin(a0) + dy)}`;
+    o += `<polygon points="${at2(r - 12, 0, -4)} ${at2(r - 7, 3, 0)} ${at2(r - 12, 0, 4)} ${at2(r - 17, -3, 0)}" fill="${url("crystal")}" stroke="#eafcff" stroke-width=".7"/>`;
     return o + `<g data-part="needle"></g>`;
   }
   function mechanism(labels) {
@@ -18979,8 +23125,8 @@ ${engraving}${notches}
 </g>`;
   }
   function governorSVG(level, theta) {
-    const rad4 = (11 + 49 * level) * Math.PI / 180, sleeve = HINGE + 2 * ARM * LINK * Math.cos(rad4);
-    const reach = ARM * Math.sin(rad4), along = ARM * Math.cos(rad4);
+    const rad5 = (11 + 49 * level) * Math.PI / 180, sleeve = HINGE + 2 * ARM * LINK * Math.cos(rad5);
+    const reach = ARM * Math.sin(rad5), along = ARM * Math.cos(rad5);
     const balls = [0, Math.PI].map((off) => ({ y: reach * Math.cos(theta + off), z: Math.sin(theta + off), x: HINGE + along })).sort((p, q) => p.z - q.z);
     let o = "";
     for (const b of balls) {
@@ -18993,10 +23139,10 @@ ${engraving}${notches}
     o += `<line x1="${f22(sleeve)}" y1="10" x2="${f22(sleeve)}" y2="86" stroke="#c89a52" stroke-width="2.4"/><rect x="${f22(rackL)}" y="84" width="${f22(rackR - rackL)}" height="5" fill="${url("crownLin")}" stroke="#4d3612" stroke-width=".8"/>`;
     for (let tx = sleeve - 2; tx > rackL; tx -= 4)
       o += `<rect x="${f22(tx - 1)}" y="89" width="2" height="2.6" fill="#9b7434"/>`;
-    const pr = 9 * 4 / (2 * Math.PI), py = 91.6 + pr, turn = (sleeve - HINGE) / pr;
+    const pr = 9 * 4 / (2 * Math.PI), py = 91.6 + pr, turn2 = (sleeve - HINGE) / pr;
     o += `<circle cx="${GAUGE.x}" cy="${f22(py)}" r="${f22(pr)}" fill="${url("brass")}" stroke="#4d3612" stroke-width=".8"/>`;
     for (let t = 0; t < 9; t++) {
-      const a = turn + t * 2 * Math.PI / 9;
+      const a = turn2 + t * 2 * Math.PI / 9;
       o += `<line x1="${f22(GAUGE.x + pr * Math.cos(a))}" y1="${f22(py + pr * Math.sin(a))}" x2="${f22(GAUGE.x + (pr + 2.2) * Math.cos(a))}" y2="${f22(py + (pr + 2.2) * Math.sin(a))}" stroke="#9b7434" stroke-width="1.8"/>`;
     }
     return o;
@@ -19034,13 +23180,13 @@ ${engraving}${notches}
       o += `<circle cx="${10 + (d - (dots - 1) / 2) * 4.8}" cy="${y}" r="2.2" fill="currentColor"/>`;
     return `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${o}</svg>`;
   }
-  var range2 = (a, b, f5 = String) => Array.from({ length: b - a + 1 }, (_, i) => f5(a + i));
+  var range2 = (a, b, f9 = String) => Array.from({ length: b - a + 1 }, (_, i) => f9(a + i));
   var pad22 = (n3) => String(n3).padStart(2, "0");
   var text = (value) => `<span>${value}</span>`;
   var SIGN_HTML = eclipseSigns.map((name, i) => glyph(i + 1) + text(name));
   var BEARER_HTML = eclipseSigns.map((_, i) => glyph(i + 1));
   var DAY_HTML = range2(0, 19).map((n3) => text(n3) + glyph(Number(n3), true));
-  var FIELDS = [
+  var FIELDS2 = [
     ["sign", SIGN_HTML],
     ["day", [...DAY_HTML, ""]],
     ["month", [...solarMonths, ...yearEndDays].map(text)],
@@ -19073,7 +23219,7 @@ ${engraving}${notches}
     const doc2 = plaque.ownerDocument;
     const drums = {};
     plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-telescope"></span>`);
-    for (const field of FIELDS) {
+    for (const field of FIELDS2) {
       if (field === "gap") {
         plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap"></span>`);
         continue;
@@ -19270,7 +23416,7 @@ ${engraving}${notches}
         if (!ring)
           return;
         const p = toFace(event);
-        drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId };
+        drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId, raw: target, clock: mod3(target, 1) };
         capture(svg, event.pointerId);
         (_c3 = ring.focus) == null ? void 0 : _c3.call(ring, { preventScroll: true });
         event.preventDefault();
@@ -19281,7 +23427,12 @@ ${engraving}${notches}
         const p = toFace(event), a = Math.atan2(p.y, p.x);
         const d = Math.atan2(Math.sin(a - drag.angle), Math.cos(a - drag.angle));
         drag.angle = a;
-        target += (drag.ring === "day" ? 1 : -1) * d / (2 * Math.PI) * RING_PERIOD[drag.ring];
+        if (drag.ring === "day") {
+          target += d / (2 * Math.PI) * RING_PERIOD.day;
+          return;
+        }
+        drag.raw -= d / (2 * Math.PI) * RING_PERIOD[drag.ring];
+        target = keepClock(drag.raw, drag.clock);
       });
       const endDrag = (event) => {
         if (drag && event.pointerId === drag.id)
@@ -19378,7 +23529,7 @@ ${engraving}${notches}
     }
     function render(dt, now2) {
       const t = wrapCivil(shown);
-      const fRound = t / ROUND2, fSolar = mod2(t, SOLAR) / SOLAR, fEclipse = mod2(t, ECLIPSE) / ECLIPSE, fDay = mod2(t, 1), f12 = mod2(t, 0.5) / 0.5;
+      const fRound = t / ROUND2, fSolar = mod3(t, SOLAR) / SOLAR, fEclipse = mod3(t, ECLIPSE) / ECLIPSE, fDay = mod3(t, 1), f12 = mod3(t, 0.5) / 0.5;
       parts.round.setAttribute("transform", `rotate(${f22(-fRound * 360)})`);
       parts.solar.setAttribute("transform", `rotate(${f22(-fSolar * 360)})`);
       parts.eclipse.setAttribute("transform", `rotate(${f22(-fEclipse * 360)})`);
@@ -19386,16 +23537,16 @@ ${engraving}${notches}
       const daytime = fDay >= 0.25 && fDay < 0.75;
       parts.dayWindow.style.display = daytime ? "" : "none";
       parts.nightWindow.style.display = daytime ? "none" : "";
-      const light = realignment(t);
-      light.lenses.forEach((value, k) => parts.lenses[k].setAttribute("opacity", f22(value * 0.55)));
-      parts.line.setAttribute("opacity", f22(light.line));
+      const light2 = realignment(t);
+      light2.lenses.forEach((value, k) => parts.lenses[k].setAttribute("opacity", f22(value * 0.55)));
+      parts.line.setAttribute("opacity", f22(light2.line));
       const site = getSiteKey();
       const seedKey = eclipses ? site + ":" + Math.floor(t * 4) : "";
       if (seedKey !== lastSeedKey) {
         lastSeedKey = seedKey;
         parts.seeds.innerHTML = eclipses ? seedsSVG(seeds(eclipses, site, t)) : "";
       }
-      const discMarkup = eclipses ? discSVG(disc2(eclipses, site, t)) : "";
+      const discMarkup = eclipses ? discSVG(disc(eclipses, site, t)) : "";
       if (parts.disc.innerHTML !== discMarkup)
         parts.disc.innerHTML = discMarkup;
       parts.governor.innerHTML = governorSVG(governor, spin);
@@ -19426,6 +23577,8 @@ ${engraving}${notches}
           target -= shift;
           shown -= shift;
           lastShown -= shift;
+          if (drag)
+            drag.raw -= shift;
         }
         const r = rate();
         governor += (governorLevel(r) - governor) * (1 - Math.exp(-dt / GOVERNOR_S));
@@ -19463,13 +23616,13 @@ ${engraving}${notches}
 
   // js/oikoumene/sim/eclipse-table.js
   function decodeEclipseTable(table) {
-    const unit2 = table.unit;
+    const unit3 = table.unit;
     const ticks = new Float64Array(table.count);
     let acc = 0;
     table.days.forEach((delta, i) => {
       ticks[i] = acc += delta;
     });
-    const days = ticks.map((tick) => tick / unit2);
+    const days = ticks.map((tick) => tick / unit3);
     const sites2 = {};
     for (const [key, site] of Object.entries(table.sites)) {
       const seen = new Uint8Array(table.count);
@@ -19479,7 +23632,7 @@ ${engraving}${notches}
         if (site.seen.charCodeAt(i) !== 49)
           continue;
         seen[i] = 1;
-        best[i] = (ticks[i] + site.best[next++]) / unit2;
+        best[i] = (ticks[i] + site.best[next++]) / unit3;
       }
       if (next !== site.best.length)
         throw new Error(`eclipse table: ${key} has ${site.best.length} best views for ${next} seen eclipses`);
@@ -19488,31 +23641,197 @@ ${engraving}${notches}
     return { count: table.count, days, sites: sites2 };
   }
 
+  // js/oikoumene/ocean-lab.js
+  var OCEAN_LAB_KEY = "oikoumene-ocean-lab";
+  function oceanLabWanted(search = ((_b2) => (_b2 = ((_a2) => (_a2 = globalThis.location) == null ? void 0 : _a2.search)()) != null ? _b2 : "")()) {
+    try {
+      return new URLSearchParams(search).has("oceanlab");
+    } catch (e) {
+      return false;
+    }
+  }
+  function restoreOceanParams(raw) {
+    let saved = {};
+    try {
+      const parsed = JSON.parse(raw != null ? raw : "{}");
+      if (parsed && typeof parsed === "object")
+        saved = parsed;
+    } catch (e) {
+      saved = {};
+    }
+    const params = __spreadProps(__spreadValues({}, OCEAN_DEFAULTS), { calendar: true });
+    if (typeof saved.on === "boolean")
+      params.on = saved.on;
+    params.calendar = typeof saved.calendar === "boolean" ? saved.calendar : true;
+    for (const { key, min, max } of OCEAN_CONTROLS) {
+      const value = saved[key];
+      if (typeof value === "number" && Number.isFinite(value))
+        params[key] = Math.min(max, Math.max(min, value));
+    }
+    return params;
+  }
+  function createOceanLab(doc2 = globalThis.document, storage = safeStorage(void 0, OCEAN_LAB_KEY)) {
+    let params = restoreOceanParams(storage.read());
+    let shownAt = -Infinity;
+    const save = () => storage.write(JSON.stringify(params));
+    const panel = doc2.createElement("div");
+    panel.className = "oikoumene-sea-lab";
+    Object.assign(panel.style, {
+      position: "fixed",
+      top: "12px",
+      right: "12px",
+      zIndex: 1e3,
+      width: "260px",
+      padding: "10px 12px",
+      background: "rgba(8, 10, 20, .82)",
+      color: "#cfd6ea",
+      font: "11px/1.35 ui-monospace, monospace",
+      border: "1px solid rgba(160, 170, 220, .35)",
+      borderRadius: "6px",
+      maxHeight: "90vh",
+      overflowY: "auto"
+    });
+    for (const type of ["pointerdown", "wheel", "keydown"])
+      panel.addEventListener(type, (event) => event.stopPropagation());
+    const title = doc2.createElement("div");
+    title.textContent = "sea lab";
+    Object.assign(title.style, { fontWeight: "bold", marginBottom: "6px", letterSpacing: ".08em" });
+    panel.append(title);
+    const toggleRow = doc2.createElement("label");
+    Object.assign(toggleRow.style, { display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px" });
+    const toggle = doc2.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = params.on;
+    toggle.addEventListener("change", () => {
+      params = __spreadProps(__spreadValues({}, params), { on: toggle.checked });
+      save();
+    });
+    toggleRow.append(toggle, doc2.createTextNode("new sea (off: the old water)"));
+    panel.append(toggleRow);
+    let live = null;
+    const calendarRow = doc2.createElement("label");
+    Object.assign(calendarRow.style, { display: "flex", gap: "6px", alignItems: "center" });
+    const calendar = doc2.createElement("input");
+    calendar.type = "checkbox";
+    calendar.checked = params.calendar;
+    const today = doc2.createElement("div");
+    Object.assign(today.style, { minHeight: "15px", margin: "2px 0 6px", opacity: ".75" });
+    calendar.addEventListener("change", () => {
+      const kept = {};
+      if (!calendar.checked && live) {
+        for (const { key } of OCEAN_CONTROLS)
+          if (key in live)
+            kept[key] = live[key];
+      }
+      params = restoreOceanParams(JSON.stringify(__spreadProps(__spreadValues(__spreadValues({}, params), kept), { calendar: calendar.checked })));
+      live = null;
+      sliders.forEach((show) => show());
+      save();
+    });
+    calendarRow.append(calendar, doc2.createTextNode("follow the calendar"));
+    panel.append(calendarRow, today);
+    const sliders = [];
+    for (const control of OCEAN_CONTROLS) {
+      const row = doc2.createElement("label");
+      Object.assign(row.style, { display: "block", marginTop: "4px" });
+      const head = doc2.createElement("div");
+      Object.assign(head.style, { display: "flex", justifyContent: "space-between" });
+      const name = doc2.createElement("span");
+      name.textContent = control.label;
+      const value = doc2.createElement("span");
+      const input = doc2.createElement("input");
+      Object.assign(input, { type: "range", min: control.min, max: control.max, step: control.step });
+      input.style.width = "100%";
+      const show = () => {
+        const followed = live !== null && control.key in live;
+        const now2 = followed ? live[control.key] : params[control.key];
+        input.disabled = followed;
+        row.style.opacity = followed ? ".6" : "1";
+        input.value = String(now2);
+        value.textContent = String(Math.round(now2 * 100) / 100);
+      };
+      show();
+      input.addEventListener("input", () => {
+        params = __spreadProps(__spreadValues({}, params), { [control.key]: Number(input.value) });
+        value.textContent = input.value;
+        save();
+      });
+      head.append(name, value);
+      row.append(head, input);
+      panel.append(row);
+      sliders.push(show);
+    }
+    const buttons = doc2.createElement("div");
+    Object.assign(buttons.style, { display: "flex", gap: "6px", marginTop: "8px" });
+    const button = (text2, onClick) => {
+      const element = doc2.createElement("button");
+      element.type = "button";
+      element.textContent = text2;
+      Object.assign(element.style, { flex: "1", font: "inherit", color: "inherit", background: "rgba(60, 70, 120, .5)", border: "1px solid rgba(160, 170, 220, .35)", borderRadius: "4px", padding: "3px", cursor: "pointer" });
+      element.addEventListener("click", onClick);
+      buttons.append(element);
+      return element;
+    };
+    const copy = button("copy", () => {
+      var _a2, _b2;
+      const text2 = JSON.stringify(params);
+      (_b2 = (_a2 = globalThis.navigator) == null ? void 0 : _a2.clipboard) == null ? void 0 : _b2.writeText(text2).then(() => {
+        copy.textContent = "copied";
+      }, () => {
+        copy.textContent = "failed";
+      });
+      setTimeout(() => {
+        copy.textContent = "copy";
+      }, 1500);
+    });
+    button("reset", () => {
+      params = restoreOceanParams(null);
+      calendar.checked = params.calendar;
+      toggle.checked = params.on;
+      sliders.forEach((show) => show());
+      save();
+    });
+    panel.append(buttons);
+    doc2.body.append(panel);
+    return {
+      params: () => params,
+      show(weather, now2 = performance.now()) {
+        if (now2 - shownAt < 250)
+          return;
+        shownAt = now2;
+        live = weather;
+        today.textContent = weather ? `${weather.month}${weather.storm > 0.05 ? `, storm ${Math.round(weather.storm * 100)}%` : ""}` : "set by hand";
+        sliders.forEach((show) => show());
+      },
+      destroy: () => panel.remove()
+    };
+  }
+
   // js/oikoumene/sim/surface-frame.js
   var nightSky = [0.014, 0.012, 0.037];
   function surfaceSunAppearance({ solar, separation, radius }) {
-    const scale = solar.range ** -0.5;
+    const scale2 = solar.range ** -0.5;
     const clearOfDrakon = smooth(0.75 * rad2, 2.5 * rad2, separation - radius);
     return {
-      discRadius: solar.radius * mix(1, scale, clearOfDrakon),
-      glareFalloff: 135 / scale ** 2,
+      discRadius: solar.radius * mix(1, scale2, clearOfDrakon),
+      glareFalloff: 135 / scale2 ** 2,
       glareBrightness: solar.flux ** 0.9
     };
   }
   var PANINI_FROM = 50 * Math.PI / 180;
   var PANINI_FULL = 100 * Math.PI / 180;
-  function paniniStrength(fieldOfView3) {
-    const t = Math.min(1, Math.max(0, (fieldOfView3 - PANINI_FROM) / (PANINI_FULL - PANINI_FROM)));
+  function paniniStrength(fieldOfView2) {
+    const t = Math.min(1, Math.max(0, (fieldOfView2 - PANINI_FROM) / (PANINI_FULL - PANINI_FROM)));
     return t * t * (3 - 2 * t);
   }
   function surfaceFrame({ time, siteKey, location: location2, camera, heightPx }) {
-    const { bearing, altitude, fieldOfView: fieldOfView3 } = camera;
+    const { bearing, altitude, fieldOfView: fieldOfView2 } = camera;
     const forward = point(bearing, altitude), right = point(bearing + tau / 4, 0), up = cross2(right, forward);
     const frame = moonFrame(time);
     const reading = skyAt(time, location2, frame);
     const sz = reading.sun[2], gz = reading.giant[2];
     const axes = drakonAxes(frame, (vector) => location2.local(frame.toBody(vector)));
-    const plane = Math.tan(fieldOfView3 / 2);
+    const plane = Math.tan(fieldOfView2 / 2);
     const pixel = 2 * plane / heightPx;
     const size = reading.size, size2 = size * size;
     const giantLimit = Math.sqrt(1 - (size * 1.035) ** 2);
@@ -19589,13 +23908,13 @@ ${engraving}${notches}
       shineAmp,
       reflectAmp,
       glareAmp,
-      panini: paniniStrength(fieldOfView3)
+      panini: paniniStrength(fieldOfView2)
     };
   }
 
   // js/oikoumene/overlay.js
   function createOverlay() {
-    function draw(ctx, view) {
+    function draw(ctx, view2) {
     }
     function destroy() {
     }
@@ -19617,10 +23936,10 @@ ${engraving}${notches}
   var MOSS_STEP_MS = 700;
   var LIGHT_MAP_MS = 150;
   var dpr = () => Math.min(globalThis.devicePixelRatio || 1, 2);
-  var toRadians = (view) => ({
-    bearing: view.bearing * rad2,
-    altitude: view.altitude * rad2,
-    fieldOfView: view.fieldOfView * rad2
+  var toRadians = (view2) => ({
+    bearing: view2.bearing * rad2,
+    altitude: view2.altitude * rad2,
+    fieldOfView: view2.fieldOfView * rad2
   });
   var degrees = (radians) => Math.round(radians / rad2 * 10) / 10;
   async function fetchPixels(url2) {
@@ -19630,11 +23949,13 @@ ${engraving}${notches}
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
     const cleanups = [];
     const loadTrace = createLoadTrace();
     const alsosFog = createFogClock();
     const alsosWind = createMistWind();
+    const alsosCloudMotion = createSeaMotion();
+    const seaMotion = createSeaMotion();
     setShaderListener((event) => loadTrace.shader(event));
     cleanups.push(() => setShaderListener(null));
     let destroyed = false;
@@ -19673,9 +23994,9 @@ ${engraving}${notches}
         fallback.hidden = false;
     };
     function resize() {
-      const scale = dpr();
-      const width = Math.round(root.clientWidth * scale);
-      const height = Math.round(root.clientHeight * scale);
+      const scale2 = dpr();
+      const width = Math.round(root.clientWidth * scale2);
+      const height = Math.round(root.clientHeight * scale2);
       for (const canvas2 of [surface, overlay]) {
         if (canvas2 && (canvas2.width !== width || canvas2.height !== height)) {
           canvas2.width = width;
@@ -19722,6 +24043,10 @@ ${engraving}${notches}
     const narrow = Boolean((_f = (_e2 = globalThis.matchMedia) == null ? void 0 : _e2.call(globalThis, NARROW_QUERY)) == null ? void 0 : _f.matches);
     const persistence = createPersistence();
     cleanups.push(() => persistence.destroy());
+    const shores = /* @__PURE__ */ new Map();
+    const oceanLab = oceanLabWanted() && ((_g = globalThis.document) == null ? void 0 : _g.body) ? createOceanLab() : null;
+    if (oceanLab)
+      cleanups.push(() => oceanLab.destroy());
     const state = restoreState(persistence.read(), { narrow });
     let time = state.simDay;
     let site = state.site;
@@ -19749,7 +24074,7 @@ ${engraving}${notches}
     let vistaOnGPU = null;
     let vistaWanted = null;
     let vistaWorker = null;
-    let stars2 = null;
+    let stars = null;
     let sceneGL = null;
     let auroraGL = null;
     let flowersGL = null;
@@ -19762,7 +24087,10 @@ ${engraving}${notches}
     let itinerary = null;
     let parkTreesGL = null;
     let cityFloorGL = null;
+    let landGL = null, anyderGL = null, placesGL = null, landData = null;
+    let seaMouth = null;
     let academyGL = null;
+    let cloudsGL = null;
     let filigreeGL = null;
     let cityFloorTexture = null;
     let cityGnosis = null;
@@ -19777,10 +24105,13 @@ ${engraving}${notches}
     let overlayRenderer = null;
     let eventsWorker = null;
     let raf = null;
-    let diagrams = null;
+    let orrery = null;
+    let place = null;
+    let placeDirty = true;
     let globe = null;
     let diagramsDirty = true;
     let diagramAt = -Infinity;
+    let ringsAt = null;
     let notch = state.notch;
     const astrolabe = createAstrolabe(root, {
       civil: time - newYearTotality,
@@ -19795,34 +24126,31 @@ ${engraving}${notches}
     const siteButtons = createSiteButtons(root, { onSite: chooseSite });
     cleanups.push(() => siteButtons.destroy());
     siteButtons.sync(site);
-    const solarCanvas = root.querySelector("[data-diagram='systemOrbit']");
-    const moonCanvas = root.querySelector("[data-diagram='moonOrbit']");
+    const pinGlow = createPinGlow(root);
+    cleanups.push(() => pinGlow.destroy());
+    const machineCanvas = root.querySelector("[data-machine]");
+    const ringsCanvas = root.querySelector("[data-globe-rings]");
+    const ringsBackCanvas = root.querySelector("[data-globe-rings-back]");
     const globeCanvas = root.querySelector("[data-globe]");
-    diagrams = createDiagrams({
-      solarCanvas,
-      moonCanvas,
-      cameras: state.cameras,
-      followMoon: false,
-      onChange: () => saveIfChanged(),
-      makeOffscreen: () => root.ownerDocument.createElement("canvas")
-    });
-    cleanups.push(() => diagrams.destroy());
-    diagrams.setVisible("eschara", panels.eschara);
-    diagrams.setVisible("drakon", panels.drakon);
+    const globePanel = root.querySelector(".oikoumene-globe-panel");
+    const deviceElement = root.querySelector("[data-astrolabe]");
+    const readoutElement = root.querySelector("[data-readout]");
+    orrery = createOrrery({ machine: machineCanvas, rings: ringsCanvas, ringsBack: ringsBackCanvas });
+    cleanups.push(() => orrery.destroy());
     const toggles = createPanelToggles(root, {
       panels,
       onToggle(key, shown) {
         if (key === "oikoumene")
           globe == null ? void 0 : globe.setVisible(shown);
-        else
-          diagrams.setVisible(key, shown);
-        if (shown)
+        if (shown) {
           diagramsDirty = true;
+          placeDirty = true;
+        }
         saveIfChanged();
       }
     });
     cleanups.push(() => toggles.destroy());
-    const narrowQuery = (_g = globalThis.matchMedia) == null ? void 0 : _g.call(globalThis, NARROW_QUERY);
+    const narrowQuery = (_h = globalThis.matchMedia) == null ? void 0 : _h.call(globalThis, NARROW_QUERY);
     if (narrowQuery == null ? void 0 : narrowQuery.addEventListener) {
       const onNarrow = (event) => {
         if (!event.matches)
@@ -19833,9 +24161,11 @@ ${engraving}${notches}
     }
     const panelResizer = new ResizeObserver(() => {
       diagramsDirty = true;
+      placeDirty = true;
     });
-    for (const canvas2 of [solarCanvas, moonCanvas, globeCanvas])
-      panelResizer.observe(canvas2);
+    for (const element of [root, deviceElement, readoutElement])
+      if (element)
+        panelResizer.observe(element);
     cleanups.push(() => panelResizer.disconnect());
     function applySurface() {
       if (!sceneGL)
@@ -19862,7 +24192,7 @@ ${engraving}${notches}
       meadowOnGPU = true;
     }
     const surfaceReady = () => Boolean(sceneGL && cloudApplied);
-    const glReady = () => Boolean(gl && !contextLost && stars2);
+    const glReady = () => Boolean(gl && !contextLost && stars);
     function requestVista(key) {
       if (!vistaWorker || vistas.has(key) || pendingVistas.has(key))
         return;
@@ -19918,7 +24248,14 @@ ${engraving}${notches}
         showMessage("labelFailed");
         forgetCityRequest();
       };
-      worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice() });
+      worker.postMessage({
+        type: "maps",
+        width: mapWidth,
+        height: mapHeight,
+        elevation: elevation.slice(),
+        colors: colours.slice(),
+        land: landData && { size: landData.land.size, height: landData.land.height }
+      });
       requestVista(site);
       worker.postMessage({ type: "treeline" });
       requestCity();
@@ -19988,7 +24325,7 @@ ${engraving}${notches}
         built.push(() => ribbons.destroy());
         const shrine = createShrine(gl);
         built.push(() => shrine.destroy());
-        stars2 = starLayer;
+        stars = starLayer;
         sceneGL = scene;
         if (maps)
           scene.setFarRing(buildFarRing("rim", maps));
@@ -19999,7 +24336,7 @@ ${engraving}${notches}
         startShaderLab();
       } catch (error) {
         console.error(error);
-        stars2 = null;
+        stars = null;
         sceneGL = null;
         auroraGL = null;
         flowersGL = null;
@@ -20011,7 +24348,9 @@ ${engraving}${notches}
         egregoreGL = null;
         parkTreesGL = null;
         cityFloorGL = null;
+        landGL = anyderGL = placesGL = null;
         academyGL = null;
+        cloudsGL = null;
         filigreeGL = null;
         for (const release of built) {
           try {
@@ -20025,8 +24364,9 @@ ${engraving}${notches}
     }
     const SITE_RENDERERS = {
       pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
-      near: ["cityFloor", "academy", "filigree"],
-      far: ["parkTrees"]
+      near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree"],
+      far: ["parkTrees"],
+      alsos: ["clouds"]
     };
     const rendererState = {};
     function buildRenderer(name) {
@@ -20051,18 +24391,32 @@ ${engraving}${notches}
           made = egregoreGL = createEgregore(gl, { vistaDepth });
         else if (name === "parkTrees")
           made = parkTreesGL = createParkTrees(gl);
-        else if (name === "cityFloor") {
+        else if (name === "land") {
+          if (landData) {
+            made = landGL = createLand(gl);
+            landGL.setLand(landData);
+          }
+        } else if (name === "anyder") {
+          if (landData)
+            made = anyderGL = createAnyder(gl);
+        } else if (name === "places") {
+          if (landData == null ? void 0 : landData.places)
+            made = placesGL = createPlaces(gl, landData.places);
+        } else if (name === "cityFloor") {
           made = cityFloorGL = createCityFloor(gl);
           if (cityFloorTexture)
             cityFloorGL.setTexture(cityFloorTexture);
           if (cityGnosis)
             cityFloorGL.setGnosis(cityGnosis);
-        } else if (name === "academy")
+        } else if (name === "clouds")
+          made = cloudsGL = createClouds(gl, { vistaDepth });
+        else if (name === "academy")
           made = academyGL = createAcademy(gl);
         else if (name === "filigree")
           made = filigreeGL = createFiligree(gl, { trace: (spec) => eventsWorker == null ? void 0 : eventsWorker.postMessage(__spreadValues({ type: "filigree" }, spec)) });
         rendererState[name] = "built";
-        cleanups.push(() => made.destroy());
+        if (made)
+          cleanups.push(() => made.destroy());
       } catch (error) {
         console.error(error);
         rendererState[name] = "failed";
@@ -20104,8 +24458,8 @@ ${engraving}${notches}
         focusFrames = 0;
       }
     }
-    function settled2(f5) {
-      return vistaOnGPU === site && Boolean(sceneGL == null ? void 0 : sceneGL.settled(f5)) && siteRenderersReady(site) && (site !== "pole" || (whiteTowerGL == null ? void 0 : whiteTowerGL.settled) !== false);
+    function settled2(f9) {
+      return vistaOnGPU === site && Boolean(sceneGL == null ? void 0 : sceneGL.settled(f9)) && siteRenderersReady(site) && (site !== "near" || (landGL == null ? void 0 : landGL.ready) !== false) && (site !== "pole" || (whiteTowerGL == null ? void 0 : whiteTowerGL.settled) !== false);
     }
     let prefetchStarted = false;
     function startPrefetch() {
@@ -20128,7 +24482,14 @@ ${engraving}${notches}
         var _a3;
         return console.error((_a3 = event == null ? void 0 : event.error) != null ? _a3 : event);
       };
-      prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice() });
+      prefetcher.postMessage({
+        type: "maps",
+        width: mapWidth,
+        height: mapHeight,
+        elevation: maps.elevation.slice(),
+        colors: maps.colors.slice(),
+        land: landData && { size: landData.land.size, height: landData.land.height }
+      });
       prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter((key) => key !== site) });
     }
     function startEventsWorker() {
@@ -20161,17 +24522,17 @@ ${engraving}${notches}
         eventsWorker.postMessage({ type: "cityBuild" });
       }
     }
-    const localStarMatrix = (f5) => starMatrix((vector) => location2.local(f5.frame.toBody(celestialToOrbit(vector))));
+    const localStarMatrix = (f9) => starMatrix((vector) => location2.local(f9.frame.toBody(celestialToOrbit(vector))));
     const frameAt = (heightPx) => surfaceFrame({ time, siteKey: site, location: location2, camera: camera.state, heightPx });
     const overlayReady = () => Boolean(overlayRenderer && octx && maps);
-    function drawOverlay(f5) {
+    function drawOverlay(f9) {
       var _a3;
       if (!octx)
         return;
       octx.clearRect(0, 0, overlay.width, overlay.height);
-      if (!f5 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
+      if (!f9 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
         return;
-      const frame2 = overlay.height === surface.height ? f5 : frameAt(overlay.height);
+      const frame2 = overlay.height === surface.height ? f9 : frameAt(overlay.height);
       overlayRenderer.draw(octx, {
         f: frame2,
         vista: (_a3 = vistas.get(site)) != null ? _a3 : null,
@@ -20182,79 +24543,129 @@ ${engraving}${notches}
         height: overlay.height
       });
     }
-    function drawFrame(f5, starMatrix2) {
-      var _a3, _b3, _c3, _d3;
+    function drawFrame(f9, starMatrix2) {
+      var _a3, _b3, _c3, _d3, _e3, _f2, _g2, _h2, _i, _j, _k;
       const width = surface.width, height = surface.height;
-      const scale = dpr();
+      const scale2 = dpr();
       gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      stars2.draw({
+      stars.draw({
         starMatrix: starMatrix2,
-        forward: f5.forward,
-        right: f5.right,
-        up: f5.up,
-        plane: f5.plane,
+        forward: f9.forward,
+        right: f9.right,
+        up: f9.up,
+        plane: f9.plane,
         aspect: width / height,
-        seaHorizon: f5.seaHorizon,
-        visibility: f5.starVisibility,
-        dpr: scale,
+        seaHorizon: f9.seaHorizon,
+        visibility: f9.starVisibility,
+        dpr: scale2,
         viewport: [width, height],
         fieldOfViewDeg: camera.state.fieldOfView / rad2,
-        panini: f5.panini
+        panini: f9.panini
       });
-      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f5.frame, location: location2, day: f5.day });
+      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f9.frame, location: location2, day: f9.day });
       if (sceneGL == null ? void 0 : sceneGL.pumpVista()) {
         vistaOnGPU = vistaWanted;
         applyFlowers();
         loadTrace.note(`vista ${vistaOnGPU} all on the GPU`);
       }
       cityFloorGL == null ? void 0 : cityFloorGL.pump();
+      if (site === "near")
+        landGL == null ? void 0 : landGL.pump();
       const allowCompile = !focusing || focusFrames >= 2;
       if (allowCompile)
         buildSiteRenderers(site);
       const fog = site === "alsos" ? alsosFog(time) : null;
       const mist = fog ? __spreadValues(__spreadValues({}, fog), alsosWind(weather.seconds, fog.climate, fog.witching)) : null;
+      const style = surfaceTerrainStyles[site];
+      const eye = vistaOnGPU === site ? (_a3 = vistas.get(site)) == null ? void 0 : _a3.eye : null;
+      if ((style == null ? void 0 : style.island) && !shores.has(site))
+        shores.set(site, oceanShore(style.island));
+      const seaBase = (_b3 = oceanLab == null ? void 0 : oceanLab.params()) != null ? _b3 : OCEAN_DEFAULTS;
+      const seaWeather = (style == null ? void 0 : style.island) && seaBase.calendar !== false ? seaWeatherAt(time) : null;
+      if (style == null ? void 0 : style.island)
+        oceanLab == null ? void 0 : oceanLab.show(seaWeather);
+      const seaParams = seaWeather ? __spreadValues(__spreadValues({}, seaBase), seaWeather) : seaBase;
+      const motion = (style == null ? void 0 : style.island) ? seaMotion(weather.seconds, seaParams) : null;
+      const ocean = (style == null ? void 0 : style.island) && eye ? {
+        motion,
+        shore: shores.get(site),
+        mouth: !style.river ? [0, 0] : landData ? seaMouth != null ? seaMouth : seaMouth = riverMouths()[0] : riverMouth(style),
+        params: __spreadProps(__spreadValues({}, seaParams), { sun: glitterStrength(seaParams, f9.sun[2]) }),
+        seaZ: ISLAND_SEA_KM - eye.height,
+        curvatureK: ((_c3 = style.curvature) != null ? _c3 : 1) / (2 * moonRadius),
+        seconds: weather.seconds
+      } : null;
+      const alsosSky = site === "alsos" && cloudsGL && vistaOnGPU === site ? alsosSkyAt(time) : null;
+      const clouds = ocean && cloudsGL ? {
+        width,
+        height,
+        weather: seaParams,
+        drift: motion.clouds,
+        seaZ: ocean.seaZ,
+        curvatureK: ocean.curvatureK,
+        seconds: weather.seconds
+      } : alsosSky ? {
+        width,
+        height,
+        weather: alsosSky,
+        seconds: weather.seconds,
+        seaZ: -0.25,
+        flatSea: false,
+        volume: true,
+        curvatureK: 1 / (2 * moonRadius),
+        front: __spreadProps(__spreadValues({}, alsosSky.front), { direction: FRONT_DIRECTION, reach: FRONT_REACH_KM, half: (_e3 = (_d3 = alsosSky.front.storm) == null ? void 0 : _d3.half) != null ? _e3 : 0, edge: STORM_EDGE_KM, sky: STORM_SKY }),
+        drift: alsosCloudMotion(weather.seconds, {
+          wind: ((_f2 = mist == null ? void 0 : mist.speed) != null ? _f2 : 4e-3) * 1e3,
+          windBearing: Math.atan2(...(_g2 = mist == null ? void 0 : mist.direction) != null ? _g2 : [1, 0]) * 180 / Math.PI,
+          surfSpeed: 0,
+          surfSpacing: 1
+        }).clouds
+      } : null;
+      const overSky = clouds ? () => cloudsGL.draw(f9, "env", clouds) : null;
       if (surfaceReady())
-        sceneGL.draw(f5, weather, { time, width, height, aurora, allowCompile, mist });
+        sceneGL.draw(f9, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky });
       if (surfaceReady()) {
         auroraGL.draw(__spreadProps(__spreadValues({}, aurora), {
-          forward: f5.forward,
-          right: f5.right,
-          up: f5.up,
-          plane: f5.plane,
+          forward: f9.forward,
+          right: f9.right,
+          up: f9.up,
+          plane: f9.plane,
           aspect: width / height,
-          seaHorizon: f5.seaHorizon,
-          panini: f5.panini
+          seaHorizon: f9.seaHorizon,
+          panini: f9.panini
         }));
       }
+      if (surfaceReady() && clouds)
+        cloudsGL.draw(f9, "sky", clouds);
       if (surfaceReady() && itinerary && vistaOnGPU === site) {
         const position = itinerary.at(time);
         const { local } = egregoreFrom(locationFor(sites[site].lat, sites[site].lon, 0), position);
         local[2] -= eyeAboveGroundKm(site);
         if (!egregoreGL && allowCompile && Math.hypot(...local) < EGREGORE_RANGE_KM)
           buildRenderer("egregore");
-        egregoreGL == null ? void 0 : egregoreGL.draw(f5, { width, height, seconds: weather.seconds, centre: local, turn: position.turn });
+        egregoreGL == null ? void 0 : egregoreGL.draw(f9, { width, height, seconds: weather.seconds, centre: local, turn: position.turn });
       }
       const waves = site === "pole" ? activeWaves(weather.seconds) : [];
       const wavesPacked = packWaves(waves);
       if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
         mossGL.draw({
           waves: wavesPacked,
-          panini: f5.panini,
+          panini: f9.panini,
           site,
-          night: mossNight(f5.floralNight),
-          day: f5.day,
+          night: mossNight(f9.floralNight),
+          day: f9.day,
           stepFrac: mossFrac,
-          forward: f5.forward,
-          right: f5.right,
-          up: f5.up,
-          plane: f5.plane,
+          forward: f9.forward,
+          right: f9.right,
+          up: f9.up,
+          plane: f9.plane,
           aspect: width / height
         });
       }
       const open = kindOpenness({
-        floralNight: f5.floralNight,
+        floralNight: f9.floralNight,
         nightProgress: longNightProgress(time),
         surgeOpen: surgeBloom(time),
         eclipseOpen: eclipseShown,
@@ -20262,17 +24673,17 @@ ${engraving}${notches}
       });
       const flowerFrame = {
         site,
-        floralNight: f5.floralNight,
+        floralNight: f9.floralNight,
         open,
         seconds: weather.seconds,
-        day: f5.day,
+        day: f9.day,
         waves: wavesPacked,
-        panini: f5.panini,
-        forward: f5.forward,
-        right: f5.right,
-        up: f5.up,
-        plane: f5.plane,
-        pixel: f5.pixel,
+        panini: f9.panini,
+        forward: f9.forward,
+        right: f9.right,
+        up: f9.up,
+        plane: f9.plane,
+        pixel: f9.pixel,
         aspect: width / height
       };
       const flowersOn = surfaceReady() && flowersGL && vistaOnGPU === site;
@@ -20286,46 +24697,55 @@ ${engraving}${notches}
             cellKm: patch.cellKm,
             alive: mossField.alive(p) / mossField.state[p].live
           })) : [];
-          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f5.floralNight), moss, waves }));
+          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f9.floralNight), moss, waves }));
           lightMapAt = frameNow;
         }
-        mistGL.draw(f5, { site, seconds: weather.seconds, width, height });
+        mistGL.draw(f9, { site, seconds: weather.seconds, width, height });
       }
       if (surfaceReady() && whiteTowerGL)
-        whiteTowerGL.draw(f5, { site, width, height, lights: f5.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile });
+        whiteTowerGL.draw(f9, { site, width, height, lights: f9.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile });
       if (surfaceReady() && treelineGL)
-        treelineGL.draw(f5, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f5.floralNight : 0 });
+        treelineGL.draw(f9, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f9.floralNight : 0 });
       if (flowersOn && open[KIND.SINGULAR] > 0)
         flowersGL.draw(__spreadProps(__spreadValues({}, flowerFrame), { onlyKind: KIND.SINGULAR }));
       if (surfaceReady() && parkTreesGL)
-        parkTreesGL.draw(f5, { site, width, height });
-      if (surfaceReady() && academyGL)
-        academyGL.prepare(f5, { site, width, height, eye: (_a3 = vistas.get(site)) == null ? void 0 : _a3.eye });
+        parkTreesGL.draw(f9, { site, width, height });
       const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null;
-      if (surfaceReady() && cityFloorGL)
-        cityFloorGL.draw(f5, { site, width, height, eye: (_b3 = vistas.get(site)) == null ? void 0 : _b3.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain });
+      if (site === "near")
+        anyderGL == null ? void 0 : anyderGL.carry(weather.seconds, drain);
+      if (surfaceReady() && landGL && eye && site === "near") {
+        const year = landYearAt(time);
+        landGL.draw(f9, { width, height, eye, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight, year });
+        if (landGL.ready) {
+          anyderGL == null ? void 0 : anyderGL.draw(f9, { width, height, eye, seconds: weather.seconds });
+          placesGL == null ? void 0 : placesGL.draw(f9, { width, height, eye, seconds: weather.seconds, bindHeights: landGL.bindHeights, year });
+        }
+      }
       if (surfaceReady() && academyGL)
-        academyGL.draw(f5, { site, width, height, eye: (_c3 = vistas.get(site)) == null ? void 0 : _c3.eye, seconds: weather.seconds, drain });
+        academyGL.prepare(f9, { site, width, height, eye: (_h2 = vistas.get(site)) == null ? void 0 : _h2.eye });
+      if (surfaceReady() && cityFloorGL)
+        cityFloorGL.draw(f9, { site, width, height, eye: (_i = vistas.get(site)) == null ? void 0 : _i.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight });
+      if (surfaceReady() && academyGL)
+        academyGL.draw(f9, { site, width, height, eye: (_j = vistas.get(site)) == null ? void 0 : _j.eye, seconds: weather.seconds, drain });
+      if (surfaceReady() && clouds)
+        cloudsGL.draw(f9, "ground", clouds);
       if (surfaceReady() && filigreeGL)
-        filigreeGL.draw(f5, { site, width, height, eye: (_d3 = vistas.get(site)) == null ? void 0 : _d3.eye, seconds: weather.seconds, time });
+        filigreeGL.draw(f9, { site, width, height, eye: (_k = vistas.get(site)) == null ? void 0 : _k.eye, seconds: weather.seconds, time });
       if (surfaceReady() && shrineGL)
-        shrineGL.draw(f5, { site, width, height });
+        shrineGL.draw(clouds ? __spreadProps(__spreadValues({}, f9), { day: f9.day * cloudDimming(clouds.weather) }) : f9, { site, width, height });
     }
     const roundCamera = ({ yaw, pitch }) => ({ yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 });
     function snapshot() {
-      const { bearing, altitude, fieldOfView: fieldOfView3 } = camera.state;
+      const { bearing, altitude, fieldOfView: fieldOfView2 } = camera.state;
       return {
         panels,
         site,
         simDay: time,
         notch,
-        view: { bearing: degrees(bearing), altitude: degrees(altitude), fieldOfView: degrees(fieldOfView3) },
+        view: { bearing: degrees(bearing), altitude: degrees(altitude), fieldOfView: degrees(fieldOfView2) },
         cameras: {
-          systemOrbit: roundCamera(diagrams ? diagrams.cameras.systemOrbit : state.cameras.systemOrbit),
-          moonOrbit: roundCamera(diagrams ? diagrams.cameras.moonOrbit : state.cameras.moonOrbit),
           moonGlobe: roundCamera(globe ? globe.camera : state.cameras.moonGlobe)
-        },
-        followMoon: diagrams ? diagrams.followMoon : state.followMoon
+        }
       };
     }
     let savedText = serializeState(snapshot());
@@ -20336,23 +24756,74 @@ ${engraving}${notches}
       savedText = text2;
       persistence.save(snapshot());
     }
+    function placePanels() {
+      var _a3, _b3;
+      const origin = rectOf(root);
+      if (!origin.width || !origin.height)
+        return null;
+      const box = (element) => {
+        const r = element ? rectOf(element) : null;
+        return (r == null ? void 0 : r.height) ? { left: r.left - origin.left, top: r.top - origin.top, right: r.left - origin.left + r.width, width: r.width, height: r.height } : null;
+      };
+      const deviceHeight = Math.min(origin.height * 0.42, 480);
+      const device = (_a3 = box(deviceElement)) != null ? _a3 : { left: 8, top: origin.height - 8 - deviceHeight, width: deviceHeight * 1400 / 1060, height: deviceHeight };
+      const readout = (_b3 = box(readoutElement)) != null ? _b3 : { left: device.width, top: origin.height - 52, right: origin.width * 0.6, width: origin.width * 0.6 - device.width, height: 44 };
+      const placed = layout({ width: origin.width, height: origin.height }, device, readout);
+      const side = placed.globe.r / 0.43;
+      if (globePanel == null ? void 0 : globePanel.style) {
+        Object.assign(globePanel.style, {
+          left: `${placed.globe.x - side / 2}px`,
+          top: `${placed.globe.y - side / 2}px`,
+          width: `${side}px`,
+          height: `${side}px`
+        });
+      }
+      return placed;
+    }
+    function rectOf(element) {
+      var _a3, _b3, _c3, _d3;
+      return (_d3 = (_a3 = element.getBoundingClientRect) == null ? void 0 : _a3.call(element)) != null ? _d3 : { left: 0, top: 0, width: (_b3 = element.clientWidth) != null ? _b3 : 0, height: (_c3 = element.clientHeight) != null ? _c3 : 0 };
+    }
     function drawPanels(now2) {
+      var _a3;
       const bodyFrame = moonFrame(time);
       const tube = fluxTube(bodyFrame, time);
       const aurora = auroraIntensity(time, weather.seconds);
-      if (diagrams && (panels.eschara || panels.drakon)) {
-        if (diagramsDirty || now2 - diagramAt >= DIAGRAM_INTERVAL_MS) {
-          const reading = skyAt(time, location2, bodyFrame);
-          diagrams.draw({ time, reading, geometry: orbitGeometry(time, reading.solar), location: location2, cloud: cloud2, weather, tube, aurora });
-          diagramsDirty = false;
-          diagramAt = now2;
-        }
+      if (placeDirty) {
+        place = placePanels();
+        placeDirty = false;
       }
       const egregore = itinerary ? {
         vector: itinerary.at(time).vector,
         trail: Array.from({ length: EGREGORE_TRAIL }, (_, k) => itinerary.at(time - k).vector)
       } : null;
       globe == null ? void 0 : globe.draw({ time, frame: bodyFrame, siteKey: site, tube, aurora, now: now2, egregore });
+      if (orrery && (panels.orrery || panels.oikoumene) && (diagramsDirty || now2 - diagramAt >= DIAGRAM_INTERVAL_MS)) {
+        orrery.draw({
+          time,
+          now: now2,
+          siteKey: site,
+          line: realignment(time - newYearTotality).line,
+          place,
+          showOrrery: panels.orrery,
+          showGlobe: panels.oikoumene
+        });
+        diagramsDirty = false;
+        diagramAt = now2;
+      }
+      const geometry = globe == null ? void 0 : globe.geometry;
+      let ringsGlobe = null;
+      if (geometry && globeCanvas && ringsCanvas) {
+        const g = rectOf(globeCanvas), r = rectOf(ringsCanvas);
+        ringsGlobe = __spreadProps(__spreadValues({}, geometry), { centre: [geometry.centre[0] + g.left - r.left, geometry.centre[1] + g.top - r.top] });
+      }
+      orrery == null ? void 0 : orrery.drawRings({
+        globe: ringsGlobe,
+        egregore: (_a3 = egregore == null ? void 0 : egregore.vector) != null ? _a3 : null,
+        dt: ringsAt === null ? 0 : Math.min(1, (now2 - ringsAt) / 1e3),
+        show: panels.oikoumene
+      });
+      ringsAt = now2;
     }
     function frame(now2) {
       frameNow = now2;
@@ -20399,14 +24870,14 @@ ${engraving}${notches}
       }
       camera.step(dt);
       const sized = surface.width > 0 && surface.height > 0;
-      const f5 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
-      if (f5 && glReady())
-        drawFrame(f5, localStarMatrix(f5));
-      if (focusing && f5 && glReady()) {
+      const f9 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
+      if (f9 && glReady())
+        drawFrame(f9, localStarMatrix(f9));
+      if (focusing && f9 && glReady()) {
         focusFrames++;
         if (focusFrames === 2)
           loadTrace.note("loading message painted: heavy compiles may start");
-        if (cloud2 && settled2(f5)) {
+        if (cloud2 && settled2(f9)) {
           focusing = false;
           hideMessage();
           loadTrace.end("settled");
@@ -20414,7 +24885,7 @@ ${engraving}${notches}
       }
       if (!focusing && !prefetchStarted && vistaOnGPU === site)
         startPrefetch();
-      drawOverlay(f5);
+      drawOverlay(f9);
       drawPanels(now2);
     }
     raf = requestAnimationFrame(frame);
@@ -20449,6 +24920,7 @@ ${engraving}${notches}
       if (destroyed)
         return;
       cloud2 = cloudFromImages(colour, lightning);
+      orrery.setEnamel("giant", giantEnamel(cloud2));
       timing("cloud images loaded and decoded");
       logReady();
       diagramsDirty = true;
@@ -20465,14 +24937,34 @@ ${engraving}${notches}
       loadSky({ skyUrl: root.dataset.sky, backgroundUrl: root.dataset.background }),
       fetchPixels(root.dataset.starAtlas),
       fetchPixels(root.dataset.colors),
-      fetchPixels(root.dataset.heightmap)
-    ]).then(([{ sky, background }, starAtlasImage, colours, heightmap]) => {
+      fetchPixels(root.dataset.heightmap),
+      root.dataset.land ? fetchPixels(root.dataset.land).catch((error) => {
+        console.error(error);
+        return null;
+      }) : null,
+      root.dataset.landUse ? fetchPixels(root.dataset.landUse).catch((error) => {
+        console.error(error);
+        return null;
+      }) : null,
+      root.dataset.places ? fetch(root.dataset.places).then((response) => {
+        if (!response.ok)
+          throw new Error(`Failed to load ${root.dataset.places}`);
+        return response.json();
+      }).catch((error) => {
+        console.error(error);
+        return null;
+      }) : null
+    ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, places]) => {
+      var _a3;
       if (destroyed)
         return;
+      if (landImage)
+        landData = { land: decodeLand(landImage.data), pixels: landImage.data, use: (_a3 = landUseImage == null ? void 0 : landUseImage.data) != null ? _a3 : null, places };
       timing("sky, star atlas and maps loaded");
       const elevation = decodeHeightmapRG(heightmap.data);
       maps = { width: mapWidth, height: mapHeight, elevation, colors: colours.data };
       itinerary = createItinerary(maps);
+      orrery.setEnamel("moon", moonEnamel(maps));
       location2 = siteLocation(site, maps);
       overlayRenderer = createOverlay();
       cleanups.push(() => overlayRenderer.destroy());
@@ -20507,6 +24999,23 @@ ${engraving}${notches}
         }
       }
       destroyed = true;
+    }
+    if (typeof window !== "undefined") {
+      const handle = {
+        astrolabe,
+        camera,
+        setDay: (day) => astrolabe.setTime(day - newYearTotality),
+        setView: (view2) => camera.setView(toRadians(view2)),
+        site: (key) => chooseSite(key),
+        get stormVolume() {
+          return cloudsGL == null ? void 0 : cloudsGL.volume;
+        }
+      };
+      window.observatory = handle;
+      cleanups.push(() => {
+        if (window.observatory === handle)
+          delete window.observatory;
+      });
     }
     return { destroy, astrolabe };
   }
@@ -22227,11 +26736,11 @@ ${engraving}${notches}
           e.preventDefault();
         } else if (touchState.isPinching && e.touches.length === 2) {
           const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
-          const scale = currentDistance / touchState.startDistance;
+          const scale2 = currentDistance / touchState.startDistance;
           const rect2 = this.el.getBoundingClientRect();
           const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect2.left;
           const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect2.top;
-          const newZoom = touchState.startZoom * scale;
+          const newZoom = touchState.startZoom * scale2;
           const currentZoom = this.getCurrentZoom();
           const delta = newZoom / currentZoom;
           this.pushEvent("zoom", {
@@ -22462,8 +26971,8 @@ ${engraving}${notches}
       };
       this.nodeRadius = (el) => {
         const scaleMatch = el.style.transform && el.style.transform.match(/scale\(([\d.]+)\)/);
-        const scale = scaleMatch ? parseFloat(scaleMatch[1]) : 1;
-        return (el.offsetWidth || 0) / 2 * scale;
+        const scale2 = scaleMatch ? parseFloat(scaleMatch[1]) : 1;
+        return (el.offsetWidth || 0) / 2 * scale2;
       };
       this.computeConnectionPoints = (c) => {
         const fromEl = document.getElementById(`node-${c.fromId}`);
@@ -23000,10 +27509,10 @@ ${engraving}${notches}
       throw new Error("Invalid color format. Use hex (#RRGGBB) or rgb(r, g, b)");
     }
     const randomOffset = () => Math.random() * variance * 2 - variance;
-    const clamp3 = (val) => Math.max(0, Math.min(255, Math.round(val)));
-    const newR = clamp3(r + randomOffset());
-    const newG = clamp3(g + randomOffset());
-    const newB = clamp3(b + randomOffset());
+    const clamp5 = (val) => Math.max(0, Math.min(255, Math.round(val)));
+    const newR = clamp5(r + randomOffset());
+    const newG = clamp5(g + randomOffset());
+    const newB = clamp5(b + randomOffset());
     const toHex = (n3) => n3.toString(16).padStart(2, "0");
     return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
   }

@@ -11,6 +11,8 @@ import { VISTA_ROW_BEND, volcanoProfile } from "../sim/terrain.js"
 import { ALSOS_TOWER, TOWER, EYE_KM } from "../sim/shrine.js"
 import { surfaceTerrainStyles } from "../sim/sites.js"
 import { giantRadius, moonRadius } from "../sim/core.js"
+import { OCEAN_GLSL, ENV_WIDTH, ENV_HEIGHT, OCEAN_TEXELS, SHORE_TEXELS, packOcean } from "./ocean.js"
+import { bakeSeabed } from "./seabed.js"
 
 // Backscatter on the giant's sunlit clouds about the observer's antisolar point (2026-12-09; the user wanted the
 // moon's shadow, the Brocken spectre and the heiligenschein "as appropriate for the vistas that would experience
@@ -2123,7 +2125,51 @@ vec3 farAir(vec3 c) {
   return mix(c, c * vec3(1.4, .74, .6) + vec3(.07, .012, 0.) * (.15 + uDay), .7);
 }
 
+${OCEAN_GLSL}
 ${PROJECTION_GLSL}
+
+// The open sky along r, without the sun's disc (handoff 1210–1233): shared by the scene and the Drakon pass's sky map
+// (the sea reflects it, gl/ocean.js).
+vec3 skyColour(vec3 r) {
+  float sunCos = dot(r, uSun);
+  float horizon = exp(-max(0., r.z) * 7.);
+  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
+  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
+  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
+  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
+  // along the horizon, where the view crosses the most air.
+  if (uRim) {
+    float overhead = smoothstep(.04, .7, r.z);
+    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
+    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
+    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
+    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
+    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
+    // sun has set).
+    vec2 antiFlat = -uSun.xy;
+    float antiLength = length(antiFlat);
+    if (antiLength > 1e-3 && uSun.z < .16) {
+      float deg = 57.29578;
+      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
+      float facing = dot(normalize(r.xy), antiFlat / antiLength);
+      float opposite = smoothstep(-.35, .75, facing);
+      float sinking = smoothstep(.16, .02, uSun.z);
+      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
+      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
+      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
+      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
+      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
+      sky += vec3(.5, .26, .36) * .42 * belt * strength;
+      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
+      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
+      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
+      float half_ = max(antiUp - up, 0.) * .45;
+      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
+      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
+    }
+  }
+  return sky;
+}
 
 #ifdef DRAKON_PASS
 // The Drakon pass (2026-12-10): this same source with DRAKON_PASS defined compiles to a program that only shades
@@ -2133,7 +2179,15 @@ ${PROJECTION_GLSL}
 // the same conditions as the scene's giant branch (in front of the exact limb, above Theoria's sea horizon, not behind
 // terrain; at the Teratourgeion its mountain's exact outline can bring back sky where the grid has a hit, so there it
 // is shaded regardless).
+// Sky mode (uEnvMode 1, 2026-12-12): the same pass draws the sky map the sea reflects (gl/ocean.js: the upper sky by
+// bearing and height, without the sun's disc, whose reflection is the sea's glitter). Not the giant: at Synydron it
+// stands near the zenith and its reflection would lie on land (the user: not worth it).
+uniform int uEnvMode;
 void main() {
+  if (uEnvMode == 1) {
+    fragColor = vec4(skyColour(envDir(gl_FragCoord.xy / vec2(${ENV_WIDTH}., ${ENV_HEIGHT}.))), 1.);
+    return;
+  }
   vec2 uv = (gl_FragCoord.xy - .5 * uResolution) * uPixel;
   vec3 r = paniniRay(uv);
   float giantCos = dot(r, uGiant);
@@ -2210,6 +2264,21 @@ void main() {
   if (h.hit || giantCos <= uGiantLimit) fume = cityFumes(r, h.hit ? h.depth : 1e9);
 #endif
   if (h.hit) {
+    // The open sea (gl/ocean.js), where the lab or the site has it on: met exactly on its curved surface, not at the
+    // vista texel's depth.
+    // Near the island's coast, sea or beach by the exact waterline.
+    bool openSea = false;
+    if (oceanOn()) {
+      vec2 shore = seaShore(r, h.depth, h.material == 1);
+      if (shore.y == 1.) { h.material = 1; h.depth = shore.x; }
+      else if (shore.y == 0.) { h.material = 0; h.depth = shore.x; h.color = ISLE_SAND; }
+      openSea = h.material == 1;
+      if (openSea) {
+        h.depth = seaDistance(r, h.depth);
+        h.normal = vec3(0., 0., 1.);
+        h.color = seaBody(r, h.depth);
+      }
+    }
     // The Alsos forest: crowns over the canopy ground (forestCanopy), which also tilt the surface for the light.
     vec3 groundColour = h.color;
     // Only in the forest variant of this shader (FOREST defined): the forest code is otherwise never called, so the
@@ -2262,6 +2331,8 @@ void main() {
       vec3 sunward = normalize(vec3(uSun.xy, .35));
       lit += groundColour * vec3(1., .45, .42) * glow * (.2 + .9 * max(dot(h.normal, sunward), 0.));
     }
+    // The sea: its own colour through the surface, the sky reflected and the sun's glitter, hazed like the land.
+    if (openSea) lit = seaShade(r, h.depth, lit, light);
     vec3 col = mix(lit, farAir(uSkyColor + uLowColor * .35), haze);
     if (uForest) {
       // Aerial perspective: each ridge paler and bluer than the one in front.
@@ -2359,7 +2430,7 @@ void main() {
       if (wispNight > 0.) col += willOWisps(r, h.depth) * wispNight;
 #endif
     }
-    if (h.material == 1) {
+    if (h.material == 1 && !openSea) {
       float ripple = sin(r.x * h.depth * 22. + r.y * h.depth * 36. + uWeatherPhase);
       float shine = .010 * (.25 + .75 * uDay) * (1. + ripple);
       float back = max(0., 1. - abs(r.z));
@@ -2422,42 +2493,9 @@ void main() {
   }
 
   // C. Open sky, sun disc, Drakon disc and halo (handoff 1210–1233).
-  float horizon = exp(-max(0., r.z) * 7.);
-  float dusk = uBlush * horizon * (.17 + .83 * pow(max(0., sunCos), 5.));
-  float glare = exp(-max(0., 1. - sunCos) * uGlareFalloff) * (1. - uCoverage * .94) * .60 * uGlareBrightness;
-  vec3 sky = farAir(uSkyColor + uLowColor * horizon + dusk * vec3(.61, .23, .14) + glare * vec3(1., .65, .38));
-  // Theoria's high-altitude sky (2026-11-30): darker and deeper overhead, toward violet, and a brighter, narrower band
-  // along the horizon, where the view crosses the most air.
-  if (uRim) {
-    float overhead = smoothstep(.04, .7, r.z);
-    sky = mix(sky, sky * vec3(.42, .45, .62), overhead * (.4 + .6 * uDay));
-    sky += uLowColor * .3 * exp(-max(0., r.z - uSeaHorizon) * 22.);
-    // Low-sun effects step 3: opposite the sinking sun, the planet's shadow rises from the horizon as a blue-grey band,
-    // taller as the sun goes down, with the Belt of Venus glowing pink-violet above it; and the summit's own shadow
-    // carries on up into the sky as a darker wedge, its tip at the point opposite the sun (above the horizon once the
-    // sun has set).
-    vec2 antiFlat = -uSun.xy;
-    float antiLength = length(antiFlat);
-    if (antiLength > 1e-3 && uSun.z < .16) {
-      float deg = 57.29578;
-      float up = (asin(clamp(r.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;   // degrees above the horizon
-      float facing = dot(normalize(r.xy), antiFlat / antiLength);
-      float opposite = smoothstep(-.35, .75, facing);
-      float sinking = smoothstep(.16, .02, uSun.z);
-      float shadowTop = mix(.5, 14., smoothstep(.06, -.18, uSun.z));
-      float inShadow = 1. - smoothstep(shadowTop - 1.5, shadowTop + 1.5, up);
-      float belt = exp(-pow((up - shadowTop - 4.) / 4.5, 2.)) * (1. - smoothstep(-.06, -.16, uSun.z));
-      float strength = opposite * sinking * smoothstep(-.3, -.12, uSun.z + .1);
-      sky = mix(sky, sky * vec3(.55, .6, .78) + vec3(.02, .03, .07), inShadow * strength * .85);
-      sky += vec3(.5, .26, .36) * .42 * belt * strength;
-      // The summit's shadow in the sky: a wedge narrowing to the point opposite the sun.
-      float antiUp = (asin(clamp(-uSun.z, -1., 1.)) - asin(clamp(uSeaHorizon, -1., 1.))) * deg;
-      float bearingOff = acos(clamp(facing, -1., 1.)) * deg;
-      float half_ = max(antiUp - up, 0.) * .45;
-      float wedge = (1. - smoothstep(half_ * .7, half_ + .4, bearingOff)) * step(up, antiUp) * step(0., up);
-      sky = mix(sky, sky * vec3(.5, .55, .75), wedge * strength * .6);
-    }
-  }
+  vec3 sky = skyColour(r);
+  // A dither of about one step of the screen's 256, so the open sky's smooth gradients don't show bands.
+  { ivec2 q = ivec2(gl_FragCoord.xy); sky += (hash(q.x, q.y) + hash(q.x + 7919, q.y + 104729) - 1.) / 255.; }
   sky = mix(sky, vec3(1., .96, .78), smoothstep(uSunLimit - uPixel * .5 * uSinLimit, uSunLimit, sunCos));
 
   if (giantCos > uGiantLimit && (!uRim || r.z > uSeaHorizon)) {
@@ -2501,8 +2539,9 @@ const UNIFORM_NAMES = [
   "uSeaHorizon", "uFarRingZ", "uFarRing", "uSkyColor", "uLowColor", "uRim", "uFarSite", "uPolar", "uForest", "uHasVista", "uVistaSize", "uVistaRowScale",
   "uVistaDepth", "uVistaColor", "uVistaNormal", "uCloudColor", "uLightning0", "uLightning1", "uLightning2",
   "uFlow", "uFork", "uLayers", "uFlashing", "uOne", "uMoonShadow", "uCanopyNear", "uCanopyFar", "uBolt", "uBolting", "uFoot", "uAuroraI", "uFootFlash", "uPanini", "uDisc", "uMist", "uMistWind", "uSeason",
+  "uOcean", "uEnv", "uEnvMode", "uSeabed",
 ]
-const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11 }
+const SAMPLERS = { uVistaDepth: 0, uVistaColor: 1, uVistaNormal: 2, uCloudColor: 3, uLightning0: 4, uLightning1: 5, uLightning2: 6, uFlow: 7, uCanopyNear: 8, uCanopyFar: 9, uFarRing: 10, uDisc: 11, uOcean: 12, uEnv: 13, uSeabed: 14 }
 
 const placeholder = gl => texture(gl, { width: 1, height: 1, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: new Uint8Array(4), filter: gl.NEAREST })
 
@@ -2649,6 +2688,28 @@ export function createSurface(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     disc.width = width
     disc.height = height
+  }
+  // The sea (gl/ocean.js): its settings and waves, and the sky map it reflects (the Drakon pass in sky mode, drawn each
+  // frame the sea is on, mipmapped so the sea can read it blurred to its roughness). Half-float where it can be drawn
+  // into, so the sun's aureole keeps its brightness in the reflection.
+  const oceanData = new Float32Array(OCEAN_TEXELS * 4)
+  // Its first row the settings, each frame; its second the coast (oceanShore), when it changes.
+  const oceanTexture = texture(gl, { width: SHORE_TEXELS, height: 2, internalFormat: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, data: new Float32Array(SHORE_TEXELS * 8), filter: gl.NEAREST })
+  let shoreUp = null
+  // The seabed (gl/seabed.js), baked the first time the open sea is drawn; null until then, false if it can't be.
+  let seabed = null
+  const env = { texture: null, framebuffer: null }
+  function sizeEnv() {
+    if (env.texture) return
+    env.texture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, env.texture)
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(ENV_WIDTH, ENV_HEIGHT))) + 1, disc.float ? gl.RGBA16F : gl.RGBA8, ENV_WIDTH, ENV_HEIGHT)
+    for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value)
+    env.framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, env.framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, env.texture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
   // Variants of the scene program, each with one site's heavy code compiled in (#define), built in the background the
   // first time that site is drawn: FOREST (the Alsos's canopy), CLOUDS (Theoria's cloud deck). The base program draws
@@ -2821,7 +2882,9 @@ export function createSurface(gl) {
       cloudSize = [packed.width, packed.height, packed.lightningWidth, packed.lightningHeight]
     },
     // aurora: { footDirections: two unit local vectors, intensity } from gl/aurora.js auroraState.
-    draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null }) {
+    // ocean: { params (gl/ocean.js OCEAN_CONTROLS), seaZ, curvatureK, seconds, shore (oceanShore) } where the site has open sea, or null.
+    // overSky: draws the clouds over the sky map the sea reflects (gl/clouds.js), into the framebuffer bound.
+    draw(frame, weather, { time, width, height, aurora, allowCompile = true, mist = null, ocean = null, overSky = null }) {
       if (frame.forest && !canopyBake.done && allowCompile) bakeCanopy()
       // Until the canopy is baked, or if it can't be, the Alsos is drawn as plain ground.
       const forest = frame.forest && canopyBake.done && !canopyBake.failed
@@ -2900,16 +2963,50 @@ export function createSurface(gl) {
         gl.uniform4f(U.uMist, mist?.level ?? -1, mist?.amount ?? 0, mist?.drift?.[0] ?? 0, mist?.drift?.[1] ?? 0)
         gl.uniform4f(U.uSeason, mist?.solarDay ?? 200, mist?.rime ?? 0, mist?.snow ?? 0, mist?.witching ?? 0)
         gl.uniform4f(U.uMistWind, mist?.direction?.[0] ?? 1, mist?.direction?.[1] ?? 0, mist?.haze ?? 0, mist?.tone ?? 0)
+        gl.uniform1i(U.uEnvMode, 0)
       }
 
       updateTexture(gl, flow, { width: FLOW_WIDTH, height: FLOW_HEIGHT, format: gl.RG, type: gl.FLOAT, data: weather.flow })
       const bakedCanopy = canopyBake.textures ?? [vistaTextures[0], vistaTextures[0]]
-      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, farRing?.texture ?? vistaTextures[1]]
+      const seaOn = Boolean(ocean?.params?.on)
+      if (seaOn && seabed === null && allowCompile && ocean.shore && ocean.mouth) {
+        try {
+          seabed = bakeSeabed(gl, { shore: ocean.shore, mouth: ocean.mouth })
+        } catch (error) {
+          console.error(error)
+          seabed = false
+        }
+        gl.viewport(0, 0, width, height)
+      }
+      updateTexture(gl, oceanTexture, { width: OCEAN_TEXELS, height: 1, format: gl.RGBA, type: gl.FLOAT, data: seaOn ? packOcean(ocean.params, { ...ocean, seabed: Boolean(seabed) }) : oceanData })
+      if (seaOn && ocean.shore && ocean.shore !== shoreUp) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHORE_TEXELS, 1, gl.RGBA, gl.FLOAT, ocean.shore)
+        shoreUp = ocean.shore
+      }
+      if (seaOn) sizeEnv()
+      const bound = [vistaTextures[0], vistaTextures[1], vistaTextures[2], cloudTextures.color, ...cloudTextures.lightning, flow, ...bakedCanopy, farRing?.texture ?? vistaTextures[1], null, oceanTexture, null]
       bound.forEach((tex, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit)
         gl.bindTexture(gl.TEXTURE_2D, tex)
       })
       gl.bindVertexArray(vao)
+      // The sea's sky map, by the Drakon pass in sky mode, then its mip levels (its unit is still unbound).
+      if (seaOn) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, env.framebuffer)
+        gl.viewport(0, 0, ENV_WIDTH, ENV_HEIGHT)
+        gl.disable(gl.BLEND)
+        gl.useProgram(drakon.prog)
+        setUniforms(drakon.U)
+        gl.uniform1i(drakon.U.uEnvMode, 1)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        overSky?.()
+        gl.bindVertexArray(vao)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        gl.viewport(0, 0, width, height)
+        gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uEnv)
+        gl.bindTexture(gl.TEXTURE_2D, env.texture)
+        gl.generateMipmap(gl.TEXTURE_2D)
+      }
       // The Drakon pass first, into the disc texture (the same size as the canvas, so the viewport stands). Its unit
       // is bound only afterwards: a texture drawn into while bound for reading is a feedback loop.
       sizeDisc(width, height)
@@ -2923,6 +3020,11 @@ export function createSurface(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       // Then the scene, reading it.
       gl.bindTexture(gl.TEXTURE_2D, disc.texture)
+      gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uEnv)
+      gl.bindTexture(gl.TEXTURE_2D, env.texture)
+      // (Bound only now: the clouds drawn into the sky map use this unit.)
+      gl.activeTexture(gl.TEXTURE0 + SAMPLERS.uSeabed)
+      gl.bindTexture(gl.TEXTURE_2D, seabed || vistaTextures[1])
       gl.useProgram(prog)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -2942,6 +3044,10 @@ export function createSurface(gl) {
       gl.deleteProgram(drakon.prog)
       if (disc.texture) gl.deleteTexture(disc.texture)
       if (disc.framebuffer) gl.deleteFramebuffer(disc.framebuffer)
+      gl.deleteTexture(oceanTexture)
+      if (seabed) gl.deleteTexture(seabed)
+      if (env.texture) gl.deleteTexture(env.texture)
+      if (env.framebuffer) gl.deleteFramebuffer(env.framebuffer)
       for (const entry of Object.values(variants)) {
         if (entry.prog) gl.deleteProgram(entry.prog)
         else if (entry.pending) gl.deleteProgram(entry.pending.prog)

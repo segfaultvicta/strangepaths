@@ -8,6 +8,9 @@
   data-star-atlas={Routes.static_path(@socket, "/images/oikoumene/star-atlas.png")}
   data-colors={Routes.static_path(@socket, "/images/oikoumene/surface-colors.png")}
   data-heightmap={Routes.static_path(@socket, "/images/oikoumene/heightmap-rg.png")}
+  data-land={Routes.static_path(@socket, "/images/oikoumene/synydron-land.png")}
+  data-land-use={Routes.static_path(@socket, "/images/oikoumene/synydron-land-use.png")}
+  data-places={Routes.static_path(@socket, "/images/oikoumene/synydron-places.json")}
   data-clouds={Routes.static_path(@socket, "/images/oikoumene/giant-clouds.png")}
   data-lightning={Routes.static_path(@socket, "/images/oikoumene/giant-lightning.png")}
   data-worker={Routes.static_path(@socket, "/assets/oikoumene/worker.js")}
@@ -43,7 +46,7 @@
     class="oikoumene-panels-glyph"
     data-panels-toggle
     aria-pressed="false"
-    aria-label="Orbits and moon globe"
+    aria-label="Orrery and moon globe"
   >
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.2" />
@@ -52,35 +55,23 @@
     </svg>
   </button>
 
+  <%# The orrery and the moon globe (docs/design-plans/2026-12-11-orrery-and-globe.md): one machine with the astrolabe.
+      The orrery (assets/js/oikoumene/orrery.js) draws on a canvas over the whole page, behind the astrolabe: the
+      orrery in the top-left corner on a drive from the astrolabe's crest, and the globe's stand on the readout's axle.
+      The globe stands bottom right, between its rings' two canvases (their far halves behind it, near halves in
+      front). %>
   <div class="oikoumene-panels">
-    <div class="oikoumene-panel-stack">
-      <section class="oikoumene-panel" data-panel="eschara" aria-label="Solar orbit">
-        <canvas
-          class="oikoumene-diagram"
-          data-diagram="systemOrbit"
-          tabindex="0"
-          role="application"
-          aria-roledescription="interactive diagram"
-          aria-label="View centred on the sun. The giant’s elliptical path is exaggerated for readability. The purple line shows where the orbital planes meet. Drag or use arrow keys to orbit the sun."
-        ></canvas>
-      </section>
-
-      <section class="oikoumene-panel" data-panel="drakon" aria-label="Moon orbit">
-        <canvas
-          class="oikoumene-diagram"
-          data-diagram="moonOrbit"
-          tabindex="0"
-          role="application"
-          aria-roledescription="interactive diagram"
-          aria-label="Moon orbit relative to the solar plane, with the sun and lunar spin axis"
-          data-label-template="View centred on the giant. The moon follows the solid violet orbit. A pale dashed line marks its spin axis and a gold line marks the observer’s site. Drag or use arrow keys to orbit the giant. {shadow}."
-          data-label-shadows="Direct Sun|Sun below horizon|Partial eclipse|Total eclipse"
-        ></canvas>
-      </section>
-    </div>
-
-    <section class="oikoumene-panel oikoumene-globe-panel" data-panel="oikoumene" aria-label="Moon globe">
-      <div class="oikoumene-globe-stage">
+    <section class="oikoumene-orrery" data-panel="orrery" aria-label="Orrery">
+      <canvas
+        class="oikoumene-machine"
+        data-machine
+        role="img"
+        aria-label="An orrery: the giant on its year round the sun, nearer in summer and farther in winter, and the moon on its tilted ring round the giant."
+      ></canvas>
+    </section>
+    <section class="oikoumene-globe-panel" data-panel="oikoumene" aria-label="Moon globe">
+      <div class="oikoumene-globe-stage" data-globe-stage>
+        <canvas class="oikoumene-globe-rings oikoumene-globe-rings--back" data-globe-rings-back aria-hidden="true"></canvas>
         <canvas
           data-globe
           class="oikoumene-globe"
@@ -92,6 +83,7 @@
           data-label-states="night|daylight|partial eclipse|total eclipse"
           data-label-visibility="visible on the globe|hidden by the globe"
         ></canvas>
+        <canvas class="oikoumene-globe-rings" data-globe-rings aria-hidden="true"></canvas>
         <div class="oikoumene-globe-sites" role="group" aria-label="Observation sites">
           <%= for {key, name} <- @sites do %>
             <button

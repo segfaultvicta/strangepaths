@@ -2,7 +2,7 @@ import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { STORAGE_KEY, serializeState } from "../../js/oikoumene/state.js";
-import { createSiteButtons, createPersistence, safeStorage, createPanelToggles } from "../../js/oikoumene/ui.js";
+import { createSiteButtons, createPersistence, safeStorage, createPanelToggles, createPinGlow, pinNearness, SPOT_GLOW_RANGE } from "../../js/oikoumene/ui.js";
 
 // ---- Minimal fake DOM: attribute queries, dataset, listeners and the few properties ui.js uses ----
 
@@ -316,3 +316,34 @@ test("destroy removes the glyph's click listener, so later clicks do nothing", (
   assert.deepEqual(Object.values(glyph.listeners).flat(), [], "no listener left on the glyph");
 });
 
+
+test("globe pins glow as the pointer approaches: 0 beyond range, 1 on the pin, rising in between", () => {
+  assert.equal(pinNearness(SPOT_GLOW_RANGE + 1), 0);
+  assert.equal(pinNearness(0), 1);
+  const a = pinNearness(100), b = pinNearness(50), c = pinNearness(10);
+  assert.ok(0 < a && a < b && b < c && c < 1);
+});
+
+test("createPinGlow sets --oik-near on shown pins from the pointer, clears it on leave, and unhooks on destroy", () => {
+  const handlers = {};
+  const pin = (left, hidden = false) => {
+    const props = {};
+    return { hidden, props, style: { setProperty: (name, value) => { props[name] = value; } },
+      getBoundingClientRect: () => ({ left, top: 0, width: 10, height: 10 }) };
+  };
+  const near = pin(0), far = pin(1000), hidden = pin(0, true);
+  const root = {
+    querySelectorAll: () => [near, far, hidden],
+    addEventListener: (type, fn) => { handlers[type] = fn; },
+    removeEventListener: type => { delete handlers[type]; },
+  };
+  const glow = createPinGlow(root);
+  handlers.pointermove({ clientX: 5, clientY: 5 });
+  assert.equal(near.props["--oik-near"], "1.000");
+  assert.equal(far.props["--oik-near"], "0.000");
+  assert.equal(hidden.props["--oik-near"], "0.000", "a pin hidden behind the globe does not glow");
+  handlers.pointerleave();
+  assert.equal(near.props["--oik-near"], "0.000");
+  glow.destroy();
+  assert.deepEqual(Object.keys(handlers), []);
+});

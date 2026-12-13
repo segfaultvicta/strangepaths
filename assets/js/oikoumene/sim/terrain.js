@@ -2,6 +2,21 @@ import { tau, rad, wrap, clamp, unit, smooth, mix, noise, cloud, hash } from "./
 import { moonRadius, locationFor } from "./core.js"
 import { sites, surfaceTerrainStyles, groundReliefScale, theoriaSummit } from "./sites.js"
 import { eyeAboveGroundKm } from "./shrine.js"
+import { landHeight } from "./land.js"
+
+// Synydron's sea level (km, on the terrain's scale): the island's sea lies here (gl/ocean.js meets it exactly).
+export const ISLAND_SEA_KM=-.05;
+// Its waterline: how far out (km) the island's coast lies on a bearing (rad, east of north). The terrain, the scene's
+// exact coast and the surf (gl/ocean.js) all take it from here.
+export const islandShore=(island,bearing)=>
+  island.coast*(1+island.ragged*(noise(Math.cos(bearing)*2.5+7,Math.sin(bearing)*2.5-3)-.5)*2);
+// The sea's own colour, deep and in the shallows (over ISLE_SHALLOWS_KM from the coast), and the beach's sand (bytes).
+export const ISLE_SEA_DEEP=[18,52,96], ISLE_SEA_SHALLOW=[56,168,170], ISLE_SAND=[222,206,160];
+export const ISLE_SHALLOWS_KM=2.2;
+
+// How far the vista's copy of the baked land lies under it (km), and its colour (bytes).
+export const VISTA_UNDER_KM=.06;
+const LAND_PLAIN=[92,112,56];
 
 const sin = Math.sin, cos = Math.cos, exp = Math.exp
 
@@ -55,6 +70,15 @@ function polarMeans(maps){
 }
 
 export function makeTerrainSampler(key, maps){
+  // Synydron's baked land (maps.land, sim/land.js), where it is in: only the vista reads it, which lies VISTA_UNDER_KM
+  // lower so that the land drawn as a surface (gl/land.js) always covers it, and whose colour is a plain green.
+  const built=surfaceTerrainStyles[key].island;
+  if(built && maps?.land) return (east,north)=>{
+    const inland=islandShore(built,Math.atan2(east,north))-Math.hypot(east,north), water=inland<=0;
+    const height=water?ISLAND_SEA_KM:Math.max(ISLAND_SEA_KM,landHeight(maps.land,east,north)-VISTA_UNDER_KM*smooth(0,1.5,inland));
+    return {height,water,inland,polarWeight:1,polarColour:water?ISLE_SEA_DEEP:LAND_PLAIN,snowLift:0,rock:0,bare:0,volcanic:0,ruddy:0,
+      way:0,wayKerb:0,park:0,parkTree:0,parkPath:0,city:0,isleUp:-1,gully:0,river:0,riverBank:0,row:0,lower:0,col:0,next:0,u:0,v:0,tint:0,canopy:0,valley:0};
+  };
   const observer=sites[key];
   const style=surfaceTerrainStyles[key];
   const polar=key==="pole"?polarMeans(maps):null;
@@ -567,10 +591,12 @@ export function makeTerrainSampler(key, maps){
       }
       height=h;
       const around=Math.atan2(east,north);
-      const shore=island.coast*(1+island.ragged*(noise(Math.cos(around)*2.5+7,Math.sin(around)*2.5-3)-.5)*2);
+      const shore=islandShore(island,around);
       const out=smooth(shore*.9,shore,range);
-      height=mix(height,-.05,out);
-      sea=out>.5;
+      height=mix(height,ISLAND_SEA_KM,out);
+      // Sea from where the land has come down to its level. (From halfway down, as it was, the sea began about 1 km
+      // inland, on the slope, over the beach.)
+      sea=range>=shore;
       dry=!sea;
       isleUp=up;
       inland=shore-range;
@@ -649,14 +675,18 @@ export function buildSurfaceVista(key, maps){
   const normals=new Int8Array(columns*rows*3);
   const material=new Uint8Array(columns*rows);
   // On the shrine's top terrace at the pole, on the ground elsewhere (sim/shrine.js).
-  const eye=sampleTerrain(0,0).height+eyeAboveGroundKm(key);
+  // (Synydron's is fixed: style.island.standing.)
+  const eye=(surfaceTerrainStyles[key].island?.standing??sampleTerrain(0,0).height)+eyeAboveGroundKm(key);
   const distances=[];
   // The view reaches 545 km, or less where the site's diorama stops it (maxDistance; past it only sky). curvature
   // scales the moon's fall-away (1 normally; negative curves the far ground up, a shallow bowl).
   const reach=surfaceTerrainStyles[key].maxDistance ?? 545;
   const curvature=surfaceTerrainStyles[key].curvature ?? 1;
   const snow=surfaceTerrainStyles[key].snow;
-  for(let distance=.00024;distance<reach;distance*=1.053) distances.push(distance);
+  // Finer steps across an island's coast (5% of 22 km is over a kilometre, which drew the coast in broad steps).
+  const coastal=surfaceTerrainStyles[key].island;
+  const [coastFrom,coastTo]=coastal?[coastal.coast*(1-coastal.ragged)*.98,coastal.coast*(1+coastal.ragged)*1.02]:[0,0];
+  for(let distance=.00024;distance<reach;distance*=distance>=coastFrom&&distance<coastTo?1.007:1.053) distances.push(distance);
 
   // The ground's look at one step along a column: its colour, normal, water and canopy. Taken once per distance step
   // (5% apart) and interpolated for the row bands between steps: sampling every band afresh (five terrain samples
@@ -715,8 +745,8 @@ export function buildSurfaceVista(key, maps){
         const around=Math.atan2(east,north);
         const streak=noise(Math.cos(around)*14+5,Math.sin(around)*14-1+distance*.15);   // down-slope streaks
         if(surface.water){
-          const shallow=smooth(-2.2,0,surface.inland);
-          tended=mix([18,52,96][channel],[56,168,170][channel],shallow);
+          const shallow=smooth(-ISLE_SHALLOWS_KM,0,surface.inland);
+          tended=mix(ISLE_SEA_DEEP[channel],ISLE_SEA_SHALLOW[channel],shallow);
         }else{
           const up=clamp(surface.isleUp,0,1);
           // Patchy cover (step 2): dark forest in the gullies and in clumps on the plain and lower slopes, golden
@@ -745,7 +775,7 @@ export function buildSurfaceVista(key, maps){
           ground=mix(ground,ground*.72,smooth(.3,.8,surface.gully??0)*smooth(.1,.3,up));      // shade in the gullies
           ground=ground*(.88+.24*fine);
           const beach=smooth(.35,.1,surface.inland)*(surface.city?0:1);
-          tended=mix(ground,[222,206,160][channel],beach);
+          tended=mix(ground,ISLE_SAND[channel],beach);
           tended=mix(tended,[52,64,44][channel],(surface.riverBank??0)*.8);   // the river's banks
           tended=mix(tended,[44,104,118][channel],surface.river??0);          // its water, fading into them
         }
@@ -760,7 +790,7 @@ export function buildSurfaceVista(key, maps){
   // Finer colour (style.fineLook; Synydron, 2026-12-01): where one distance step covers several rows, each row takes
   // its own look rather than a blend of the steps either side (from 7 km up, a step covered a few hundred metres and
   // the plain's forest clumps came out as blocks). Several times the build time, so only where it is asked for.
-  const fineLook=surfaceTerrainStyles[key].fineLook;
+  const fineLook=surfaceTerrainStyles[key].fineLook && !(surfaceTerrainStyles[key].island && maps.land);
   for(let column=0;column<columns;column++){
     const azimuth=(column+.5)*tau/columns;
     const eastward=sin(azimuth), northward=cos(azimuth);

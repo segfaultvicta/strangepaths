@@ -6,6 +6,9 @@ import { sites } from "../../js/oikoumene/sim/sites.js";
 import { cloudRotation } from "../../js/oikoumene/sim/weather.js";
 import { dipoleAxis, surge } from "../../js/oikoumene/sim/aurora.js";
 import { spellAt, highDayAt, snowAt, fogAt, climateAt, witchingAt } from "../../js/oikoumene/sim/alsos-mist.js";
+import { seaWeatherAt } from "../../js/oikoumene/sim/sea-climate.js";
+import { landYearAt } from "../../js/oikoumene/sim/land-year.js";
+import { alsosSkyAt } from "../../js/oikoumene/sim/alsos-sky.js";
 import { longNightProgress, surgeBloom, newYearBloom } from "../../js/oikoumene/sim/flowers.js";
 import { longNightIndex } from "../../js/oikoumene/sim/moss.js";
 import { filigreeNightSeed } from "../../js/oikoumene/sim/filigree.js";
@@ -24,9 +27,12 @@ const probes = {
   "aurora surges": t => surge(t),
   "Alsos spells": t => spellAt(t),
   "Alsos high days": t => highDayAt(t),
+  "Alsos clouds": t => { const s = alsosSkyAt(t); return [s.cover, s.dark, s.base, s.rain, s.storm, s.front.storm?.centre ?? 0]; },
   "Alsos snow": t => snowAt(t),
   "Alsos fog": t => fogAt(t, s => skyAt(s, alsos)),
   "Alsos climate": t => climateAt(t).fog,
+  "Synydron's sea": t => { const { month, ...sea } = seaWeatherAt(t); return Object.values(sea); },
+  "Synydron's land": t => Object.values(landYearAt(t)).flat(2),
   "witching days": t => witchingAt(t),
   "Long Night index": t => longNightIndex(t),
   "Long Night progress": t => longNightProgress(t),

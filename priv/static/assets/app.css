@@ -7806,65 +7806,45 @@ a.library-folio-row-title:hover {
   pointer-events: none;
 }
 
-.oikoumene-panel-stack {
+.oikoumene-orrery {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  width: 360px;
-  display: grid;
-  gap: 10px;
-  z-index: 2;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.oikoumene-orrery[hidden] {
+  display: none;
+}
+
+.oikoumene-machine {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .oikoumene-globe-panel {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 320px;
   z-index: 2;
 }
 
-.oikoumene-panel {
-  background: rgba(25, 22, 34, 0.88);
-  border: 1px solid #3b3049;
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.oikoumene-panel[hidden] {
+.oikoumene-globe-panel[hidden] {
   display: none;
-}
-
-.oikoumene-diagram {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2.53;
-  background: #040309;
-  border: 1px solid #40364d;
-  border-radius: 7px;
-  cursor: -webkit-grab;
-  cursor: grab;
-  touch-action: none;
-}
-
-.oikoumene-diagram:active {
-  cursor: -webkit-grabbing;
-  cursor: grabbing;
-}
-
-.oikoumene-diagram:focus-visible {
-  outline-offset: -3px;
 }
 
 .oikoumene-globe-stage {
   position: relative;
+  width: 100%;
+  height: 100%;
 }
 
 .oikoumene-globe {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
-  height: 300px;
+  height: 100%;
+  border-radius: 50%;
   cursor: -webkit-grab;
   cursor: grab;
   touch-action: none;
@@ -7879,9 +7859,23 @@ a.library-folio-row-title:hover {
   outline-offset: -3px;
 }
 
+.oikoumene-globe-rings {
+  position: absolute;
+  inset: -20%;
+  z-index: 2;
+  width: 140%;
+  height: 140%;
+  pointer-events: none;
+}
+
+.oikoumene-globe-rings--back {
+  z-index: 0;
+}
+
 .oikoumene-globe-sites {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -7916,31 +7910,27 @@ a.library-folio-row-title:hover {
   content: "";
   width: 10px;
   height: 10px;
-  border: 1px solid #26192d;
+  border: 1px solid #3a2a0e;
   border-radius: 50%;
-  background: #f2e5fa;
-  box-shadow: 0 0 0 1px #f2e5fa;
+  background: radial-gradient(circle at 35% 30%, #fff6d6 8%, #c89a52 50%, #4d3612 100%);
 }
 
 .oikoumene-root .oikoumene-globe-spot[aria-pressed=true]::before {
-  background: #ffce86;
-  box-shadow: 0 0 0 2px #493151, 0 0 0 3px #ffce86;
+  background: radial-gradient(circle at 35% 30%, #f4feff 10%, #9fd6ea 55%, #8a7de0 100%);
+  border-color: #eafcff;
+  box-shadow: 0 0 6px 2px rgba(191, 243, 255, 0.7);
 }
 
-.oikoumene-root .oikoumene-globe-spot:hover::after, .oikoumene-root .oikoumene-globe-spot:focus-visible::after {
-  content: attr(aria-label);
+.oikoumene-root .oikoumene-globe-spot::after {
+  content: "";
   position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: #17121f;
-  border: 1px solid #6b5579;
-  color: #f6eef8;
-  font-size: 0.74rem;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 190, 0.95) 0%, rgba(255, 214, 140, 0.55) 30%, rgba(255, 200, 120, 0) 70%);
+  opacity: var(--oik-near, 0);
+  transform: scale(calc(0.6 + 0.6 * var(--oik-near, 0)));
   pointer-events: none;
+  z-index: -1;
 }
 
 .oikoumene-astrolabe {
@@ -8319,34 +8309,6 @@ a.library-folio-row-title:hover {
 
   .oikoumene-root .oikoumene-panels-glyph {
     display: grid;
-  }
-
-  .oikoumene-panel-stack,
-  .oikoumene-globe-panel {
-    position: static;
-    width: auto;
-  }
-
-  .oikoumene-globe-panel {
-    order: -1;
-  }
-
-  .oikoumene-panels {
-    position: absolute;
-    top: 56px;
-    left: 12px;
-    right: 12px;
-    bottom: calc(min(30vh, 240px) + 56px);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    z-index: 2;
-    pointer-events: none;
-  }
-
-  .oikoumene-panels > * {
-    pointer-events: auto;
   }
 }
 

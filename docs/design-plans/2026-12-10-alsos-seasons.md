@@ -57,3 +57,13 @@ _Started 2026-12-10. Lightweight plan: small steps, the user looks at each in th
 - **The user approved the coarser witching lichen (2026-12-10).** Step 7 done; all seven steps done.
 - **Wrap-up done (2026-12-10):** the `?heading` readout removed from `index.js`; `assets/js/oikoumene/CLAUDE.md` updated (the Alsos through the year, giants removed); the human test plan has an "Alsos seasons and the Telesterion crystal" section with dates for each effect (`docs/test-plans/2026-11-28-oikoumene-observatory.md`). Still owed: remind the user, once the sites' aesthetics are done, that they want to talk about the time/calendar UX.
 - **Aside, the Telesterion crystal (2026-12-10, user request).** During an eclipse the crystal atop the White Tower burns as it does at night, while the tower's and city's other lights stay dark: `uCrystalFire` in `gl/white-tower.js` (the crystal's seams, halo and firelight on nearby marble) is the stronger of `floralNight` and the eclipse-blooms' openness (`eclipseShown`). Checked headless at Beating Heart 3 Selason, Sunwise 1:1, 09:22.
+
+## The sky (2026-12-13)
+
+The sky was boring, and Theoria already shows clouds over the Alsos. Agreed direction: clouds through the year, humid air, rays of light (around the giant in the eclipse seasons), rainbows after showers, and a fix for banding.
+
+Step 1, built: dithering against the banding; the clouds' year (`sim/alsos-sky.js`) drawn with Synydron's cloud layer, with a soft bank near the horizon. Next: humid air and haze on the giant's lower part, then rays, then rainbows.
+
+User look (2026-12-13): storms, Omichlokrypta and the horizon liked; but weather appeared in place (an Ardeusis storm filled the sky in 90 minutes). Fixed: weather travels with the prevailing breeze, storms always from upwind (user decision), standing as a towering wall on the upwind horizon for hours before they arrive. The user has an idea for the witching-day night sky: ask them about it.
+
+Storm volume (2026-12-13): the wall was not acceptable in motion, so the storm became a ray-marched volume (`gl/storm-volume.js`, after Guerrilla's Nubis work), first sketched (`2026-12-13-alsos-storm-sketch.html`) and then built on the real page, checked on the GPU through headless Edge on Windows. Fixed on the way: towers as extruded columns (each height now reads the field displaced), a pale veil, specks in the anvil, and spasms in motion (the edges' bends changed faster than the storm travelled; now once per `BEND_TRAVEL` km). The overhead grey now begins `STORM_CEILING_LAG_KM` inside the leading edge. User: "just about perfect". Next: humid air and haze on the giant, then rays, then rainbows.
