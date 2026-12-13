@@ -880,6 +880,28 @@ test("a lost WebGL context shows the fallback and stops the GL draws, while the 
   assert.equal(console.error.mock.calls.length, 0, "destroy after the loss logs no errors");
 });
 
+test("a vista worker that dies without a message is replaced once, without the vista cache; a second death shows the failure", async t => {
+  const storage = fakeStorage();
+  const { oikoumene, workers, runFrame, message } = await mountWithFakeGL(t, { withGL: false, storage });
+  const first = workers[0];
+  assert.ok(first.posted.some(m => m.type === "vista"), "the first worker is asked for the site's vista");
+  const count = workers.length;
+  // A worker that dies below its script fires a plain error event: no message.
+  first.onerror({ type: "error" });
+  assert.equal(first.terminated, true, "the dead worker is terminated");
+  assert.equal(workers.length, count + 1, "a new worker is started");
+  const second = workers.at(-1);
+  assert.equal(second.posted[0].type, "noCache", "it is told not to use the vista cache first");
+  assert.ok(second.posted.some(m => m.type === "maps"), "it gets the maps");
+  assert.ok(second.posted.some(m => m.type === "vista"), "it is asked again for the site's vista");
+  assert.notEqual(message.textContent, "Part of the sky could not be loaded.", "no failure is shown for the first death");
+  second.onerror({ type: "error" });
+  assert.equal(workers.length, count + 1, "no third worker");
+  assert.equal(message.textContent, "Part of the sky could not be loaded.", "the second death shows the failure");
+  assert.doesNotThrow(() => runFrame(16));
+  oikoumene.destroy();
+});
+
 test("an events worker error is logged, and nothing asks it for eclipse events", async t => {
   const storage = fakeStorage();
   const { oikoumene, workers, runFrame } = await mountWithFakeGL(t, { withGL: false, storage });

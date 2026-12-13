@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1060" font-family="Georgia, serif" font-size="15">
+  <rect width="1200" height="1060" fill="#f6f2ea"/>
+  <text x="30" y="36" font-size="22" font-weight="bold">Theoria: composition from above</text>
+  <text x="30" y="58" fill="#555">North up. Rings: 8 km, 48 km (the bake's edge), 326 km (the horizon). Radii not to scale (each band drawn about the same width).</text>
+
+  <defs>
+    <radialGradient id="west" cx="1" cy=".5" r="1"><stop offset="0" stop-color="#9fb08a"/><stop offset=".55" stop-color="#5f8a55"/><stop offset="1" stop-color="#2f5a3c"/></radialGradient>
+    <linearGradient id="eastg" x1="0" x2="1"><stop offset="0" stop-color="#c9a77a"/><stop offset="1" stop-color="#a86f45"/></linearGradient>
+    <clipPath id="disc"><circle cx="420" cy="540" r="390"/></clipPath>
+  </defs>
+
+  <!-- The land: west half green (foothills to forest), east half ochre (highlands); the divide along the crest. -->
+  <g clip-path="url(#disc)">
+    <rect x="0" y="100" width="1200" height="900" fill="url(#eastg)"/>
+    <!-- West of the divide (crest at 24° NNE, continuing SSW at 204°) -->
+    <polygon points="420,540 579,183 0,0 0,1060 261,897" fill="url(#west)"/>
+    <!-- The sea to the south: the coast pulled in close (60–100 km), the plain between -->
+    <path d="M0,820 C150,800 260,790 330,770 C380,758 470,756 540,770 C640,790 760,770 900,800 L900,1060 L0,1060 Z" fill="#9db58a"/>
+    <path d="M0,870 C140,850 250,840 330,820 C390,806 470,804 540,818 C640,836 760,822 900,850 L900,1060 L0,1060 Z" fill="#3d6c9c"/>
+    <!-- Ridge corridor: real elevation data -->
+    <polygon points="420,540 520,236 610,176 640,190 560,330 470,560 400,640 370,610" fill="#e9eef3" stroke="#8796a8" stroke-width="1.5" opacity=".95"/>
+    <!-- glaciers off the crest, mostly to the west -->
+    <g stroke="#b8d2e6" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M455,470 L390,500 L340,520"/><path d="M480,410 L430,420 L380,410"/><path d="M510,330 L455,330 L410,315"/>
+      <path d="M545,270 L500,255"/><path d="M440,560 L380,590"/><path d="M470,470 L505,490"/>
+    </g>
+  </g>
+  <!-- the range continuing NNE beyond the bake -->
+  <path d="M610,176 L640,135" stroke="#6d6a6a" stroke-width="10" stroke-dasharray="14 8"/>
+  <circle cx="420" cy="540" r="390" fill="none" stroke="#333" stroke-width="2"/>
+  <circle cx="420" cy="540" r="250" fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <circle cx="420" cy="540" r="95" fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <polygon points="420,520 432,546 408,546" fill="#222"/>
+  <text x="436" y="538" font-weight="bold">summit 8.36 km</text>
+
+  <text x="403" y="672" font-size="12" fill="#333">8 km</text>
+  <text x="404" y="812" font-size="12" fill="#333">48 km</text>
+  <text x="398" y="952" font-size="12" fill="#333">326 km</text>
+  <text x="470" y="98" font-size="13">the range runs on NNE (the real highlands, 700+ km) ↗</text>
+  <text x="560" y="250" font-size="13" fill="#334">second great peak, 27 km</text>
+  <circle cx="555" cy="275" r="6" fill="#222"/>
+
+  <!-- labels -->
+  <text x="70" y="560" font-size="17" fill="#fff" font-weight="bold">WEST: the Alsos's side (wet)</text>
+  <text x="70" y="582" font-size="14" fill="#fff">glaciers → spurs → forested foothills</text>
+  <text x="70" y="602" font-size="14" fill="#fff">→ lowland forest under the cloud sea</text>
+  <text x="70" y="622" font-size="14" fill="#fff">(the Alsos itself 2,460 km out, at 285°)</text>
+  <text x="285" y="880" font-size="17" fill="#fff" font-weight="bold">SOUTH: the sea, overlooked</text>
+  <text x="285" y="900" font-size="14" fill="#fff">steep drop to the coast, 35–50 km, a bay</text>
+  <text x="590" y="640" font-size="17" fill="#3b2410" font-weight="bold">EAST: the far side (dry)</text>
+  <text x="590" y="662" font-size="14" fill="#3b2410">steep drop off the crest → high, open,</text>
+  <text x="590" y="682" font-size="14" fill="#3b2410">rolling plateau (about 4.5 km), dry valleys</text>
+  <text x="590" y="702" font-size="14" fill="#3b2410">→ rust highlands toward the Teratourgeion</text>
+  <text x="590" y="722" font-size="14" fill="#3b2410">(its plume on the horizon at 92°)</text>
+
+  <!-- compass -->
+  <g transform="translate(90,150)"><path d="M0,-40 L8,0 L0,-8 L-8,0 Z" fill="#222"/><text x="-5" y="-46" font-weight="bold">N</text></g>
+
+  <!-- key -->
+  <g transform="translate(850,150)" font-size="14">
+    <text font-size="17" font-weight="bold">Key</text>
+    <rect y="16" width="26" height="16" fill="#e9eef3" stroke="#8796a8"/><text x="36" y="29">ridge corridor: real elevation data</text>
+    <line x1="0" y1="52" x2="26" y2="52" stroke="#b8d2e6" stroke-width="6"/><text x="36" y="57">glaciers</text>
+    <rect y="72" width="26" height="16" fill="#5f8a55"/><text x="36" y="85">shaped foothills, forest below treeline</text>
+    <rect y="100" width="26" height="16" fill="#c9a77a"/><text x="36" y="113">shaped dry plateau / highlands</text>
+    <rect y="162" width="26" height="16" fill="#3d6c9c"/><text x="36" y="175">the sea (coast 35–50 km, a bay)</text>
+    <line x1="0" y1="136" x2="26" y2="136" stroke="#6d6a6a" stroke-width="6" stroke-dasharray="8 4"/><text x="36" y="141">range beyond the bake</text>
+  </g>
+
+  <!-- Cross-section W–E -->
+  <g transform="translate(0,1000)"/>
+  <g transform="translate(850,350)">
+    <text font-size="17" font-weight="bold">Cross-section, west → east</text>
+    <text y="20" font-size="12" fill="#555">heights exaggerated</text>
+    <rect y="30" width="320" height="230" fill="#dfe8f2"/>
+    <!-- cloud sea, west only -->
+    <path d="M0,175 C30,165 60,172 90,166 C110,160 125,168 140,162 L146,190 L0,190 Z" fill="#ffffff" stroke="#c7d3df"/>
+    <!-- land profile -->
+    <path d="M0,215 L40,205 L80,196 L110,180 L130,150 L150,110 L160,52 L168,70 L180,120 L195,140 L230,146 L270,150 L320,152 L320,260 L0,260 Z" fill="#7a7468"/>
+    <path d="M0,215 L40,205 L80,196 L105,184 L110,180 L0,180 Z" fill="none"/>
+    <path d="M0,214 L95,190" stroke="#3f6b45" stroke-width="5"/>
+    <path d="M196,140 L320,152" stroke="#b98a5a" stroke-width="5"/>
+    <path d="M128,154 L150,110 L160,52 L168,70 L176,108" stroke="#f4f7fb" stroke-width="4" fill="none"/>
+    <polygon points="160,44 164,52 156,52" fill="#222"/>
+    <text x="4" y="250" font-size="12" fill="#fff">forest</text>
+    <text x="12" y="160" font-size="12">cloud sea</text>
+    <text x="236" y="176" font-size="12" fill="#fff">plateau</text>
+    <text x="104" y="40" font-size="12">summit</text>
+    <text x="226" y="74" font-size="12">clear: rain shadow</text>
+  </g>
+
+  <text x="30" y="1000" font-size="14" fill="#333">From the summit, true scale: the ground at 48 km lies 5–8° below level and the horizon 2.9° below, so everything from the bake's edge to the</text>
+  <text x="30" y="1020" font-size="14" fill="#333">horizon (48–326 km) fits in a band about 2–5° tall. Decision A in the note: keep that band true, or stretch it (as the current diorama does).</text>
+</svg>

@@ -21,10 +21,24 @@ async function fingerprint(url) {
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("")
 }
 
-// Returns { get(site): Promise<vista | null>, put(site, vista): Promise<void> }.
+// Deletes the whole cache, without waiting (2026-12-13: a worker in Firefox died, below its script, reading a stored
+// vista back, on every load until the site's data was cleared; index.js calls this when the vista worker dies so). The
+// deletion waits on any connection still open (the prefetching worker's), so a worker started meanwhile is told not to
+// use the cache at all (disable), rather than open it behind the deletion and wait.
+export function clearVistaCache() {
+  try {
+    if (typeof indexedDB !== "undefined") indexedDB.deleteDatabase(DATABASE)
+  } catch (error) {
+    console.warn("Vista cache could not be cleared", error)
+  }
+}
+
+// Returns { get(site): Promise<vista | null>, put(site, vista): Promise<void>, disable() }.
 export function createVistaCache({ workerUrl }) {
   let ready = null
+  let disabled = false
   const open = () => {
+    if (disabled) return Promise.resolve(null)
     ready ??= (async () => {
       if (typeof indexedDB === "undefined" || typeof crypto === "undefined" || !crypto.subtle) return null
       const version = await fingerprint(workerUrl)
@@ -40,6 +54,7 @@ export function createVistaCache({ workerUrl }) {
   }
 
   return {
+    disable() { disabled = true },
     async get(site) {
       try {
         const handle = await open()

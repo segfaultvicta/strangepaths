@@ -1,0 +1,13 @@
+{
+  "near": {
+    "size": 1024,
+    "reach": 48
+  },
+  "far": {
+    "size": 720,
+    "reach": 360
+  },
+  "top": 8.35,
+  "fingerprint": "8e50bb7eee1cf1991d23d2c343cbddd8a9a68c00d2dc73793ca7dda5d3a4013c",
+  "attribution": "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+}

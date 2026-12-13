@@ -70,7 +70,7 @@ export const FRONT_LEAD = 2.5 / 24, FRONT_REACH_KM = STORM_SPEED * FRONT_LEAD
 // A storm's own sky.
 export const STORM_SKY = { cover: .9, dark: .88, base: .8, rain: .85 }
 
-// The weather that is not a storm, at the observer: { cover, dark, base, rain }.
+// The weather that is not a storm, at the observer: { cover, dark, base, rain, humid, build (the afternoon's heaping, 0–1) }.
 export function plainSkyAt(time) {
   const m = byMonth(time), hour = localHour(time)
   // Spells of cloudier and clearer days (the fog's own), and the high days, which come clear.
@@ -90,7 +90,7 @@ export function plainSkyAt(time) {
   // The damp air: thicker in a misty spell and in the mornings, before the sun has warmed it.
   const morning = 1 - smooth(.3, .55, hour) * (1 - smooth(.85, 1, hour))
   const humid = clamp(m.humid * mix(.8, 1.25, spell) * (1 + .35 * morning), 0, 1)
-  return { cover: clamp(cover, 0, .95), dark: clamp(dark, 0, 1), base: Math.max(.3, base), rain: drizzle * .45, humid }
+  return { cover: clamp(cover, 0, .95), dark: clamp(dark, 0, 1), base: Math.max(.3, base), rain: drizzle * .45, humid, build }
 }
 
 // Today's storm, if any: where its middle is (km downwind of the observer; negative while it is still coming), or null.

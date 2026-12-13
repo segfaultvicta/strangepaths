@@ -1,6 +1,7 @@
 // Offline bake for the Oikoumene observatory. Usage: npm run bake:oikoumene --prefix assets -- --seed N
 // Synydron's city textures alone (a few seconds): npm run bake:oikoumene --prefix assets -- --only city
 // Synydron's land alone (about a minute): npm run bake:oikoumene --prefix assets -- --only land
+// Theoria's massif alone (about 10 s; the first time it fetches 20 MB of elevation data): -- --only massif
 // The Round's eclipses alone (about 25 s): npm run bake:oikoumene --prefix assets -- --only eclipses
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -9,6 +10,9 @@ import { bakeLand } from "./lib/land-bake.mjs"
 import { bakeLandUse } from "./lib/land-use-bake.mjs"
 import { bakePlaces } from "./lib/land-places-bake.mjs"
 import { decodeLand } from "../js/oikoumene/sim/land.js"
+import { bakeTheoria, DEM_TILES, demTileUrl } from "./lib/massif-bake.mjs"
+import { readGeoTIFF } from "./lib/geotiff.mjs"
+import { existsSync } from "node:fs"
 import { readPNG, writePNG } from "./lib/png.mjs"
 import { heightmapToRG } from "./lib/maps-bake.mjs"
 import { bakeSky, poleDistance } from "./lib/sky-bake.mjs"
@@ -16,7 +20,7 @@ import { bakeClouds } from "./lib/clouds-bake.mjs"
 import { bakeEclipses } from "./lib/eclipse-bake.mjs"
 import { decodeHeightmapRG } from "../js/oikoumene/sim/terrain.js"
 
-const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only land, or -- --only eclipses)"
+const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only land, or -- --only eclipses, or -- --only massif)"
 const repo = new URL("../../", import.meta.url)
 const repoPath = p => fileURLToPath(new URL(p, repo))
 const outDir = repoPath("priv/static/images/oikoumene/")
@@ -24,10 +28,10 @@ const outDir = repoPath("priv/static/images/oikoumene/")
 // The arguments are checked before anything is written, so a mistyped command can't overwrite the committed bake.
 const onlyIndex = process.argv.indexOf("--only")
 const only = onlyIndex === -1 ? undefined : process.argv[onlyIndex + 1]
-const cityOnly = only === "city", eclipsesOnly = only === "eclipses", landOnly = only === "land"
+const cityOnly = only === "city", eclipsesOnly = only === "eclipses", landOnly = only === "land", massifOnly = only === "massif"
 const seedIndex = process.argv.indexOf("--seed")
 const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
-if ((only !== undefined && !cityOnly && !eclipsesOnly && !landOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
+if ((only !== undefined && !cityOnly && !eclipsesOnly && !landOnly && !massifOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
   console.error(usage)
   process.exit(1)
 }
@@ -47,6 +51,32 @@ if (eclipsesOnly) {
   bakeEclipseTable()
   process.exit(0)
 }
+
+// Theoria's massif (scripts/lib/massif-bake.mjs), from real elevation data kept in an ignored cache (/.fetch/dem).
+async function bakeMassifMaps() {
+  const started = Date.now(), cache = repoPath(".fetch/dem/")
+  mkdirSync(cache, { recursive: true })
+  const tiles = []
+  for (const tile of DEM_TILES) {
+    const file = cache + tile + ".tif"
+    if (!existsSync(file)) {
+      console.log(`  fetching ${tile}`)
+      const response = await fetch(demTileUrl(tile))
+      if (!response.ok) throw new Error(`${tile}: ${response.status}`)
+      writeFileSync(file, Buffer.from(await response.arrayBuffer()))
+    }
+    tiles.push(readGeoTIFF(readFileSync(file)))
+  }
+  const massif = bakeTheoria(tiles, { log: line => console.log(`  ${line}`) })
+  mkdirSync(outDir, { recursive: true })
+  writeFileSync(outDir + "theoria-massif.png", writePNG(massif.near))
+  writeFileSync(outDir + "theoria-far.png", writePNG(massif.far))
+  writeFileSync(outDir + "theoria-rivers.png", writePNG(massif.nearRivers))
+  writeFileSync(outDir + "theoria-far-rivers.png", writePNG(massif.farRivers))
+  writeFileSync(outDir + "theoria-massif.json", JSON.stringify(massif.meta, null, 2) + "\n")
+  console.log(`massif (${((Date.now() - started) / 1000).toFixed(1)} s)`)
+}
+if (massifOnly) { await bakeMassifMaps(); process.exit(0) }
 
 // Synydron's land, worn by rain (scripts/lib/land-bake.mjs).
 if (!cityOnly) {

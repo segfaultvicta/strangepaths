@@ -9,6 +9,7 @@ import { spellAt, highDayAt, snowAt, fogAt, climateAt, witchingAt } from "../../
 import { seaWeatherAt } from "../../js/oikoumene/sim/sea-climate.js";
 import { landYearAt } from "../../js/oikoumene/sim/land-year.js";
 import { alsosSkyAt } from "../../js/oikoumene/sim/alsos-sky.js";
+import { theoriaSeaAt } from "../../js/oikoumene/sim/theoria-sky.js";
 import { longNightProgress, surgeBloom, newYearBloom } from "../../js/oikoumene/sim/flowers.js";
 import { longNightIndex } from "../../js/oikoumene/sim/moss.js";
 import { filigreeNightSeed } from "../../js/oikoumene/sim/filigree.js";
@@ -28,6 +29,7 @@ const probes = {
   "Alsos spells": t => spellAt(t),
   "Alsos high days": t => highDayAt(t),
   "Alsos clouds": t => { const s = alsosSkyAt(t); return [s.cover, s.dark, s.base, s.rain, s.storm, s.humid, s.front.storm?.centre ?? 0]; },
+  "Theoria's sea": t => { const s = theoriaSeaAt(t); return [s.cover, s.thickness, s.flat, s.heaps]; },
   "Alsos snow": t => snowAt(t),
   "Alsos fog": t => fogAt(t, s => skyAt(s, alsos)),
   "Alsos climate": t => climateAt(t).fog,

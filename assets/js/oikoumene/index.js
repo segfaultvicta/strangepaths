@@ -27,6 +27,12 @@ import { createClouds, cloudDimming } from "./gl/clouds.js"
 import { createFiligree } from "./gl/filigree.js"
 import { createEgregore, EGREGORE_RANGE_KM } from "./gl/egregore.js"
 import { createSunRays } from "./gl/sun-rays.js"
+import { createCloudSea } from "./gl/cloud-sea.js"
+import { createMassif } from "./gl/massif.js"
+import { decodeMassifMap, decodeRiverMap, MASSIF_REACH, MASSIF_FAR_REACH } from "./sim/massif.js"
+import { clearVistaCache } from "./vista-cache.js"
+import { theoriaSeaTable } from "./sim/theoria-sky.js"
+import { cloudFloor } from "./sim/cloud-floor.js"
 import { createItinerary, egregoreFrom } from "./sim/egregore.js"
 import { eyeAboveGroundKm } from "./sim/shrine.js"
 import { buildLightMap } from "./sim/mist.js"
@@ -244,6 +250,15 @@ export function createOikoumene(root) {
   let whiteTowerGL = null
   let egregoreGL = null
   let sunRaysGL = null
+  let cloudSeaGL = null
+  // Theoria's massif (sim/massif.js: { near, far }) once its bake has loaded, and its surface (gl/massif.js).
+  let massifData = null, massifGL = null, cloudFloorData = null
+  // Passes to leave out (development, from the console: observatory.skip.massif = true), to measure what each costs.
+  const devSkip = {}
+  const massifForWorker = () => massifData && {
+    near: { size: massifData.near.size, reach: massifData.near.reach, height: massifData.near.height, wet: massifData.near.wet },
+    far: { size: massifData.far.size, reach: massifData.far.reach, height: massifData.far.height, wet: massifData.far.wet },
+  }
   // The Egregore's itinerary (sim/egregore.js), once the maps are in (it meanders over land).
   let itinerary = null
   let parkTreesGL = null
@@ -398,6 +413,8 @@ export function createOikoumene(root) {
     logReadyHook?.()
   }
 
+  // The vista worker died without a message once already (below): the next one runs without the cache.
+  let vistaWorkerRetried = false
   function startWorker(url, elevation, colours) {
     let worker
     try {
@@ -428,12 +445,30 @@ export function createOikoumene(root) {
     }
     worker.onerror = event => {
       console.error(event?.error ?? event)
+      // Died without a message: below its script, out of memory or unable to read a stored vista back (2026-12-13: in
+      // Firefox, on every load, until the site's data was cleared). Once: clear the vista cache and start a fresh
+      // worker that doesn't use it, asking again for whatever was on its way.
+      if (!event?.message && !vistaWorkerRetried && !destroyed) {
+        vistaWorkerRetried = true
+        loadTrace.note("vista worker died; clearing the vista cache and starting another")
+        worker.terminate()
+        clearVistaCache()
+        vistaWorker = null
+        const again = [...pendingVistas]
+        pendingVistas.clear()
+        forgetCityRequest()
+        startWorker(url, elevation, colours)
+        for (const key of again) requestVista(key)
+        requestCity()
+        return
+      }
       showMessage("labelFailed")
       forgetCityRequest()
     }
+    if (vistaWorkerRetried) worker.postMessage({ type: "noCache" })
     // Copies: the main thread keeps `maps` for later phases' visibility tests.
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice(),
-      land: landData && { size: landData.land.size, height: landData.land.height } })
+      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker() })
     requestVista(site)
     worker.postMessage({ type: "treeline" })
     requestCity()
@@ -517,7 +552,8 @@ export function createOikoumene(root) {
       stars = starLayer
       sceneGL = scene
       // Theoria's far ground past the edge of its view, painted from the map (sim/terrain.js buildFarRing).
-      if (maps) scene.setFarRing(buildFarRing("rim", maps))
+      // (Not over the baked massif, which reaches past the horizon at true scale.)
+      if (maps && !massifData) scene.setFarRing(buildFarRing("rim", maps))
       auroraGL = ribbons
       shrineGL = shrine
       applySurface()
@@ -542,6 +578,8 @@ export function createOikoumene(root) {
       academyGL = null
       cloudsGL = null
       sunRaysGL = null
+      cloudSeaGL = null
+      massifGL = null
       filigreeGL = null
       for (const release of built) {
         try {
@@ -566,6 +604,7 @@ export function createOikoumene(root) {
     pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
     near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree", "sunRays"],
     far: ["parkTrees"],
+    rim: ["massif", "cloudSea"],
     alsos: ["clouds", "sunRays"],
   }
   const rendererState = {}   // name: "built" or "failed"
@@ -596,6 +635,10 @@ export function createOikoumene(root) {
       } else if (name === "clouds") made = cloudsGL = createClouds(gl, { vistaDepth })
       else if (name === "academy") made = academyGL = createAcademy(gl)
       else if (name === "sunRays") made = sunRaysGL = createSunRays(gl)
+      else if (name === "cloudSea") made = cloudSeaGL = createCloudSea(gl, { vistaDepth })
+      else if (name === "massif") {
+        if (massifData) { made = massifGL = createMassif(gl); massifGL.setMassif(massifData) }
+      }
       // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
       else if (name === "filigree") made = filigreeGL = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
       rendererState[name] = "built"
@@ -637,6 +680,8 @@ export function createOikoumene(root) {
   function settled(f) {
     return vistaOnGPU === site && Boolean(sceneGL?.settled(f)) && siteRenderersReady(site)
       && (site !== "near" || landGL?.ready !== false)
+      && (site !== "rim" || massifGL?.ready !== false)
+      && (site !== "rim" || cloudSeaGL?.ready !== false)
       && (site !== "pole" || whiteTowerGL?.settled !== false)
   }
   // Once the first site is settled, a second worker builds the other sites' vistas into the browser cache, so a first
@@ -651,7 +696,7 @@ export function createOikoumene(root) {
     prefetcher.onmessage = ({ data }) => { if (data.type === "prefetched") loadTrace.note(`vista ${data.key} prepared ahead`) }
     prefetcher.onerror = event => console.error(event?.error ?? event)
     prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice(),
-      land: landData && { size: landData.land.size, height: landData.land.height } })
+      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker() })
     prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter(key => key !== site) })
   }
 
@@ -731,6 +776,7 @@ export function createOikoumene(root) {
     if (sceneGL?.pumpVista()) { vistaOnGPU = vistaWanted; applyFlowers(); loadTrace.note(`vista ${vistaOnGPU} all on the GPU`) }
     cityFloorGL?.pump()
     if (site === "near") landGL?.pump()
+    if (site === "rim") massifGL?.pump()
     // Heavy compiles wait until a loading message has painted (two frames).
     const allowCompile = !focusing || focusFrames >= 2
     if (allowCompile) buildSiteRenderers(site)
@@ -772,7 +818,14 @@ export function createOikoumene(root) {
       }).clouds,
     } : null
     const overSky = clouds ? () => cloudsGL.draw(f, "env", clouds) : null
-    if (surfaceReady()) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky })
+    // Theoria's sea of clouds: the volume (gl/cloud-sea.js) straight after the scene, which then leaves out its old deck.
+    const seaOn = site === "rim" && !!cloudSeaGL?.settings.on
+    if (surfaceReady() && !devSkip.scene) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky, oldDeck: !seaOn })
+    // Theoria's massif over the scene's ground (gl/massif.js), under the clouds, which occlude against the vista.
+    if (surfaceReady() && massifGL && eye && site === "rim" && !devSkip.massif) massifGL.draw(f, { site, width, height, eye })
+    if (surfaceReady() && seaOn && !devSkip.cloudSea) cloudSeaGL.draw(f, { site, width, height, seconds: weather.seconds, sea: theoriaSeaTable(time), time,
+      floor: massifGL?.ready ? (cloudFloorData ??= cloudFloor(massifData)) : null,
+      eye: massifGL?.ready ? eye : null })
     // Ribbons after the scene, additive; they hide themselves behind terrain, the giant and the horizon.
     // Like the scene, they wait for the cloud map: until then there is no giant to hide behind.
     if (surfaceReady()) {
@@ -1079,11 +1132,19 @@ export function createOikoumene(root) {
     fetchPixels(root.dataset.heightmap),
     root.dataset.land ? fetchPixels(root.dataset.land).catch(error => { console.error(error); return null }) : null,
     root.dataset.landUse ? fetchPixels(root.dataset.landUse).catch(error => { console.error(error); return null }) : null,
+    root.dataset.massif ? fetchPixels(root.dataset.massif).catch(error => { console.error(error); return null }) : null,
+    root.dataset.massifFar ? fetchPixels(root.dataset.massifFar).catch(error => { console.error(error); return null }) : null,
+    root.dataset.massifRivers ? fetchPixels(root.dataset.massifRivers).catch(error => { console.error(error); return null }) : null,
+    root.dataset.massifFarRivers ? fetchPixels(root.dataset.massifFarRivers).catch(error => { console.error(error); return null }) : null,
     root.dataset.places ? fetch(root.dataset.places)
       .then(response => { if (!response.ok) throw new Error(`Failed to load ${root.dataset.places}`); return response.json() })
       .catch(error => { console.error(error); return null }) : null,
-  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, places]) => {
+  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, massifImage, massifFarImage, riverImage, farRiverImage, places]) => {
     if (destroyed) return
+    if (massifImage && massifFarImage && riverImage && farRiverImage) massifData = {
+      near: decodeMassifMap(massifImage.data, MASSIF_REACH, "near"), far: decodeMassifMap(massifFarImage.data, MASSIF_FAR_REACH, "far"),
+      nearRivers: decodeRiverMap(riverImage.data), farRivers: decodeRiverMap(farRiverImage.data),
+    }
     if (landImage) landData = { land: decodeLand(landImage.data), pixels: landImage.data, use: landUseImage?.data ?? null, places }
     timing("sky, star atlas and maps loaded")
     const elevation = decodeHeightmapRG(heightmap.data)
@@ -1140,6 +1201,8 @@ export function createOikoumene(root) {
       // The sunbeams' settings (gl/sun-rays.js SUN_RAYS), live.
       get sunRays() { return sunRaysGL?.settings },
       get synydronHaze() { return SYNYDRON_HAZE },
+      get cloudSea() { return cloudSeaGL?.settings },
+      skip: devSkip,
     }
     window.observatory = handle
     cleanups.push(() => { if (window.observatory === handle) delete window.observatory })

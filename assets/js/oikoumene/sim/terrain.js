@@ -3,6 +3,7 @@ import { moonRadius, locationFor } from "./core.js"
 import { sites, surfaceTerrainStyles, groundReliefScale, theoriaSummit } from "./sites.js"
 import { eyeAboveGroundKm } from "./shrine.js"
 import { landHeight } from "./land.js"
+import { massifHeight, massifWet, massifSummit, MASSIF_SEA_KM } from "./massif.js"
 
 // Synydron's sea level (km, on the terrain's scale): the island's sea lies here (gl/ocean.js meets it exactly).
 export const ISLAND_SEA_KM=-.05;
@@ -16,6 +17,8 @@ export const ISLE_SHALLOWS_KM=2.2;
 
 // How far the vista's copy of the baked land lies under it (km), and its colour (bytes).
 export const VISTA_UNDER_KM=.06;
+// How far Theoria's view reaches over its massif (km): past the horizon (326 km from the summit).
+export const MASSIF_VIEW_KM=355;
 const LAND_PLAIN=[92,112,56];
 
 const sin = Math.sin, cos = Math.cos, exp = Math.exp
@@ -77,6 +80,15 @@ export function makeTerrainSampler(key, maps){
     const inland=islandShore(built,Math.atan2(east,north))-Math.hypot(east,north), water=inland<=0;
     const height=water?ISLAND_SEA_KM:Math.max(ISLAND_SEA_KM,landHeight(maps.land,east,north)-VISTA_UNDER_KM*smooth(0,1.5,inland));
     return {height,water,inland,polarWeight:1,polarColour:water?ISLE_SEA_DEEP:LAND_PLAIN,snowLift:0,rock:0,bare:0,volcanic:0,ruddy:0,
+      way:0,wayKerb:0,park:0,parkTree:0,parkPath:0,city:0,isleUp:-1,gully:0,river:0,riverBank:0,row:0,lower:0,col:0,next:0,u:0,v:0,tint:0,canopy:0,valley:0};
+  };
+  // Theoria's baked massif (maps.massif, sim/massif.js), at true scale: like Synydron's land, only the vista reads it,
+  // VISTA_UNDER_KM lower so the surface drawn over it (gl/massif.js) always covers it; plain colours.
+  if(key==="rim" && maps?.massif) return (east,north)=>{
+    const h=massifHeight(maps.massif,east,north), water=h<=MASSIF_SEA_KM;
+    const height=water?MASSIF_SEA_KM:Math.max(MASSIF_SEA_KM,h-VISTA_UNDER_KM);
+    const wet=massifWet(maps.massif,east,north);
+    return {height,water,inland:water?0:1,polarWeight:1,polarColour:water?ISLE_SEA_DEEP:height>5.6?[220,226,236]:wet>.5?[52,78,50]:[132,108,82],snowLift:0,rock:0,bare:0,volcanic:0,ruddy:0,
       way:0,wayKerb:0,park:0,parkTree:0,parkPath:0,city:0,isleUp:-1,gully:0,river:0,riverBank:0,row:0,lower:0,col:0,next:0,u:0,v:0,tint:0,canopy:0,valley:0};
   };
   const observer=sites[key];
@@ -676,13 +688,15 @@ export function buildSurfaceVista(key, maps){
   const material=new Uint8Array(columns*rows);
   // On the shrine's top terrace at the pole, on the ground elsewhere (sim/shrine.js).
   // (Synydron's is fixed: style.island.standing.)
-  const eye=(surfaceTerrainStyles[key].island?.standing??sampleTerrain(0,0).height)+eyeAboveGroundKm(key);
+  const massif=key==="rim"&&maps?.massif;
+  const eye=(surfaceTerrainStyles[key].island?.standing??(massif?massifSummit(maps.massif):sampleTerrain(0,0).height))+eyeAboveGroundKm(key);
   const distances=[];
   // The view reaches 545 km, or less where the site's diorama stops it (maxDistance; past it only sky). curvature
   // scales the moon's fall-away (1 normally; negative curves the far ground up, a shallow bowl).
-  const reach=surfaceTerrainStyles[key].maxDistance ?? 545;
-  const curvature=surfaceTerrainStyles[key].curvature ?? 1;
-  const snow=surfaceTerrainStyles[key].snow;
+  // (Theoria's massif is at true scale: the real fall-away, out past the horizon.)
+  const reach=massif?MASSIF_VIEW_KM:surfaceTerrainStyles[key].maxDistance ?? 545;
+  const curvature=massif?1:surfaceTerrainStyles[key].curvature ?? 1;
+  const snow=massif?null:surfaceTerrainStyles[key].snow;
   // Finer steps across an island's coast (5% of 22 km is over a kilometre, which drew the coast in broad steps).
   const coastal=surfaceTerrainStyles[key].island;
   const [coastFrom,coastTo]=coastal?[coastal.coast*(1-coastal.ragged)*.98,coastal.coast*(1+coastal.ragged)*1.02]:[0,0];

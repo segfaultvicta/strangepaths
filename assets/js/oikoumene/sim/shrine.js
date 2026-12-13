@@ -66,9 +66,13 @@ export const SYNYDRON_TOWER = {
   galleryApothemKm: .00024,
 }
 
+// Theoria Hypsiste's pillar on its summit: the Telesterion's tower (user, 2026-11-30), raised (2026-12-13) so the
+// gallery sees over the summit's own top, which the massif now draws right up to the pillar (the map's highest point
+// stands 15 m over the pillar's foot, 66 m off).
+export const THEORIA_TOWER = { ...TOWER, floorKm: .04 }
+
 // Each site's tower, if it has one.
-// Theoria Hypsiste (rim) stands on its summit, so it takes the Telesterion's tower as is (user, 2026-11-30).
-export const TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: TOWER, far: TOWER }
+export const TOWERS = { near: SYNYDRON_TOWER, pole: TOWER, alsos: ALSOS_TOWER, rim: THEORIA_TOWER, far: TOWER }
 export const towerFor = key => TOWERS[key] ?? null
 
 // The tower's centre (east, north) relative to the eye.

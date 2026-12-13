@@ -56,10 +56,12 @@ const post = (key, vista, source, timings = {}) => {
 
 // Synydron's vista also depends on the baked land (maps.land), which the cache's stamp doesn't cover: a vista built from
 // it carries a checksum, and one that doesn't match is not used.
+// (Theoria's likewise depends on its baked massif, maps.massif.)
+const checksum = values => values.reduce((sum, h, i) => (i % 7 ? sum : (sum * 31 + Math.round(h * 8192)) | 0), 7)
 const landStamp = key => {
+  if (key === "rim" && maps?.massif) return maps.massif.stamp ??= checksum(maps.massif.near.height) ^ checksum(maps.massif.far.height)
   if (key !== "near" || !maps?.land) return undefined
-  const { height } = maps.land
-  return maps.land.stamp ??= height.reduce((sum, h, i) => (i % 7 ? sum : (sum * 31 + Math.round(h * 8192)) | 0), 7)
+  return maps.land.stamp ??= checksum(maps.land.height)
 }
 const cachedVista = async key => {
   const vista = await vistaCache.get(key)
@@ -116,8 +118,10 @@ function buildCity() {
 }
 
 self.onmessage = ({ data }) => {
-  if (data.type === "maps") {
-    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: data.land ?? null }
+  // (The page's retry after this worker's predecessor died: index.js startWorker.)
+  if (data.type === "noCache") vistaCache.disable()
+  else if (data.type === "maps") {
+    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: data.land ?? null, massif: data.massif ?? null }
     while (waiting.length) {
       const key = waiting.shift()
       if (key === "near" && maps.land) reportFailures(requestVista(key))
