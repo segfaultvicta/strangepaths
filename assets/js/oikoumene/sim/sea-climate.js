@@ -122,6 +122,15 @@ export function seaWeatherAt(time) {
     // The wind goes round as the storm passes.
     bearing += storm.turn * 70 * blowing * clamp(x / storm.half, -1, 1)
   }
+  // The damp in the air (0-1, gl/clouds.js: the haze toward the horizon and the glow round a low sun; user,
+  // 2026-12-13): damper in the cloudier months, with rain, and on still days; wind clears it, and the New Year's
+  // clear sky thins it.
+  const still = 1 - smooth(7, 16, wind)
+  const humid = clamp((.25 + .5 * climate.cover + .1 * varied + .35 * rain) * (.7 + .3 * still) * (1 - .5 * clear), 0, 1)
+  // Passing showers (0-1, gl/clouds.js weatherAt): rain cells under the heavier clouds of a part-cloudy day, more in
+  // the cloudier months; none under a whole ceiling (that is rain), in a storm, or at the New Year (for rainbows after
+  // showers, user 2026-12-13).
+  const showers = clamp(climate.cover * 1.3 - .2 + .3 * varied, 0, 1) * (1 - smooth(.55, .85, cover)) * (1 - blowing) * (1 - .9 * clear)
   const spacing = climate.length * .75
   // The reefs bloom in Koralloessa: opening in its first days, at their height through it, fading into Eschareion.
   const day = wrap(time, solarYear), koralloessa = solarMonths.indexOf("Koralloessa") * monthLength
@@ -132,7 +141,7 @@ export function seaWeatherAt(time) {
     swell, swellLength: climate.length, swellBearing: wrap(climate.toward, 360),
     surf: Math.min(1.6, .3 + .7 * swell), surfReach: .12 + .7 * swell, surfSpacing: spacing,
     surfSpeed: 12 * Math.sqrt(spacing / 220),
-    cover, dark, base, rain,
+    cover, dark, base, rain, humid, showers,
     // A rough sea stirs the sand up; rain brings the river's silt down.
     bloom, murk: smooth(.8, 2.6, swell), silt: clamp(.25 + .6 * rain, 0, 1), clearness: 1.15 - .3 * smooth(.3, 1.4, swell),
   }

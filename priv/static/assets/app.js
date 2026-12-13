@@ -6020,13 +6020,13 @@ ${defines.map((define2) => `#define ${define2} 1
     }
     return shader;
   }
-  function program(gl, vertexSource19, fragmentSource19, label) {
+  function program(gl, vertexSource20, fragmentSource20, label) {
     const shaders = [];
     let prog = null;
     const started = now();
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource19));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource19));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource20));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource20));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6034,7 +6034,7 @@ ${defines.map((define2) => `#define ${define2} 1
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
-      report({ label: label != null ? label : shaderLabel(fragmentSource19), kind: "built", ms: now() - started });
+      report({ label: label != null ? label : shaderLabel(fragmentSource20), kind: "built", ms: now() - started });
       return prog;
     } catch (error) {
       if (prog)
@@ -6045,12 +6045,12 @@ ${defines.map((define2) => `#define ${define2} 1
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource19, fragmentSource19, label = shaderLabel(fragmentSource19)) {
+  function startProgram(gl, vertexSource20, fragmentSource20, label = shaderLabel(fragmentSource20)) {
     const started = now();
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource19], [gl.FRAGMENT_SHADER, fragmentSource19]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource20], [gl.FRAGMENT_SHADER, fragmentSource20]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -19122,7 +19122,10 @@ void main() {
     billow: 2.4,
     erode: 0.45,
     steps: 260,
-    lightSteps: 5
+    lightSteps: 5,
+    rays: 1,
+    rainbow: 1,
+    humid: 1
   };
   var f7 = (value) => value.toFixed(5);
   var STORM_VOLUME_GLSL = `
@@ -19562,27 +19565,27 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
 
   // js/oikoumene/sim/alsos-sky.js
   var ALSOS_SKY = [
-    ["Pachnon", 0.35, 0.2, 2.6, 0, 0, 0],
-    ["Glaukon", 0.35, 0.2, 2.6, 0, 0, 0],
-    ["Selason", 0.4, 0.25, 2.2, 0.05, 0, 0],
-    ["Auxesis", 0.45, 0.3, 1.5, 0.2, 0, 0.1],
-    ["Epiklysis", 0.72, 0.55, 0.55, 0.25, 0.05, 0.5],
-    ["Ardeusis", 0.75, 0.6, 0.45, 0.3, 0.1, 0.6],
-    ["Ombroessa", 0.78, 0.6, 0.4, 0.3, 0.12, 0.6],
-    ["Anthoessa", 0.5, 0.35, 0.9, 0.55, 0.15, 0.15],
-    ["Koralloessa", 0.25, 0.2, 1.4, 0.8, 0.2, 0],
-    ["Eschareion", 0.12, 0.2, 1.7, 1, 0.35, 0],
-    ["Typheion", 0.15, 0.22, 1.6, 1, 0.4, 0],
-    ["Kaumateion", 0.12, 0.2, 1.7, 1, 0.35, 0],
-    ["Sykophoria", 0.2, 0.25, 1.4, 0.8, 0.25, 0],
-    ["Botryophoria", 0.3, 0.3, 1.2, 0.5, 0.1, 0],
-    ["Stachyophoria", 0.4, 0.35, 1, 0.3, 0.05, 0.05],
-    ["Phyllokrypta", 0.55, 0.45, 0.7, 0.1, 0, 0.2],
-    ["Omichlokrypta", 0.8, 0.55, 0.35, 0, 0, 0.35],
-    ["Spodokrypta", 0.55, 0.4, 0.8, 0, 0, 0.15],
-    ["year-end", 0.5, 0.4, 0.9, 0, 0, 0.1]
+    ["Pachnon", 0.35, 0.2, 2.6, 0, 0, 0, 0.2],
+    ["Glaukon", 0.35, 0.2, 2.6, 0, 0, 0, 0.15],
+    ["Selason", 0.4, 0.25, 2.2, 0.05, 0, 0, 0.25],
+    ["Auxesis", 0.45, 0.3, 1.5, 0.2, 0, 0.1, 0.4],
+    ["Epiklysis", 0.72, 0.55, 0.55, 0.25, 0.05, 0.5, 0.75],
+    ["Ardeusis", 0.75, 0.6, 0.45, 0.3, 0.1, 0.6, 0.85],
+    ["Ombroessa", 0.78, 0.6, 0.4, 0.3, 0.12, 0.6, 0.9],
+    ["Anthoessa", 0.5, 0.35, 0.9, 0.55, 0.15, 0.15, 0.75],
+    ["Koralloessa", 0.25, 0.2, 1.4, 0.8, 0.2, 0, 0.6],
+    ["Eschareion", 0.12, 0.2, 1.7, 1, 0.35, 0, 0.55],
+    ["Typheion", 0.15, 0.22, 1.6, 1, 0.4, 0, 0.6],
+    ["Kaumateion", 0.12, 0.2, 1.7, 1, 0.35, 0, 0.55],
+    ["Sykophoria", 0.2, 0.25, 1.4, 0.8, 0.25, 0, 0.5],
+    ["Botryophoria", 0.3, 0.3, 1.2, 0.5, 0.1, 0, 0.45],
+    ["Stachyophoria", 0.4, 0.35, 1, 0.3, 0.05, 0.05, 0.45],
+    ["Phyllokrypta", 0.55, 0.45, 0.7, 0.1, 0, 0.2, 0.55],
+    ["Omichlokrypta", 0.8, 0.55, 0.35, 0, 0, 0.35, 0.8],
+    ["Spodokrypta", 0.55, 0.4, 0.8, 0, 0, 0.15, 0.5],
+    ["year-end", 0.5, 0.4, 0.9, 0, 0, 0.1, 0.4]
   ];
-  var KEYS = ["cover", "dark", "base", "heap", "storm", "drizzle"];
+  var KEYS = ["cover", "dark", "base", "heap", "storm", "drizzle", "humid"];
   var MIDDLES2 = ALSOS_SKY.map((_, i) => i < solarMonths.length ? (i + 0.5) * monthLength : (solarMonths.length * monthLength + solarYear) / 2);
   function byMonth2(time) {
     const day = (time % solarYear + solarYear) % solarYear;
@@ -19613,7 +19616,9 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     cover = mix(cover, 0.3 + 0.4 * m.heap, build * 0.8);
     dark = Math.max(dark, 0.35 * build);
     const drizzle = m.drizzle * smooth(0.45, 0.75, dark) * (1 - clear);
-    return { cover: clamp2(cover, 0, 0.95), dark: clamp2(dark, 0, 1), base: Math.max(0.3, base), rain: drizzle * 0.45 };
+    const morning = 1 - smooth(0.3, 0.55, hour) * (1 - smooth(0.85, 1, hour));
+    const humid = clamp2(m.humid * mix(0.8, 1.25, spell) * (1 + 0.35 * morning), 0, 1);
+    return { cover: clamp2(cover, 0, 0.95), dark: clamp2(dark, 0, 1), base: Math.max(0.3, base), rain: drizzle * 0.45, humid };
   }
   function stormFront(time) {
     const midnight = LOCAL_NOON - 0.5, day = Math.round(time - midnight - STORM_HOUR), m = byMonth2(day + LOCAL_NOON);
@@ -19637,6 +19642,7 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     const at2 = Object.fromEntries(Object.keys(STORM_SKY).map((key) => [key, mix(plain[key], STORM_SKY[key], storm)]));
     return __spreadProps(__spreadValues({}, at2), {
       storm,
+      humid: plain.humid,
       front: { storm: front, now: plain, up: plainSkyAt(time + FRONT_LEAD), down: plainSkyAt(time - FRONT_LEAD) }
     });
   }
@@ -19711,6 +19717,8 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
   var SHADE_DARK = 0.62;
   var SHIFT_LEVEL = 3;
   var BEND_TRAVEL = 1800;
+  var HUMID_DEPTH = [0.012, 0.075];
+  var AUREOLE = [0.55, 0.3];
   var STORM_WALL2 = false;
   var f8 = (value) => value.toFixed(5);
   var vertexSource16 = `#version 300 es
@@ -19723,9 +19731,11 @@ precision highp sampler2D;
 uniform vec2 uResolution;
 uniform float uPixel, uVistaRowScale, uDay, uBlush, uCoverage, uK, uSeaZ, uSeconds;
 uniform vec3 uForward, uRight, uUp, uSun, uSkyColor, uLowColor, uFlash;
+uniform float uRainbow;       // the rainbows' strength (0 for none)
+uniform float uShowers;       // passing showers (Synydron's: sim/sea-climate.js showers)
 uniform vec2 uBolt;           // 1 with a bolt, its seed
 uniform ivec2 uVistaSize;
-uniform int uOne, uPart;      // 0 sky, 1 ground, 2 env, 3 lightning's light on the ground
+uniform int uOne, uPart;      // 0 sky, 1 ground, 2 env, 3 lightning's light on the ground, 4 open sky (gl/sun-rays.js mask)
 uniform int uFlatSea;         // 1 where the ground below is the sea's flat level (Synydron), 0 over land (the Alsos)
 uniform vec4 uCloud;          // threshold, darkness, base (km above the eye), rain
 uniform vec3 uDrift;          // km east and north; and the cover (0\u20131)
@@ -19735,6 +19745,11 @@ uniform vec3 uDrift;          // km east and north; and the cover (0\u20131)
 uniform vec3 uFront;
 uniform vec4 uCloudUp, uCloudDown, uStorm, uStormCloud;
 uniform vec2 uStormHere;      // stormShift's own value where the observer is (leading, trailing), from the CPU
+uniform vec4 uHumid_;
+#define uHumid uHumid_.x        // the damp air's depth straight up (0 for none): veils the low sky and the giant there
+#define uRays uHumid_.y         // the aureole's strength
+#define uVeilCover uHumid_.z    // how much the veil hides what is behind it (1: wholly; less, it lightens it instead)
+#define uSunward uHumid_.w      // how much the veil brightens toward the sun (none at Synydron, user 2026-12-13)
 uniform sampler2D uVistaDepth, uNoise;
 out vec4 fragColor;
 const float TAU = 6.283185307179586;
@@ -19765,7 +19780,17 @@ float stormShift(float across, float side) {
 }
 // The weather over a point (km east and north): threshold, darkness, base, rain, as uCloud.
 vec4 weatherAt(vec2 p) {
-  if (uFront.z <= 0.) return uCloud;
+  if (uFront.z <= 0.) {
+    if (uShowers <= 0.) return uCloud;
+    // Passing showers: cells of heavier, darker cloud raining, riding with the clouds.
+    // (Broad and soft: sharp cells cut the clouds into hard dark slivers.)
+    float cell = smoothstep(.5, .8, textureLod(uNoise, (p - uDrift.xy) / 41., 3.5).g) * uShowers;
+    vec4 w = uCloud;
+    w.x -= .25 * cell;
+    w.y = max(w.y, .35 * cell);
+    w.w = max(w.w, cell);
+    return w;
+  }
   float along = dot(p, uFront.xy), k = clamp(-along / uFront.z, -1., 1.);
   vec4 w = k > 0. ? mix(uCloud, uCloudUp, k) : mix(uCloud, uCloudDown, -k);
   if (uStorm.w <= 0.) return w;
@@ -19802,7 +19827,7 @@ float layerDistance(float slope, float height) { return 2. * height / (slope + s
 // of km wide. Returns how much they hide.
 float rainAlong(vec2 ahead, float slope, float far) {
   float from = 6., to = min(far, 90.);
-  if ((uCloud.w <= 0. && uStorm.w <= 0. && uFront.z <= 0.) || to <= from) return 0.;
+  if ((uCloud.w <= 0. && uStorm.w <= 0. && uFront.z <= 0. && uShowers <= 0.) || to <= from) return 0.;
   const int STEPS = 14;
   float ratio = pow(to / from, 1. / float(STEPS)), d = from, depth = 0.;
   for (int i = 0; i < STEPS * uOne; i++) {
@@ -19913,6 +19938,73 @@ vec4 stormFace(vec2 ahead, float slope, float pixel, out float t) {
   return vec4(colour * cover, cover);
 }
 
+// The aureole: sunlight scattered forward in the damp air round the sun, stronger the more air lies toward it (a low
+// sun's), and hidden by the cloud before it, the more so the thicker and darker. (It replaced shafts gathered under
+// the layer, which never showed as beams at the Alsos, where the layer is low; their bias glowed round a low sun,
+// which the user liked, but swelled into a blinding blot behind thick cloud.)
+vec3 aureole(vec3 r) {
+  if (uHumid <= 0. || uSun.z < -.03) return vec3(0.);
+  float c = max(dot(r, uSun), 0.);
+  float e = max(uSun.z, 0.), mass = 1. / (e + .15 * pow(degrees(asin(e)) + 3.885, -1.253));
+  float air = 1. - exp(-uHumid * mass * 1.5);
+  vec2 q = uSun.xy / max(uSun.z, .035) * uCloud.z;
+  vec4 w = weatherAt(q);
+  // (Even thin cloud before the sun takes most of it: the sun behind thin cloud was a blinding blot.)
+  float through = 1. - min(1., cloudAmount(cloudShape(q, 4.), .15, w) * (1.4 + .6 * w.y));
+  // Above all round a low sun, through the most air.
+  float low = .25 + .75 * (1. - smoothstep(.06, .4, uSun.z));
+  float sunUp = smoothstep(-.03, .05, uSun.z);
+  vec3 sun = (vec3(1., .86, .66) * uDay + vec3(.85, .4, .2) * uBlush * 1.5) * sunUp;
+  return sun * air * low * through * through * through * (${f8(AUREOLE[0])} * pow(c, 60.) + ${f8(AUREOLE[1])} * pow(c, 10.)) * uRays;
+}
+
+// How much sunlight reaches the air about the observer: the cloud where the sun's ray meets the layer, as the aureole
+// reads it. (Rainbows need the sun on the rain.)
+float sunOnUs() {
+  if (uSun.z <= 0.) return 0.;
+  vec2 q = uSun.xy / max(uSun.z, .035) * uCloud.z;
+  vec4 w = weatherAt(q);
+  return 1. - min(1., cloudAmount(cloudShape(q, 4.), .15, w) * (1.4 + .6 * w.y));
+}
+
+// The colours of a bow, across it from its violet edge (0) to its red one (1), and a little beyond either.
+vec3 bowColours(float t) {
+  float r = smoothstep(.4, .8, t) + .35 * (1. - smoothstep(-.1, .12, t));
+  float g = clamp(1. - abs(t - .48) / .32, 0., 1.);
+  float b = 1. - smoothstep(.15, .5, t);
+  float edges = smoothstep(-.15, .05, t) * (1. - smoothstep(.95, 1.15, t));
+  return vec3(r, g, b) * edges;
+}
+
+// Rainbows (2026-12-13; the Alsos and Synydron): in falling rain, lit by the sun, round the point opposite it. The
+// primary bow from about 40.6\xB0 (violet, inside) to 42.4\xB0 (red, outside), the sky brighter inside it; the secondary,
+// fainter, from about 50.4\xB0 (red, inside) to 53.5\xB0 (violet). Its rain is measured along the view from close by out to
+// far (the ground, or the cloud base), smoother than the rain's shafts (rainAlong starts 6 km out, and under a low
+// base that left the bow only slivers by the horizon). Called once, in main.
+vec3 rainbow(vec3 r, vec2 ahead, float slope, float far, float lit) {
+  if (uRainbow <= 0. || lit <= 0. || uSun.z <= -.01) return vec3(0.);
+  float theta = acos(clamp(-dot(r, uSun), -1., 1.));
+  if (theta > .96 || theta < .45) return vec3(0.);
+  float from = .5, to = min(far, 60.), depth = 0.;
+  if (to <= from) return vec3(0.);
+  float ratio = pow(to / from, 1. / 10.), d = from;
+  for (int i = 0; i < 10 * uOne; i++) {
+    float stride = d * (ratio - 1.);
+    vec2 at = ahead * (d + stride * .5);
+    float shaft = textureLod(uNoise, (at - uDrift.xy) / 37., 2.).r;
+    depth += weatherAt(at).w * stride * (.5 + smoothstep(.4, .75, shaft));
+    d *= ratio;
+  }
+  float rain = 1. - exp(-depth * .2);
+  vec3 primary = bowColours((theta - .7086) / .0314);
+  vec3 secondary = bowColours((.9338 - theta) / .054) * .38;
+  // (Brighter inside the primary bow, toward it.)
+  vec3 inside = vec3(.16) * smoothstep(.5, .7, theta) * (1. - smoothstep(.70, .72, theta));
+  float sunlight = uDay * lit * smoothstep(-.01, .04, uSun.z);
+  vec3 tint = vec3(1., .94, .84) + vec3(.2, -.05, -.25) * uBlush;
+  return (primary + secondary + inside) * tint * sunlight * rain * uRainbow * .5;
+}
+
 void main() {
   vec3 r = uPart == 2 ? envDir(gl_FragCoord.xy / vec2(${f8(ENV_WIDTH)}, ${f8(ENV_HEIGHT)}))
                       : paniniRay((gl_FragCoord.xy - .5 * uResolution) * uPixel);
@@ -19933,6 +20025,12 @@ void main() {
     float d0 = texelFetch(uVistaDepth, ivec2(k.x, r0), 0).r, d1 = texelFetch(uVistaDepth, ivec2(k.x, r1), 0).r;
     if (d0 > 0. && d1 > 0.) ground = mix(d0, d1, fract(at));
   }
+  // The open-sky mask (gl/sun-rays.js): land is closed.
+  if (uPart == 4 && ground > 0.) { fragColor = vec4(0., 0., 0., 1.); return; }
+  // (Once here, for the sky and the ground both: Direct3D copies a function into every place it is called.)
+  vec4 rays = vec4(uPart <= 1 ? aureole(r) : vec3(0.), 0.);
+  float lit = uPart <= 1 && uRainbow > 0. ? sunOnUs() : 0.;
+  vec3 bow = rainbow(r, ahead, slope, ground > 0. ? ground : (slope > 0. ? layerDistance(slope, uCloud.z) : 60.), lit);
   if (uPart == 1 || uPart == 3) {
     if (ground <= 0.) return;
     // The sea exactly, not the vista's coarse steps.
@@ -19972,7 +20070,9 @@ void main() {
     // Lightning lights the murk and the rain round about it.
     vec3 flash = vec3(.72, .74, 1.) * uFlash.z * .6 * exp(-struck / 25.) * (1. - clear);
     flash += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, ground) * uFlash.z * 1.5 * (1. - .5 * rain);
-    fragColor = vec4(air * veil * (1. - rain) + wet * rain + flash, 1. - through * clear);
+    vec4 seenHere = vec4(air * veil * (1. - rain) + wet * rain + flash + bow, 1. - through * clear);
+    // The rays in front of it all.
+    fragColor = vec4(seenHere.rgb * (1. - rays.a) + rays.rgb, 1. - (1. - seenHere.a) * (1. - rays.a));
     return;
   }
 
@@ -20007,9 +20107,13 @@ void main() {
   vec3 bright = vec3(.84, .87, .92) * uDay + uLowColor * .25;
   vec3 deep = mix(vec3(.42, .46, .53), vec3(.13, .16, .175), w.y) * uDay + uLowColor * .1;
   vec3 colour = mix(deep, bright, light) * clamp(1. + fold * .9, .55, 1.6);
-  // The sun behind it, through its thin parts; and a low sun's red on its underside.
-  float toSun = max(dot(r, uSun), 0.);
-  colour += vec3(1., .86, .66) * uDay * (1. - uCoverage) * light * (.5 * pow(toSun, 24.) + .9 * pow(toSun, 300.));
+  // The sun behind it, through its thin parts; and a low sun's red on its underside. Wide round a low sun (the
+  // burst over the giant's limb in an eclipse, which the user loved), a few degrees round a high one: there the wide
+  // cone, about 14 degrees, clipped any cloud near the sun to a huge flat white ball (user, 2026-12-13).
+  float toSun = max(dot(r, uSun), 0.), highSun = smoothstep(.12, .35, uSun.z);
+  vec2 behind = mix(vec2(24., 300.), vec2(150., 1500.), highSun);
+  colour += vec3(1., .86, .66) * uDay * (1. - uCoverage) * light * mix(1., light, highSun)
+          * (mix(.5, .3, highSun) * pow(toSun, behind.x) + mix(.9, .8, highSun) * pow(toSun, behind.y));
   colour += vec3(.85, .34, .17) * uBlush * (.15 + .5 * pow(toSun, 3.)) * (1. - .75 * w.y) * (.6 + clamp(fold, -.35, .6));
   // Lightning within it.
   float near = length(p - uFlash.xy);
@@ -20031,7 +20135,7 @@ void main() {
   alpha *= mix(1. - smoothstep(70., 190., d), 1., smoothstep(.55, .85, w.y));
   float rain = rainAlong(ahead, slope, d);
   wet += vec3(.72, .74, 1.) * uFlash.z * .5 * exp(-near / 25.);
-  vec3 seen = colour * alpha * (1. - rain) + wet * rain;
+  vec3 seen = colour * alpha * (1. - rain) + wet * rain + bow;
   seen += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, 1e6) * uFlash.z * 1.5 * (1. - .5 * rain);
   float cover = 1. - (1. - alpha) * (1. - rain);
   // The storm's towers and anvil: what lies nearer than the layer in front of it, the rest behind.
@@ -20039,6 +20143,19 @@ void main() {
   marchStorm(r, d, pixel, before, beyond);
   seen = before.rgb + before.a * (seen + (1. - cover) * beyond.rgb);
   cover = 1. - before.a * (1. - cover) * beyond.a;
+  // The open-sky mask: how much the clouds and storm leave open (the damp air is no screen).
+  if (uPart == 4) { fragColor = vec4(1. - cover, 0., 0., 1.); return; }
+  // The damp air beyond the clouds: thickening toward the horizon by the air's length there (Kasten and Young's air
+  // mass), milky, and brighter toward the sun. It veils the giant's lower part, which is beyond all the air.
+  if (uHumid > 0. && uPart == 0) {
+    float e = max(r.z, 0.), mass = 1. / (e + .15 * pow(degrees(asin(e)) + 3.885, -1.253));
+    float veil = 1. - exp(-uHumid * mass);
+    vec3 milk = mix(murk(0.), vec3(.7, .74, .78) * uDay + uLowColor * .5, .45)
+              + vec3(1., .88, .7) * uDay * uSunward * (.35 * pow(max(dot(r, uSun), 0.), 8.) + .15 * pow(max(dot(r, uSun), 0.), 2.));
+    // (Where it hides less of what is behind, it adds less of itself too, or it would only brighten.)
+    seen += (1. - cover) * milk * veil * mix(.55, 1., uVeilCover);
+    cover = 1. - (1. - cover) * (1. - veil * uVeilCover);
+  }
   // A storm's wall: in front of the layer where it is nearer, else behind it.
   float faceT;
   vec4 face = ${STORM_WALL2 ? "stormFace(ahead, slope, pixel, faceT)" : "vec4(0.); faceT = 1e9"};
@@ -20048,7 +20165,7 @@ void main() {
     seen = mix(seen + (1. - cover) * face.rgb, face.rgb + (1. - face.a) * seen, ahead_);
     cover = 1. - (1. - cover) * (1. - face.a);
   }
-  fragColor = vec4(seen, cover);
+  fragColor = vec4(seen * (1. - rays.a) + rays.rgb, 1. - (1. - cover) * (1. - rays.a));
 }`;
   var UNIFORM_NAMES9 = [
     "uResolution",
@@ -20083,6 +20200,9 @@ void main() {
     "uStorm",
     "uStormCloud",
     "uStormHere",
+    "uHumid_",
+    "uRainbow",
+    "uShowers",
     "uVolume",
     "uVolumeShape",
     "uVolumeSteps",
@@ -20093,7 +20213,7 @@ void main() {
   var NOISE_UNIT = 15;
   var STORM_BASE_UNIT = 12;
   var STORM_DETAIL_UNIT = 13;
-  var PARTS = { sky: 0, ground: 1, env: 2, light: 3 };
+  var PARTS = { sky: 0, ground: 1, env: 2, light: 3, open: 4 };
   function createClouds(gl, { vistaDepth }) {
     const built = [];
     try {
@@ -20137,11 +20257,12 @@ void main() {
       const volume = __spreadValues({}, STORM_VOLUME);
       return {
         draw(frame, part, u) {
-          var _a2, _b2, _c2, _d2;
+          var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k;
           const { front } = u;
           const { cover, dark, base, rain } = front ? front.now : u.weather;
           const storm = front == null ? void 0 : front.storm;
-          if (cover < 0.01 && rain <= 0 && !storm && !(front && front.up.cover >= 0.01))
+          const humid = (part === "sky" || part === "ground") && u.weather.humid > 0 ? (HUMID_DEPTH[0] + (HUMID_DEPTH[1] - HUMID_DEPTH[0]) * u.weather.humid) * volume.humid : 0;
+          if (part !== "open" && cover < 0.01 && rain <= 0 && !(u.weather.showers > 0) && !storm && !(front && front.up.cover >= 0.01) && humid <= 0)
             return;
           let flash;
           if (front) {
@@ -20186,7 +20307,10 @@ void main() {
           gl.uniform1f(U.uSeconds, wrap(u.seconds, 1200));
           gl.uniform1i(U.uOne, 1);
           gl.uniform1i(U.uPart, PARTS[part]);
-          const volumeOn = !!(u.volume && storm && part === "sky");
+          gl.uniform1f(U.uRainbow, part === "env" ? 0 : volume.rainbow);
+          gl.uniform1f(U.uShowers, front ? 0 : (_e2 = u.weather.showers) != null ? _e2 : 0);
+          gl.uniform4f(U.uHumid_, humid, volume.rays * ((_g = (_f = u.haze) == null ? void 0 : _f.glow) != null ? _g : 1), (_i = (_h = u.haze) == null ? void 0 : _h.cover) != null ? _i : 1, (_k = (_j = u.haze) == null ? void 0 : _j.sunward) != null ? _k : 1);
+          const volumeOn = !!(u.volume && storm && (part === "sky" || part === "open"));
           if (volumeOn && !stormNoise) {
             stormNoise = createStormNoise(gl);
             built.push(() => stormNoise.destroy());
@@ -20220,7 +20344,11 @@ void main() {
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.uniform1i(U.uPart, PARTS.ground);
           }
+          if (part === "open")
+            gl.disable(gl.BLEND);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
+          if (part === "open")
+            gl.enable(gl.BLEND);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindVertexArray(null);
         },
@@ -20682,6 +20810,265 @@ void main() {
     }
   }
 
+  // js/oikoumene/gl/sun-rays.js
+  var SUN_RAY_SITES = /* @__PURE__ */ new Set(["alsos", "near"]);
+  var SUN_RAYS = {
+    strength: 12,
+    reach: 1,
+    decay: 0.985,
+    width: 0.1,
+    glow: 0,
+    focus: 30,
+    samples: 48,
+    coarse: 6,
+    burst: 1,
+    giant: false
+  };
+  var vertexSource18 = `#version 300 es
+layout(location = 0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+  var fragmentSource18 = `#version 300 es
+precision highp float;
+uniform vec2 uResolution, uSunPx, uBurstPx, uBurstDir;
+uniform float uPixel, uReach, uDecay, uFocus, uWidth, uGlow, uGiantCos, uBurst;
+uniform vec3 uForward, uRight, uUp, uSun, uGiant, uColour;
+uniform int uSamples, uOne;
+uniform sampler2D uMask;
+out vec4 fragColor;
+${PROJECTION_GLSL}
+
+float openAt(vec2 px) { return textureLod(uMask, clamp(px / uResolution, 0., 1.), 0.).r; }
+
+// How much light a point of the screen sends: open sky (not cloud, land or the giant), near the sun.
+float source(vec2 px) {
+  vec3 r = paniniRay((px - .5 * uResolution) * uPixel);
+  float open = openAt(px) * (1. - smoothstep(uGiantCos - .0003, uGiantCos + .0003, dot(r, uGiant)));
+  return open * pow(max(dot(r, uSun), 0.), uFocus);
+}
+
+// The light gathered along the line from a pixel to the sun.
+float gather(vec2 px, float jitter) {
+  vec2 step_ = (uSunPx - px) / float(uSamples), at = px + step_ * jitter;
+  float sum = 0., weight = 1.;
+  for (int i = 0; i < 128 * uOne; i++) {
+    if (i >= uSamples) break;
+    // (On past the screen's edge, reading the mask's edge: stopping there, the lines either side stopped sooner
+    // than this one near the edge, and a bright line ran along it.)
+    at += step_;
+    sum += source(at) * weight;
+    weight *= uDecay;
+  }
+  return sum / float(max(uSamples, 1));
+}
+
+// The burst where the sun grazes the giant's limb: a bead, a streak along the limb and a fan of rays, in screen
+// heights from the point of contact (uBurstDir: outward from the giant, on the screen). Cloud in front dims it.
+vec3 burst(vec2 px) {
+  if (uBurst <= 0.) return vec3(0.);
+  vec2 q = (px - uBurstPx) / uResolution.y;
+  float out_ = dot(q, uBurstDir), along = dot(q, vec2(-uBurstDir.y, uBurstDir.x)), d = length(q);
+  if (d > .6) return vec3(0.);
+  float bead = exp(-d / .004) + .35 * exp(-d / .025);
+  float streak = exp(-abs(along) / .09) * exp(-abs(out_) / .0025) * .8;
+  float angle = atan(along, out_);
+  float fan = (pow(abs(cos(angle * 3.)), 60.) + .6 * pow(abs(cos(angle * 5. + .7)), 90.)) * exp(-d / .16) * .5;
+  // (Not into the giant: its dark face hides what lies behind it.)
+  fan *= smoothstep(-.004, .006, out_);
+  float through = mix(.2, 1., openAt(uBurstPx + uBurstDir * .01 * uResolution.y));
+  return vec3(1., .93, .82) * (bead + streak + fan) * uBurst * through;
+}
+
+void main() {
+  vec2 px = gl_FragCoord.xy, toward = px - uSunPx;
+  float length_ = length(toward);
+  vec3 light = burst(px);
+  if (uSamples > 0 && length_ >= .5) {
+    // Each pixel starts a little apart (interleaved gradient noise), which hides the samples' bands.
+    float jitter = fract(52.9829189 * fract(dot(px, vec2(.06711056, .00583715))));
+    // The lines either side, turned by uWidth about the sun.
+    float c = cos(uWidth), s = sin(uWidth);
+    vec2 left = uSunPx + mat2(c, s, -s, c) * toward, right = uSunPx + mat2(c, -s, s, c) * toward;
+    float here = gather(px, jitter), sides = .5 * (gather(left, jitter) + gather(right, jitter));
+    light += uColour * (max(here - sides, 0.) + uGlow * here) * exp(-length_ / (uReach * uResolution.y));
+  }
+  fragColor = vec4(light, 0.);
+}`;
+  var UNIFORMS7 = [
+    "uResolution",
+    "uSunPx",
+    "uBurstPx",
+    "uBurstDir",
+    "uPixel",
+    "uReach",
+    "uDecay",
+    "uFocus",
+    "uWidth",
+    "uGlow",
+    "uGiantCos",
+    "uBurst",
+    "uForward",
+    "uRight",
+    "uUp",
+    "uSun",
+    "uGiant",
+    "uColour",
+    "uSamples",
+    "uOne",
+    "uMask",
+    "uPanini"
+  ];
+  var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var normalize = (v) => {
+    const l = Math.hypot(...v) || 1;
+    return v.map((x) => x / l);
+  };
+  var smooth3 = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  function screenOf(v, frame, width, height) {
+    var _a2;
+    const x = dot3(v, frame.right), y = dot3(v, frame.up), z = dot3(v, frame.forward);
+    const d = (_a2 = frame.panini) != null ? _a2 : 0, w = d * Math.hypot(x, z) + z;
+    if (w <= 0.05)
+      return null;
+    return [(d + 1) * x / w / frame.pixel + width / 2, (d + 1) * y / w / frame.pixel + height / 2];
+  }
+  function limbContact(frame) {
+    var _a2;
+    const g = frame.giant, s = frame.sun;
+    if (!g || !(frame.size > 0))
+      return null;
+    const giant = Math.asin(Math.min(1, frame.size)), sun = (_a2 = frame.discRadius) != null ? _a2 : 0.265 * Math.PI / 180;
+    const apart = Math.acos(Math.max(-1, Math.min(1, dot3(g, s))));
+    const strength = smooth3(giant - sun * 1.1, giant - sun * 0.2, apart) * (1 - smooth3(giant + sun, giant + sun * 6, apart));
+    if (strength <= 0)
+      return null;
+    const outward = normalize(s.map((x, i) => x - g[i] * dot3(s, g)));
+    const point2 = normalize(g.map((x, i) => x * Math.cos(giant) + outward[i] * Math.sin(giant)));
+    return { point: point2, outward, strength };
+  }
+  function createSunRays(gl) {
+    const built = [];
+    try {
+      const prog = program(gl, vertexSource18, fragmentSource18, "sun rays");
+      built.push(() => gl.deleteProgram(prog));
+      const vao = fullscreenTriangle(gl);
+      built.push(() => gl.deleteVertexArray(vao));
+      const maskTexture = gl.createTexture();
+      built.push(() => gl.deleteTexture(maskTexture));
+      const maskBuffer = gl.createFramebuffer();
+      built.push(() => gl.deleteFramebuffer(maskBuffer));
+      const U = Object.fromEntries(UNIFORMS7.map((name) => [name, gl.getUniformLocation(prog, name)]));
+      const settings = __spreadValues({}, SUN_RAYS);
+      let maskSize = [0, 0], drawn = false;
+      const active = (frame, u) => SUN_RAY_SITES.has(u.site) && (settings.strength > 0 || settings.burst > 0) && frame.sun[2] > -0.02 && frame.day > 0.01;
+      return {
+        settings,
+        mask(frame, u, drawOpen) {
+          var _a2;
+          drawn = false;
+          if (!active(frame, u))
+            return;
+          const coarse = Math.max(1, settings.coarse);
+          const width = Math.max(1, Math.round(u.width / coarse)), height = Math.max(1, Math.round(u.height / coarse));
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+          const previous = (_a2 = gl.getParameter(gl.FRAMEBUFFER_BINDING)) != null ? _a2 : null;
+          if (maskSize[0] !== width || maskSize[1] !== height) {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+            for (const [key, value] of [
+              [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+              [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+              [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+              [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+            ])
+              gl.texParameteri(gl.TEXTURE_2D, key, value);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, maskTexture, 0);
+            maskSize = [width, height];
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, maskBuffer);
+          gl.viewport(0, 0, width, height);
+          gl.clearColor(1, 1, 1, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          try {
+            drawOpen(__spreadProps(__spreadValues({}, frame), { pixel: frame.pixel * u.width / width }), { width, height });
+          } finally {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, previous);
+            gl.viewport(0, 0, u.width, u.height);
+          }
+          drawn = true;
+        },
+        draw(frame, u) {
+          var _a2, _b2;
+          if (!drawn || !active(frame, u))
+            return;
+          const sunUp = Math.min(1, Math.max(0, (frame.sun[2] + 0.02) / 0.08)) * frame.day;
+          const at2 = screenOf(frame.sun, frame, u.width, u.height);
+          const off = at2 ? Math.max(0, -at2[0], at2[0] - u.width, -at2[1], at2[1] - u.height) / u.height : 1;
+          const onScreen = settings.strength > 0 ? Math.max(0, 1 - off / 0.6) : 0;
+          const contact = limbContact(frame);
+          const burstPx = contact && screenOf(contact.point, frame, u.width, u.height);
+          let burstDir = [1, 0], burst = 0;
+          if (burstPx) {
+            const beyond = screenOf(normalize(contact.point.map((x, i) => x + contact.outward[i] * 0.01)), frame, u.width, u.height);
+            if (beyond) {
+              const dx = beyond[0] - burstPx[0], dy = beyond[1] - burstPx[1], l = Math.hypot(dx, dy) || 1;
+              burstDir = [dx / l, dy / l];
+              burst = settings.burst * contact.strength * sunUp;
+            }
+          }
+          if (onScreen <= 0 && burst <= 0)
+            return;
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.uniform2f(U.uResolution, u.width, u.height);
+          gl.uniform2f(U.uSunPx, at2 ? at2[0] : -1e5, at2 ? at2[1] : -1e5);
+          gl.uniform2f(U.uBurstPx, burstPx ? burstPx[0] : -1e5, burstPx ? burstPx[1] : -1e5);
+          gl.uniform2f(U.uBurstDir, burstDir[0], burstDir[1]);
+          gl.uniform1f(U.uBurst, burst);
+          gl.uniform1f(U.uPixel, frame.pixel);
+          gl.uniform1f(U.uPanini, (_a2 = frame.panini) != null ? _a2 : 0);
+          gl.uniform1f(U.uReach, settings.reach);
+          gl.uniform1f(U.uDecay, settings.decay);
+          gl.uniform1f(U.uFocus, settings.focus);
+          gl.uniform1f(U.uWidth, settings.width);
+          gl.uniform1f(U.uGlow, settings.glow);
+          gl.uniform1f(U.uGiantCos, settings.giant && frame.size > 0 ? Math.cos(Math.asin(Math.min(1, frame.size))) : 2);
+          for (const name of ["forward", "right", "up", "sun", "giant"])
+            gl.uniform3fv(U[`u${name[0].toUpperCase()}${name.slice(1)}`], (_b2 = frame[name]) != null ? _b2 : [0, 0, -1]);
+          const gain = settings.strength * sunUp * onScreen * 1.6;
+          const warm = Math.min(1, frame.blush);
+          gl.uniform3f(U.uColour, gain * (1 - 0.05 * warm), gain * (0.9 - 0.2 * warm), gain * (0.75 - 0.35 * warm));
+          gl.uniform1i(U.uSamples, onScreen > 0 ? settings.samples : 0);
+          gl.uniform1i(U.uOne, 1);
+          gl.uniform1i(U.uMask, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.bindVertexArray(null);
+        },
+        destroy() {
+          for (const release of built.reverse())
+            release();
+        }
+      };
+    } catch (error) {
+      for (const release of built.reverse()) {
+        try {
+          release();
+        } catch (releaseError) {
+          console.error(releaseError);
+        }
+      }
+      throw error;
+    }
+  }
+
   // js/oikoumene/sim/sea-climate.js
   var TABLE2 = [
     ["Pachnon", 9.5, 0.65, 1.3, 330, 140, 0.4, 16, 0.72, 0.35, 2.2],
@@ -20771,6 +21158,9 @@ void main() {
       rain = force * smooth(0.35, 0.9, over);
       bearing += storm.turn * 70 * blowing * clamp2(x / storm.half, -1, 1);
     }
+    const still = 1 - smooth(7, 16, wind);
+    const humid = clamp2((0.25 + 0.5 * climate.cover + 0.1 * varied + 0.35 * rain) * (0.7 + 0.3 * still) * (1 - 0.5 * clear), 0, 1);
+    const showers = clamp2(climate.cover * 1.3 - 0.2 + 0.3 * varied, 0, 1) * (1 - smooth(0.55, 0.85, cover)) * (1 - blowing) * (1 - 0.9 * clear);
     const spacing = climate.length * 0.75;
     const day = wrap(time, solarYear), koralloessa = solarMonths.indexOf("Koralloessa") * monthLength;
     const bloom = smooth(koralloessa - 2, koralloessa + 7, day) * (1 - smooth(koralloessa + 17, koralloessa + 31, day));
@@ -20791,6 +21181,8 @@ void main() {
       dark,
       base,
       rain,
+      humid,
+      showers,
       bloom,
       murk: smooth(0.8, 2.6, swell),
       silt: clamp2(0.25 + 0.6 * rain, 0, 1),
@@ -21046,11 +21438,11 @@ void main() {
   var TAU = Math.PI * 2;
   var mod2 = (x, m) => (x % m + m) % m;
   var clamp3 = (x, a, b) => Math.max(a, Math.min(b, x));
-  var smooth3 = (a, b, x) => {
+  var smooth4 = (a, b, x) => {
     const t = clamp3((x - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
   };
-  var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var dot4 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   var add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   var sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   var scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -21121,10 +21513,10 @@ void main() {
     const sunDir = unit2(scale(giant, -1));
     const inPlane = (v) => view2(g.toSolarPlane(v));
     const moonDir = unit2(view2(g.moon));
-    const sep = Math.acos(clamp3(dot3(scale(moonDir, -1), sunDir), -1, 1));
+    const sep = Math.acos(clamp3(dot4(scale(moonDir, -1), sunDir), -1, 1));
     const shadow2 = covered(sep, Math.asin(giantRadius / (Math.hypot(...g.moon) * distance)), (_a2 = g.solar.radius) != null ? _a2 : sunRadius);
     const eclipseDay = mod2(mod2(time - newYearTotality, calendarRound), 260);
-    const season = Math.max(smooth3(-4, 4, eclipseDay) * (1 - smooth3(74, 82, eclipseDay)), smooth3(126, 134, eclipseDay) * (1 - smooth3(204, 212, eclipseDay)));
+    const season = Math.max(smooth4(-4, 4, eclipseDay) * (1 - smooth4(74, 82, eclipseDay)), smooth4(126, 134, eclipseDay) * (1 - smooth4(204, 212, eclipseDay)));
     const axes = g.drakonAxes;
     return {
       time,
@@ -21145,12 +21537,12 @@ void main() {
       rotation: cloudRotation(time),
       toBody: (n3) => {
         const v = turn(apsis, n3);
-        return [dot3(v, g.toSurfaceFrame([1, 0, 0])), dot3(v, g.toSurfaceFrame([0, 1, 0])), dot3(v, g.toSurfaceFrame([0, 0, 1]))];
+        return [dot4(v, g.toSurfaceFrame([1, 0, 0])), dot4(v, g.toSurfaceFrame([0, 1, 0])), dot4(v, g.toSurfaceFrame([0, 0, 1]))];
       },
       fromBody: (v) => view2(g.toSurfaceFrame(v))
     };
   }
-  var ringAngle = (s, v) => Math.atan2(dot3(v, s.inPlane([0, 1, 0])), dot3(v, s.inPlane([1, 0, 0])));
+  var ringAngle = (s, v) => Math.atan2(dot4(v, s.inPlane([0, 1, 0])), dot4(v, s.inPlane([1, 0, 0])));
   var ZERO = orreryState(newYearTotality);
   var ZERO_MOON_ANGLE = ringAngle(ZERO, ZERO.moonDir);
   function marks(s) {
@@ -21291,8 +21683,8 @@ void main() {
     return -1;
   }
   function giantEnamelAt(e, s, n3) {
-    const lon = mod2(Math.atan2(dot3(n3, s.east), dot3(n3, s.prime)) + s.rotation + Math.PI, TAU) - Math.PI;
-    const lat = Math.asin(clamp3(dot3(n3, s.north), -1, 1));
+    const lon = mod2(Math.atan2(dot4(n3, s.east), dot4(n3, s.prime)) + s.rotation + Math.PI, TAU) - Math.PI;
+    const lat = Math.asin(clamp3(dot4(n3, s.north), -1, 1));
     const storm = stormInlay(lon, lat);
     return storm >= 0 ? storm : enamelAt(e, lon, lat);
   }
@@ -21596,9 +21988,9 @@ void main() {
     rod3(lowerEnd, sub(M, scale(unit2(sub(M, lowerEnd)), MOON_R * 0.8)), 3.5, 8);
     put(depth(G), () => {
       const [x, y] = P2(G);
-      if (!enamel.giant || !enamelSphere(ctx, x, y, GIANT_R * k, enamel.giant.palette, (n3) => giantEnamelAt(enamel.giant, s, n3), (n3) => smooth3(-0.1, 0.3, dot3(n3, s.sunDir)), [16, 10, 40]))
+      if (!enamel.giant || !enamelSphere(ctx, x, y, GIANT_R * k, enamel.giant.palette, (n3) => giantEnamelAt(enamel.giant, s, n3), (n3) => smooth4(-0.1, 0.3, dot4(n3, s.sunDir)), [16, 10, 40]))
         ball(ctx, x, y, GIANT_R * k, "#b8a8e8", "#6a52a8", "#1c1438");
-      const behind = clamp4(dot3(s.sunDir, scale(CAM_TOWARD, -1)), 0, 1);
+      const behind = clamp4(dot4(s.sunDir, scale(CAM_TOWARD, -1)), 0, 1);
       if (behind > 0.05) {
         ctx.strokeStyle = `rgba(255,226,180,${0.6 * behind})`;
         ctx.lineWidth = 1.8 * k;
@@ -21618,16 +22010,16 @@ void main() {
         ctx.arc(x, y, R * 2.6, 0, TAU);
         ctx.fill();
       }
-      if (!enamel.moon || !enamelSphere(ctx, x, y, R, enamel.moon.palette, (n3) => moonEnamelAt(enamel.moon, s, n3), (n3) => smooth3(-0.08, 0.2, dot3(n3, s.sunDir)) * (1 - 0.85 * s.shadow), [18, 14, 46]))
+      if (!enamel.moon || !enamelSphere(ctx, x, y, R, enamel.moon.palette, (n3) => moonEnamelAt(enamel.moon, s, n3), (n3) => smooth4(-0.08, 0.2, dot4(n3, s.sunDir)) * (1 - 0.85 * s.shadow), [18, 14, 46]))
         ball(ctx, x, y, R, "#cfe0d0", "#5d7f78", "#141a2e");
       const site = sites[siteKey];
       if (!site)
         return;
       const dir = s.fromBody(locationFor(site.lat, site.lon).zenith);
-      const facing = dot3(dir, CAM_TOWARD);
+      const facing = dot4(dir, CAM_TOWARD);
       if (facing > -0.1) {
         const tip = P2(add(M, scale(dir, MOON_R * 1.6))), at2 = P2(add(M, scale(dir, MOON_R)));
-        ctx.globalAlpha = smooth3(-0.1, 0.25, facing);
+        ctx.globalAlpha = smooth4(-0.1, 0.25, facing);
         ctx.strokeStyle = "#f0d79a";
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -21740,8 +22132,8 @@ void main() {
   var brassShade = (l) => l < 0.5 ? mixRGB(BRASS_DARK, BRASS_MID, l * 2) : mixRGB(BRASS_MID, BRASS_LIGHT, (l - 0.5) * 2);
   function drawGimbal(backCtx, frontCtx, g, P2) {
     const { centre, radius, basis } = g;
-    const scr = (v) => [centre[0] + dot3(v, basis.right) * radius, centre[1] - dot3(v, basis.up) * radius];
-    const toward = (v) => dot3(v, basis.view);
+    const scr = (v) => [centre[0] + dot4(v, basis.right) * radius, centre[1] - dot4(v, basis.up) * radius];
+    const toward = (v) => dot4(v, basis.view);
     const light2 = unit2(add(add(scale(basis.up, 0.5), scale(basis.right, -0.35)), scale(basis.view, 0.8)));
     const w = Math.max(0.7, radius / 150);
     const items = [];
@@ -21763,7 +22155,7 @@ void main() {
       ctx.stroke();
     };
     const faceShade = (normal, base) => {
-      const lit = Math.max(0, dot3(normal, light2));
+      const lit = Math.max(0, dot4(normal, light2));
       return clamp4(base + 0.6 * lit + 0.4 * Math.pow(lit, 30), 0, 1);
     };
     for (const ring of rings) {
@@ -22059,11 +22451,11 @@ void main() {
   var resetView = { yaw: 0, pitch: 14 };
   var auroraFloor = 1e-3;
   var auroraInterval = 33;
-  var vertexSource18 = `#version 300 es
+  var vertexSource19 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource18(mapWidth2, mapHeight2) {
+  function fragmentSource19(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -22279,7 +22671,7 @@ void main() {
     "uTrail"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource18, fragmentSource18(maps.width, maps.height));
+    made.prog = program(gl, vertexSource19, fragmentSource19(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -24084,6 +24476,7 @@ ${engraving}${notches}
     let treelineGL = null;
     let whiteTowerGL = null;
     let egregoreGL = null;
+    let sunRaysGL = null;
     let itinerary = null;
     let parkTreesGL = null;
     let cityFloorGL = null;
@@ -24351,6 +24744,7 @@ ${engraving}${notches}
         landGL = anyderGL = placesGL = null;
         academyGL = null;
         cloudsGL = null;
+        sunRaysGL = null;
         filigreeGL = null;
         for (const release of built) {
           try {
@@ -24362,11 +24756,12 @@ ${engraving}${notches}
         showFallback();
       }
     }
+    const SYNYDRON_HAZE = { cover: 0.35, glow: 0, sunward: 0 };
     const SITE_RENDERERS = {
       pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
-      near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree"],
+      near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree", "sunRays"],
       far: ["parkTrees"],
-      alsos: ["clouds"]
+      alsos: ["clouds", "sunRays"]
     };
     const rendererState = {};
     function buildRenderer(name) {
@@ -24412,6 +24807,8 @@ ${engraving}${notches}
           made = cloudsGL = createClouds(gl, { vistaDepth });
         else if (name === "academy")
           made = academyGL = createAcademy(gl);
+        else if (name === "sunRays")
+          made = sunRaysGL = createSunRays(gl);
         else if (name === "filigree")
           made = filigreeGL = createFiligree(gl, { trace: (spec) => eventsWorker == null ? void 0 : eventsWorker.postMessage(__spreadValues({ type: "filigree" }, spec)) });
         rendererState[name] = "built";
@@ -24605,7 +25002,8 @@ ${engraving}${notches}
         drift: motion.clouds,
         seaZ: ocean.seaZ,
         curvatureK: ocean.curvatureK,
-        seconds: weather.seconds
+        seconds: weather.seconds,
+        haze: SYNYDRON_HAZE
       } : alsosSky ? {
         width,
         height,
@@ -24731,6 +25129,13 @@ ${engraving}${notches}
         cloudsGL.draw(f9, "ground", clouds);
       if (surfaceReady() && filigreeGL)
         filigreeGL.draw(f9, { site, width, height, eye: (_k = vistas.get(site)) == null ? void 0 : _k.eye, seconds: weather.seconds, time });
+      if (surfaceReady() && sunRaysGL) {
+        sunRaysGL.mask(f9, { site, width, height }, (half, size) => {
+          if (clouds)
+            cloudsGL.draw(half, "open", __spreadValues(__spreadValues({}, clouds), size));
+        });
+        sunRaysGL.draw(f9, { site, width, height });
+      }
       if (surfaceReady() && shrineGL)
         shrineGL.draw(clouds ? __spreadProps(__spreadValues({}, f9), { day: f9.day * cloudDimming(clouds.weather) }) : f9, { site, width, height });
     }
@@ -25009,6 +25414,12 @@ ${engraving}${notches}
         site: (key) => chooseSite(key),
         get stormVolume() {
           return cloudsGL == null ? void 0 : cloudsGL.volume;
+        },
+        get sunRays() {
+          return sunRaysGL == null ? void 0 : sunRaysGL.settings;
+        },
+        get synydronHaze() {
+          return SYNYDRON_HAZE;
         }
       };
       window.observatory = handle;

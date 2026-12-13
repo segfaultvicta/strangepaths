@@ -97,6 +97,10 @@ const SHIFT_LEVEL = 3
 // the storm moved: the edges lurched about a kilometre per kilometre of travel, back and forth at each texel, and the
 // storm volume's towers, which grow by their distance behind the edge, spasmed in motion.)
 const BEND_TRAVEL = 1800
+// The damp air's depth straight up, from the driest air to the dampest (sim/alsos-sky.js humid 0 to 1).
+const HUMID_DEPTH = [.012, .075]
+// The aureole round the sun: its tight core and its wide glow (gl/clouds.js aureole).
+const AUREOLE = [.55, .3]
 // The storm's towering wall (stormFace) is off: the face was not acceptable in motion (user decision 2026-12-13). The
 // storm volume (gl/storm-volume.js) stands on the layer instead, where the clouds are drawn with `volume`.
 const STORM_WALL = false
@@ -113,9 +117,11 @@ precision highp sampler2D;
 uniform vec2 uResolution;
 uniform float uPixel, uVistaRowScale, uDay, uBlush, uCoverage, uK, uSeaZ, uSeconds;
 uniform vec3 uForward, uRight, uUp, uSun, uSkyColor, uLowColor, uFlash;
+uniform float uRainbow;       // the rainbows' strength (0 for none)
+uniform float uShowers;       // passing showers (Synydron's: sim/sea-climate.js showers)
 uniform vec2 uBolt;           // 1 with a bolt, its seed
 uniform ivec2 uVistaSize;
-uniform int uOne, uPart;      // 0 sky, 1 ground, 2 env, 3 lightning's light on the ground
+uniform int uOne, uPart;      // 0 sky, 1 ground, 2 env, 3 lightning's light on the ground, 4 open sky (gl/sun-rays.js mask)
 uniform int uFlatSea;         // 1 where the ground below is the sea's flat level (Synydron), 0 over land (the Alsos)
 uniform vec4 uCloud;          // threshold, darkness, base (km above the eye), rain
 uniform vec3 uDrift;          // km east and north; and the cover (0–1)
@@ -125,6 +131,11 @@ uniform vec3 uDrift;          // km east and north; and the cover (0–1)
 uniform vec3 uFront;
 uniform vec4 uCloudUp, uCloudDown, uStorm, uStormCloud;
 uniform vec2 uStormHere;      // stormShift's own value where the observer is (leading, trailing), from the CPU
+uniform vec4 uHumid_;
+#define uHumid uHumid_.x        // the damp air's depth straight up (0 for none): veils the low sky and the giant there
+#define uRays uHumid_.y         // the aureole's strength
+#define uVeilCover uHumid_.z    // how much the veil hides what is behind it (1: wholly; less, it lightens it instead)
+#define uSunward uHumid_.w      // how much the veil brightens toward the sun (none at Synydron, user 2026-12-13)
 uniform sampler2D uVistaDepth, uNoise;
 out vec4 fragColor;
 const float TAU = 6.283185307179586;
@@ -155,7 +166,17 @@ float stormShift(float across, float side) {
 }
 // The weather over a point (km east and north): threshold, darkness, base, rain, as uCloud.
 vec4 weatherAt(vec2 p) {
-  if (uFront.z <= 0.) return uCloud;
+  if (uFront.z <= 0.) {
+    if (uShowers <= 0.) return uCloud;
+    // Passing showers: cells of heavier, darker cloud raining, riding with the clouds.
+    // (Broad and soft: sharp cells cut the clouds into hard dark slivers.)
+    float cell = smoothstep(.5, .8, textureLod(uNoise, (p - uDrift.xy) / 41., 3.5).g) * uShowers;
+    vec4 w = uCloud;
+    w.x -= .25 * cell;
+    w.y = max(w.y, .35 * cell);
+    w.w = max(w.w, cell);
+    return w;
+  }
   float along = dot(p, uFront.xy), k = clamp(-along / uFront.z, -1., 1.);
   vec4 w = k > 0. ? mix(uCloud, uCloudUp, k) : mix(uCloud, uCloudDown, -k);
   if (uStorm.w <= 0.) return w;
@@ -192,7 +213,7 @@ float layerDistance(float slope, float height) { return 2. * height / (slope + s
 // of km wide. Returns how much they hide.
 float rainAlong(vec2 ahead, float slope, float far) {
   float from = 6., to = min(far, 90.);
-  if ((uCloud.w <= 0. && uStorm.w <= 0. && uFront.z <= 0.) || to <= from) return 0.;
+  if ((uCloud.w <= 0. && uStorm.w <= 0. && uFront.z <= 0. && uShowers <= 0.) || to <= from) return 0.;
   const int STEPS = 14;
   float ratio = pow(to / from, 1. / float(STEPS)), d = from, depth = 0.;
   for (int i = 0; i < STEPS * uOne; i++) {
@@ -303,6 +324,73 @@ vec4 stormFace(vec2 ahead, float slope, float pixel, out float t) {
   return vec4(colour * cover, cover);
 }
 
+// The aureole: sunlight scattered forward in the damp air round the sun, stronger the more air lies toward it (a low
+// sun's), and hidden by the cloud before it, the more so the thicker and darker. (It replaced shafts gathered under
+// the layer, which never showed as beams at the Alsos, where the layer is low; their bias glowed round a low sun,
+// which the user liked, but swelled into a blinding blot behind thick cloud.)
+vec3 aureole(vec3 r) {
+  if (uHumid <= 0. || uSun.z < -.03) return vec3(0.);
+  float c = max(dot(r, uSun), 0.);
+  float e = max(uSun.z, 0.), mass = 1. / (e + .15 * pow(degrees(asin(e)) + 3.885, -1.253));
+  float air = 1. - exp(-uHumid * mass * 1.5);
+  vec2 q = uSun.xy / max(uSun.z, .035) * uCloud.z;
+  vec4 w = weatherAt(q);
+  // (Even thin cloud before the sun takes most of it: the sun behind thin cloud was a blinding blot.)
+  float through = 1. - min(1., cloudAmount(cloudShape(q, 4.), .15, w) * (1.4 + .6 * w.y));
+  // Above all round a low sun, through the most air.
+  float low = .25 + .75 * (1. - smoothstep(.06, .4, uSun.z));
+  float sunUp = smoothstep(-.03, .05, uSun.z);
+  vec3 sun = (vec3(1., .86, .66) * uDay + vec3(.85, .4, .2) * uBlush * 1.5) * sunUp;
+  return sun * air * low * through * through * through * (${f(AUREOLE[0])} * pow(c, 60.) + ${f(AUREOLE[1])} * pow(c, 10.)) * uRays;
+}
+
+// How much sunlight reaches the air about the observer: the cloud where the sun's ray meets the layer, as the aureole
+// reads it. (Rainbows need the sun on the rain.)
+float sunOnUs() {
+  if (uSun.z <= 0.) return 0.;
+  vec2 q = uSun.xy / max(uSun.z, .035) * uCloud.z;
+  vec4 w = weatherAt(q);
+  return 1. - min(1., cloudAmount(cloudShape(q, 4.), .15, w) * (1.4 + .6 * w.y));
+}
+
+// The colours of a bow, across it from its violet edge (0) to its red one (1), and a little beyond either.
+vec3 bowColours(float t) {
+  float r = smoothstep(.4, .8, t) + .35 * (1. - smoothstep(-.1, .12, t));
+  float g = clamp(1. - abs(t - .48) / .32, 0., 1.);
+  float b = 1. - smoothstep(.15, .5, t);
+  float edges = smoothstep(-.15, .05, t) * (1. - smoothstep(.95, 1.15, t));
+  return vec3(r, g, b) * edges;
+}
+
+// Rainbows (2026-12-13; the Alsos and Synydron): in falling rain, lit by the sun, round the point opposite it. The
+// primary bow from about 40.6° (violet, inside) to 42.4° (red, outside), the sky brighter inside it; the secondary,
+// fainter, from about 50.4° (red, inside) to 53.5° (violet). Its rain is measured along the view from close by out to
+// far (the ground, or the cloud base), smoother than the rain's shafts (rainAlong starts 6 km out, and under a low
+// base that left the bow only slivers by the horizon). Called once, in main.
+vec3 rainbow(vec3 r, vec2 ahead, float slope, float far, float lit) {
+  if (uRainbow <= 0. || lit <= 0. || uSun.z <= -.01) return vec3(0.);
+  float theta = acos(clamp(-dot(r, uSun), -1., 1.));
+  if (theta > .96 || theta < .45) return vec3(0.);
+  float from = .5, to = min(far, 60.), depth = 0.;
+  if (to <= from) return vec3(0.);
+  float ratio = pow(to / from, 1. / 10.), d = from;
+  for (int i = 0; i < 10 * uOne; i++) {
+    float stride = d * (ratio - 1.);
+    vec2 at = ahead * (d + stride * .5);
+    float shaft = textureLod(uNoise, (at - uDrift.xy) / 37., 2.).r;
+    depth += weatherAt(at).w * stride * (.5 + smoothstep(.4, .75, shaft));
+    d *= ratio;
+  }
+  float rain = 1. - exp(-depth * .2);
+  vec3 primary = bowColours((theta - .7086) / .0314);
+  vec3 secondary = bowColours((.9338 - theta) / .054) * .38;
+  // (Brighter inside the primary bow, toward it.)
+  vec3 inside = vec3(.16) * smoothstep(.5, .7, theta) * (1. - smoothstep(.70, .72, theta));
+  float sunlight = uDay * lit * smoothstep(-.01, .04, uSun.z);
+  vec3 tint = vec3(1., .94, .84) + vec3(.2, -.05, -.25) * uBlush;
+  return (primary + secondary + inside) * tint * sunlight * rain * uRainbow * .5;
+}
+
 void main() {
   vec3 r = uPart == 2 ? envDir(gl_FragCoord.xy / vec2(${f(ENV_WIDTH)}, ${f(ENV_HEIGHT)}))
                       : paniniRay((gl_FragCoord.xy - .5 * uResolution) * uPixel);
@@ -323,6 +411,12 @@ void main() {
     float d0 = texelFetch(uVistaDepth, ivec2(k.x, r0), 0).r, d1 = texelFetch(uVistaDepth, ivec2(k.x, r1), 0).r;
     if (d0 > 0. && d1 > 0.) ground = mix(d0, d1, fract(at));
   }
+  // The open-sky mask (gl/sun-rays.js): land is closed.
+  if (uPart == 4 && ground > 0.) { fragColor = vec4(0., 0., 0., 1.); return; }
+  // (Once here, for the sky and the ground both: Direct3D copies a function into every place it is called.)
+  vec4 rays = vec4(uPart <= 1 ? aureole(r) : vec3(0.), 0.);
+  float lit = uPart <= 1 && uRainbow > 0. ? sunOnUs() : 0.;
+  vec3 bow = rainbow(r, ahead, slope, ground > 0. ? ground : (slope > 0. ? layerDistance(slope, uCloud.z) : 60.), lit);
   if (uPart == 1 || uPart == 3) {
     if (ground <= 0.) return;
     // The sea exactly, not the vista's coarse steps.
@@ -362,7 +456,9 @@ void main() {
     // Lightning lights the murk and the rain round about it.
     vec3 flash = vec3(.72, .74, 1.) * uFlash.z * .6 * exp(-struck / 25.) * (1. - clear);
     flash += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, ground) * uFlash.z * 1.5 * (1. - .5 * rain);
-    fragColor = vec4(air * veil * (1. - rain) + wet * rain + flash, 1. - through * clear);
+    vec4 seenHere = vec4(air * veil * (1. - rain) + wet * rain + flash + bow, 1. - through * clear);
+    // The rays in front of it all.
+    fragColor = vec4(seenHere.rgb * (1. - rays.a) + rays.rgb, 1. - (1. - seenHere.a) * (1. - rays.a));
     return;
   }
 
@@ -397,9 +493,13 @@ void main() {
   vec3 bright = vec3(.84, .87, .92) * uDay + uLowColor * .25;
   vec3 deep = mix(vec3(.42, .46, .53), vec3(.13, .16, .175), w.y) * uDay + uLowColor * .1;
   vec3 colour = mix(deep, bright, light) * clamp(1. + fold * .9, .55, 1.6);
-  // The sun behind it, through its thin parts; and a low sun's red on its underside.
-  float toSun = max(dot(r, uSun), 0.);
-  colour += vec3(1., .86, .66) * uDay * (1. - uCoverage) * light * (.5 * pow(toSun, 24.) + .9 * pow(toSun, 300.));
+  // The sun behind it, through its thin parts; and a low sun's red on its underside. Wide round a low sun (the
+  // burst over the giant's limb in an eclipse, which the user loved), a few degrees round a high one: there the wide
+  // cone, about 14 degrees, clipped any cloud near the sun to a huge flat white ball (user, 2026-12-13).
+  float toSun = max(dot(r, uSun), 0.), highSun = smoothstep(.12, .35, uSun.z);
+  vec2 behind = mix(vec2(24., 300.), vec2(150., 1500.), highSun);
+  colour += vec3(1., .86, .66) * uDay * (1. - uCoverage) * light * mix(1., light, highSun)
+          * (mix(.5, .3, highSun) * pow(toSun, behind.x) + mix(.9, .8, highSun) * pow(toSun, behind.y));
   colour += vec3(.85, .34, .17) * uBlush * (.15 + .5 * pow(toSun, 3.)) * (1. - .75 * w.y) * (.6 + clamp(fold, -.35, .6));
   // Lightning within it.
   float near = length(p - uFlash.xy);
@@ -421,7 +521,7 @@ void main() {
   alpha *= mix(1. - smoothstep(70., 190., d), 1., smoothstep(.55, .85, w.y));
   float rain = rainAlong(ahead, slope, d);
   wet += vec3(.72, .74, 1.) * uFlash.z * .5 * exp(-near / 25.);
-  vec3 seen = colour * alpha * (1. - rain) + wet * rain;
+  vec3 seen = colour * alpha * (1. - rain) + wet * rain + bow;
   seen += vec3(.86, .88, 1.) * boltLight(ahead, slope, across, pixel, 1e6) * uFlash.z * 1.5 * (1. - .5 * rain);
   float cover = 1. - (1. - alpha) * (1. - rain);
   // The storm's towers and anvil: what lies nearer than the layer in front of it, the rest behind.
@@ -429,6 +529,19 @@ void main() {
   marchStorm(r, d, pixel, before, beyond);
   seen = before.rgb + before.a * (seen + (1. - cover) * beyond.rgb);
   cover = 1. - before.a * (1. - cover) * beyond.a;
+  // The open-sky mask: how much the clouds and storm leave open (the damp air is no screen).
+  if (uPart == 4) { fragColor = vec4(1. - cover, 0., 0., 1.); return; }
+  // The damp air beyond the clouds: thickening toward the horizon by the air's length there (Kasten and Young's air
+  // mass), milky, and brighter toward the sun. It veils the giant's lower part, which is beyond all the air.
+  if (uHumid > 0. && uPart == 0) {
+    float e = max(r.z, 0.), mass = 1. / (e + .15 * pow(degrees(asin(e)) + 3.885, -1.253));
+    float veil = 1. - exp(-uHumid * mass);
+    vec3 milk = mix(murk(0.), vec3(.7, .74, .78) * uDay + uLowColor * .5, .45)
+              + vec3(1., .88, .7) * uDay * uSunward * (.35 * pow(max(dot(r, uSun), 0.), 8.) + .15 * pow(max(dot(r, uSun), 0.), 2.));
+    // (Where it hides less of what is behind, it adds less of itself too, or it would only brighten.)
+    seen += (1. - cover) * milk * veil * mix(.55, 1., uVeilCover);
+    cover = 1. - (1. - cover) * (1. - veil * uVeilCover);
+  }
   // A storm's wall: in front of the layer where it is nearer, else behind it.
   float faceT;
   vec4 face = ${STORM_WALL ? "stormFace(ahead, slope, pixel, faceT)" : "vec4(0.); faceT = 1e9"};
@@ -438,7 +551,7 @@ void main() {
     seen = mix(seen + (1. - cover) * face.rgb, face.rgb + (1. - face.a) * seen, ahead_);
     cover = 1. - (1. - cover) * (1. - face.a);
   }
-  fragColor = vec4(seen, cover);
+  fragColor = vec4(seen * (1. - rays.a) + rays.rgb, 1. - (1. - cover) * (1. - rays.a));
 }`
 
 // The pass's source, for compile checks.
@@ -446,11 +559,11 @@ export const cloudShaderSources = () => ({ vertex: vertexSource, fragment: fragm
 
 const UNIFORM_NAMES = ["uResolution", "uPixel", "uVistaRowScale", "uDay", "uBlush", "uCoverage", "uK", "uSeaZ", "uSeconds", "uForward",
   "uRight", "uUp", "uSun", "uSkyColor", "uLowColor", "uFlash", "uBolt", "uVistaSize", "uOne", "uPart", "uCloud", "uDrift", "uVistaDepth", "uNoise", "uPanini", "uFlatSea", "uFront", "uCloudUp", "uCloudDown", "uStorm", "uStormCloud", "uStormHere",
-  "uVolume", "uVolumeShape", "uVolumeSteps", "uStormBase", "uStormDetail"]
+  "uHumid_", "uRainbow", "uShowers", "uVolume", "uVolumeShape", "uVolumeSteps", "uStormBase", "uStormDetail"]
 // (The storm volume's 3D textures sit on units of their own: a 2D and a 3D sampler may not share one. Binding a 3D
 // texture leaves the scene's 2D bindings on those units as they are.)
 const VISTA_UNIT = 14, NOISE_UNIT = 15, STORM_BASE_UNIT = 12, STORM_DETAIL_UNIT = 13
-const PARTS = { sky: 0, ground: 1, env: 2, light: 3 }
+const PARTS = { sky: 0, ground: 1, env: 2, light: 3, open: 4 }
 
 export function createClouds(gl, { vistaDepth }) {
   const built = []
@@ -493,14 +606,16 @@ export function createClouds(gl, { vistaDepth }) {
     const volume = { ...STORM_VOLUME }
 
     return {
-      // frame: the surface frame; part: "sky", "ground" or "env" (into whatever framebuffer is bound); u: { width, height,
+      // frame: the surface frame; part: "sky", "ground", "env" or "open" (the sunbeams' mask) (into whatever framebuffer is bound); u: { width, height,
       // weather ({ cover, dark, base, rain }), drift (km), seaZ, curvatureK, seconds }.
       draw(frame, part, u) {
         // A travelling weather (u.front: sim/alsos-sky.js) draws its plain weather here and its storm as a band.
         const { front } = u
         const { cover, dark, base, rain } = front ? front.now : u.weather
         const storm = front?.storm
-        if (cover < .01 && rain <= 0 && !storm && !(front && front.up.cover >= .01)) return
+        // The damp air's depth straight up (the Alsos: sim/alsos-sky.js humid).
+        const humid = (part === "sky" || part === "ground") && u.weather.humid > 0 ? (HUMID_DEPTH[0] + (HUMID_DEPTH[1] - HUMID_DEPTH[0]) * u.weather.humid) * volume.humid : 0
+        if (part !== "open" && cover < .01 && rain <= 0 && !(u.weather.showers > 0) && !storm && !(front && front.up.cover >= .01) && humid <= 0) return
         let flash
         if (front) {
           // Lightning in the storm, wherever it is (most often while it is near), never out of a clear sky.
@@ -537,7 +652,10 @@ export function createClouds(gl, { vistaDepth }) {
         gl.uniform1f(U.uSeconds, wrap(u.seconds, 1200))
         gl.uniform1i(U.uOne, 1)
         gl.uniform1i(U.uPart, PARTS[part])
-        const volumeOn = !!(u.volume && storm && part === "sky")
+        gl.uniform1f(U.uRainbow, part === "env" ? 0 : volume.rainbow)
+        gl.uniform1f(U.uShowers, front ? 0 : u.weather.showers ?? 0)
+        gl.uniform4f(U.uHumid_, humid, volume.rays * (u.haze?.glow ?? 1), u.haze?.cover ?? 1, u.haze?.sunward ?? 1)
+        const volumeOn = !!(u.volume && storm && (part === "sky" || part === "open"))
         if (volumeOn && !stormNoise) { stormNoise = createStormNoise(gl); built.push(() => stormNoise.destroy()); gl.useProgram(prog); gl.bindVertexArray(vao) }
         gl.uniform4f(U.uVolume, volumeOn ? 1 : 0, volume.top, volume.cell, volume.density)
         gl.uniform4f(U.uVolumeShape, volume.anvil, volume.grow, volume.billow, volume.erode)
@@ -567,7 +685,10 @@ export function createClouds(gl, { vistaDepth }) {
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
           gl.uniform1i(U.uPart, PARTS.ground)
         }
+        // (The open-sky mask is written as it is, not blended.)
+        if (part === "open") gl.disable(gl.BLEND)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
+        if (part === "open") gl.enable(gl.BLEND)
         gl.activeTexture(gl.TEXTURE0)
         gl.bindVertexArray(null)
       },

@@ -27,7 +27,7 @@ const probes = {
   "aurora surges": t => surge(t),
   "Alsos spells": t => spellAt(t),
   "Alsos high days": t => highDayAt(t),
-  "Alsos clouds": t => { const s = alsosSkyAt(t); return [s.cover, s.dark, s.base, s.rain, s.storm, s.front.storm?.centre ?? 0]; },
+  "Alsos clouds": t => { const s = alsosSkyAt(t); return [s.cover, s.dark, s.base, s.rain, s.storm, s.humid, s.front.storm?.centre ?? 0]; },
   "Alsos snow": t => snowAt(t),
   "Alsos fog": t => fogAt(t, s => skyAt(s, alsos)),
   "Alsos climate": t => climateAt(t).fog,

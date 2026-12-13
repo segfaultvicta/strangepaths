@@ -12,29 +12,30 @@ import { roundDay } from "./round.js"
 import { spellAt, highDayAt, LOCAL_NOON, MIST_WIND_HEADING } from "./alsos-mist.js"
 
 // By month and for the year-end days: cover (0–1), dark (0–1), base (km over the gallery), heap (how much cloud the
-// afternoon builds), storm (the chance of a thunderstorm afternoon), drizzle (0–1).
+// afternoon builds), storm (the chance of a thunderstorm afternoon), drizzle (0–1), humid (0–1: how thick the damp air
+// lies toward the horizon, veiling the giant's lower part).
 export const ALSOS_SKY = [
-  ["Pachnon",       .35, .2,  2.6, 0,   0,   0],
-  ["Glaukon",       .35, .2,  2.6, 0,   0,   0],
-  ["Selason",       .4,  .25, 2.2, .05, 0,   0],
-  ["Auxesis",       .45, .3,  1.5, .2,  0,   .1],
-  ["Epiklysis",     .72, .55, .55, .25, .05, .5],
-  ["Ardeusis",      .75, .6,  .45, .3,  .1,  .6],
-  ["Ombroessa",     .78, .6,  .4,  .3,  .12, .6],
-  ["Anthoessa",     .5,  .35, .9,  .55, .15, .15],
-  ["Koralloessa",   .25, .2,  1.4, .8,  .2,  0],
-  ["Eschareion",    .12, .2,  1.7, 1,   .35, 0],
-  ["Typheion",      .15, .22, 1.6, 1,   .4,  0],
-  ["Kaumateion",    .12, .2,  1.7, 1,   .35, 0],
-  ["Sykophoria",    .2,  .25, 1.4, .8,  .25, 0],
-  ["Botryophoria",  .3,  .3,  1.2, .5,  .1,  0],
-  ["Stachyophoria", .4,  .35, 1.0, .3,  .05, .05],
-  ["Phyllokrypta",  .55, .45, .7,  .1,  0,   .2],
-  ["Omichlokrypta", .8,  .55, .35, 0,   0,   .35],
-  ["Spodokrypta",   .55, .4,  .8,  0,   0,   .15],
-  ["year-end",      .5,  .4,  .9,  0,   0,   .1],
+  ["Pachnon",       .35, .2,  2.6, 0,   0,   0, .2],
+  ["Glaukon",       .35, .2,  2.6, 0,   0,   0, .15],
+  ["Selason",       .4,  .25, 2.2, .05, 0,   0, .25],
+  ["Auxesis",       .45, .3,  1.5, .2,  0,   .1, .4],
+  ["Epiklysis",     .72, .55, .55, .25, .05, .5, .75],
+  ["Ardeusis",      .75, .6,  .45, .3,  .1,  .6, .85],
+  ["Ombroessa",     .78, .6,  .4,  .3,  .12, .6, .9],
+  ["Anthoessa",     .5,  .35, .9,  .55, .15, .15, .75],
+  ["Koralloessa",   .25, .2,  1.4, .8,  .2,  0, .6],
+  ["Eschareion",    .12, .2,  1.7, 1,   .35, 0, .55],
+  ["Typheion",      .15, .22, 1.6, 1,   .4,  0, .6],
+  ["Kaumateion",    .12, .2,  1.7, 1,   .35, 0, .55],
+  ["Sykophoria",    .2,  .25, 1.4, .8,  .25, 0, .5],
+  ["Botryophoria",  .3,  .3,  1.2, .5,  .1,  0, .45],
+  ["Stachyophoria", .4,  .35, 1.0, .3,  .05, .05, .45],
+  ["Phyllokrypta",  .55, .45, .7,  .1,  0,   .2, .55],
+  ["Omichlokrypta", .8,  .55, .35, 0,   0,   .35, .8],
+  ["Spodokrypta",   .55, .4,  .8,  0,   0,   .15, .5],
+  ["year-end",      .5,  .4,  .9,  0,   0,   .1, .4],
 ]
-const KEYS = ["cover", "dark", "base", "heap", "storm", "drizzle"]
+const KEYS = ["cover", "dark", "base", "heap", "storm", "drizzle", "humid"]
 const MIDDLES = ALSOS_SKY.map((_, i) => i < solarMonths.length ? (i + .5) * monthLength : (solarMonths.length * monthLength + solarYear) / 2)
 function byMonth(time) {
   const day = ((time % solarYear) + solarYear) % solarYear
@@ -86,7 +87,10 @@ export function plainSkyAt(time) {
   dark = Math.max(dark, .35 * build)
   // Drizzle under the wet months' low grey.
   const drizzle = m.drizzle * smooth(.45, .75, dark) * (1 - clear)
-  return { cover: clamp(cover, 0, .95), dark: clamp(dark, 0, 1), base: Math.max(.3, base), rain: drizzle * .45 }
+  // The damp air: thicker in a misty spell and in the mornings, before the sun has warmed it.
+  const morning = 1 - smooth(.3, .55, hour) * (1 - smooth(.85, 1, hour))
+  const humid = clamp(m.humid * mix(.8, 1.25, spell) * (1 + .35 * morning), 0, 1)
+  return { cover: clamp(cover, 0, .95), dark: clamp(dark, 0, 1), base: Math.max(.3, base), rain: drizzle * .45, humid }
 }
 
 // Today's storm, if any: where its middle is (km downwind of the observer; negative while it is still coming), or null.
@@ -119,7 +123,7 @@ export function alsosSkyAt(time) {
   const plain = plainSkyAt(time), front = stormFront(time), storm = stormOver(front)
   const at = Object.fromEntries(Object.keys(STORM_SKY).map(key => [key, mix(plain[key], STORM_SKY[key], storm)]))
   return {
-    ...at, storm,
+    ...at, storm, humid: plain.humid,
     front: { storm: front, now: plain, up: plainSkyAt(time + FRONT_LEAD), down: plainSkyAt(time - FRONT_LEAD) },
   }
 }

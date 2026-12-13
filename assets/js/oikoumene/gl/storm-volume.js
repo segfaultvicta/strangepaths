@@ -20,6 +20,9 @@ export const STORM_VOLUME = {
   erode: .45,      // detail erosion (0–1)
   steps: 260,      // most steps a ray takes
   lightSteps: 5,   // steps toward the sun
+  rays: 1,         // the aureole's strength round the sun (gl/clouds.js aureole): a console knob
+  rainbow: 1,      // the rainbows' strength (gl/clouds.js rainbow): a console knob
+  humid: 1,        // the damp air's strength (gl/clouds.js HUMID_DEPTH): a console knob, with the storm's
 }
 
 const f = value => value.toFixed(5)

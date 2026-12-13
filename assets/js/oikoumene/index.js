@@ -26,6 +26,7 @@ import { decodeLand } from "./sim/land.js"
 import { createClouds, cloudDimming } from "./gl/clouds.js"
 import { createFiligree } from "./gl/filigree.js"
 import { createEgregore, EGREGORE_RANGE_KM } from "./gl/egregore.js"
+import { createSunRays } from "./gl/sun-rays.js"
 import { createItinerary, egregoreFrom } from "./sim/egregore.js"
 import { eyeAboveGroundKm } from "./sim/shrine.js"
 import { buildLightMap } from "./sim/mist.js"
@@ -242,6 +243,7 @@ export function createOikoumene(root) {
   let treelineGL = null
   let whiteTowerGL = null
   let egregoreGL = null
+  let sunRaysGL = null
   // The Egregore's itinerary (sim/egregore.js), once the maps are in (it meanders over land).
   let itinerary = null
   let parkTreesGL = null
@@ -539,6 +541,7 @@ export function createOikoumene(root) {
       landGL = anyderGL = placesGL = null
       academyGL = null
       cloudsGL = null
+      sunRaysGL = null
       filigreeGL = null
       for (const release of built) {
         try {
@@ -555,11 +558,15 @@ export function createOikoumene(root) {
   // instead of all at startup: each compiles its shaders as it is built, and every page load used to compile every
   // site's. Data that arrived before (the treeline mask, the city's textures, the meadow) is applied as each is built.
   // One that fails to build is logged and left out (its site draws without it); the rest of the sky carries on.
+  // Synydron's damp air (gl/clouds.js uHumid_): how much its veil hides what is behind it, the glow round its low sun
+  // (the aureole) and the veil's brightening toward the sun. No glow at all: its own sunrises and sunsets, pink, are
+  // kept as they were (user, 2026-12-13). Live from the console (window.observatory.synydronHaze).
+  const SYNYDRON_HAZE = { cover: .35, glow: 0, sunward: 0 }
   const SITE_RENDERERS = {
     pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
-    near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree"],
+    near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree", "sunRays"],
     far: ["parkTrees"],
-    alsos: ["clouds"],
+    alsos: ["clouds", "sunRays"],
   }
   const rendererState = {}   // name: "built" or "failed"
   function buildRenderer(name) {
@@ -588,6 +595,7 @@ export function createOikoumene(root) {
         if (cityGnosis) cityFloorGL.setGnosis(cityGnosis)
       } else if (name === "clouds") made = cloudsGL = createClouds(gl, { vistaDepth })
       else if (name === "academy") made = academyGL = createAcademy(gl)
+      else if (name === "sunRays") made = sunRaysGL = createSunRays(gl)
       // Synydron's bloom filigree: strands traced in the events worker (mostly idle; the vista worker can be busy).
       else if (name === "filigree") made = filigreeGL = createFiligree(gl, { trace: spec => eventsWorker?.postMessage({ type: "filigree", ...spec }) })
       rendererState[name] = "built"
@@ -753,6 +761,8 @@ export function createOikoumene(root) {
     const alsosSky = site === "alsos" && cloudsGL && vistaOnGPU === site ? alsosSkyAt(time) : null
     const clouds = ocean && cloudsGL ? {
       width, height, weather: seaParams, drift: motion.clouds, seaZ: ocean.seaZ, curvatureK: ocean.curvatureK, seconds: weather.seconds,
+      // Its haze lightens the pink low sky rather than hiding it, and its low sun's glow keeps the pink (user, 2026-12-13).
+      haze: SYNYDRON_HAZE,
     } : alsosSky ? {
       width, height, weather: alsosSky, seconds: weather.seconds, seaZ: -.25, flatSea: false, volume: true, curvatureK: 1 / (2 * moonRadius),
       // Its weather travels with the prevailing breeze: storms come up over the upwind horizon.
@@ -859,6 +869,12 @@ export function createOikoumene(root) {
     if (surfaceReady() && clouds) cloudsGL.draw(f, "ground", clouds)
     // The bloom filigree above its rooftops (straight after the academy, whose depth hides what is behind its towers).
     if (surfaceReady() && filigreeGL) filigreeGL.draw(f, { site, width, height, eye: vistas.get(site)?.eye, seconds: weather.seconds, time })
+    // Sunbeams streaming round whatever stands before the sun (the Alsos and Synydron), over everything far and the land; under the
+    // gallery, which is nearer than the air they light.
+    if (surfaceReady() && sunRaysGL) {
+      sunRaysGL.mask(f, { site, width, height }, (half, size) => { if (clouds) cloudsGL.draw(half, "open", { ...clouds, ...size }) })
+      sunRaysGL.draw(f, { site, width, height })
+    }
     // The tower last: the nearest thing to the observer and solid, so it covers everything behind it.
     if (surfaceReady() && shrineGL) shrineGL.draw(clouds ? { ...f, day: f.day * cloudDimming(clouds.weather) } : f, { site, width, height })
   }
@@ -1121,6 +1137,9 @@ export function createOikoumene(root) {
       site: key => chooseSite(key),
       // The Alsos storm volume's settings (gl/storm-volume.js STORM_VOLUME), live: change a field, see it next frame.
       get stormVolume() { return cloudsGL?.volume },
+      // The sunbeams' settings (gl/sun-rays.js SUN_RAYS), live.
+      get sunRays() { return sunRaysGL?.settings },
+      get synydronHaze() { return SYNYDRON_HAZE },
     }
     window.observatory = handle
     cleanups.push(() => { if (window.observatory === handle) delete window.observatory })
