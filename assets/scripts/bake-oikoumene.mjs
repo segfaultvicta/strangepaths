@@ -11,6 +11,7 @@ import { bakeLandUse } from "./lib/land-use-bake.mjs"
 import { bakePlaces } from "./lib/land-places-bake.mjs"
 import { decodeLand } from "../js/oikoumene/sim/land.js"
 import { bakeTheoria, DEM_TILES, demTileUrl } from "./lib/massif-bake.mjs"
+import { bakeWadi, wadiImage, wadiFingerprint, WADI_TILE, WADI_ATTRIBUTION } from "./lib/wadi-bake.mjs"
 import { readGeoTIFF } from "./lib/geotiff.mjs"
 import { existsSync } from "node:fs"
 import { readPNG, writePNG } from "./lib/png.mjs"
@@ -20,7 +21,7 @@ import { bakeClouds } from "./lib/clouds-bake.mjs"
 import { bakeEclipses } from "./lib/eclipse-bake.mjs"
 import { decodeHeightmapRG } from "../js/oikoumene/sim/terrain.js"
 
-const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only land, or -- --only eclipses, or -- --only massif)"
+const usage = "usage: npm run bake:oikoumene --prefix assets -- --seed <integer>   (or -- --only city, or -- --only land, or -- --only eclipses, or -- --only massif, or -- --only wadi)"
 const repo = new URL("../../", import.meta.url)
 const repoPath = p => fileURLToPath(new URL(p, repo))
 const outDir = repoPath("priv/static/images/oikoumene/")
@@ -28,10 +29,11 @@ const outDir = repoPath("priv/static/images/oikoumene/")
 // The arguments are checked before anything is written, so a mistyped command can't overwrite the committed bake.
 const onlyIndex = process.argv.indexOf("--only")
 const only = onlyIndex === -1 ? undefined : process.argv[onlyIndex + 1]
+const wadiOnly = only === "wadi"
 const cityOnly = only === "city", eclipsesOnly = only === "eclipses", landOnly = only === "land", massifOnly = only === "massif"
 const seedIndex = process.argv.indexOf("--seed")
 const seedText = seedIndex === -1 ? undefined : process.argv[seedIndex + 1]
-if ((only !== undefined && !cityOnly && !eclipsesOnly && !landOnly && !massifOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
+if ((only !== undefined && !wadiOnly && !cityOnly && !eclipsesOnly && !landOnly && !massifOnly) || (only === undefined && (seedText === undefined || !/^-?\d+$/.test(seedText)))) {
   console.error(usage)
   process.exit(1)
 }
@@ -77,6 +79,22 @@ async function bakeMassifMaps() {
   console.log(`massif (${((Date.now() - started) / 1000).toFixed(1)} s)`)
 }
 if (massifOnly) { await bakeMassifMaps(); process.exit(0) }
+// The Teratourgeion's land (scripts/lib/wadi-bake.mjs): Wadi Rum, from one 30 m elevation tile in the same cache.
+async function bakeWadiMap() {
+  const started = Date.now(), cache = repoPath(".fetch/dem/"), file = cache + WADI_TILE.name + ".tif"
+  mkdirSync(cache, { recursive: true })
+  if (!existsSync(file)) {
+    console.log(`  fetching ${WADI_TILE.name}`)
+    const response = await fetch(WADI_TILE.url)
+    if (!response.ok) throw new Error(`${WADI_TILE.name}: ${response.status}`)
+    writeFileSync(file, Buffer.from(await response.arrayBuffer()))
+  }
+  const wadi = bakeWadi(readGeoTIFF(readFileSync(file)), { log: line => console.log(`  ${line}`) })
+  writeFileSync(outDir + "teratourgeion-land.png", writePNG(wadiImage(wadi)))
+  writeFileSync(outDir + "teratourgeion-land.json", JSON.stringify({ fingerprint: wadiFingerprint(), attribution: WADI_ATTRIBUTION }, null, 2) + "\n")
+  console.log(`wadi (${((Date.now() - started) / 1000).toFixed(1)} s)`)
+}
+if (wadiOnly) { await bakeWadiMap(); process.exit(0) }
 
 // Synydron's land, worn by rain (scripts/lib/land-bake.mjs).
 if (!cityOnly) {

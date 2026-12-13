@@ -60,6 +60,7 @@ const post = (key, vista, source, timings = {}) => {
 const checksum = values => values.reduce((sum, h, i) => (i % 7 ? sum : (sum * 31 + Math.round(h * 8192)) | 0), 7)
 const landStamp = key => {
   if (key === "rim" && maps?.massif) return maps.massif.stamp ??= checksum(maps.massif.near.height) ^ checksum(maps.massif.far.height)
+  if (key === "far" && maps?.wadi) return maps.wadi.stamp ??= checksum(maps.wadi.relief)
   if (key !== "near" || !maps?.land) return undefined
   return maps.land.stamp ??= checksum(maps.land.height)
 }
@@ -121,7 +122,7 @@ self.onmessage = ({ data }) => {
   // (The page's retry after this worker's predecessor died: index.js startWorker.)
   if (data.type === "noCache") vistaCache.disable()
   else if (data.type === "maps") {
-    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: data.land ?? null, massif: data.massif ?? null }
+    maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: data.land ?? null, massif: data.massif ?? null, wadi: data.wadi ?? null }
     while (waiting.length) {
       const key = waiting.shift()
       if (key === "near" && maps.land) reportFailures(requestVista(key))

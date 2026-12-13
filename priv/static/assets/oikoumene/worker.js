@@ -379,6 +379,16 @@
   var massifWet = (massif, east, north) => lerpMap(massif.far, massif.far.wet, east, north);
   var massifSummit = (massif) => massifHeight(massif, 0, 0);
 
+  // js/oikoumene/sim/wadi.js
+  function wadiRelief(wadi, east, north) {
+    const { size, reach, relief } = wadi;
+    const fx = (east + reach) / (2 * reach) * size - 0.5, fy = (reach - north) / (2 * reach) * size - 0.5;
+    if (fx < 0 || fy < 0 || fx >= size - 1 || fy >= size - 1)
+      return 0;
+    const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k = j * size + i;
+    return (relief[k] * (1 - u) + relief[k + 1] * u) * (1 - v) + (relief[k + size] * (1 - u) + relief[k + size + 1] * u) * v;
+  }
+
   // js/oikoumene/sim/terrain.js
   var ISLAND_SEA_KM = -0.05;
   var islandShore = (island, bearing) => island.coast * (1 + island.ragged * (noise(Math.cos(bearing) * 2.5 + 7, Math.sin(bearing) * 2.5 - 3) - 0.5) * 2);
@@ -776,7 +786,7 @@
           wayKerb = Math.max(wayKerb * (1 - inside2), Math.max(kerb, inset * 0.6) * (1 - way));
         }
       }
-      let volcanic = 0, ruddy = 0;
+      let volcanic = 0, ruddy = 0, wadiRise = 0;
       const volcano = style.volcano;
       if (volcano) {
         const b = volcano.bearing * rad;
@@ -791,16 +801,21 @@
         if (highlands)
           ruddy = Math.max(ruddy, 0.85 * (1 - park));
         if (highlands && parkLevel !== null) {
-          const rise = smooth(highlands.from, highlands.full, range) * smooth(1, 1.7, dRaw);
+          const rise = maps2.wadi ? smooth(highlands.from, highlands.from + 2, range) * smooth(1, 1.15, dRaw) : smooth(highlands.from, highlands.full, range) * smooth(1, 1.7, dRaw);
           if (rise > 0) {
             const sc = highlands.scale;
-            const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
-            const n2 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
-            const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
-            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n2 * 0.2 + 0.35 * n3);
+            if (maps2.wadi) {
+              height += rise * wadiRelief(maps2.wadi, east, north);
+              wadiRise = rise;
+            } else {
+              const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
+              const n2 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
+              const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
+              height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n2 * 0.2 + 0.35 * n3);
+            }
             ruddy = Math.max(ruddy, rise);
           }
-          for (const [pb, pr, pRadius, pHeight] of (_f = highlands.peaks) != null ? _f : []) {
+          for (const [pb, pr, pRadius, pHeight] of maps2.wadi ? [] : (_f = highlands.peaks) != null ? _f : []) {
             const bb = pb * rad, px = east - pr * sin(bb), py = north - pr * cos(bb);
             const pd = Math.hypot(px, py) / pRadius;
             if (pd < 1) {
@@ -916,6 +931,7 @@
         bare,
         volcanic,
         ruddy,
+        wadiRise,
         way,
         wayKerb,
         park,
@@ -2367,12 +2383,14 @@
   };
   var checksum = (values) => values.reduce((sum, h, i) => i % 7 ? sum : sum * 31 + Math.round(h * 8192) | 0, 7);
   var landStamp = (key) => {
-    var _a2, _b2, _c, _d;
+    var _a2, _b2, _c, _d, _e, _f;
     if (key === "rim" && (maps == null ? void 0 : maps.massif))
       return (_b2 = (_a2 = maps.massif).stamp) != null ? _b2 : _a2.stamp = checksum(maps.massif.near.height) ^ checksum(maps.massif.far.height);
+    if (key === "far" && (maps == null ? void 0 : maps.wadi))
+      return (_d = (_c = maps.wadi).stamp) != null ? _d : _c.stamp = checksum(maps.wadi.relief);
     if (key !== "near" || !(maps == null ? void 0 : maps.land))
       return void 0;
-    return (_d = (_c = maps.land).stamp) != null ? _d : _c.stamp = checksum(maps.land.height);
+    return (_f = (_e = maps.land).stamp) != null ? _f : _e.stamp = checksum(maps.land.height);
   };
   var cachedVista = async (key) => {
     const vista = await vistaCache.get(key);
@@ -2427,11 +2445,11 @@
     self.postMessage({ type: "cityGnosis", gnosis }, [gnosis.masks.buffer, gnosis.distance.buffer]);
   }
   self.onmessage = ({ data }) => {
-    var _a2, _b2, _c;
+    var _a2, _b2, _c, _d;
     if (data.type === "noCache")
       vistaCache.disable();
     else if (data.type === "maps") {
-      maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: (_a2 = data.land) != null ? _a2 : null, massif: (_b2 = data.massif) != null ? _b2 : null };
+      maps = { width: data.width, height: data.height, elevation: data.elevation, colors: data.colors, land: (_a2 = data.land) != null ? _a2 : null, massif: (_b2 = data.massif) != null ? _b2 : null, wadi: (_c = data.wadi) != null ? _c : null };
       while (waiting.length) {
         const key = waiting.shift();
         if (key === "near" && maps.land)
@@ -2453,7 +2471,7 @@
     } else if (data.type === "filigree") {
       if (!filigreeNightCache || filigreeNightCache.seed !== data.seed)
         filigreeNightCache = filigreeNight(data.seed);
-      const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_c = data.summonAt) != null ? _c : Infinity, speed: data.speed });
+      const { points, end, travel } = traceStrand(filigreeNightCache, { crown: data.crown, pulse: data.pulse, index: data.index, summonAt: (_d = data.summonAt) != null ? _d : Infinity, speed: data.speed });
       self.postMessage({ type: "filigree", id: data.id, points, end, travel }, [points.buffer]);
     }
   };

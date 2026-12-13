@@ -4,6 +4,7 @@ import { sites, surfaceTerrainStyles, groundReliefScale, theoriaSummit } from ".
 import { eyeAboveGroundKm } from "./shrine.js"
 import { landHeight } from "./land.js"
 import { massifHeight, massifWet, massifSummit, MASSIF_SEA_KM } from "./massif.js"
+import { wadiRelief } from "./wadi.js"
 
 // Synydron's sea level (km, on the terrain's scale): the island's sea lies here (gl/ocean.js meets it exactly).
 export const ISLAND_SEA_KM=-.05;
@@ -495,7 +496,7 @@ export function makeTerrainSampler(key, maps){
         wayKerb=Math.max(wayKerb*(1-inside),Math.max(kerb,inset*.6)*(1-way));
       }
     }
-    let volcanic=0, ruddy=0;
+    let volcanic=0, ruddy=0, wadiRise=0;
     const volcano=style.volcano;
     if(volcano){
       const b=volcano.bearing*rad;
@@ -518,16 +519,23 @@ export function makeTerrainSampler(key, maps){
       if(highlands && parkLevel!==null){
         // From the mountain's foot, low at first and growing away from it, as foothills (a flat band left it in a
         // bowl; rising up its lower slopes, they stood as walls either side of it).
-        const rise=smooth(highlands.from,highlands.full,range)*smooth(1.,1.7,dRaw);
+        // (Wadi Rum's jebels stand right up to the mountain's foot, on the sand.)
+        const rise=maps.wadi?smooth(highlands.from,highlands.from+2,range)*smooth(1.,1.15,dRaw):smooth(highlands.from,highlands.full,range)*smooth(1.,1.7,dRaw);
         if(rise>0){
           const sc=highlands.scale;
-          const n1=1-Math.abs(2*noise(east/sc+3,north/sc-7)-1);
-          const n2=1-Math.abs(2*noise(east/(sc*.4)-11,north/(sc*.4)+5)-1);
-          const n3=noise(east/(sc*2.6)+2,north/(sc*2.6)+9);
-          height+=rise*highlands.height*(Math.pow(n1,1.6)*.65+n2*.2+.35*n3);
+          if(maps.wadi){
+            // Wadi Rum's jebels on their sand floor (sim/wadi.js; 2026-12-13, the user's choice), in place of the noise.
+            height+=rise*wadiRelief(maps.wadi,east,north);
+            wadiRise=rise;
+          }else{
+            const n1=1-Math.abs(2*noise(east/sc+3,north/sc-7)-1);
+            const n2=1-Math.abs(2*noise(east/(sc*.4)-11,north/(sc*.4)+5)-1);
+            const n3=noise(east/(sc*2.6)+2,north/(sc*2.6)+9);
+            height+=rise*highlands.height*(Math.pow(n1,1.6)*.65+n2*.2+.35*n3);
+          }
           ruddy=Math.max(ruddy,rise);
         }
-        for(const [pb,pr,pRadius,pHeight] of highlands.peaks??[]){
+        for(const [pb,pr,pRadius,pHeight] of maps.wadi?[]:highlands.peaks??[]){
           const bb=pb*rad, px=east-pr*sin(bb), py=north-pr*cos(bb);
           const pd=Math.hypot(px,py)/pRadius;
           if(pd<1){
@@ -648,7 +656,7 @@ export function makeTerrainSampler(key, maps){
       riverBank=smooth(half*.7,half*1.05,best)*(1-smooth(half*1.2,half*1.9,best));
       if(river>0){ height-=.025*river; dry=true; }
     }
-    return {height,snowLift,rock,bare,volcanic,ruddy,way,wayKerb,park,parkTree,parkPath,city,isleUp,inland,gully,river,riverBank,row,lower,col,next,u,v,
+    return {height,snowLift,rock,bare,volcanic,ruddy,wadiRise,way,wayKerb,park,parkTree,parkPath,city,isleUp,inland,gully,river,riverBank,row,lower,col,next,u,v,
       water:sea||(regionalHeight<=0&&!dry),tint,canopy,polarWeight,polarColour,valley};
   };
   if(style.park) parkLevel=sampler(0,0).height;

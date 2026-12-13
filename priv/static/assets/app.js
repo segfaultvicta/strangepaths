@@ -2002,11 +2002,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       dom_default.putPrivate(inputEl, "files", []);
     }
     static untrackFile(inputEl, file) {
-      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f11) => !Object.is(f11, file)));
+      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f12) => !Object.is(f12, file)));
     }
     static trackFiles(inputEl, files) {
       if (inputEl.getAttribute("multiple") !== null) {
-        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f11) => Object.is(f11, file)));
+        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f12) => Object.is(f12, file)));
         dom_default.putPrivate(inputEl, "files", this.activeFiles(inputEl).concat(newFiles));
         inputEl.value = null;
       } else {
@@ -2018,14 +2018,14 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return Array.from(fileInputs).filter((el) => el.files && this.activeFiles(el).length > 0);
     }
     static activeFiles(input) {
-      return (dom_default.private(input, "files") || []).filter((f11) => UploadEntry.isActive(input, f11));
+      return (dom_default.private(input, "files") || []).filter((f12) => UploadEntry.isActive(input, f12));
     }
     static inputsAwaitingPreflight(formEl) {
       let fileInputs = dom_default.findUploadInputs(formEl);
       return Array.from(fileInputs).filter((input) => this.filesAwaitingPreflight(input).length > 0);
     }
     static filesAwaitingPreflight(input) {
-      return this.activeFiles(input).filter((f11) => !UploadEntry.isPreflighted(input, f11));
+      return this.activeFiles(input).filter((f12) => !UploadEntry.isPreflighted(input, f12));
     }
     constructor(inputEl, view2, onComplete) {
       this.view = view2;
@@ -4758,7 +4758,7 @@ within:
         if (!dom_default.isUploadInput(uploadTarget)) {
           return;
         }
-        let files = Array.from(e.detail.files || []).filter((f11) => f11 instanceof File || f11 instanceof Blob);
+        let files = Array.from(e.detail.files || []).filter((f12) => f12 instanceof File || f12 instanceof Blob);
         LiveUploader.trackFiles(uploadTarget, files);
         uploadTarget.dispatchEvent(new Event("input", { bubbles: true }));
       });
@@ -5143,7 +5143,7 @@ within:
     measure();
     const state = __spreadValues({ backgroundBrightness: 4 / 3, constellationBrightness: 2, nebulaBrightness: 4, lines: true }, INITIAL);
     let DATA = null, byId = null, starCount = 0;
-    function program2(v, f11) {
+    function program2(v, f12) {
       function shader(type, src) {
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
@@ -5154,7 +5154,7 @@ within:
       }
       const p = gl.createProgram();
       gl.attachShader(p, shader(gl.VERTEX_SHADER, v));
-      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f11));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, f12));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS))
         throw Error(gl.getProgramInfoLog(p));
@@ -5289,7 +5289,7 @@ within:
         }
       }
       if (anchor && state.fieldOfView < oldFov) {
-        const weight = (f11) => Math.pow(clamp((f11 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
+        const weight = (f12) => Math.pow(clamp((f12 - 100) / 80, 0, 1), 2), before = weight(oldFov), after = weight(state.fieldOfView);
         state.roll *= before > 1e-10 ? after / before : 0;
       }
       constrainView();
@@ -5338,8 +5338,8 @@ within:
           zoomTween = null;
         }
       } else {
-        const f11 = state.fieldOfView;
-        next = f11 + (fovGoal - f11) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
+        const f12 = state.fieldOfView;
+        next = f12 + (fovGoal - f12) * (1 - Math.exp(-dt / ZOOM_TAU_MS));
         if (Math.abs(fovGoal - next) < 0.01) {
           next = fovGoal;
           fovGoal = null;
@@ -5443,9 +5443,9 @@ within:
     }
     function doubleClickZoom(x, y) {
       refreshZoomGesture(x, y, true);
-      const f11 = state.fieldOfView;
-      fovGoal = clamp(f11 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f11 / 2, 20, 180);
-      zoomTween = { t0: performance.now(), from: f11 };
+      const f12 = state.fieldOfView;
+      fovGoal = clamp(f12 > DBLCLICK_FOV + 1 ? DBLCLICK_FOV : f12 / 2, 20, 180);
+      zoomTween = { t0: performance.now(), from: f12 };
       startLoop();
     }
     function drawZoomTarget() {
@@ -5799,7 +5799,7 @@ within:
     const x = clamp2((value - a) / (b - a), 0, 1);
     return x * x * (3 - 2 * x);
   };
-  var mix = (a, b, f11) => a + (b - a) * f11;
+  var mix = (a, b, f12) => a + (b - a) * f12;
   var hash = (x, y) => {
     let value = Math.imul(x, 374761393) + Math.imul(y, 668265263);
     value = Math.imul(value ^ value >>> 13, 1274126177);
@@ -6020,13 +6020,13 @@ ${defines.map((define2) => `#define ${define2} 1
     }
     return shader;
   }
-  function program(gl, vertexSource22, fragmentSource22, label) {
+  function program(gl, vertexSource23, fragmentSource23, label) {
     const shaders = [];
     let prog = null;
     const started = now();
     try {
-      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource22));
-      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource22));
+      shaders.push(compile(gl, gl.VERTEX_SHADER, vertexSource23));
+      shaders.push(compile(gl, gl.FRAGMENT_SHADER, fragmentSource23));
       prog = gl.createProgram();
       for (const shader of shaders)
         gl.attachShader(prog, shader);
@@ -6034,7 +6034,7 @@ ${defines.map((define2) => `#define ${define2} 1
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
         throw new Error(`Program link failed: ${gl.getProgramInfoLog(prog)}`);
       }
-      report({ label: label != null ? label : shaderLabel(fragmentSource22), kind: "built", ms: now() - started });
+      report({ label: label != null ? label : shaderLabel(fragmentSource23), kind: "built", ms: now() - started });
       return prog;
     } catch (error) {
       if (prog)
@@ -6045,12 +6045,12 @@ ${defines.map((define2) => `#define ${define2} 1
         gl.deleteShader(shader);
     }
   }
-  function startProgram(gl, vertexSource22, fragmentSource22, label = shaderLabel(fragmentSource22)) {
+  function startProgram(gl, vertexSource23, fragmentSource23, label = shaderLabel(fragmentSource23)) {
     const started = now();
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     const shaders = [];
     const prog = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource22], [gl.FRAGMENT_SHADER, fragmentSource22]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource23], [gl.FRAGMENT_SHADER, fragmentSource23]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
@@ -6651,11 +6651,11 @@ vec3 lowLight(float sunZ) {
   var mod = (x, m) => (x % m + m) % m;
   var roundKey = (key, perRound, first) => first + mod(key - first, perRound);
   var roundDay = (key, offset2 = 0) => roundKey(key, ROUND, Math.floor(newYearTotality - offset2));
-  function roundPeriodic(f11, time, blendDays = 6) {
+  function roundPeriodic(f12, time, blendDays = 6) {
     const r = mod(time - newYearTotality, ROUND);
-    const now2 = f11(newYearTotality + r);
+    const now2 = f12(newYearTotality + r);
     const w = smooth(ROUND - blendDays, ROUND, r);
-    return w > 0 ? mix(now2, f11(newYearTotality + r - ROUND), w) : now2;
+    return w > 0 ? mix(now2, f12(newYearTotality + r - ROUND), w) : now2;
   }
 
   // js/oikoumene/sim/weather.js
@@ -7214,6 +7214,24 @@ vec3 lowLight(float sunZ) {
     return { size: Math.round(Math.sqrt(n3)), data: out };
   }
 
+  // js/oikoumene/sim/wadi.js
+  var WADI_REACH = 128;
+  var WADI_TOP = 8;
+  function decodeWadi(data, channels = 4) {
+    const size = Math.round(Math.sqrt(data.length / channels)), relief = new Float32Array(size * size);
+    for (let o = 0; o < relief.length; o++)
+      relief[o] = (data[o * channels] << 8 | data[o * channels + 1]) / 65535 * WADI_TOP;
+    return { size, reach: WADI_REACH, relief };
+  }
+  function wadiRelief(wadi, east, north) {
+    const { size, reach, relief } = wadi;
+    const fx = (east + reach) / (2 * reach) * size - 0.5, fy = (reach - north) / (2 * reach) * size - 0.5;
+    if (fx < 0 || fy < 0 || fx >= size - 1 || fy >= size - 1)
+      return 0;
+    const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, k = j * size + i;
+    return (relief[k] * (1 - u) + relief[k + 1] * u) * (1 - v) + (relief[k + size] * (1 - u) + relief[k + size + 1] * u) * v;
+  }
+
   // js/oikoumene/sim/terrain.js
   var ISLAND_SEA_KM = -0.05;
   var islandShore = (island2, bearing) => island2.coast * (1 + island2.ragged * (noise(Math.cos(bearing) * 2.5 + 7, Math.sin(bearing) * 2.5 - 3) - 0.5) * 2);
@@ -7398,10 +7416,10 @@ vec3 lowLight(float sunZ) {
       }
       let polarWeight = 0, polarColour = null;
       if (polar && y < POLAR_BLEND[1]) {
-        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f11 = y - Math.floor(y);
+        const r0 = Math.min(POLAR_ROWS - 1, Math.floor(y)), r1 = Math.min(POLAR_ROWS - 1, r0 + 1), f12 = y - Math.floor(y);
         polarWeight = 1 - smooth(POLAR_BLEND[0], POLAR_BLEND[1], y);
-        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f11) / 1e3, polarWeight);
-        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f11));
+        regionalHeight = mix(regionalHeight, mix(polar[r0].height, polar[r1].height, f12) / 1e3, polarWeight);
+        polarColour = [0, 1, 2].map((channel) => mix(polar[r0].colour[channel], polar[r1].colour[channel], f12));
       }
       const exaggeration = style.exaggeration * ((far == null ? void 0 : far.scale) !== void 0 ? mix(1, far.scale, smooth(far.from, far.to, range3)) : 1);
       let uplift = exaggeration * Math.max(0, regionalHeight - style.base) * smooth(style.base, style.base + 2.4, regionalHeight);
@@ -7549,15 +7567,15 @@ vec3 lowLight(float sunZ) {
           const rib = noise(along / 0.3 + 8, Math.abs(wobble) / 1.5 - 3);
           const reachOut = 1.6 * width * (0.7 + 0.6 * rib);
           const flank = Math.max(0, 1 - Math.hypot(wobble, width * 0.1) / reachOut) ** 1.4 * (1 - smooth(ridge.join, ridge.join * 1.5, along)) * smooth(-0.3, 1, along);
-          const f11 = smooth(0, ridge.join, along);
+          const f12 = smooth(0, ridge.join, along);
           const fall = summitTop - rangeTop;
           const peaks2 = 1 - (2 * noise(along / 3.4 + 7, -2) - 1) ** 2;
           const crags = 0.6 * (noise(along / 1.1 - 4, wobble / 0.7 + 9) - 0.5) + 0.4 * (noise(along / 0.45 + 2, wobble / 0.3 - 6) - 0.5);
           const near2 = 1 - smooth(6, 14, along);
-          const towers = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
+          const towers2 = (1 - (2 * noise(along / 0.55 + 4, 1.3) - 1) ** 2) ** 3;
           const rough = noise(along / 0.18 + 3, wobble / 0.18 - 5) - 0.5;
-          const base2 = summitTop - fall * Math.pow(Math.max(f11, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
-          const detail = fall * smooth(0.5, 4, along) * (1 - f11 * 0.5) * (ridge.peaks * (peaks2 - 0.5) + ridge.crags * crags) + near2 * smooth(0.03, 0.25, along) * (ridge.towers * (towers - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
+          const base2 = summitTop - fall * Math.pow(Math.max(f12, 0), 0.8) - ridge.drop * (1 - exp(-Math.max(along, 0) / 1.2));
+          const detail = fall * smooth(0.5, 4, along) * (1 - f12 * 0.5) * (ridge.peaks * (peaks2 - 0.5) + ridge.crags * crags) + near2 * smooth(0.03, 0.25, along) * (ridge.towers * (towers2 - 0.35) + ridge.rough * rough - ridge.towers * 0.15 * along / 6);
           const crest2 = base2 + Math.min(detail, 0.75 * (summitTop - base2));
           const beside = smooth(0, 3 * width, Math.abs(wobble)) * smooth(0, 1.5, along) * (1 - smooth(ridge.join * 0.5, ridge.join, along));
           height -= ((_c2 = ridge.prominence) != null ? _c2 : 0) * beside;
@@ -7603,8 +7621,8 @@ vec3 lowLight(float sunZ) {
             const a = bearing - b * rad2;
             return Math.abs(Math.sin(a)) * range3 + (Math.cos(a) < 0 ? 1 : 0);
           }));
-          const ring = Math.abs(range3 - radius * 0.45);
-          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring))) * smooth(0.012, 0.016, range3);
+          const ring2 = Math.abs(range3 - radius * 0.45);
+          parkPath = (1 - smooth(16e-4, 26e-4, Math.min(spoke, ring2))) * smooth(0.012, 0.016, range3);
         }
       }
       let way = 0, wayKerb = 0;
@@ -7627,7 +7645,7 @@ vec3 lowLight(float sunZ) {
           wayKerb = Math.max(wayKerb * (1 - inside), Math.max(kerb, inset * 0.6) * (1 - way));
         }
       }
-      let volcanic = 0, ruddy = 0;
+      let volcanic = 0, ruddy = 0, wadiRise = 0;
       const volcano = style.volcano;
       if (volcano) {
         const b = volcano.bearing * rad2;
@@ -7642,16 +7660,21 @@ vec3 lowLight(float sunZ) {
         if (highlands)
           ruddy = Math.max(ruddy, 0.85 * (1 - park));
         if (highlands && parkLevel !== null) {
-          const rise = smooth(highlands.from, highlands.full, range3) * smooth(1, 1.7, dRaw);
+          const rise = maps.wadi ? smooth(highlands.from, highlands.from + 2, range3) * smooth(1, 1.15, dRaw) : smooth(highlands.from, highlands.full, range3) * smooth(1, 1.7, dRaw);
           if (rise > 0) {
             const sc = highlands.scale;
-            const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
-            const n22 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
-            const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
-            height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n22 * 0.2 + 0.35 * n3);
+            if (maps.wadi) {
+              height += rise * wadiRelief(maps.wadi, east, north);
+              wadiRise = rise;
+            } else {
+              const n1 = 1 - Math.abs(2 * noise(east / sc + 3, north / sc - 7) - 1);
+              const n22 = 1 - Math.abs(2 * noise(east / (sc * 0.4) - 11, north / (sc * 0.4) + 5) - 1);
+              const n3 = noise(east / (sc * 2.6) + 2, north / (sc * 2.6) + 9);
+              height += rise * highlands.height * (Math.pow(n1, 1.6) * 0.65 + n22 * 0.2 + 0.35 * n3);
+            }
             ruddy = Math.max(ruddy, rise);
           }
-          for (const [pb, pr, pRadius, pHeight] of (_f = highlands.peaks) != null ? _f : []) {
+          for (const [pb, pr, pRadius, pHeight] of maps.wadi ? [] : (_f = highlands.peaks) != null ? _f : []) {
             const bb = pb * rad2, px = east - pr * sin2(bb), py = north - pr * cos2(bb);
             const pd = Math.hypot(px, py) / pRadius;
             if (pd < 1) {
@@ -7767,6 +7790,7 @@ vec3 lowLight(float sunZ) {
         bare,
         volcanic,
         ruddy,
+        wadiRise,
         way,
         wayKerb,
         park,
@@ -7842,8 +7866,8 @@ vec3 lowLight(float sunZ) {
   function buildFarRing(key, maps, { width = 2048, height = 96 } = {}) {
     var _a2, _b2, _c2;
     const style = surfaceTerrainStyles[key];
-    const ring = style == null ? void 0 : style.farRing;
-    if (!ring)
+    const ring2 = style == null ? void 0 : style.farRing;
+    if (!ring2)
       return null;
     const sampler = makeTerrainSampler(key, maps);
     const eye = sampler(0, 0).height + eyeAboveGroundKm(key);
@@ -7856,10 +7880,10 @@ vec3 lowLight(float sunZ) {
     const data = new Uint8Array(width * height * 4);
     for (let j = 0; j < height; j++) {
       const v = (j + 0.5) / height;
-      const d = (ring.from + (ring.to - ring.from) * v * v) / moonRadius;
+      const d = (ring2.from + (ring2.to - ring2.from) * v * v) / moonRadius;
       for (let i = 0; i < width; i++) {
         const bearing = (i + 0.5) / width * 360;
-        const b = (bearing - ((_c2 = ring.rotate) != null ? _c2 : 0)) * rad2;
+        const b = (bearing - ((_c2 = ring2.rotate) != null ? _c2 : 0)) * rad2;
         const p2 = Math.asin(sin2(p1) * cos2(d) + cos2(p1) * sin2(d) * cos2(b));
         const l2 = l1 + Math.atan2(sin2(b) * sin2(d) * cos2(p1), cos2(d) - sin2(p1) * sin2(p2));
         const latitude = p2 / rad2, longitude = l2 / rad2;
@@ -7871,8 +7895,8 @@ vec3 lowLight(float sunZ) {
         const blend2 = (values, stride, c) => mix(mix(values[(r0 + c0) * stride + c], values[(r0 + c1) * stride + c], fu), mix(values[(r1 + c0) * stride + c], values[(r1 + c1) * stride + c], fu), fv);
         const water = blend2(maps.elevation, 1, 0) <= 0;
         let colour = [0, 1, 2].map((c) => blend2(maps.colors, 4, c));
-        if (ring.tint && !water) {
-          const { from: b0, to: b1, edge, colour: rust, amount } = ring.tint;
+        if (ring2.tint && !water) {
+          const { from: b0, to: b1, edge, colour: rust, amount } = ring2.tint;
           const inside = smooth(b0 - edge, b0, bearing) * (1 - smooth(b1, b1 + edge, bearing));
           colour = colour.map((c, k) => mix(c, rust[k], inside * amount));
         }
@@ -8914,7 +8938,7 @@ float pnoise(vec2 p, int period) {
 const float EDDY_CELLS = ${EDDY_CELLS.toFixed(1)};
 const float EDDY_TEXELS = ${EDDY_TEXELS.toFixed(2)};
 const float EDDY_PERIOD = ${EDDY_PERIOD.toFixed(2)};
-const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f11) => f11.toFixed(3)).join(", ")});
+const vec3 WISP_FREQUENCIES = vec3(${WISP_FREQUENCIES.map((f12) => f12.toFixed(3)).join(", ")});
 const float WISP_GAIN = ${WISP_GAIN.toFixed(3)};
 const float WISP_PERIOD = ${WISP_PERIOD.toFixed(2)};
 const float CLOCK_WRAP = ${CLOCK_WRAP.toFixed(2)};
@@ -11380,14 +11404,14 @@ void main() {
         return !name || Boolean(((_a2 = variants[name]) == null ? void 0 : _a2.prog) || ((_b2 = variants[name]) == null ? void 0 : _b2.failed)) || name === "forest" && canopyBake.failed;
       },
       vistaState() {
-        return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale };
+        return { texture: vistaTextures[0], color: vistaTextures[1], size: vistaSize, rowScale: vistaRowScale };
       },
-      setFarRing(ring) {
+      setFarRing(ring2) {
         if (farRing)
           release([farRing.texture]);
-        farRing = ring ? {
-          capZ: ring.capZ,
-          texture: texture(gl, { width: ring.width, height: ring.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: ring.data, wrapS: gl.REPEAT })
+        farRing = ring2 ? {
+          capZ: ring2.capZ,
+          texture: texture(gl, { width: ring2.width, height: ring2.height, internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: ring2.data, wrapS: gl.REPEAT })
         } : null;
       },
       setCloudMap(cloud2) {
@@ -13944,16 +13968,16 @@ void main() {
     return eyeAboveGroundKm(key) * 1e3 + d * d / (2 * moonRadius) * 1e3;
   }
   function towerBounds(t = WHITE_TOWER, key = "pole") {
-    const eye = footBelowEye(t, key), D = t.distance * 1e3, rad5 = Math.PI / 180;
+    const eye = footBelowEye(t, key), D = t.distance * 1e3, rad6 = Math.PI / 180;
     const { top } = crownOf(t);
     const reach = Math.max(t.baseR * (1.1 + t.finReach), t.crystal * 1.6) * 1.2;
     const spireTop = t.spires > 0 ? t.height * t.spireScale * SPIRE_TALLEST * 1.05 : 0;
     const high = Math.max(Math.atan2(top - eye, D - reach), Math.atan2(spireTop - eye, D * SPIRE_NEAR));
-    const side = t.spires > 0 ? SPIRE_SPREAD * rad5 + Math.atan2(t.height * t.spireScale * SPIRE_TALLEST * 0.1, D * SPIRE_NEAR) : 0;
+    const side = t.spires > 0 ? SPIRE_SPREAD * rad6 + Math.atan2(t.height * t.spireScale * SPIRE_TALLEST * 0.1, D * SPIRE_NEAR) : 0;
     return {
-      azimuth: Math.max(Math.atan2(reach, D - reach), side) + 1 * rad5,
-      low: Math.atan2(-eye, D * SPIRE_NEAR) - 1 * rad5,
-      high: high + 1 * rad5
+      azimuth: Math.max(Math.atan2(reach, D - reach), side) + 1 * rad6,
+      low: Math.atan2(-eye, D * SPIRE_NEAR) - 1 * rad6,
+      high: high + 1 * rad6
     };
   }
 
@@ -15274,8 +15298,8 @@ void main() {
     };
     const nodeAt = (k, x, y) => {
       const { c } = netCircles[k];
-      const f11 = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
-      return k * N + (Math.round(f11) % N + N) % N;
+      const f12 = Math.atan2(y - c[1], x - c[0]) / (2 * Math.PI) * N;
+      return k * N + (Math.round(f12) % N + N) % N;
     };
     netCircles.forEach(({ r }, k) => {
       for (let j = 0; j < N; j++)
@@ -15518,10 +15542,10 @@ void main() {
     }
     const ci = Math.floor(x / SILVER_CELL), cj = Math.floor(y / SILVER_CELL);
     let best = Infinity, arrive = Infinity;
-    for (let ring = 0; ring < 40; ring++) {
-      for (let i = ci - ring; i <= ci + ring; i++)
-        for (let j = cj - ring; j <= cj + ring; j++) {
-          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring)
+    for (let ring2 = 0; ring2 < 40; ring2++) {
+      for (let i = ci - ring2; i <= ci + ring2; i++)
+        for (let j = cj - ring2; j <= cj + ring2; j++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== ring2)
             continue;
           for (const k of (_a2 = silverGrid.get(i + "," + j)) != null ? _a2 : []) {
             const d = (nodes[2 * k] - x) ** 2 + (nodes[2 * k + 1] - y) ** 2;
@@ -15531,7 +15555,7 @@ void main() {
             }
           }
         }
-      if (best < (ring * SILVER_CELL) ** 2)
+      if (best < (ring2 * SILVER_CELL) ** 2)
         break;
     }
     return arrive;
@@ -16348,7 +16372,7 @@ void main() {
   function bloomRings(seed, settings = FILIGREE) {
     const r = seededRandom2(Math.imul(seed, 2246822519) ^ 1540483477);
     const rings = [];
-    const ring = (crown, fn, z) => {
+    const ring2 = (crown, fn, z) => {
       const pts = [];
       const n3 = Math.ceil(2 * Math.PI / 4e-3);
       for (let i = 0; i <= n3; i++) {
@@ -16365,13 +16389,13 @@ void main() {
         const R1 = (0.12 + 0.5 * settings.ringSize) * (1 - 0.2 * l), k = [5, 6, 7, 8, 9, 11, 12, 13][Math.floor(r() * 8)];
         const d = R1 * (0.25 + 0.5 * r()), sign = l % 2 ? 1 : -1, turn2 = r() * 2 * Math.PI, q = R1 / k * (k + sign);
         const z = CROWN_Z + 0.012 * l;
-        ring(crown, (t) => {
+        ring2(crown, (t) => {
           const u = t + turn2;
           return [sx + q * Math.cos(u) - sign * d * Math.cos((k + sign) * u), sy + q * Math.sin(u) - d * Math.sin((k + sign) * u)];
         }, z);
         if (l === 0 && settings.seals)
           for (const rr of [R1 * 1.08 + d, R1 * 1.13 + d])
-            ring(crown, (t) => [sx + rr * Math.cos(t), sy + rr * Math.sin(t)], z);
+            ring2(crown, (t) => [sx + rr * Math.cos(t), sy + rr * Math.sin(t)], z);
       }
     });
     return rings;
@@ -16752,8 +16776,8 @@ void main() {
           continue;
         flare[a.vortex] += Math.exp(-age * FLARE_FADE);
         if (age < DRAIN_S) {
-          const f11 = age / DRAIN_S;
-          drops.push({ vortex: a.vortex, f: f11 ** 1.4, strength: 1 - 0.3 * f11 });
+          const f12 = age / DRAIN_S;
+          drops.push({ vortex: a.vortex, f: f12 ** 1.4, strength: 1 - 0.3 * f12 });
         }
       }
       const heart = Math.max(1 - Math.exp(-heartCharge * 0.6), fed ? HEART_REST : 0);
@@ -18851,9 +18875,9 @@ void main() {
         gl.uniform1f(U.uWake, night.wake);
         gl.uniform1f(U.uSeconds, seconds);
         const dropData = new Float32Array(MAX_DROPS * 3);
-        ((_b2 = drain == null ? void 0 : drain.drops) != null ? _b2 : []).forEach(({ vortex, f: f11, strength }, i) => {
+        ((_b2 = drain == null ? void 0 : drain.drops) != null ? _b2 : []).forEach(({ vortex, f: f12, strength }, i) => {
           const [bx, by] = BENDS2[vortex];
-          dropData.set([circle.east + bx * (1 - f11), circle.north + by * (1 - f11), strength], i * 3);
+          dropData.set([circle.east + bx * (1 - f12), circle.north + by * (1 - f12), strength], i * 3);
         });
         gl.uniform3fv(U.uDrops, dropData);
         gl.uniform2f(U.uBendA, circle.east + BENDS2[0][0], circle.north + BENDS2[0][1]);
@@ -19537,10 +19561,10 @@ void main() { gl_Position = vec4(aPos, 0., 1.); }`;
     const from = i < 0 ? CLIMATE.length - 1 : i, to = (from + 1) % CLIMATE.length;
     const start = CLIMATE_DAYS[from] - (i < 0 ? solarYear : 0);
     const end = CLIMATE_DAYS[to] + (to === 0 && i >= 0 ? solarYear : 0);
-    const f11 = smooth(0, 1, (day - start) / (end - start));
-    const out = { name: f11 < 0.5 ? CLIMATE[from].name : CLIMATE[to].name };
+    const f12 = smooth(0, 1, (day - start) / (end - start));
+    const out = { name: f12 < 0.5 ? CLIMATE[from].name : CLIMATE[to].name };
     for (const key of CLIMATE_KEYS)
-      out[key] = mix(CLIMATE[from][key], CLIMATE[to][key], f11);
+      out[key] = mix(CLIMATE[from][key], CLIMATE[to][key], f12);
     return out;
   }
   function spellAt(time) {
@@ -20490,11 +20514,11 @@ void main() {
   };
   var toLatLon = (v) => [Math.asin(clamp2(v[2], -1, 1)) / rad2, Math.atan2(v[1], v[0]) / rad2];
   var arc = (a, b) => Math.acos(clamp2(dot2(a, b), -1, 1));
-  function slerp(a, b, f11) {
+  function slerp(a, b, f12) {
     const w = arc(a, b);
     if (w < 1e-9)
       return a.slice();
-    const s = Math.sin(w), ka = Math.sin((1 - f11) * w) / s, kb = Math.sin(f11 * w) / s;
+    const s = Math.sin(w), ka = Math.sin((1 - f12) * w) / s, kb = Math.sin(f12 * w) / s;
     return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
   }
   function generator(seed) {
@@ -22390,6 +22414,287 @@ void main() {
     };
   }
 
+  // js/oikoumene/gl/wadi-land.js
+  var SECTORS3 = 48;
+  var SECTOR_COLUMNS3 = 32;
+  var RINGS3 = 560;
+  var FIRST_KM = 0.24;
+  var LAST_KM = 545;
+  var ring = (k) => FIRST_KM * (LAST_KM / FIRST_KM) ** (k / RINGS3);
+  var f11 = (v) => v.toFixed(5);
+  var rad5 = Math.PI / 180;
+  function sectorPoints(sample, sector2) {
+    var _a2;
+    const out = new Float32Array((SECTOR_COLUMNS3 + 1) * (RINGS3 + 1) * 4), columns = SECTORS3 * SECTOR_COLUMNS3;
+    let o = 0;
+    for (let column = 0; column <= SECTOR_COLUMNS3; column++) {
+      const b = (sector2 * SECTOR_COLUMNS3 + column) % columns / columns * 2 * Math.PI, s = Math.sin(b), c = Math.cos(b);
+      for (let k = 0; k <= RINGS3; k++) {
+        const r = ring(k), point2 = sample(r * s, r * c);
+        out[o++] = r * s;
+        out[o++] = r * c;
+        out[o++] = point2.height;
+        out[o++] = point2.volcanic > 0.02 || point2.way > 0 || point2.wayKerb > 0 || point2.park > 0.5 ? -1 : (_a2 = point2.wadiRise) != null ? _a2 : 0;
+      }
+    }
+    return out;
+  }
+  function sectorIndices3() {
+    const out = new Uint32Array(SECTOR_COLUMNS3 * RINGS3 * 6);
+    let o = 0;
+    for (let k = 0; k < RINGS3; k++)
+      for (let column = 0; column < SECTOR_COLUMNS3; column++) {
+        const a = column * (RINGS3 + 1) + k, b = a + RINGS3 + 1;
+        out[o++] = a;
+        out[o++] = b;
+        out[o++] = a + 1;
+        out[o++] = a + 1;
+        out[o++] = b;
+        out[o++] = b + 1;
+      }
+    return out;
+  }
+  function sectorsInView3(frame, aspect) {
+    const limit = frame.plane * aspect * 1.04, seen = new Uint8Array(SECTORS3);
+    for (let sector2 = 0; sector2 < SECTORS3; sector2++) {
+      let left = false, right = false, within = false;
+      for (const side of [0, 1])
+        for (const r of [0.3, 1, 2, 4, 10, 25, 60, 150, 340])
+          for (const z of [-0.5, 0, 2, 6]) {
+            const b = (sector2 + side) / SECTORS3 * 2 * Math.PI, p = [r * Math.sin(b), r * Math.cos(b), z - r * r / 12742];
+            const w = paniniDepth(p, frame);
+            if (w <= 0.01)
+              continue;
+            const x = (p[0] * frame.right[0] + p[1] * frame.right[1] + p[2] * frame.right[2]) / w;
+            if (x < -limit)
+              left = true;
+            else if (x > limit)
+              right = true;
+            else
+              within = true;
+          }
+      if (within || left && right)
+        seen[sector2] = 1;
+    }
+    return [...seen.keys()].filter((k) => seen[k] || seen[(k + 1) % SECTORS3] || seen[(k + SECTORS3 - 1) % SECTORS3]);
+  }
+  var vertexSource21 = `#version 300 es
+precision highp float;
+uniform vec3 uForward, uRight, uUp;
+uniform float uPlane, uAspect, uEyeZ;
+layout(location = 0) in vec4 aPos;
+out vec3 vPos;
+out vec3 vGround;
+out float vRise;
+${PROJECTION_GLSL}
+${LAND_PLACE_GLSL}
+void main() {
+  vPos = groundPlace(aPos.xyz);
+  vGround = aPos.xyz;
+  vRise = aPos.w;
+  float w = paniniDepth(vPos);
+  gl_Position = vec4(dot(vPos, uRight) / (uPlane * uAspect), dot(vPos, uUp) / uPlane, w - .1, w);
+}`;
+  var towers = surfaceTerrainStyles.far.towers;
+  var fragmentSource21 = (reach, size) => `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 uSun, uSkyColor, uLowColor;
+uniform float uDay, uFarSkylight, uVistaRowScale;
+uniform int uOne;
+uniform ivec2 uVistaSize;
+uniform highp sampler2D uRelief;
+uniform sampler2D uVistaDepth, uVistaColor;
+in vec3 vPos;
+in vec3 vGround;
+in float vRise;
+out vec4 fragColor;
+${LAND_NOISE_GLSL}
+${LAND_LIGHT_GLSL}
+${VISTA_TEXEL_GLSL}
+const float REACH = ${f11(reach)}, TEXEL = ${f11(2 * reach / size)};
+float reliefAt(vec2 p) { return textureLod(uRelief, vec2(p.x + REACH, REACH - p.y) / (2. * REACH), 0.).r; }
+// The towers ([east, north, half-width at the foot, top above the eye]): where one stands nearer than this ground.
+const int TOWERS = ${towers.length};
+const vec4 TOWER[${towers.length}] = vec4[${towers.length}](${towers.map(([b, r, h, half]) => `vec4(${f11(r * Math.sin(b * rad5))}, ${f11(r * Math.cos(b * rad5))}, ${f11(half)}, ${f11(h)})`).join(", ")});
+bool towerInFront(vec3 ray, float distance) {
+  vec2 flat_ = ray.xy;
+  float flatLength = max(length(flat_), 1e-5);
+  for (int k = 0; k < TOWERS * uOne; k++) {
+    vec4 t = TOWER[k];
+    float along = dot(t.xy, flat_) / (flatLength * flatLength);
+    if (along <= 0.) continue;
+    float across = length(t.xy - flat_ * along);
+    // (A square shaft turned any way: within its foot's half-diagonal, a little less up high where it narrows.)
+    float at = along * length(ray), up = ray.z * along;
+    // (Above its foot: rays down past it to the ground before it aren't in its way.)
+    if (across < t.z * 1.15 && at < distance && up < t.w && up > -.05) return true;
+  }
+  return false;
+}
+// How much of the sun clears the jebels toward it.
+float jebelShadow(vec3 g) {
+  if (uSun.z < -.03 || uDay <= 0.) return 0.;
+  vec2 ahead = uSun.xy / max(length(uSun.xy), 1e-4);
+  float rise = uSun.z / max(length(uSun.xy), 1e-4), clear = 1., t = .08, here = reliefAt(g.xy);
+  for (int i = 0; i < 22 * uOne; i++) {
+    float ground = reliefAt(g.xy + ahead * t);
+    clear = min(clear, (here + .01 + rise * t - ground) / (.03 + t * .04) + .5);
+    if (clear <= 0. || t > 60.) break;
+    t *= 1.3;
+  }
+  return clamp(clear, 0., 1.);
+}
+void main() {
+  if (vRise < -.5) discard;
+  vec3 ray = normalize(vPos);
+  float depth = length(vPos);
+  // The mountain (the vista's material 3) nearer than this ground: the scene's.
+  ivec2 vt = vistaTexel(ray);
+  int material = int(texelFetch(uVistaColor, vt, 0).a * 255. + .5) & 7;
+  if (material == 3 && texelFetch(uVistaDepth, vt, 0).r < depth * 1.02) discard;
+  if (false && towerInFront(ray, depth)) discard;
+  vec2 p = vGround.xy;
+  float rise = clamp(vRise, 0., 1.);
+  float px = max(length(fwidth(p)), 1e-5);
+  // The normal from the jebels' relief (the floor's own slope is gentle), over a step no finer than the map or a pixel.
+  float span = max(TEXEL, depth * .0012);
+  float hx = (reliefAt(p + vec2(span, 0.)) - reliefAt(p - vec2(span, 0.))) * rise;
+  float hy = (reliefAt(p + vec2(0., span)) - reliefAt(p - vec2(0., span))) * rise;
+  vec2 slopeAt = vec2(hx, hy) / (2. * span);
+  vec3 n = normalize(vec3(-slopeAt, 1.));
+  float relief = reliefAt(p) * rise, slope = 1. - n.z;
+  float grain = landNoise(p / .4) * .6 + landNoise(p / 2.) * .4;
+  // Sand: orange-red, paler on the open floor, with drifts.
+  vec3 sand = mix(vec3(.50, .25, .16), vec3(.58, .31, .19), landNoise(p / 6.)) * (.92 + .16 * grain);
+  // Sandstone: pink-orange, banded by its beds, dark desert varnish streaking down the faces; granite (darker, purplish)
+  // at the jebels' feet.
+  vec2 fall = length(slopeAt) > 1e-4 ? normalize(slopeAt) : vec2(0., 1.), across = vec2(-fall.y, fall.x);
+  float beds = sin(relief * 38. + landNoise(p / 3.) * 2.) * .5 + .5;
+  vec3 stone = mix(vec3(.52, .28, .21), vec3(.64, .38, .28), beds) * (.88 + .24 * grain);
+  float streaks = 0.;
+  float fine = 1. - smoothstep(.04, .15, px);
+  if (slope > .2 && fine > .01) {
+    vec2 cell = p / 1.5 - .5, base = floor(cell), t = cell - base;
+    t = t * t * (3. - 2. * t);
+    for (int k = 0; k < 4 * uOne; k++) {
+      vec2 c = base + vec2(k & 1, k >> 1);
+      float w = ((k & 1) == 1 ? t.x : 1. - t.x) * ((k >> 1) == 1 ? t.y : 1. - t.y);
+      vec2 local = p - (c + .5) * 1.5;
+      vec2 q = vec2(dot(local, across), dot(local, fall)) + vec2(landHash(ivec2(c)), landHash(ivec2(c) + ivec2(5, 9))) * 40.;
+      streaks += w * smoothstep(.55, .75, landNoise(vec2(q.x / .12, q.y / 1.4)));
+    }
+    streaks = mix(.15, streaks, fine);
+  } else streaks = .15;
+  float steep = smoothstep(.25, .55, slope);
+  stone = mix(stone, vec3(.20, .13, .11), streaks * steep * .75);
+  vec3 granite = vec3(.40, .28, .27) * (.85 + .3 * grain);
+  stone = mix(stone, granite, (1. - smoothstep(.3, .7, relief)) * steep * .8);
+  // Sand lies on the floor and banks up the cliffs' feet in ramps; rock where it is steep.
+  float onRock = smoothstep(.12, .3, slope + .1 * (grain - .5)) * smoothstep(.08, .25, relief);
+  vec3 colour = mix(sand, stone, onRock);
+  float lit = max(0., dot(n, normalize(uSun))) * jebelShadow(vec3(p, relief));
+  vec3 lighted = landLight(colour, lit, .55 + .45 * n.z, depth);
+  fragColor = vec4(mix(lighted, uSkyColor + uLowColor * .35, (1. - exp(-depth * .006)) * (.2 + .25 * uDay)), 1.);
+}`;
+  var UNIFORMS10 = ["uForward", "uRight", "uUp", "uPlane", "uAspect", "uPanini", "uEyeZ", "uSun", "uSkyColor", "uLowColor", "uDay", "uFarSkylight", "uOne", "uRelief", "uVistaDepth", "uVistaColor", "uVistaSize", "uVistaRowScale"];
+  var RELIEF_UNIT = 0;
+  var VISTA_UNIT3 = 1;
+  var VISTA_COLOR_UNIT = 2;
+  function createWadiLand(gl) {
+    const made = [];
+    const keep = (thing, free) => {
+      made.push(() => free.call(gl, thing));
+      return thing;
+    };
+    let prog = null, U = null, vao = null, points = null, relief = null, steps = [], ready = false;
+    const floatLinear = !!gl.getExtension("OES_texture_float_linear");
+    return {
+      get ready() {
+        return ready;
+      },
+      setLand(maps) {
+        const sample = makeTerrainSampler("far", maps), wadi = maps.wadi;
+        steps = [
+          () => {
+            prog = keep(program(gl, vertexSource21, fragmentSource21(wadi.reach, wadi.size)), gl.deleteProgram);
+            U = Object.fromEntries(UNIFORMS10.map((name) => [name, gl.getUniformLocation(prog, name)]));
+            vao = keep(gl.createVertexArray(), gl.deleteVertexArray);
+            points = keep(gl.createBuffer(), gl.deleteBuffer);
+            const indices = keep(gl.createBuffer(), gl.deleteBuffer);
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, points);
+            gl.bufferData(gl.ARRAY_BUFFER, SECTORS3 * (SECTOR_COLUMNS3 + 1) * (RINGS3 + 1) * 16, gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sectorIndices3(), gl.STATIC_DRAW);
+            gl.bindVertexArray(null);
+            relief = keep(gl.createTexture(), gl.deleteTexture);
+            gl.bindTexture(gl.TEXTURE_2D, relief);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, floatLinear ? gl.R32F : gl.R16F, wadi.size, wadi.size);
+            for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+              gl.texParameteri(gl.TEXTURE_2D, k, v);
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, wadi.size, wadi.size, gl.RED, gl.FLOAT, wadi.relief);
+          },
+          ...Array.from({ length: SECTORS3 }, (_, sector2) => () => {
+            gl.bindBuffer(gl.ARRAY_BUFFER, points);
+            gl.bufferSubData(gl.ARRAY_BUFFER, sector2 * (SECTOR_COLUMNS3 + 1) * (RINGS3 + 1) * 16, sectorPoints(sample, sector2));
+            gl.bindBuffer(gl.ARRAY_BUFFER, null);
+          }),
+          () => {
+            ready = true;
+          }
+        ];
+      },
+      pump() {
+        const step = steps.shift();
+        if (!step)
+          return false;
+        gl.activeTexture(gl.TEXTURE0);
+        step();
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return ready && !steps.length;
+      },
+      draw(frame, { site, width, height, eye, vista }) {
+        if (!ready || !eye || !vista || site !== "far")
+          return;
+        gl.useProgram(prog);
+        gl.disable(gl.BLEND);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.activeTexture(gl.TEXTURE0 + RELIEF_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, relief);
+        gl.activeTexture(gl.TEXTURE0 + VISTA_UNIT3);
+        gl.bindTexture(gl.TEXTURE_2D, vista.texture);
+        gl.activeTexture(gl.TEXTURE0 + VISTA_COLOR_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, vista.color);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(U.uRelief, RELIEF_UNIT);
+        gl.uniform1i(U.uVistaDepth, VISTA_UNIT3);
+        gl.uniform1i(U.uVistaColor, VISTA_COLOR_UNIT);
+        gl.uniform2i(U.uVistaSize, vista.size[0], vista.size[1]);
+        gl.uniform1f(U.uVistaRowScale, vista.rowScale);
+        gl.uniform1i(U.uOne, 1);
+        setGroundView(gl, U, frame, width / height, eye);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, points);
+        const stride = 16, sectorBytes = (SECTOR_COLUMNS3 + 1) * (RINGS3 + 1) * stride;
+        for (const sector2 of sectorsInView3(frame, width / height)) {
+          gl.vertexAttribPointer(0, 4, gl.FLOAT, false, stride, sector2 * sectorBytes);
+          gl.drawElements(gl.TRIANGLES, SECTOR_COLUMNS3 * RINGS3 * 6, gl.UNSIGNED_INT, 0);
+        }
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+      },
+      destroy() {
+        for (const free of made.splice(0).reverse())
+          free();
+      }
+    };
+  }
+
   // js/oikoumene/vista-cache.js
   var DATABASE = "oikoumene-vistas";
   function clearVistaCache() {
@@ -22484,11 +22789,11 @@ void main() {
     const next = MIDDLES3.findIndex((middle) => middle > day);
     const to = next < 0 ? 0 : next, from = wrap(to - 1, MIDDLES3.length);
     const start = MIDDLES3[from] - (next === 0 ? solarYear : 0), end = MIDDLES3[to] + (next < 0 ? solarYear : 0);
-    const f11 = smooth(0.25, 0.75, (day - start) / (end - start));
+    const f12 = smooth(0.25, 0.75, (day - start) / (end - start));
     const a = SEA_CLIMATE[from], b = SEA_CLIMATE[to];
-    const out = { name: f11 < 0.5 ? a.name : b.name };
+    const out = { name: f12 < 0.5 ? a.name : b.name };
     for (const key of KEYS2)
-      out[key] = mix(a[key], b[key], f11);
+      out[key] = mix(a[key], b[key], f12);
     if (!a.storm || !b.storm)
       out.storm = a.storm || b.storm;
     return out;
@@ -22834,8 +23139,8 @@ void main() {
   var lerp3 = (a, b, t) => add(a, scale(sub(b, a), t));
   var cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   var nearMark = (turn2, deg3) => {
-    const f11 = mod2(turn2, 1);
-    return Math.max(0, 1 - Math.min(f11, 1 - f11) * 360 / deg3);
+    const f12 = mod2(turn2, 1);
+    return Math.max(0, 1 - Math.min(f12, 1 - f12) * 360 / deg3);
   };
   var ORBIT_A = 460;
   var ECC = 0.4;
@@ -23020,7 +23325,7 @@ void main() {
     const L = (i) => 0.3 * px[i * 3] + 0.55 * px[i * 3 + 1] + 0.15 * px[i * 3 + 2];
     const ls = Array.from({ length: n3 }, (_, i) => L(i)).sort((a, b) => a - b);
     const ws = Array.from({ length: n3 }, (_, i) => px[i * 3] - px[i * 3 + 2]).sort((a, b) => a - b);
-    const q = (a, f11) => a[Math.floor(f11 * (a.length - 1))];
+    const q = (a, f12) => a[Math.floor(f12 * (a.length - 1))];
     return {
       w: W_ENAMEL,
       h: H_ENAMEL,
@@ -23328,8 +23633,8 @@ void main() {
     }
     const G = s.giant, carriage = [G[0], G[1], ARM_Z];
     {
-      const f11 = ORBIT_A * (1 - ECC) * 0.8 / Math.hypot(G[0], G[1]);
-      rod3([0, 0, ARM_Z], [G[0] * f11, G[1] * f11, ARM_Z], 12, 4);
+      const f12 = ORBIT_A * (1 - ECC) * 0.8 / Math.hypot(G[0], G[1]);
+      rod3([0, 0, ARM_Z], [G[0] * f12, G[1] * f12, ARM_Z], 12, 4);
     }
     rod3([0, 0, ARM_Z], carriage, 6, 10);
     knob(carriage, 9);
@@ -23542,9 +23847,9 @@ void main() {
       const lit = Math.max(0, dot4(normal, light2));
       return clamp4(base + 0.6 * lit + 0.4 * Math.pow(lit, 30), 0, 1);
     };
-    for (const ring of rings) {
-      const n3 = cross3(ring.u, ring.v), r = ring.r;
-      const through = ring.u === P2;
+    for (const ring2 of rings) {
+      const n3 = cross3(ring2.u, ring2.v), r = ring2.r;
+      const through = ring2.u === P2;
       const reach = (d) => Math.asin(Math.min(1, d / r));
       const ahead = reach(GIMBAL.loopOffset + GIMBAL.loop), behind = reach(GIMBAL.loop - GIMBAL.loopOffset), rose = reach(ROSE_R);
       const cuts = through ? [[0, ahead], [TAU - behind, TAU], [Math.PI - rose, Math.PI + rose]] : [];
@@ -23556,7 +23861,7 @@ void main() {
       };
       const side = toward(n3) >= 0 ? 1 : -1;
       const flatNormal = scale(n3, side);
-      const at2 = (a) => add(scale(ring.u, Math.cos(a)), scale(ring.v, Math.sin(a)));
+      const at2 = (a) => add(scale(ring2.u, Math.cos(a)), scale(ring2.v, Math.sin(a)));
       for (let i = 0; i < SEGMENTS; i++) {
         for (const [a0, a1] of pieces(i / SEGMENTS * TAU, (i + 1) / SEGMENTS * TAU)) {
           const e0 = at2(a0), e1 = at2(a1), mid = at2((a0 + a1) / 2);
@@ -23570,7 +23875,7 @@ void main() {
           const faces = [[flat, faceShade(flatNormal, 0.26)], [edge, faceShade(edgeNormal, out > 0 ? 0.14 : 0.06) * 0.82]];
           if (!flatFirst)
             faces.reverse();
-          const tick = ring.ticks && i % (SEGMENTS / 24) === 0 && a0 === i / SEGMENTS * TAU;
+          const tick = ring2.ticks && i % (SEGMENTS / 24) === 0 && a0 === i / SEGMENTS * TAU;
           put(toward(scale(mid, r)), (ctx) => {
             for (const [corners, shade] of faces)
               quad(corners, shade)(ctx);
@@ -23588,12 +23893,12 @@ void main() {
       }
       if (!through)
         continue;
-      const loopCentre = add(scale(P2, GIMBAL.crystal), scale(ring.v, GIMBAL.loopOffset)), roseCentre = scale(P2, -GIMBAL.crystal);
+      const loopCentre = add(scale(P2, GIMBAL.crystal), scale(ring2.v, GIMBAL.loopOffset)), roseCentre = scale(P2, -GIMBAL.crystal);
       for (const [angle, target] of [
-        [ahead, add(loopCentre, scale(ring.v, GIMBAL.loop))],
-        [-behind, sub(loopCentre, scale(ring.v, GIMBAL.loop))],
-        [Math.PI - rose, add(roseCentre, scale(ring.v, ROSE_R))],
-        [Math.PI + rose, sub(roseCentre, scale(ring.v, ROSE_R))]
+        [ahead, add(loopCentre, scale(ring2.v, GIMBAL.loop))],
+        [-behind, sub(loopCentre, scale(ring2.v, GIMBAL.loop))],
+        [Math.PI - rose, add(roseCentre, scale(ring2.v, ROSE_R))],
+        [Math.PI + rose, sub(roseCentre, scale(ring2.v, ROSE_R))]
       ]) {
         const from = scale(at2(angle), r);
         put(toward(lerp3(from, target, 0.5)) + 0.15, (ctx) => rod(ctx, scr(from), scr(target), 2.6 * w));
@@ -23637,7 +23942,7 @@ void main() {
         const base = Math.atan2(half, 0);
         return [at2(a + base, half), at2(a, len), at2(a - base, half)];
       });
-      const ring = Array.from({ length: 49 }, (_, i) => at2(i / 48 * TAU, 0.96 * R));
+      const ring2 = Array.from({ length: 49 }, (_, i) => at2(i / 48 * TAU, 0.96 * R));
       put(toward(scale(P2, -GIMBAL.inner)) + 0.2, (ctx) => {
         const [x, y] = scr(c), glow = ctx.createRadialGradient(x, y, 0, x, y, R * radius * 0.5);
         glow.addColorStop(0, "rgba(214,196,255,.7)");
@@ -23651,7 +23956,7 @@ void main() {
           ctx.strokeStyle = col;
           ctx.lineWidth = lw;
           ctx.beginPath();
-          ring.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+          ring2.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
           ctx.closePath();
           ctx.stroke();
           ctx.beginPath();
@@ -23835,11 +24140,11 @@ void main() {
   var resetView = { yaw: 0, pitch: 14 };
   var auroraFloor = 1e-3;
   var auroraInterval = 33;
-  var vertexSource21 = `#version 300 es
+  var vertexSource22 = `#version 300 es
 layout(location = 0) in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
-  function fragmentSource21(mapWidth2, mapHeight2) {
+  function fragmentSource22(mapWidth2, mapHeight2) {
     return `#version 300 es
 precision highp float;
 precision highp int;
@@ -24055,7 +24360,7 @@ void main() {
     "uTrail"
   ];
   function setupGL(gl, maps, constants, made) {
-    made.prog = program(gl, vertexSource21, fragmentSource21(maps.width, maps.height));
+    made.prog = program(gl, vertexSource22, fragmentSource22(maps.width, maps.height));
     made.vao = fullscreenTriangle(gl);
     const elevation = maps.elevation instanceof Float32Array ? maps.elevation : Float32Array.from(maps.elevation);
     made.textures.push(texture(gl, {
@@ -24369,16 +24674,16 @@ void main() {
   function keepClock(raw, clock) {
     return clock + Math.round(raw - clock);
   }
-  function ringKeyTarget(ring, key, { civil, shiftKey = false }) {
+  function ringKeyTarget(ring2, key, { civil, shiftKey = false }) {
     const later = key === "ArrowUp" || key === "ArrowRight";
     const earlier = key === "ArrowDown" || key === "ArrowLeft";
-    if (ring === "eclipse" && key === "PageUp")
+    if (ring2 === "eclipse" && key === "PageUp")
       return (Math.ceil((civil - 1e-8) / eclipseYear) - 1) * eclipseYear;
-    if (ring === "eclipse" && key === "PageDown")
+    if (ring2 === "eclipse" && key === "PageDown")
       return (Math.floor((civil + 1e-8) / eclipseYear) + 1) * eclipseYear;
     if (!later && !earlier)
       return null;
-    const step = { day: shiftKey ? MINUTE : 10 * MINUTE, eclipse: 1, solar: monthLength, round: solarYear }[ring];
+    const step = { day: shiftKey ? MINUTE : 10 * MINUTE, eclipse: 1, solar: monthLength, round: solarYear }[ring2];
     return step === void 0 ? null : civil + (later ? step : -step);
   }
   var pad2 = (n3) => String(n3).padStart(2, "0");
@@ -24404,7 +24709,7 @@ void main() {
     const solarDate = p.day === null ? p.month : `${p.day} ${p.month}`;
     return `${eclipseSigns[p.sign]} ${solarDate}, ${p.direction} ${p.solarYear}\xB7${p.eclipseYear}, ${p.hours}:${p.minutes}`;
   }
-  var near = (f11, widthDegrees) => Math.max(0, 1 - Math.min(f11, 1 - f11) * 360 / widthDegrees);
+  var near = (f12, widthDegrees) => Math.max(0, 1 - Math.min(f12, 1 - f12) * 360 / widthDegrees);
   function realignment(civil) {
     const t = wrapCivil(civil);
     const lenses = [near(t / ROUND2, 1.2), near(mod3(t, solarYear) / solarYear, 2.5), near(mod3(t, eclipseYear) / eclipseYear, 3)];
@@ -24901,8 +25206,8 @@ ${engraving}${notches}
 </g>`;
   }
   function governorSVG(level, theta) {
-    const rad5 = (11 + 49 * level) * Math.PI / 180, sleeve = HINGE + 2 * ARM * LINK * Math.cos(rad5);
-    const reach = ARM * Math.sin(rad5), along = ARM * Math.cos(rad5);
+    const rad6 = (11 + 49 * level) * Math.PI / 180, sleeve = HINGE + 2 * ARM * LINK * Math.cos(rad6);
+    const reach = ARM * Math.sin(rad6), along = ARM * Math.cos(rad6);
     const balls = [0, Math.PI].map((off) => ({ y: reach * Math.cos(theta + off), z: Math.sin(theta + off), x: HINGE + along })).sort((p, q) => p.z - q.z);
     let o = "";
     for (const b of balls) {
@@ -24956,7 +25261,7 @@ ${engraving}${notches}
       o += `<circle cx="${10 + (d - (dots - 1) / 2) * 4.8}" cy="${y}" r="2.2" fill="currentColor"/>`;
     return `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${o}</svg>`;
   }
-  var range2 = (a, b, f11 = String) => Array.from({ length: b - a + 1 }, (_, i) => f11(a + i));
+  var range2 = (a, b, f12 = String) => Array.from({ length: b - a + 1 }, (_, i) => f12(a + i));
   var pad22 = (n3) => String(n3).padStart(2, "0");
   var text = (value) => `<span>${value}</span>`;
   var SIGN_HTML = eclipseSigns.map((name, i) => glyph(i + 1) + text(name));
@@ -25108,8 +25413,8 @@ ${engraving}${notches}
       setNotch(PUSH_NOTCH);
       return true;
     }
-    function ringKey(ring, key, shiftKey) {
-      const next = ringKeyTarget(ring, key, { civil: target, shiftKey });
+    function ringKey(ring2, key, shiftKey) {
+      const next = ringKeyTarget(ring2, key, { civil: target, shiftKey });
       if (next === null)
         return false;
       target = next;
@@ -25130,7 +25435,7 @@ ${engraving}${notches}
           day: (_n = host.dataset.labelDay) != null ? _n : ""
         }
       };
-      const ringGroup = (ring, inner) => `<g class="oikoumene-astrolabe-ring" data-ring="${ring}" tabindex="0" role="slider" aria-label="${escapeAttr(labels.rings[ring])}" aria-valuemin="0" aria-valuemax="${ROUND2}">${inner}</g>`;
+      const ringGroup = (ring2, inner) => `<g class="oikoumene-astrolabe-ring" data-ring="${ring2}" tabindex="0" role="slider" aria-label="${escapeAttr(labels.rings[ring2])}" aria-valuemin="0" aria-valuemax="${ROUND2}">${inner}</g>`;
       const svg = host.ownerDocument.createElementNS(SVG_NS, "svg");
       svg.setAttribute("class", "oikoumene-astrolabe-svg");
       svg.setAttribute("viewBox", "-500 -560 1400 1060");
@@ -25188,13 +25493,13 @@ ${engraving}${notches}
       };
       listen(svg, "pointerdown", (event) => {
         var _a3, _b3, _c3;
-        const ring = (_b3 = (_a3 = event.target).closest) == null ? void 0 : _b3.call(_a3, "[data-ring]");
-        if (!ring)
+        const ring2 = (_b3 = (_a3 = event.target).closest) == null ? void 0 : _b3.call(_a3, "[data-ring]");
+        if (!ring2)
           return;
         const p = toFace(event);
-        drag = { ring: ring.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId, raw: target, clock: mod3(target, 1) };
+        drag = { ring: ring2.dataset.ring, angle: Math.atan2(p.y, p.x), id: event.pointerId, raw: target, clock: mod3(target, 1) };
         capture(svg, event.pointerId);
-        (_c3 = ring.focus) == null ? void 0 : _c3.call(ring, { preventScroll: true });
+        (_c3 = ring2.focus) == null ? void 0 : _c3.call(ring2, { preventScroll: true });
         event.preventDefault();
       });
       listen(svg, "pointermove", (event) => {
@@ -25216,9 +25521,9 @@ ${engraving}${notches}
       };
       listen(svg, "pointerup", endDrag);
       listen(svg, "pointercancel", endDrag);
-      for (const ring of parts.rings) {
-        listen(ring, "keydown", (event) => {
-          if (ringKey(ring.dataset.ring, event.key, event.shiftKey))
+      for (const ring2 of parts.rings) {
+        listen(ring2, "keydown", (event) => {
+          if (ringKey(ring2.dataset.ring, event.key, event.shiftKey))
             event.preventDefault();
         });
       }
@@ -25338,9 +25643,9 @@ ${engraving}${notches}
       lastDate = date;
       if (dateElement)
         dateElement.textContent = date;
-      for (const ring of (_a3 = parts == null ? void 0 : parts.rings) != null ? _a3 : []) {
-        ring.setAttribute("aria-valuenow", String(Math.floor(t)));
-        ring.setAttribute("aria-valuetext", date);
+      for (const ring2 of (_a3 = parts == null ? void 0 : parts.rings) != null ? _a3 : []) {
+        ring2.setAttribute("aria-valuenow", String(Math.floor(t)));
+        ring2.setAttribute("aria-valuetext", date);
       }
     }
     return {
@@ -25863,6 +26168,7 @@ ${engraving}${notches}
     let sunRaysGL = null;
     let cloudSeaGL = null;
     let massifData = null, massifGL = null, cloudFloorData = null;
+    let wadiData = null, wadiLandGL = null;
     const devSkip = {};
     const massifForWorker = () => massifData && {
       near: { size: massifData.near.size, reach: massifData.near.reach, height: massifData.near.height, wet: massifData.near.wet },
@@ -26057,7 +26363,8 @@ ${engraving}${notches}
         elevation: elevation.slice(),
         colors: colours.slice(),
         land: landData && { size: landData.land.size, height: landData.land.height },
-        massif: massifForWorker()
+        massif: massifForWorker(),
+        wadi: wadiData
       });
       requestVista(site);
       worker.postMessage({ type: "treeline" });
@@ -26199,7 +26506,12 @@ ${engraving}${notches}
           made = egregoreGL = createEgregore(gl, { vistaDepth });
         else if (name === "parkTrees")
           made = parkTreesGL = createParkTrees(gl);
-        else if (name === "land") {
+        else if (name === "wadiLand") {
+          if (wadiData && maps) {
+            made = wadiLandGL = createWadiLand(gl);
+            wadiLandGL.setLand(__spreadProps(__spreadValues({}, maps), { wadi: wadiData }));
+          }
+        } else if (name === "land") {
           if (landData) {
             made = landGL = createLand(gl);
             landGL.setLand(landData);
@@ -26275,8 +26587,8 @@ ${engraving}${notches}
         focusFrames = 0;
       }
     }
-    function settled2(f11) {
-      return vistaOnGPU === site && Boolean(sceneGL == null ? void 0 : sceneGL.settled(f11)) && siteRenderersReady(site) && (site !== "near" || (landGL == null ? void 0 : landGL.ready) !== false) && (site !== "rim" || (massifGL == null ? void 0 : massifGL.ready) !== false) && (site !== "rim" || (cloudSeaGL == null ? void 0 : cloudSeaGL.ready) !== false) && (site !== "pole" || (whiteTowerGL == null ? void 0 : whiteTowerGL.settled) !== false);
+    function settled2(f12) {
+      return vistaOnGPU === site && Boolean(sceneGL == null ? void 0 : sceneGL.settled(f12)) && siteRenderersReady(site) && (site !== "near" || (landGL == null ? void 0 : landGL.ready) !== false) && (site !== "rim" || (massifGL == null ? void 0 : massifGL.ready) !== false) && (site !== "far" || (wadiLandGL == null ? void 0 : wadiLandGL.ready) !== false) && (site !== "rim" || (cloudSeaGL == null ? void 0 : cloudSeaGL.ready) !== false) && (site !== "pole" || (whiteTowerGL == null ? void 0 : whiteTowerGL.settled) !== false);
     }
     let prefetchStarted = false;
     function startPrefetch() {
@@ -26306,7 +26618,8 @@ ${engraving}${notches}
         elevation: maps.elevation.slice(),
         colors: maps.colors.slice(),
         land: landData && { size: landData.land.size, height: landData.land.height },
-        massif: massifForWorker()
+        massif: massifForWorker(),
+        wadi: wadiData
       });
       prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter((key) => key !== site) });
     }
@@ -26340,17 +26653,17 @@ ${engraving}${notches}
         eventsWorker.postMessage({ type: "cityBuild" });
       }
     }
-    const localStarMatrix = (f11) => starMatrix((vector) => location2.local(f11.frame.toBody(celestialToOrbit(vector))));
+    const localStarMatrix = (f12) => starMatrix((vector) => location2.local(f12.frame.toBody(celestialToOrbit(vector))));
     const frameAt = (heightPx) => surfaceFrame({ time, siteKey: site, location: location2, camera: camera.state, heightPx });
     const overlayReady = () => Boolean(overlayRenderer && octx && maps);
-    function drawOverlay(f11) {
+    function drawOverlay(f12) {
       var _a3;
       if (!octx)
         return;
       octx.clearRect(0, 0, overlay.width, overlay.height);
-      if (!f11 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
+      if (!f12 || !overlayReady() || overlay.width === 0 || overlay.height === 0)
         return;
-      const frame2 = overlay.height === surface.height ? f11 : frameAt(overlay.height);
+      const frame2 = overlay.height === surface.height ? f12 : frameAt(overlay.height);
       overlayRenderer.draw(octx, {
         f: frame2,
         vista: (_a3 = vistas.get(site)) != null ? _a3 : null,
@@ -26361,7 +26674,7 @@ ${engraving}${notches}
         height: overlay.height
       });
     }
-    function drawFrame(f11, starMatrix2) {
+    function drawFrame(f12, starMatrix2) {
       var _a3, _b3, _c3, _d3, _e3, _f2, _g2, _h2, _i, _j, _k;
       const width = surface.width, height = surface.height;
       const scale2 = dpr();
@@ -26370,19 +26683,19 @@ ${engraving}${notches}
       gl.clear(gl.COLOR_BUFFER_BIT);
       stars.draw({
         starMatrix: starMatrix2,
-        forward: f11.forward,
-        right: f11.right,
-        up: f11.up,
-        plane: f11.plane,
+        forward: f12.forward,
+        right: f12.right,
+        up: f12.up,
+        plane: f12.plane,
         aspect: width / height,
-        seaHorizon: f11.seaHorizon,
-        visibility: f11.starVisibility,
+        seaHorizon: f12.seaHorizon,
+        visibility: f12.starVisibility,
         dpr: scale2,
         viewport: [width, height],
         fieldOfViewDeg: camera.state.fieldOfView / rad2,
-        panini: f11.panini
+        panini: f12.panini
       });
-      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f11.frame, location: location2, day: f11.day });
+      const aurora = auroraState({ time, wallSeconds: weather.seconds, frame: f12.frame, location: location2, day: f12.day });
       if (sceneGL == null ? void 0 : sceneGL.pumpVista()) {
         vistaOnGPU = vistaWanted;
         applyFlowers();
@@ -26393,6 +26706,8 @@ ${engraving}${notches}
         landGL == null ? void 0 : landGL.pump();
       if (site === "rim")
         massifGL == null ? void 0 : massifGL.pump();
+      if (site === "far")
+        wadiLandGL == null ? void 0 : wadiLandGL.pump();
       const allowCompile = !focusing || focusFrames >= 2;
       if (allowCompile)
         buildSiteRenderers(site);
@@ -26412,7 +26727,7 @@ ${engraving}${notches}
         motion,
         shore: shores.get(site),
         mouth: !style.river ? [0, 0] : landData ? seaMouth != null ? seaMouth : seaMouth = riverMouths()[0] : riverMouth(style),
-        params: __spreadProps(__spreadValues({}, seaParams), { sun: glitterStrength(seaParams, f11.sun[2]) }),
+        params: __spreadProps(__spreadValues({}, seaParams), { sun: glitterStrength(seaParams, f12.sun[2]) }),
         seaZ: ISLAND_SEA_KM - eye.height,
         curvatureK: ((_c3 = style.curvature) != null ? _c3 : 1) / (2 * moonRadius),
         seconds: weather.seconds
@@ -26444,14 +26759,16 @@ ${engraving}${notches}
           surfSpacing: 1
         }).clouds
       } : null;
-      const overSky = clouds ? () => cloudsGL.draw(f11, "env", clouds) : null;
+      const overSky = clouds ? () => cloudsGL.draw(f12, "env", clouds) : null;
       const seaOn = site === "rim" && !!(cloudSeaGL == null ? void 0 : cloudSeaGL.settings.on);
       if (surfaceReady() && !devSkip.scene)
-        sceneGL.draw(f11, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky, oldDeck: !seaOn });
+        sceneGL.draw(f12, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky, oldDeck: !seaOn });
       if (surfaceReady() && massifGL && eye && site === "rim" && !devSkip.massif)
-        massifGL.draw(f11, { site, width, height, eye });
+        massifGL.draw(f12, { site, width, height, eye });
+      if (surfaceReady() && wadiLandGL && eye && site === "far" && !devSkip.wadi)
+        wadiLandGL.draw(f12, { site, width, height, eye, vista: sceneGL.vistaState() });
       if (surfaceReady() && seaOn && !devSkip.cloudSea)
-        cloudSeaGL.draw(f11, {
+        cloudSeaGL.draw(f12, {
           site,
           width,
           height,
@@ -26463,44 +26780,44 @@ ${engraving}${notches}
         });
       if (surfaceReady()) {
         auroraGL.draw(__spreadProps(__spreadValues({}, aurora), {
-          forward: f11.forward,
-          right: f11.right,
-          up: f11.up,
-          plane: f11.plane,
+          forward: f12.forward,
+          right: f12.right,
+          up: f12.up,
+          plane: f12.plane,
           aspect: width / height,
-          seaHorizon: f11.seaHorizon,
-          panini: f11.panini
+          seaHorizon: f12.seaHorizon,
+          panini: f12.panini
         }));
       }
       if (surfaceReady() && clouds)
-        cloudsGL.draw(f11, "sky", clouds);
+        cloudsGL.draw(f12, "sky", clouds);
       if (surfaceReady() && itinerary && vistaOnGPU === site) {
         const position = itinerary.at(time);
         const { local } = egregoreFrom(locationFor(sites[site].lat, sites[site].lon, 0), position);
         local[2] -= eyeAboveGroundKm(site);
         if (!egregoreGL && allowCompile && Math.hypot(...local) < EGREGORE_RANGE_KM)
           buildRenderer("egregore");
-        egregoreGL == null ? void 0 : egregoreGL.draw(f11, { width, height, seconds: weather.seconds, centre: local, turn: position.turn });
+        egregoreGL == null ? void 0 : egregoreGL.draw(f12, { width, height, seconds: weather.seconds, centre: local, turn: position.turn });
       }
       const waves = site === "pole" ? activeWaves(weather.seconds) : [];
       const wavesPacked = packWaves(waves);
       if (surfaceReady() && mossGL && mossField && vistaOnGPU === site) {
         mossGL.draw({
           waves: wavesPacked,
-          panini: f11.panini,
+          panini: f12.panini,
           site,
-          night: mossNight(f11.floralNight),
-          day: f11.day,
+          night: mossNight(f12.floralNight),
+          day: f12.day,
           stepFrac: mossFrac,
-          forward: f11.forward,
-          right: f11.right,
-          up: f11.up,
-          plane: f11.plane,
+          forward: f12.forward,
+          right: f12.right,
+          up: f12.up,
+          plane: f12.plane,
           aspect: width / height
         });
       }
       const open = kindOpenness({
-        floralNight: f11.floralNight,
+        floralNight: f12.floralNight,
         nightProgress: longNightProgress(time),
         surgeOpen: surgeBloom(time),
         eclipseOpen: eclipseShown,
@@ -26508,17 +26825,17 @@ ${engraving}${notches}
       });
       const flowerFrame = {
         site,
-        floralNight: f11.floralNight,
+        floralNight: f12.floralNight,
         open,
         seconds: weather.seconds,
-        day: f11.day,
+        day: f12.day,
         waves: wavesPacked,
-        panini: f11.panini,
-        forward: f11.forward,
-        right: f11.right,
-        up: f11.up,
-        plane: f11.plane,
-        pixel: f11.pixel,
+        panini: f12.panini,
+        forward: f12.forward,
+        right: f12.right,
+        up: f12.up,
+        plane: f12.plane,
+        pixel: f12.pixel,
         aspect: width / height
       };
       const flowersOn = surfaceReady() && flowersGL && vistaOnGPU === site;
@@ -26532,49 +26849,49 @@ ${engraving}${notches}
             cellKm: patch.cellKm,
             alive: mossField.alive(p) / mossField.state[p].live
           })) : [];
-          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f11.floralNight), moss, waves }));
+          mistGL.setLightMap(buildLightMap({ flowers: meadow.flowers, open, night: mossNight(f12.floralNight), moss, waves }));
           lightMapAt = frameNow;
         }
-        mistGL.draw(f11, { site, seconds: weather.seconds, width, height });
+        mistGL.draw(f12, { site, seconds: weather.seconds, width, height });
       }
       if (surfaceReady() && whiteTowerGL)
-        whiteTowerGL.draw(f11, { site, width, height, lights: f11.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile });
+        whiteTowerGL.draw(f12, { site, width, height, lights: f12.floralNight, eclipse: eclipseShown, seconds: weather.seconds, allowCompile });
       if (surfaceReady() && treelineGL)
-        treelineGL.draw(f11, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f11.floralNight : 0 });
+        treelineGL.draw(f12, { site, seconds: weather.seconds, width, height, cityLights: (whiteTowerGL == null ? void 0 : whiteTowerGL.drawing) ? f12.floralNight : 0 });
       if (flowersOn && open[KIND.SINGULAR] > 0)
         flowersGL.draw(__spreadProps(__spreadValues({}, flowerFrame), { onlyKind: KIND.SINGULAR }));
       if (surfaceReady() && parkTreesGL)
-        parkTreesGL.draw(f11, { site, width, height });
+        parkTreesGL.draw(f12, { site, width, height });
       const drain = site === "near" && filigreeGL ? filigreeGL.drain() : null;
       if (site === "near")
         anyderGL == null ? void 0 : anyderGL.carry(weather.seconds, drain);
       if (surfaceReady() && landGL && eye && site === "near") {
         const year = landYearAt(time);
-        landGL.draw(f11, { width, height, eye, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight, year });
+        landGL.draw(f12, { width, height, eye, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight, year });
         if (landGL.ready) {
-          anyderGL == null ? void 0 : anyderGL.draw(f11, { width, height, eye, seconds: weather.seconds });
-          placesGL == null ? void 0 : placesGL.draw(f11, { width, height, eye, seconds: weather.seconds, bindHeights: landGL.bindHeights, year });
+          anyderGL == null ? void 0 : anyderGL.draw(f12, { width, height, eye, seconds: weather.seconds });
+          placesGL == null ? void 0 : placesGL.draw(f12, { width, height, eye, seconds: weather.seconds, bindHeights: landGL.bindHeights, year });
         }
       }
       if (surfaceReady() && academyGL)
-        academyGL.prepare(f11, { site, width, height, eye: (_h2 = vistas.get(site)) == null ? void 0 : _h2.eye });
+        academyGL.prepare(f12, { site, width, height, eye: (_h2 = vistas.get(site)) == null ? void 0 : _h2.eye });
       if (surfaceReady() && cityFloorGL)
-        cityFloorGL.draw(f11, { site, width, height, eye: (_i = vistas.get(site)) == null ? void 0 : _i.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight });
+        cityFloorGL.draw(f12, { site, width, height, eye: (_i = vistas.get(site)) == null ? void 0 : _i.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight });
       if (surfaceReady() && academyGL)
-        academyGL.draw(f11, { site, width, height, eye: (_j = vistas.get(site)) == null ? void 0 : _j.eye, seconds: weather.seconds, drain });
+        academyGL.draw(f12, { site, width, height, eye: (_j = vistas.get(site)) == null ? void 0 : _j.eye, seconds: weather.seconds, drain });
       if (surfaceReady() && clouds)
-        cloudsGL.draw(f11, "ground", clouds);
+        cloudsGL.draw(f12, "ground", clouds);
       if (surfaceReady() && filigreeGL)
-        filigreeGL.draw(f11, { site, width, height, eye: (_k = vistas.get(site)) == null ? void 0 : _k.eye, seconds: weather.seconds, time });
+        filigreeGL.draw(f12, { site, width, height, eye: (_k = vistas.get(site)) == null ? void 0 : _k.eye, seconds: weather.seconds, time });
       if (surfaceReady() && sunRaysGL) {
-        sunRaysGL.mask(f11, { site, width, height }, (half, size) => {
+        sunRaysGL.mask(f12, { site, width, height }, (half, size) => {
           if (clouds)
             cloudsGL.draw(half, "open", __spreadValues(__spreadValues({}, clouds), size));
         });
-        sunRaysGL.draw(f11, { site, width, height });
+        sunRaysGL.draw(f12, { site, width, height });
       }
       if (surfaceReady() && shrineGL)
-        shrineGL.draw(clouds ? __spreadProps(__spreadValues({}, f11), { day: f11.day * cloudDimming(clouds.weather) }) : f11, { site, width, height });
+        shrineGL.draw(clouds ? __spreadProps(__spreadValues({}, f12), { day: f12.day * cloudDimming(clouds.weather) }) : f12, { site, width, height });
     }
     const roundCamera = ({ yaw, pitch }) => ({ yaw: Math.round(yaw * 10) / 10, pitch: Math.round(pitch * 10) / 10 });
     function snapshot() {
@@ -26712,14 +27029,14 @@ ${engraving}${notches}
       }
       camera.step(dt);
       const sized = surface.width > 0 && surface.height > 0;
-      const f11 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
-      if (f11 && glReady())
-        drawFrame(f11, localStarMatrix(f11));
-      if (focusing && f11 && glReady()) {
+      const f12 = sized && (glReady() || overlayReady()) ? frameAt(surface.height) : null;
+      if (f12 && glReady())
+        drawFrame(f12, localStarMatrix(f12));
+      if (focusing && f12 && glReady()) {
         focusFrames++;
         if (focusFrames === 2)
           loadTrace.note("loading message painted: heavy compiles may start");
-        if (cloud2 && settled2(f11)) {
+        if (cloud2 && settled2(f12)) {
           focusing = false;
           hideMessage();
           loadTrace.end("settled");
@@ -26727,7 +27044,7 @@ ${engraving}${notches}
       }
       if (!focusing && !prefetchStarted && vistaOnGPU === site)
         startPrefetch();
-      drawOverlay(f11);
+      drawOverlay(f12);
       drawPanels(now2);
     }
     raf = requestAnimationFrame(frame);
@@ -26804,6 +27121,10 @@ ${engraving}${notches}
         console.error(error);
         return null;
       }) : null,
+      root.dataset.wadi ? fetchPixels(root.dataset.wadi).catch((error) => {
+        console.error(error);
+        return null;
+      }) : null,
       root.dataset.places ? fetch(root.dataset.places).then((response) => {
         if (!response.ok)
           throw new Error(`Failed to load ${root.dataset.places}`);
@@ -26812,10 +27133,12 @@ ${engraving}${notches}
         console.error(error);
         return null;
       }) : null
-    ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, massifImage, massifFarImage, riverImage, farRiverImage, places]) => {
+    ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, massifImage, massifFarImage, riverImage, farRiverImage, wadiImage, places]) => {
       var _a3;
       if (destroyed)
         return;
+      if (wadiImage)
+        wadiData = decodeWadi(wadiImage.data);
       if (massifImage && massifFarImage && riverImage && farRiverImage)
         massifData = {
           near: decodeMassifMap(massifImage.data, MASSIF_REACH, "near"),

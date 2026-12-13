@@ -30,6 +30,8 @@ import { createSunRays } from "./gl/sun-rays.js"
 import { createCloudSea } from "./gl/cloud-sea.js"
 import { createMassif } from "./gl/massif.js"
 import { decodeMassifMap, decodeRiverMap, MASSIF_REACH, MASSIF_FAR_REACH } from "./sim/massif.js"
+import { decodeWadi } from "./sim/wadi.js"
+import { createWadiLand } from "./gl/wadi-land.js"
 import { clearVistaCache } from "./vista-cache.js"
 import { theoriaSeaTable } from "./sim/theoria-sky.js"
 import { cloudFloor } from "./sim/cloud-floor.js"
@@ -253,6 +255,8 @@ export function createOikoumene(root) {
   let cloudSeaGL = null
   // Theoria's massif (sim/massif.js: { near, far }) once its bake has loaded, and its surface (gl/massif.js).
   let massifData = null, massifGL = null, cloudFloorData = null
+  // The Teratourgeion's land (sim/wadi.js), for the vista only.
+  let wadiData = null, wadiLandGL = null
   // Passes to leave out (development, from the console: observatory.skip.massif = true), to measure what each costs.
   const devSkip = {}
   const massifForWorker = () => massifData && {
@@ -468,7 +472,7 @@ export function createOikoumene(root) {
     if (vistaWorkerRetried) worker.postMessage({ type: "noCache" })
     // Copies: the main thread keeps `maps` for later phases' visibility tests.
     worker.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: elevation.slice(), colors: colours.slice(),
-      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker() })
+      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker(), wadi: wadiData })
     requestVista(site)
     worker.postMessage({ type: "treeline" })
     requestCity()
@@ -603,6 +607,7 @@ export function createOikoumene(root) {
   const SITE_RENDERERS = {
     pole: ["flowers", "moss", "mist", "treeline", "whiteTower"],
     near: ["clouds", "land", "anyder", "places", "cityFloor", "academy", "filigree", "sunRays"],
+    // (gl/wadi-land.js, the jebels as a surface, is off while it is worked out: 2026-12-13.)
     far: ["parkTrees"],
     rim: ["massif", "cloudSea"],
     alsos: ["clouds", "sunRays"],
@@ -622,6 +627,9 @@ export function createOikoumene(root) {
       } else if (name === "whiteTower") made = whiteTowerGL = createWhiteTower(gl)
       else if (name === "egregore") made = egregoreGL = createEgregore(gl, { vistaDepth })
       else if (name === "parkTrees") made = parkTreesGL = createParkTrees(gl)
+      else if (name === "wadiLand") {
+        if (wadiData && maps) { made = wadiLandGL = createWadiLand(gl); wadiLandGL.setLand({ ...maps, wadi: wadiData }) }
+      }
       else if (name === "land") {
         if (landData) { made = landGL = createLand(gl); landGL.setLand(landData) }
       } else if (name === "anyder") {
@@ -681,6 +689,7 @@ export function createOikoumene(root) {
     return vistaOnGPU === site && Boolean(sceneGL?.settled(f)) && siteRenderersReady(site)
       && (site !== "near" || landGL?.ready !== false)
       && (site !== "rim" || massifGL?.ready !== false)
+      && (site !== "far" || wadiLandGL?.ready !== false)
       && (site !== "rim" || cloudSeaGL?.ready !== false)
       && (site !== "pole" || whiteTowerGL?.settled !== false)
   }
@@ -696,7 +705,7 @@ export function createOikoumene(root) {
     prefetcher.onmessage = ({ data }) => { if (data.type === "prefetched") loadTrace.note(`vista ${data.key} prepared ahead`) }
     prefetcher.onerror = event => console.error(event?.error ?? event)
     prefetcher.postMessage({ type: "maps", width: mapWidth, height: mapHeight, elevation: maps.elevation.slice(), colors: maps.colors.slice(),
-      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker() })
+      land: landData && { size: landData.land.size, height: landData.land.height }, massif: massifForWorker(), wadi: wadiData })
     prefetcher.postMessage({ type: "prefetch", keys: siteOrder.filter(key => key !== site) })
   }
 
@@ -777,6 +786,7 @@ export function createOikoumene(root) {
     cityFloorGL?.pump()
     if (site === "near") landGL?.pump()
     if (site === "rim") massifGL?.pump()
+    if (site === "far") wadiLandGL?.pump()
     // Heavy compiles wait until a loading message has painted (two frames).
     const allowCompile = !focusing || focusFrames >= 2
     if (allowCompile) buildSiteRenderers(site)
@@ -823,6 +833,8 @@ export function createOikoumene(root) {
     if (surfaceReady() && !devSkip.scene) sceneGL.draw(f, weather, { time, width, height, aurora, allowCompile, mist, ocean, overSky, oldDeck: !seaOn })
     // Theoria's massif over the scene's ground (gl/massif.js), under the clouds, which occlude against the vista.
     if (surfaceReady() && massifGL && eye && site === "rim" && !devSkip.massif) massifGL.draw(f, { site, width, height, eye })
+    // The Teratourgeion's jebels as a surface (gl/wadi-land.js), before the park's trees.
+    if (surfaceReady() && wadiLandGL && eye && site === "far" && !devSkip.wadi) wadiLandGL.draw(f, { site, width, height, eye, vista: sceneGL.vistaState() })
     if (surfaceReady() && seaOn && !devSkip.cloudSea) cloudSeaGL.draw(f, { site, width, height, seconds: weather.seconds, sea: theoriaSeaTable(time), time,
       floor: massifGL?.ready ? (cloudFloorData ??= cloudFloor(massifData)) : null,
       eye: massifGL?.ready ? eye : null })
@@ -1136,11 +1148,13 @@ export function createOikoumene(root) {
     root.dataset.massifFar ? fetchPixels(root.dataset.massifFar).catch(error => { console.error(error); return null }) : null,
     root.dataset.massifRivers ? fetchPixels(root.dataset.massifRivers).catch(error => { console.error(error); return null }) : null,
     root.dataset.massifFarRivers ? fetchPixels(root.dataset.massifFarRivers).catch(error => { console.error(error); return null }) : null,
+    root.dataset.wadi ? fetchPixels(root.dataset.wadi).catch(error => { console.error(error); return null }) : null,
     root.dataset.places ? fetch(root.dataset.places)
       .then(response => { if (!response.ok) throw new Error(`Failed to load ${root.dataset.places}`); return response.json() })
       .catch(error => { console.error(error); return null }) : null,
-  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, massifImage, massifFarImage, riverImage, farRiverImage, places]) => {
+  ]).then(([{ sky, background }, starAtlasImage, colours, heightmap, landImage, landUseImage, massifImage, massifFarImage, riverImage, farRiverImage, wadiImage, places]) => {
     if (destroyed) return
+    if (wadiImage) wadiData = decodeWadi(wadiImage.data)
     if (massifImage && massifFarImage && riverImage && farRiverImage) massifData = {
       near: decodeMassifMap(massifImage.data, MASSIF_REACH, "near"), far: decodeMassifMap(massifFarImage.data, MASSIF_FAR_REACH, "far"),
       nearRivers: decodeRiverMap(riverImage.data), farRivers: decodeRiverMap(farRiverImage.data),

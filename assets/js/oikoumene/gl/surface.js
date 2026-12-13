@@ -2788,7 +2788,7 @@ export function createSurface(gl) {
     },
     // The vista depth texture and its lookup size, for the aurora's occlusion test. Depth 0 is no hit.
     vistaState() {
-      return { texture: vistaTextures[0], size: vistaSize, rowScale: vistaRowScale }
+      return { texture: vistaTextures[0], color: vistaTextures[1], size: vistaSize, rowScale: vistaRowScale }
     },
     // The far ground past the vista's edge (sim/terrain.js buildFarRing), or null.
     setFarRing(ring) {
