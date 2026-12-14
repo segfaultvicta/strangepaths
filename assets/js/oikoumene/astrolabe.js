@@ -12,7 +12,7 @@ import { eclipseSigns, solarMonths, yearDirections, yearEndDays } from "./sim/ca
 import {
   ROUND, RATES, NOTCH_MAX, RING_PERIOD, keepClock, mod, wrapCivil, clampNotch, rateForNotch, rateText, ringKeyTarget,
   dateParts, fullDate, realignment, governorLevel, needleAt, spinGoal, seenEclipse, seeds, disc,
-  sunTime, equationOfTime, camProfile,
+  sunTime, equationOfTime, camProfile, TURNABLE, turnDrum,
 } from "./astrolabe-model.js"
 
 const SOLAR = 365, ECLIPSE = 260
@@ -387,14 +387,22 @@ function drumValues(civil, sun = mod(civil, 1)) {
   }
 }
 
-function createPlaque(plaque) {
+// Turning a drum: a drag of this many em (up runs later), or this much wheel.
+const TURN_EM = .9, TURN_WHEEL = 60
+
+// options: { onTurn(key, step), onLink() → Promise (copy a link to this moment) }. The turnable drums are spin
+// buttons; their names, and the link's, come from the readout's data-label-* attributes.
+function createPlaque(plaque, { onTurn = () => {}, onLink = null } = {}) {
   const doc = plaque.ownerDocument
   const drums = {}
+  const labels = plaque.dataset
+  const listeners = []
+  const listen = (element, type, fn, options) => { element.addEventListener(type, fn, options); listeners.push(() => element.removeEventListener(type, fn, options)) }
   // The axle's telescoping stretch from the case (CSS sizes it from the screen's width).
   plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-telescope"></span>`)
   for (const field of FIELDS) {
-    if (field === "gap") { plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap"></span>`); continue }
-    if (typeof field[1] === "string") { plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-mark oikoumene-readout-${field[1]}">${field[0]}</span>`); continue }
+    if (field === "gap") { plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap" aria-hidden="true"></span>`); continue }
+    if (typeof field[1] === "string") { plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-mark oikoumene-readout-${field[1]}" aria-hidden="true">${field[0]}</span>`); continue }
     const [key, values, kind] = field
     // A brass tube on the axle, with a window cut in it; the values roll past inside as the tube turns.
     const tube = doc.createElement("span")
@@ -402,7 +410,78 @@ function createPlaque(plaque) {
     tube.innerHTML = `<span class="oikoumene-drum-window"><span class="oikoumene-drum-face"></span><span class="oikoumene-drum-face oikoumene-drum-next"></span></span>`
     plaque.appendChild(tube)
     const win = tube.firstChild
+    win.setAttribute("aria-hidden", "true")
     drums[key] = { win, values, current: win.firstChild, next: win.lastChild, value: null, changedAt: 0, animations: [] }
+    const label = labels["labelTurn" + key[0].toUpperCase() + key.slice(1)]
+    if (TURNABLE.includes(key) && label) turnable(tube, key, label)
+    else tube.setAttribute("aria-hidden", "true")
+  }
+  if (onLink && labels.labelLink) linkButton()
+
+  // A drum you can turn: drag it up or down, wheel over it, or focus it and use the arrow keys.
+  function turnable(tube, key, label) {
+    tube.classList.add("oikoumene-drum-turnable")
+    tube.tabIndex = 0
+    tube.setAttribute("role", "spinbutton")
+    tube.setAttribute("aria-label", label)
+    let drag = null, wheel = 0
+    const em = () => parseFloat(globalThis.getComputedStyle(plaque).fontSize) || 16
+    listen(tube, "pointerdown", event => {
+      event.stopPropagation(); event.preventDefault()
+      tube.focus({ preventScroll: true })
+      drag = { id: event.pointerId, y: event.clientY }
+      tube.setPointerCapture?.(event.pointerId)
+      tube.classList.add("oikoumene-drum-held")
+      if (event.pointerType === "touch") tube.classList.add("oikoumene-drum-lifted")
+    })
+    listen(tube, "pointermove", event => {
+      if (!drag || event.pointerId !== drag.id) return
+      const size = TURN_EM * em(), steps = Math.trunc((drag.y - event.clientY) / size)
+      if (steps) { drag.y -= steps * size; onTurn(key, steps) }
+    })
+    const release = event => {
+      if (!drag || event.pointerId !== drag.id) return
+      drag = null
+      tube.classList.remove("oikoumene-drum-held", "oikoumene-drum-lifted")
+    }
+    listen(tube, "pointerup", release)
+    listen(tube, "pointercancel", release)
+    listen(tube, "wheel", event => {
+      event.preventDefault(); event.stopPropagation()
+      wheel += event.deltaMode === 1 ? event.deltaY * 20 : event.deltaY
+      const steps = Math.trunc(wheel / TURN_WHEEL)
+      if (steps) { wheel -= steps * TURN_WHEEL; onTurn(key, steps) }
+    }, { passive: false })
+    listen(tube, "keydown", event => {
+      const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[event.key]
+      if (!step) return
+      event.preventDefault(); event.stopPropagation()
+      onTurn(key, step)
+    })
+  }
+
+  // The finial at the axle's end: copies a link to this moment (the time, the site and the view).
+  function linkButton() {
+    const button = doc.createElement("button")
+    button.type = "button"
+    button.className = "oikoumene-readout-link"
+    button.setAttribute("aria-label", labels.labelLink)
+    button.title = labels.labelLink
+    button.innerHTML = `<svg viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="0,-8 6,-2 0,8 -6,-2" fill="currentColor" opacity=".85"/><polygon points="0,-8 6,-2 0,0" fill="#fff" opacity=".45"/><polygon points="-6,-2 0,0 0,8" fill="#6b5fc4" opacity=".35"/></svg><span class="oikoumene-readout-link-done" aria-live="polite"></span>`
+    plaque.appendChild(button)
+    const done = button.lastChild
+    let timer = 0
+    listen(button, "pointerdown", event => event.stopPropagation())
+    listen(button, "click", async event => {
+      event.stopPropagation()
+      let ok = false
+      try { ok = (await onLink()) !== false } catch { ok = false }
+      done.textContent = ok ? labels.labelLinkDone ?? "" : labels.labelLinkFailed ?? ""
+      button.classList.add("oikoumene-readout-link-shown")
+      clearTimeout(timer)
+      timer = setTimeout(() => { button.classList.remove("oikoumene-readout-link-shown"); done.textContent = "" }, 2200)
+    })
+    listeners.push(() => clearTimeout(timer))
   }
   // Each window is as wide as its widest value, in em, measured once the plaque's font is in.
   function measure() {
@@ -442,13 +521,18 @@ function createPlaque(plaque) {
       const values = drumValues(civil, sun)
       for (const key in drums) roll(drums[key], values[key], direction, now)
     },
-    destroy() { for (const drum of Object.values(drums)) for (const animation of drum.animations) animation.cancel() },
+    // Each turnable drum's spoken value: the whole date.
+    describe(text) { for (const tube of plaque.querySelectorAll("[role=spinbutton]")) tube.setAttribute("aria-valuetext", text) },
+    destroy() {
+      for (const drum of Object.values(drums)) for (const animation of drum.animations) animation.cancel()
+      while (listeners.length) listeners.pop()()
+    },
   }
 }
 
 // ---- The device ----
 // options: { civil (the starting civil time), notch (the saved lever notch), onNotch(notch), getSiteKey() }.
-export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}, getSiteKey = () => "near" } = {}) {
+export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}, getSiteKey = () => "near", onLink = null } = {}) {
   const host = root.querySelector?.("[data-astrolabe]") ?? null
   const plaqueElement = root.querySelector?.("[data-readout]") ?? null
   const dateElement = root.querySelector?.("[data-astrolabe-date]") ?? null
@@ -461,6 +545,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
   let target = civil, shown = civil       // civil days, unwrapped; `shown` follows `target` with weight
   let lever = clampNotch(notch), resume = lever || 1
   let eclipses = null
+  let monthDay = 0                        // the day of the month the month drum lands on, leaving the year-end days
   let sunLead = 0                         // the sun hand's shown lead on the clock, days (follows the site's)
   let drag = null                         // a ring being dragged: { ring, angle, id, raw, clock } (raw: where the drag
                                           // alone would take the time; clock: the time of day it keeps, rings but the hand)
@@ -547,7 +632,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     }
     describeLever()
     if (plaqueElement) {
-      plaque = createPlaque(plaqueElement)
+      plaque = createPlaque(plaqueElement, { onTurn: turn, onLink })
       cleanups.push(() => { plaque.destroy(); plaqueElement.replaceChildren() })
     }
 
@@ -645,6 +730,16 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     }
   }
 
+  // A drum turned on the readout: the time goes to the new date (the device follows with its usual weight), every
+  // other drum kept. The step is taken from where time is going, so quick turns add up.
+  function turn(key, step) {
+    const from = wrapCivil(target)
+    const day = dateParts(from).day
+    if (day !== null) monthDay = day
+    const to = turnDrum(key, from, step, { monthDay })
+    target += mod(to - from + ROUND / 2, ROUND) - ROUND / 2
+  }
+
   function render(dt, now) {
     const t = wrapCivil(shown)
     const fRound = t / ROUND, fSolar = mod(t, SOLAR) / SOLAR, fEclipse = mod(t, ECLIPSE) / ECLIPSE, fDay = mod(t, 1), f12 = mod(t, .5) / .5
@@ -687,6 +782,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     if (date === lastDate) return
     lastDate = date
     if (dateElement) dateElement.textContent = date
+    plaque?.describe(date)
     for (const ring of parts?.rings ?? []) {
       ring.setAttribute("aria-valuenow", String(Math.floor(t)))
       ring.setAttribute("aria-valuetext", date)
@@ -699,6 +795,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     step(dt, now = 0) {
       if (!drag) target += rate() * dt
       shown += (target - shown) * (1 - Math.exp(-dt / FOLLOW_S))
+      if (Math.abs(target - shown) < 2e-4) shown = target   // land exactly (a follow never quite arrives: 17:59)
       // Keep both near the Round so they never lose precision; the wrap is invisible (the Round repeats exactly).
       if (Math.abs(shown) > 2 * ROUND) {
         const shift = Math.floor(shown / ROUND) * ROUND

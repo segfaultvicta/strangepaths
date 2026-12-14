@@ -24801,6 +24801,38 @@ void main() {
     return mod3(sunHourAtZero(civil) + site.lon / 360, 1);
   }
   var camProfile = (n3 = 96) => Array.from({ length: n3 }, (_, i) => equationOfTime((i + 0.5) / n3 * eclipseYear + 0.5));
+  var TURNABLE = ["day", "month", "bearer", "direction", "solarYear", "eclipseYear", "hours", "minutes"];
+  function turnDrum(key, civil, step, { monthDay = 0 } = {}) {
+    const c = wrapCivil(civil), dayInRound = Math.floor(c + 1e-9), clock = Math.max(0, c - dayInRound);
+    const yearStart = Math.floor(dayInRound / solarYear) * solarYear, solarDay = dayInRound - yearStart;
+    const months = solarMonths.length, monthDays = months * monthLength, inMonth = solarDay < monthDays;
+    switch (key) {
+      case "day":
+        if (inMonth)
+          return yearStart + Math.floor(solarDay / monthLength) * monthLength + mod3(solarDay % monthLength + step, monthLength) + clock;
+        return yearStart + monthDays + mod3(solarDay - monthDays + step, yearEndDays.length) + clock;
+      case "month": {
+        const entries = months + yearEndDays.length;
+        const entry = inMonth ? Math.floor(solarDay / monthLength) : months + solarDay - monthDays;
+        const next = mod3(entry + step, entries);
+        const day = inMonth ? solarDay % monthLength : monthDay;
+        return yearStart + (next < months ? next * monthLength + day : monthDays + next - months) + clock;
+      }
+      case "bearer":
+      case "direction":
+      case "solarYear":
+        return wrapCivil(c + step * solarYear);
+      case "eclipseYear":
+        return wrapCivil(c + step * eclipseYear);
+      case "hours":
+        return dayInRound + mod3(clock + step / 24, 1);
+      case "minutes": {
+        const m = clock * 1440, hour = Math.floor(m / 60 + 1e-9), minute = Math.floor(m - hour * 60 + 1e-6);
+        return dayInRound + (hour * 60 + mod3(minute + step, 60) + Math.max(0, m - hour * 60 - minute)) / 1440;
+      }
+    }
+    return c;
+  }
 
   // js/oikoumene/state.js
   var defaultView = (key) => {
@@ -24871,6 +24903,37 @@ void main() {
     };
   }
   var serializeState = (state) => JSON.stringify(state);
+  function momentQuery({ simDay, site, view: view2 }) {
+    const params = new URLSearchParams();
+    params.set("at", wrapCivil(simDay - newYearTotality).toFixed(5));
+    params.set("site", site);
+    if (view2)
+      params.set("view", [view2.bearing, view2.altitude, view2.fieldOfView].map((v) => Math.round(v * 10) / 10).join(","));
+    return params.toString();
+  }
+  function withMoment(raw, search) {
+    var _a2;
+    const params = new URLSearchParams(search != null ? search : "");
+    const at2 = Number(params.get("at"));
+    if (!params.has("at") || !Number.isFinite(at2))
+      return raw;
+    let saved = {};
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        saved = parsed;
+    } catch (e) {
+    }
+    const moment = __spreadProps(__spreadValues({}, saved), { simDay: newYearTotality + at2, notch: 0 });
+    if (siteOrder.includes(params.get("site")))
+      moment.site = params.get("site");
+    const view2 = ((_a2 = params.get("view")) != null ? _a2 : "").split(",").map(Number);
+    if (view2.length === 3 && view2.every(Number.isFinite))
+      moment.view = { bearing: view2[0], altitude: view2[1], fieldOfView: view2[2] };
+    else if (moment.site !== saved.site)
+      delete moment.view;
+    return JSON.stringify(moment);
+  }
 
   // js/oikoumene/ui.js
   var SAVE_DELAY_MS = 2e3;
@@ -25378,18 +25441,27 @@ ${engraving}${notches}
       minutes: text(p.minutes)
     };
   }
-  function createPlaque(plaque) {
+  var TURN_EM = 0.9;
+  var TURN_WHEEL = 60;
+  function createPlaque(plaque, { onTurn = () => {
+  }, onLink = null } = {}) {
     var _a2, _b2;
     const doc2 = plaque.ownerDocument;
     const drums = {};
+    const labels = plaque.dataset;
+    const listeners = [];
+    const listen = (element, type, fn, options) => {
+      element.addEventListener(type, fn, options);
+      listeners.push(() => element.removeEventListener(type, fn, options));
+    };
     plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-telescope"></span>`);
     for (const field of FIELDS2) {
       if (field === "gap") {
-        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap"></span>`);
+        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-gap" aria-hidden="true"></span>`);
         continue;
       }
       if (typeof field[1] === "string") {
-        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-mark oikoumene-readout-${field[1]}">${field[0]}</span>`);
+        plaque.insertAdjacentHTML("beforeend", `<span class="oikoumene-readout-mark oikoumene-readout-${field[1]}" aria-hidden="true">${field[0]}</span>`);
         continue;
       }
       const [key, values, kind] = field;
@@ -25398,7 +25470,99 @@ ${engraving}${notches}
       tube.innerHTML = `<span class="oikoumene-drum-window"><span class="oikoumene-drum-face"></span><span class="oikoumene-drum-face oikoumene-drum-next"></span></span>`;
       plaque.appendChild(tube);
       const win = tube.firstChild;
+      win.setAttribute("aria-hidden", "true");
       drums[key] = { win, values, current: win.firstChild, next: win.lastChild, value: null, changedAt: 0, animations: [] };
+      const label = labels["labelTurn" + key[0].toUpperCase() + key.slice(1)];
+      if (TURNABLE.includes(key) && label)
+        turnable(tube, key, label);
+      else
+        tube.setAttribute("aria-hidden", "true");
+    }
+    if (onLink && labels.labelLink)
+      linkButton();
+    function turnable(tube, key, label) {
+      tube.classList.add("oikoumene-drum-turnable");
+      tube.tabIndex = 0;
+      tube.setAttribute("role", "spinbutton");
+      tube.setAttribute("aria-label", label);
+      let drag = null, wheel2 = 0;
+      const em = () => parseFloat(globalThis.getComputedStyle(plaque).fontSize) || 16;
+      listen(tube, "pointerdown", (event) => {
+        var _a3;
+        event.stopPropagation();
+        event.preventDefault();
+        tube.focus({ preventScroll: true });
+        drag = { id: event.pointerId, y: event.clientY };
+        (_a3 = tube.setPointerCapture) == null ? void 0 : _a3.call(tube, event.pointerId);
+        tube.classList.add("oikoumene-drum-held");
+        if (event.pointerType === "touch")
+          tube.classList.add("oikoumene-drum-lifted");
+      });
+      listen(tube, "pointermove", (event) => {
+        if (!drag || event.pointerId !== drag.id)
+          return;
+        const size = TURN_EM * em(), steps = Math.trunc((drag.y - event.clientY) / size);
+        if (steps) {
+          drag.y -= steps * size;
+          onTurn(key, steps);
+        }
+      });
+      const release = (event) => {
+        if (!drag || event.pointerId !== drag.id)
+          return;
+        drag = null;
+        tube.classList.remove("oikoumene-drum-held", "oikoumene-drum-lifted");
+      };
+      listen(tube, "pointerup", release);
+      listen(tube, "pointercancel", release);
+      listen(tube, "wheel", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        wheel2 += event.deltaMode === 1 ? event.deltaY * 20 : event.deltaY;
+        const steps = Math.trunc(wheel2 / TURN_WHEEL);
+        if (steps) {
+          wheel2 -= steps * TURN_WHEEL;
+          onTurn(key, steps);
+        }
+      }, { passive: false });
+      listen(tube, "keydown", (event) => {
+        const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[event.key];
+        if (!step)
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        onTurn(key, step);
+      });
+    }
+    function linkButton() {
+      const button = doc2.createElement("button");
+      button.type = "button";
+      button.className = "oikoumene-readout-link";
+      button.setAttribute("aria-label", labels.labelLink);
+      button.title = labels.labelLink;
+      button.innerHTML = `<svg viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="0,-8 6,-2 0,8 -6,-2" fill="currentColor" opacity=".85"/><polygon points="0,-8 6,-2 0,0" fill="#fff" opacity=".45"/><polygon points="-6,-2 0,0 0,8" fill="#6b5fc4" opacity=".35"/></svg><span class="oikoumene-readout-link-done" aria-live="polite"></span>`;
+      plaque.appendChild(button);
+      const done = button.lastChild;
+      let timer = 0;
+      listen(button, "pointerdown", (event) => event.stopPropagation());
+      listen(button, "click", async (event) => {
+        var _a3, _b3;
+        event.stopPropagation();
+        let ok = false;
+        try {
+          ok = await onLink() !== false;
+        } catch (e) {
+          ok = false;
+        }
+        done.textContent = ok ? (_a3 = labels.labelLinkDone) != null ? _a3 : "" : (_b3 = labels.labelLinkFailed) != null ? _b3 : "";
+        button.classList.add("oikoumene-readout-link-shown");
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          button.classList.remove("oikoumene-readout-link-shown");
+          done.textContent = "";
+        }, 2200);
+      });
+      listeners.push(() => clearTimeout(timer));
     }
     function measure() {
       const probe = doc2.createElement("span");
@@ -25450,15 +25614,21 @@ ${engraving}${notches}
         for (const key in drums)
           roll(drums[key], values[key], direction, now2);
       },
+      describe(text2) {
+        for (const tube of plaque.querySelectorAll("[role=spinbutton]"))
+          tube.setAttribute("aria-valuetext", text2);
+      },
       destroy() {
         for (const drum of Object.values(drums))
           for (const animation of drum.animations)
             animation.cancel();
+        while (listeners.length)
+          listeners.pop()();
       }
     };
   }
   function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {
-  }, getSiteKey = () => "near" } = {}) {
+  }, getSiteKey = () => "near", onLink = null } = {}) {
     var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const host = (_b2 = (_a2 = root.querySelector) == null ? void 0 : _a2.call(root, "[data-astrolabe]")) != null ? _b2 : null;
     const plaqueElement = (_d2 = (_c2 = root.querySelector) == null ? void 0 : _c2.call(root, "[data-readout]")) != null ? _d2 : null;
@@ -25471,6 +25641,7 @@ ${engraving}${notches}
     let target = civil, shown = civil;
     let lever = clampNotch(notch), resume = lever || 1;
     let eclipses = null;
+    let monthDay = 0;
     let sunLead = 0;
     let drag = null;
     let governor = 0, spin = 0, spinRate = 0, leverAngle = lever * NOTCH_DEGREES;
@@ -25557,7 +25728,7 @@ ${engraving}${notches}
       };
       describeLever();
       if (plaqueElement) {
-        plaque = createPlaque(plaqueElement);
+        plaque = createPlaque(plaqueElement, { onTurn: turn2, onLink });
         cleanups.push(() => {
           plaque.destroy();
           plaqueElement.replaceChildren();
@@ -25696,6 +25867,14 @@ ${engraving}${notches}
         });
       }
     }
+    function turn2(key, step) {
+      const from = wrapCivil(target);
+      const day = dateParts(from).day;
+      if (day !== null)
+        monthDay = day;
+      const to = turnDrum(key, from, step, { monthDay });
+      target += mod3(to - from + ROUND2 / 2, ROUND2) - ROUND2 / 2;
+    }
     function render(dt, now2) {
       const t = wrapCivil(shown);
       const fRound = t / ROUND2, fSolar = mod3(t, SOLAR) / SOLAR, fEclipse = mod3(t, ECLIPSE) / ECLIPSE, fDay = mod3(t, 1), f12 = mod3(t, 0.5) / 0.5;
@@ -25740,6 +25919,7 @@ ${engraving}${notches}
       lastDate = date;
       if (dateElement)
         dateElement.textContent = date;
+      plaque == null ? void 0 : plaque.describe(date);
       for (const ring2 of (_a3 = parts == null ? void 0 : parts.rings) != null ? _a3 : []) {
         ring2.setAttribute("aria-valuenow", String(Math.floor(t)));
         ring2.setAttribute("aria-valuetext", date);
@@ -25750,6 +25930,8 @@ ${engraving}${notches}
         if (!drag)
           target += rate() * dt;
         shown += (target - shown) * (1 - Math.exp(-dt / FOLLOW_S));
+        if (Math.abs(target - shown) < 2e-4)
+          shown = target;
         if (Math.abs(shown) > 2 * ROUND2) {
           const shift = Math.floor(shown / ROUND2) * ROUND2;
           target -= shift;
@@ -26127,7 +26309,7 @@ ${engraving}${notches}
     return imagePixels(await response.blob());
   }
   function createOikoumene(root) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j;
     const cleanups = [];
     const loadTrace = createLoadTrace();
     const alsosFog = createFogClock();
@@ -26225,7 +26407,18 @@ ${engraving}${notches}
     const oceanLab = oceanLabWanted() && ((_g = globalThis.document) == null ? void 0 : _g.body) ? createOceanLab() : null;
     if (oceanLab)
       cleanups.push(() => oceanLab.destroy());
-    const state = restoreState(persistence.read(), { narrow });
+    const search = (_i = (_h = globalThis.location) == null ? void 0 : _h.search) != null ? _i : "";
+    const state = restoreState(withMoment(persistence.read(), search), { narrow });
+    const fromLink = /[?&]at=/.test(search);
+    if (fromLink) {
+      try {
+        const url2 = new URL(globalThis.location.href);
+        for (const key of ["at", "site", "view"])
+          url2.searchParams.delete(key);
+        globalThis.history.replaceState(globalThis.history.state, "", url2.pathname + url2.search + url2.hash);
+      } catch (e) {
+      }
+    }
     let time = state.simDay;
     let site = state.site;
     const panels = state.panels;
@@ -26306,7 +26499,31 @@ ${engraving}${notches}
       onNotch(value) {
         notch = value;
       },
-      getSiteKey: () => site
+      getSiteKey: () => site,
+      async onLink() {
+        const url2 = new URL(globalThis.location.href);
+        url2.search = momentQuery(snapshot());
+        url2.hash = "";
+        const text2 = url2.toString();
+        try {
+          await globalThis.navigator.clipboard.writeText(text2);
+          return true;
+        } catch (e) {
+        }
+        const field = document.createElement("textarea");
+        field.value = text2;
+        field.setAttribute("readonly", "");
+        field.style.cssText = "position:fixed;left:-9999px;opacity:0";
+        document.body.appendChild(field);
+        field.select();
+        let ok = false;
+        try {
+          ok = document.execCommand("copy");
+        } catch (e) {
+        }
+        field.remove();
+        return ok;
+      }
     });
     cleanups.push(() => astrolabe.destroy());
     const playbackRate = () => astrolabe.rate();
@@ -26337,7 +26554,7 @@ ${engraving}${notches}
       }
     });
     cleanups.push(() => toggles.destroy());
-    const narrowQuery = (_h = globalThis.matchMedia) == null ? void 0 : _h.call(globalThis, NARROW_QUERY);
+    const narrowQuery = (_j = globalThis.matchMedia) == null ? void 0 : _j.call(globalThis, NARROW_QUERY);
     if (narrowQuery == null ? void 0 : narrowQuery.addEventListener) {
       const onNarrow = (event) => {
         if (!event.matches)
@@ -26772,7 +26989,7 @@ ${engraving}${notches}
       });
     }
     function drawFrame(f12, starMatrix2) {
-      var _a3, _b3, _c3, _d3, _e3, _f2, _g2, _h2, _i, _j, _k;
+      var _a3, _b3, _c3, _d3, _e3, _f2, _g2, _h2, _i2, _j2, _k;
       const width = surface.width, height = surface.height;
       const scale2 = dpr();
       gl.viewport(0, 0, width, height);
@@ -26973,9 +27190,9 @@ ${engraving}${notches}
       if (surfaceReady() && academyGL)
         academyGL.prepare(f12, { site, width, height, eye: (_h2 = vistas.get(site)) == null ? void 0 : _h2.eye });
       if (surfaceReady() && cityFloorGL)
-        cityFloorGL.draw(f12, { site, width, height, eye: (_i = vistas.get(site)) == null ? void 0 : _i.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight });
+        cityFloorGL.draw(f12, { site, width, height, eye: (_i2 = vistas.get(site)) == null ? void 0 : _i2.eye, shadow: academyGL == null ? void 0 : academyGL.bindShadow, seconds: weather.seconds, drain, riverLight: anyderGL == null ? void 0 : anyderGL.bindLight });
       if (surfaceReady() && academyGL)
-        academyGL.draw(f12, { site, width, height, eye: (_j = vistas.get(site)) == null ? void 0 : _j.eye, seconds: weather.seconds, drain });
+        academyGL.draw(f12, { site, width, height, eye: (_j2 = vistas.get(site)) == null ? void 0 : _j2.eye, seconds: weather.seconds, drain });
       if (surfaceReady() && clouds)
         cloudsGL.draw(f12, "ground", clouds);
       if (surfaceReady() && filigreeGL)
@@ -27004,7 +27221,7 @@ ${engraving}${notches}
         }
       };
     }
-    let savedText = serializeState(snapshot());
+    let savedText = fromLink ? "" : serializeState(snapshot());
     function saveIfChanged() {
       const text2 = serializeState(snapshot());
       if (text2 === savedText)

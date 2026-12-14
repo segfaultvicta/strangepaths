@@ -198,3 +198,34 @@ export function sunTime(civil, siteKey) {
 }
 // The cam's profile: the equation of time through one eclipse year, `n` samples from the eclipse year's start.
 export const camProfile = (n = 96) => Array.from({ length: n }, (_, i) => equationOfTime((i + .5) / n * eclipseYear + .5))
+
+// ---- Turning the readout's drums: one step of a drum, every other drum kept (the day of the month, the year, the
+// time of day). Each drum wraps within its own values: the day within its month, the month (with the year-end days
+// as five more entries) within its year, the hours within the day, the minutes within the hour; the years round the
+// Round. `monthDay` is the day of the month to land on when the month drum leaves the year-end days. ----
+export const TURNABLE = ["day", "month", "bearer", "direction", "solarYear", "eclipseYear", "hours", "minutes"]
+export function turnDrum(key, civil, step, { monthDay = 0 } = {}) {
+  const c = wrapCivil(civil), dayInRound = Math.floor(c + 1e-9), clock = Math.max(0, c - dayInRound)
+  const yearStart = Math.floor(dayInRound / solarYear) * solarYear, solarDay = dayInRound - yearStart
+  const months = solarMonths.length, monthDays = months * monthLength, inMonth = solarDay < monthDays
+  switch (key) {
+    case "day":
+      if (inMonth) return yearStart + Math.floor(solarDay / monthLength) * monthLength + mod(solarDay % monthLength + step, monthLength) + clock
+      return yearStart + monthDays + mod(solarDay - monthDays + step, yearEndDays.length) + clock
+    case "month": {
+      const entries = months + yearEndDays.length
+      const entry = inMonth ? Math.floor(solarDay / monthLength) : months + solarDay - monthDays
+      const next = mod(entry + step, entries)
+      const day = inMonth ? solarDay % monthLength : monthDay
+      return yearStart + (next < months ? next * monthLength + day : monthDays + next - months) + clock
+    }
+    case "bearer": case "direction": case "solarYear": return wrapCivil(c + step * solarYear)
+    case "eclipseYear": return wrapCivil(c + step * eclipseYear)
+    case "hours": return dayInRound + mod(clock + step / 24, 1)
+    case "minutes": {
+      const m = clock * 1440, hour = Math.floor(m / 60 + 1e-9), minute = Math.floor(m - hour * 60 + 1e-6)
+      return dayInRound + (hour * 60 + mod(minute + step, 60) + Math.max(0, m - hour * 60 - minute)) / 1440
+    }
+  }
+  return c
+}

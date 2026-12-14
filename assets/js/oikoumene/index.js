@@ -54,7 +54,7 @@ import { createSiteButtons, createPersistence, createPanelToggles, createPinGlow
 import { createAstrolabe } from "./astrolabe.js"
 import { realignment } from "./astrolabe-model.js"
 import { decodeEclipseTable } from "./sim/eclipse-table.js"
-import { restoreState, serializeState } from "./state.js"
+import { restoreState, serializeState, momentQuery, withMoment } from "./state.js"
 import { rad, clamp } from "./sim/maths.js"
 import { newYearTotality, calendarRound, locationFor, moonFrame, moonRadius } from "./sim/core.js"
 import { sites, siteOrder, surfaceTerrainStyles } from "./sim/sites.js"
@@ -203,7 +203,18 @@ export function createOikoumene(root) {
   const shores = new Map()   // each island site's coast (oceanShore), built when first shown
   const oceanLab = oceanLabWanted() && globalThis.document?.body ? createOceanLab() : null
   if (oceanLab) cleanups.push(() => oceanLab.destroy())
-  const state = restoreState(persistence.read(), { narrow })
+  // A link to a moment (?at=…) is laid over the saved state, then taken out of the address, so a reload or a later
+  // visit doesn't snap back to it.
+  const search = globalThis.location?.search ?? ""
+  const state = restoreState(withMoment(persistence.read(), search), { narrow })
+  const fromLink = /[?&]at=/.test(search)
+  if (fromLink) {
+    try {
+      const url = new URL(globalThis.location.href)
+      for (const key of ["at", "site", "view"]) url.searchParams.delete(key)
+      globalThis.history.replaceState(globalThis.history.state, "", url.pathname + url.search + url.hash)
+    } catch {}
+  }
 
   // ---- Simulation state. `time` is in sim days; the astrolabe keeps it, in civil days, and the Round wraps. ----
   let time = state.simDay
@@ -314,6 +325,25 @@ export function createOikoumene(root) {
     notch,
     onNotch(value) { notch = value },
     getSiteKey: () => site,
+    // Copies a link to this moment; false when the clipboard refuses.
+    async onLink() {
+      const url = new URL(globalThis.location.href)
+      url.search = momentQuery(snapshot())
+      url.hash = ""
+      const text = url.toString()
+      try { await globalThis.navigator.clipboard.writeText(text); return true } catch {}
+      // Where the clipboard API refuses, the old way: a hidden field, selected and copied.
+      const field = document.createElement("textarea")
+      field.value = text
+      field.setAttribute("readonly", "")
+      field.style.cssText = "position:fixed;left:-9999px;opacity:0"
+      document.body.appendChild(field)
+      field.select()
+      let ok = false
+      try { ok = document.execCommand("copy") } catch {}
+      field.remove()
+      return ok
+    },
   })
   cleanups.push(() => astrolabe.destroy())
   const playbackRate = () => astrolabe.rate()
@@ -963,7 +993,8 @@ export function createOikoumene(root) {
   }
 
   // Saves only when the state differs from the last save, so an idle page writes nothing.
-  let savedText = serializeState(snapshot())
+  // (A moment from a link is saved at once, or a reload before any change would go back to the visit before it.)
+  let savedText = fromLink ? "" : serializeState(snapshot())
   function saveIfChanged() {
     const text = serializeState(snapshot())
     if (text === savedText) return

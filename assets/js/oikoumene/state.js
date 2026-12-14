@@ -87,3 +87,28 @@ export function restoreState(raw, { narrow = false } = {}) {
 }
 
 export const serializeState = state => JSON.stringify(state)
+
+// ---- A link to a moment: ?at=<civil days>&site=<key>&view=<bearing>,<altitude>,<field of view> (degrees). ----
+// The query for a snapshot (its simDay in sim days, as saved).
+export function momentQuery({ simDay, site, view }) {
+  const params = new URLSearchParams()
+  params.set("at", wrapCivil(simDay - newYearTotality).toFixed(5))
+  params.set("site", site)
+  if (view) params.set("view", [view.bearing, view.altitude, view.fieldOfView].map(v => Math.round(v * 10) / 10).join(","))
+  return params.toString()
+}
+// A saved state (the raw string restoreState reads) with a link's moment laid over it, paused there; the saved
+// string unchanged when the address holds no moment. restoreState still validates every field.
+export function withMoment(raw, search) {
+  const params = new URLSearchParams(search ?? "")
+  const at = Number(params.get("at"))
+  if (!params.has("at") || !Number.isFinite(at)) return raw
+  let saved = {}
+  try { const parsed = JSON.parse(raw); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) saved = parsed } catch {}
+  const moment = { ...saved, simDay: newYearTotality + at, notch: 0 }
+  if (siteOrder.includes(params.get("site"))) moment.site = params.get("site")
+  const view = (params.get("view") ?? "").split(",").map(Number)
+  if (view.length === 3 && view.every(Number.isFinite)) moment.view = { bearing: view[0], altitude: view[1], fieldOfView: view[2] }
+  else if (moment.site !== saved.site) delete moment.view
+  return JSON.stringify(moment)
+}

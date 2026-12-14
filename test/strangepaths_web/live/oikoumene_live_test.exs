@@ -33,7 +33,7 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     doc = Floki.parse_document!(html)
 
     # The device and its plaque are drawn by the hook (astrolabe.js); the template holds their mounts and every label.
-    for selector <- ["[data-astrolabe]", "[data-readout][aria-hidden=true]", "[data-astrolabe-date]"] do
+    for selector <- ["[data-astrolabe]", "[data-readout][data-label-turn-month]", "[data-astrolabe-date]"] do
       assert Floki.find(doc, "section.oikoumene-astrolabe #{selector}") != [], "missing #{selector}"
     end
 
@@ -80,7 +80,7 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
 
     # The sky, stars, atlas, maps, clouds and lightning (7), Synydron's city textures (5: scripts/lib/city-bake.mjs)
     # and the Round's eclipses (1: scripts/lib/eclipse-bake.mjs).
-    assert length(paths) == 16
+    assert length(paths) == 21
 
     for path <- paths do
       assert conn |> get(path) |> response(200)

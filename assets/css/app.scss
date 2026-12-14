@@ -3101,6 +3101,86 @@ $oik-gold: #f6c58d;
     text-shadow: 0 0 .35em rgba(255, 186, 72, .45);
 }
 
+// A drum that turns (astrolabe.js): drag it up or down, wheel over it, or the arrow keys.
+.oikoumene-drum-turnable {
+    pointer-events: auto;
+    cursor: ns-resize;
+    touch-action: none;
+    outline: none;
+    transition: transform .15s ease-out, filter .15s ease-out;
+
+    &:hover,
+    &:focus-visible,
+    &.oikoumene-drum-held {
+        filter: brightness(1.18) drop-shadow(0 0 .25em rgba(255, 214, 140, .55));
+    }
+
+    &:focus-visible .oikoumene-drum-window {
+        box-shadow: inset 0 2px 4px #000, inset 0 -2px 4px #000, 0 0 0 1px #3a2a10, 0 0 0 .12em #f0d79a;
+    }
+}
+
+// Held by a finger, the tube lifts and grows, so it can be seen past the finger.
+.oikoumene-drum-lifted {
+    transform: translateY(-.9em) scale(1.6);
+    z-index: 2;
+}
+
+// The finial at the axle's end: a crystal that copies a link to this moment. (Doubled class: the page's own button
+// style, .observatory-root button, would otherwise win.)
+.oikoumene-readout-link.oikoumene-readout-link {
+    min-height: 0;
+    font-size: inherit;
+    line-height: 1;
+    position: relative;
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff6d6, #e2c27e 35%, #9b7434 70%, #4d3612);
+    box-shadow: 0 0 0 1px rgba(44, 31, 10, .7);
+    color: #bfe9ff;
+    pointer-events: auto;
+    cursor: pointer;
+
+    svg {
+        width: 80%;
+        height: 80%;
+        margin: 10%;
+        display: block;
+    }
+
+    &:hover,
+    &:focus-visible {
+        outline: none;
+        border: 0;
+        box-shadow: 0 0 0 1px rgba(44, 31, 10, .7);
+        filter: brightness(1.2) drop-shadow(0 0 .3em rgba(191, 233, 255, .8));
+    }
+}
+
+.oikoumene-readout-link-done {
+    position: absolute;
+    bottom: 130%;
+    right: 0;
+    padding: .15em .45em;
+    font-size: .7em;
+    white-space: nowrap;
+    color: var(--oik-brass-pale);
+    background: rgba(10, 8, 4, .85);
+    border: 1px solid #7c5a27;
+    border-radius: .2em;
+    opacity: 0;
+    transition: opacity .2s;
+    pointer-events: none;
+}
+
+.oikoumene-readout-link-shown .oikoumene-readout-link-done {
+    opacity: 1;
+}
+
 // The engraved sun before the sun's hour.
 .oikoumene-readout-sun {
     width: .9em;
