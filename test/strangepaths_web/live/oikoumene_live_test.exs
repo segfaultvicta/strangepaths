@@ -104,11 +104,9 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
     assert title == "Observatory"
   end
 
-  test "the oikoumene page is not linked from /observatory or the site nav, for any role", %{conn: conn} do
-    html = conn |> get("/observatory") |> html_response(200)
-    refute html =~ "/observatory/oikoumene"
-
-    # The nav changes with role (dragon-only links), so a logged-in player and a dragon are checked too.
+  # Linked from the site nav by a globe icon since 2026-12-14 (user decision; it was hidden before). The link's
+  # visible text, title and aria-label must still keep the name rule.
+  test "the site nav links the observatory and the globe by icons, for any role", %{conn: conn} do
     player = Strangepaths.AccountsFixtures.user_fixture()
 
     dragon =
@@ -116,9 +114,16 @@ defmodule StrangepathsWeb.OikoumeneLiveTest do
         Ecto.Changeset.change(Strangepaths.AccountsFixtures.user_fixture(), role: :dragon)
       )
 
-    for user <- [player, dragon] do
-      html = build_conn() |> log_in_user(user) |> get("/observatory") |> html_response(200)
-      refute html =~ "/observatory/oikoumene"
+    for conn <- [conn, log_in_user(build_conn(), player), log_in_user(build_conn(), dragon)] do
+      doc = conn |> get("/rumor") |> html_response(200) |> Floki.parse_document!()
+      links = Floki.find(doc, ~s(a[href="/observatory/oikoumene"]))
+      assert links != []
+      assert Floki.find(doc, ~s(a[href="/observatory"])) != []
+
+      for link <- links do
+        visible = [Floki.text(link) | Floki.attribute(link, "title") ++ Floki.attribute(link, "aria-label")]
+        refute Enum.any?(visible, &(&1 =~ ~r/oikoumene|drakon|eschara/i))
+      end
     end
   end
 

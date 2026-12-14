@@ -67,7 +67,9 @@
             <!-- Row 2: CODEX → SONG (+ optional BBS, LIBRARY) -->
             <div class="flex items-center">
               <%= live_redirect "CODEX", to: "/content", class: "inactivenav" %>
+              <%= live_redirect to: "/observatory", class: "inactivenav", title: "Observatory", "aria-label": "Observatory" do %><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="currentColor" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em"><path d="M12 1.5l2.6 7.1 7.4.3-5.8 4.6 2 7.2L12 16.6l-6.2 4.1 2-7.2L2 8.9l7.4-.3z"/></svg><% end %>
               <%= live_redirect "MAP", to: "/rumor", class: "inactivenav" %>
+              <%= live_redirect to: "/observatory/oikoumene", class: "inactivenav", title: "Globe", "aria-label": "Globe" do %><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/></svg><% end %>
               <%= if @site_settings.bbs_enabled do %>
                 <%= live_redirect "LINKPEARL", to: "/bbs", class: "inactivenav" %>
               <% end %>
@@ -128,7 +130,9 @@
           <%= live_redirect "DECK", to: "/codex", class: "inactivenav", "x-on:click": "mobileMenuOpen = false" %>
           <%= live_redirect "CARD", to: "/cosmos", class: "inactivenav", "x-on:click": "mobileMenuOpen = false" %>
           <%= live_redirect "CODEX", to: "/content", class: "inactivenav", "x-on:click": "mobileMenuOpen = false" %>
+          <%= live_redirect to: "/observatory", class: "inactivenav", title: "Observatory", "aria-label": "Observatory", "x-on:click": "mobileMenuOpen = false" do %><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="currentColor" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em"><path d="M12 1.5l2.6 7.1 7.4.3-5.8 4.6 2 7.2L12 16.6l-6.2 4.1 2-7.2L2 8.9l7.4-.3z"/></svg><% end %>
           <%= live_redirect "MAP", to: "/rumor", class: "inactivenav", "x-on:click": "mobileMenuOpen = false" %>
+          <%= live_redirect to: "/observatory/oikoumene", class: "inactivenav", title: "Globe", "aria-label": "Globe", "x-on:click": "mobileMenuOpen = false" do %><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/></svg><% end %>
           <%= if @site_settings.bbs_enabled do %>
             <%= live_redirect "LINKPEARL", to: "/bbs", class: "inactivenav", "x-on:click": "mobileMenuOpen = false" %>
           <% end %>

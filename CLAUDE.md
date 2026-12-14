@@ -99,7 +99,7 @@ Four GenServers run under the application supervisor:
 | `/content/admin` | Content page management |
 | `/avatars/admin` | Avatar management |
 | `/lab/cardgen` | Card generation tool |
-| `/observatory/oikoumene` | Hidden Oikoumene Observatory planetarium (unlinked, anonymous OK) |
+| `/observatory/oikoumene` | Oikoumene Observatory planetarium (linked from the nav by a globe icon beside MAP, a star links `/observatory`; anonymous OK) |
 | `/library` | Liminal Library folio browser (search, filter, sort) |
 | `/library/admin` | Typeface assignment (dragon only) |
 | `/library/:slug` | Folio view (body essay, post collection, marginalia) |
