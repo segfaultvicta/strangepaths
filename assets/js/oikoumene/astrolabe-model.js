@@ -2,7 +2,8 @@
 // periods and keyboard steps, the plaque's fields, the realignment's light, the governor, and the eclipses it shows.
 // No DOM; astrolabe.js draws and drives the device from these. Times here are civil days since the Round began
 // (sim time − newYearTotality), and the Round wraps: everything repeats every 52 years.
-import { calendarRound, solarYear, eclipseYear } from "./sim/core.js"
+import { calendarRound, solarYear, eclipseYear, skyAt, globalView, newYearTotality } from "./sim/core.js"
+import { sites } from "./sim/sites.js"
 import { eclipseSigns, solarMonths, yearDirections, yearEndDays, monthLength } from "./sim/calendar.js"
 
 export const ROUND = calendarRound
@@ -170,3 +171,30 @@ export function disc(table, siteKey, civil) {
   }
   return null
 }
+
+// ---- Sun time: the sun's own hour at a place (true local solar time), against the clock ----
+// The clock is mean time on a meridian near 180° (civil days count from the New Year totality, at about half past
+// eleven by the day count). The sun runs up to about 40 minutes fast or slow of it, over the eclipse year (the
+// seasons' cycle), which the device shows on a cam turned by the eclipse ring.
+// The sun's hour on the prime meridian (0–1, .5 at noon), at a civil time.
+function sunHourAtZero(civil) {
+  const sun = skyAt(newYearTotality + civil, globalView).sun
+  return mod(.5 - Math.atan2(sun[1], sun[0]) / (2 * Math.PI), 1)
+}
+const signed = x => mod(x + .5, 1) - .5
+// The clock's mean offset from the sun on the prime meridian, in days, averaged over two eclipse years.
+const MEAN_OFFSET = (() => {
+  let total = 0, n = 0
+  for (let d = .5; d < 2 * eclipseYear; d += 2) { total += signed(sunHourAtZero(d) - mod(d, 1) - .5) + .5; n++ }
+  return total / n
+})()
+// How far the sun runs ahead of (positive) or behind the clock's mean, in days (about ±.028).
+export const equationOfTime = civil => signed(sunHourAtZero(civil) - mod(civil, 1) - MEAN_OFFSET)
+// The sun's hour at a site (0–1, .5 at noon), or null where it has none (the pole).
+export function sunTime(civil, siteKey) {
+  const site = sites[siteKey]
+  if (!site || Math.abs(site.lat) > 89.5) return null
+  return mod(sunHourAtZero(civil) + site.lon / 360, 1)
+}
+// The cam's profile: the equation of time through one eclipse year, `n` samples from the eclipse year's start.
+export const camProfile = (n = 96) => Array.from({ length: n }, (_, i) => equationOfTime((i + .5) / n * eclipseYear + .5))

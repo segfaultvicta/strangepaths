@@ -3095,6 +3095,25 @@ $oik-gold: #f6c58d;
     color: var(--oik-brass);
 }
 
+// The sun's own hour: gilded numerals, warmer than the clock's brass.
+.oikoumene-drum-sun {
+    color: #ffd46b;
+    text-shadow: 0 0 .35em rgba(255, 186, 72, .45);
+}
+
+// The engraved sun before the sun's hour.
+.oikoumene-readout-sun {
+    width: .9em;
+    height: .9em;
+    color: #ffd46b;
+    filter: drop-shadow(0 0 .15em rgba(255, 186, 72, .6));
+
+    svg {
+        width: 100%;
+        height: 100%;
+    }
+}
+
 // Measures the drums' widest values (astrolabe.js); never seen.
 .oikoumene-drum-probe {
     position: absolute;

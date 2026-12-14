@@ -5931,6 +5931,7 @@ within:
     return { sun, giant, size, radius, separation, solar, phase: (1 - alignment) / 2, coverage: covered(separation, radius, solar.radius) };
   }
   var referenceSite = locationFor(0, 0);
+  var globalView = { local: (vector) => vector, zenith: [0, 0, 0] };
   var epochSunRadius = Math.asin(Math.sin(sunRadius) / (1 + solarEccentricity));
   function firstSouthernTotality() {
     let outside = 0;
@@ -24779,6 +24780,27 @@ void main() {
     }
     return null;
   }
+  function sunHourAtZero(civil) {
+    const sun = skyAt(newYearTotality + civil, globalView).sun;
+    return mod3(0.5 - Math.atan2(sun[1], sun[0]) / (2 * Math.PI), 1);
+  }
+  var signed = (x) => mod3(x + 0.5, 1) - 0.5;
+  var MEAN_OFFSET = (() => {
+    let total = 0, n3 = 0;
+    for (let d = 0.5; d < 2 * eclipseYear; d += 2) {
+      total += signed(sunHourAtZero(d) - mod3(d, 1) - 0.5) + 0.5;
+      n3++;
+    }
+    return total / n3;
+  })();
+  var equationOfTime = (civil) => signed(sunHourAtZero(civil) - mod3(civil, 1) - MEAN_OFFSET);
+  function sunTime(civil, siteKey) {
+    const site = sites[siteKey];
+    if (!site || Math.abs(site.lat) > 89.5)
+      return null;
+    return mod3(sunHourAtZero(civil) + site.lon / 360, 1);
+  }
+  var camProfile = (n3 = 96) => Array.from({ length: n3 }, (_, i) => equationOfTime((i + 0.5) / n3 * eclipseYear + 0.5));
 
   // js/oikoumene/state.js
   var defaultView = (key) => {
@@ -25001,6 +25023,7 @@ void main() {
   // js/oikoumene/astrolabe.js
   var SOLAR = 365;
   var ECLIPSE = 260;
+  var SUN_FOLLOW_S = 0.35;
   var FOLLOW_S = 0.09;
   var GOVERNOR_S = 0.45;
   var LEVER_S = 0.035;
@@ -25114,15 +25137,63 @@ void main() {
     return o.join("");
   }
   function hand() {
+    return `<line x1="0" y1="34" x2="0" y2="-176" stroke="#0e1424" stroke-width="7" stroke-linecap="round"/><line x1="0" y1="34" x2="0" y2="-176" stroke="#7d9bd0" stroke-width="3.6" stroke-linecap="round"/><polygon points="0,-194 8,-178 0,-164 -8,-178" fill="#7d9bd0" stroke="#0e1424" stroke-width="1.6"/><circle cx="0" cy="38" r="9" fill="#2a3d63" stroke="#0e1424" stroke-width="1.6"/>`;
+  }
+  function sunHand() {
     const o = [
-      `<line x1="0" y1="30" x2="0" y2="-168" stroke="#f0d79a" stroke-width="5" stroke-linecap="round"/>`,
-      `<circle cx="0" cy="-168" r="11" fill="#f6e3ac" stroke="#7c5a27" stroke-width="2"/>`
+      `<line x1="0" y1="22" x2="0" y2="-128" stroke="#5a3f17" stroke-width="6" stroke-linecap="round"/>`,
+      `<line x1="0" y1="22" x2="0" y2="-128" stroke="#f0d79a" stroke-width="3.4" stroke-linecap="round"/>`,
+      `<circle cx="0" cy="-136" r="11" fill="#f6e3ac" stroke="#7c5a27" stroke-width="2"/>`,
+      `<circle cx="0" cy="-136" r="5" fill="#ffcf5c"/>`
     ];
     for (let i = 0; i < 12; i++) {
       const [x0, y0] = pol(13, i * 30), [x1, y1] = pol(19, i * 30);
-      o.push(`<line x1="${f22(x0)}" y1="${f22(-168 + y0)}" x2="${f22(x1)}" y2="${f22(-168 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`);
+      o.push(`<line x1="${f22(x0)}" y1="${f22(-136 + y0)}" x2="${f22(x1)}" y2="${f22(-136 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`);
     }
     return o.join("");
+  }
+  var CUT = { x: 0, y: -94, r: 56 };
+  var CAM = { x: -12, y: -92, r: 22, k: 13 / 0.028, wheel: 38 };
+  var ROLLER = 4.2;
+  var camRadius = (eot) => CAM.r + CAM.k * eot;
+  function gearPath(r, teeth, depth2) {
+    const pts = [];
+    for (let i = 0; i < teeth * 4; i++) {
+      const a = i / (teeth * 4) * 360, rr = i % 4 === 1 || i % 4 === 2 ? r : r - depth2;
+      const [x, y] = pol(rr, a);
+      pts.push(`${f22(x)},${f22(y)}`);
+    }
+    return `M${pts.join("L")}Z`;
+  }
+  function wheel(r, teeth, spokes, fill) {
+    const o = [
+      `<path d="${gearPath(r, teeth, 3.2)}" fill="${fill}" stroke="#2c1f0a" stroke-width="1"/>`,
+      `<circle r="${f22(r - 7)}" fill="#120d06"/>`
+    ];
+    for (let i = 0; i < spokes; i++) {
+      const [x, y] = pol(r - 6, i * 360 / spokes);
+      o.push(`<line x1="0" y1="0" x2="${f22(x)}" y2="${f22(y)}" stroke="${fill}" stroke-width="3.2"/>`);
+    }
+    o.push(`<circle r="${f22(r * 0.22)}" fill="${fill}" stroke="#2c1f0a" stroke-width="1"/>`);
+    return o.join("");
+  }
+  function camShape() {
+    const profile = camProfile(120), n3 = profile.length;
+    const pts = profile.map((eot, i) => {
+      const [x, y] = pol(camRadius(eot), (i + 0.5) / n3 * 360);
+      return `${f22(x)},${f22(y)}`;
+    });
+    return `<path d="M${pts.join("L")}Z" fill="${url("brass")}" stroke="#2c1f0a" stroke-width="1.4"/><circle r="4" fill="#2c1f0a"/><circle r="2" fill="#e2c27e"/>`;
+  }
+  function cutaway() {
+    const { x, y, r } = CUT;
+    const pinion = [x + 33, y + 34], screw = (sx, sy) => `<circle cx="${sx}" cy="${sy}" r="3.4" fill="${url("brass")}" stroke="#2c1f0a" stroke-width=".8"/><line x1="${sx - 2.4}" y1="${sy}" x2="${sx + 2.4}" y2="${sy}" stroke="#2c1f0a" stroke-width="1"/>`;
+    return `<clipPath id="${P}cut"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle cx="${x}" cy="${y}" r="${r + 4}" fill="#2c1f0a"/><g clip-path="url(#${P}cut)"><circle cx="${x}" cy="${y}" r="${r}" fill="#0b0906"/><circle cx="${x + 20}" cy="${y - 30}" r="5" fill="#8e1f3a" stroke="#c89a52" stroke-width="1.4"/><g transform="translate(${pinion[0]} ${pinion[1]})"><g data-part="cam-pinion">${wheel(13, 10, 4, "#b8863e")}</g></g><g transform="translate(${CAM.x} ${CAM.y})"><g data-part="cam-wheel">${wheel(CAM.wheel, 40, 6, "#9b7434")}${camShape()}</g></g><g data-part="follower"></g></g><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#e2c27e" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r + 3}" fill="none" stroke="#7c5a27" stroke-width="1"/>` + screw(x - r * 0.72, y + r * 0.72) + screw(x + r * 0.72, y - r * 0.72);
+  }
+  var PIVOT_F = [CAM.x + 44, CAM.y - 30];
+  function followerSVG(eot) {
+    const rx = CAM.x + camRadius(eot) + ROLLER, ry = CAM.y;
+    return `<line x1="${f22(PIVOT_F[0])}" y1="${f22(PIVOT_F[1])}" x2="${f22(rx)}" y2="${f22(ry)}" stroke="#c89a52" stroke-width="3.4" stroke-linecap="round"/><line x1="${f22(PIVOT_F[0])}" y1="${f22(PIVOT_F[1])}" x2="${f22(PIVOT_F[0] - 26)}" y2="${f22(PIVOT_F[1] - 16)}" stroke="#c89a52" stroke-width="3" stroke-linecap="round"/><circle cx="${f22(rx)}" cy="${f22(ry)}" r="${ROLLER}" fill="#f0d79a" stroke="#2c1f0a" stroke-width="1"/><circle cx="${f22(PIVOT_F[0])}" cy="${f22(PIVOT_F[1])}" r="3.6" fill="#8e1f3a" stroke="#e2c27e" stroke-width="1.2"/>`;
   }
   function bezel() {
     const o = [`<circle r="482" fill="#5a3f17"/><circle r="478" fill="${url("brass")}"/><circle r="462" fill="#3a2a10"/>`];
@@ -25266,6 +25337,10 @@ ${engraving}${notches}
   var text = (value) => `<span>${value}</span>`;
   var SIGN_HTML = eclipseSigns.map((name, i) => glyph(i + 1) + text(name));
   var BEARER_HTML = eclipseSigns.map((_, i) => glyph(i + 1));
+  var SUN_MARK = `<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="4.2" fill="currentColor"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+    const a = i * Math.PI / 4;
+    return `<line x1="${f22(6 * Math.cos(a))}" y1="${f22(6 * Math.sin(a))}" x2="${f22(8.8 * Math.cos(a))}" y2="${f22(8.8 * Math.sin(a))}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`;
+  }).join("")}</svg>`;
   var DAY_HTML = range2(0, 19).map((n3) => text(n3) + glyph(Number(n3), true));
   var FIELDS2 = [
     ["sign", SIGN_HTML],
@@ -25279,11 +25354,19 @@ ${engraving}${notches}
     "gap",
     ["hours", range2(0, 23, pad22).map(text), "clock"],
     [":", "colon"],
-    ["minutes", range2(0, 59, pad22).map(text), "clock"]
+    ["minutes", range2(0, 59, pad22).map(text), "clock"],
+    "gap",
+    [SUN_MARK, "sun"],
+    ["sunHours", range2(0, 23, pad22).map(text), "sun"],
+    [":", "colon"],
+    ["sunMinutes", range2(0, 59, pad22).map(text), "sun"]
   ];
-  function drumValues(civil) {
+  function drumValues(civil, sun = mod3(civil, 1)) {
     const p = dateParts(civil);
+    const sunMinutes = Math.floor(mod3(sun, 1) * 1440 + 1e-6) % 1440;
     return {
+      sunHours: text(pad22(Math.floor(sunMinutes / 60))),
+      sunMinutes: text(pad22(sunMinutes % 60)),
       sign: SIGN_HTML[p.sign],
       day: p.day === null ? "" : DAY_HTML[p.day],
       month: text(p.month),
@@ -25362,8 +25445,8 @@ ${engraving}${notches}
       };
     }
     return {
-      show(civil, direction, now2) {
-        const values = drumValues(civil);
+      show(civil, direction, now2, sun) {
+        const values = drumValues(civil, sun);
         for (const key in drums)
           roll(drums[key], values[key], direction, now2);
       },
@@ -25388,6 +25471,7 @@ ${engraving}${notches}
     let target = civil, shown = civil;
     let lever = clampNotch(notch), resume = lever || 1;
     let eclipses = null;
+    let sunLead = 0;
     let drag = null;
     let governor = 0, spin = 0, spinRate = 0, leverAngle = lever * NOTCH_DEGREES;
     let lastShown = shown, lastDate = "", lastSeedKey = "";
@@ -25441,7 +25525,7 @@ ${engraving}${notches}
       svg.setAttribute("viewBox", "-500 -560 1400 1060");
       svg.setAttribute("role", "group");
       svg.setAttribute("aria-label", labels.device);
-      svg.innerHTML = defs + mechanism(labels) + `<g aria-hidden="true">${crest}</g>` + pushers(labels) + axle + `<g aria-hidden="true">${bezel()}</g>` + ringGroup("round", `<g data-part="round">${roundRing()}</g>`) + ringGroup("solar", `<g data-part="solar">${solarRing()}</g>`) + ringGroup("eclipse", `<g data-part="eclipse">${eclipseRing()}</g>`) + ringGroup("day", `${dial()}<g data-part="hand">${hand()}</g><g data-part="disc" pointer-events="none"></g><polygon points="0,-40 28,-28 40,0 28,28 0,40 -28,28 -40,0 -28,-28" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.2"/><polygon points="0,-40 28,-28 0,0" fill="#fff" opacity=".35"/><polygon points="40,0 28,28 0,0" fill="#6b5fc4" opacity=".25"/>` + focusMark(204)) + `<g pointer-events="none" aria-hidden="true">${index}${realignLine}</g>`;
+      svg.innerHTML = defs + mechanism(labels) + `<g aria-hidden="true">${crest}</g>` + pushers(labels) + axle + `<g aria-hidden="true">${bezel()}</g>` + ringGroup("round", `<g data-part="round">${roundRing()}</g>`) + ringGroup("solar", `<g data-part="solar">${solarRing()}</g>`) + ringGroup("eclipse", `<g data-part="eclipse">${eclipseRing()}</g>`) + ringGroup("day", `${dial()}<g aria-hidden="true">${cutaway()}</g><g data-part="sun-hand" pointer-events="none">${sunHand()}</g><g data-part="hand">${hand()}</g><g data-part="disc" pointer-events="none"></g><polygon points="0,-40 28,-28 40,0 28,28 0,40 -28,28 -40,0 -28,-28" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.2"/><polygon points="0,-40 28,-28 0,0" fill="#fff" opacity=".35"/><polygon points="40,0 28,28 0,0" fill="#6b5fc4" opacity=".25"/>` + focusMark(204)) + `<g pointer-events="none" aria-hidden="true">${index}${realignLine}</g>`;
       host.replaceChildren(svg);
       cleanups.push(() => host.replaceChildren());
       const part = (name) => svg.querySelector(`[data-part="${name}"]`);
@@ -25451,6 +25535,10 @@ ${engraving}${notches}
         solar: part("solar"),
         eclipse: part("eclipse"),
         hand: part("hand"),
+        sunHand: part("sun-hand"),
+        camWheel: part("cam-wheel"),
+        camPinion: part("cam-pinion"),
+        follower: part("follower"),
         dayWindow: part("day-window"),
         nightWindow: part("night-window"),
         lenses: [0, 1, 2].map((k) => part(`lens-glow-${k}`)),
@@ -25615,7 +25703,16 @@ ${engraving}${notches}
       parts.solar.setAttribute("transform", `rotate(${f22(-fSolar * 360)})`);
       parts.eclipse.setAttribute("transform", `rotate(${f22(-fEclipse * 360)})`);
       parts.hand.setAttribute("transform", `rotate(${f22(f12 * 360)})`);
-      const daytime = fDay >= 0.25 && fDay < 0.75;
+      const sun = sunTime(t, getSiteKey());
+      const lead = sun === null ? 0 : mod3(sun - fDay + 0.5, 1) - 0.5;
+      sunLead += (mod3(lead - sunLead + 0.5, 1) - 0.5) * (1 - Math.exp(-dt / SUN_FOLLOW_S));
+      const sunShown = mod3(fDay + sunLead, 1);
+      parts.sunHand.setAttribute("transform", `rotate(${f22(mod3(sunShown, 0.5) / 0.5 * 360)})`);
+      const eot = equationOfTime(t);
+      parts.camWheel.setAttribute("transform", `rotate(${f22(-fEclipse * 360)})`);
+      parts.camPinion.setAttribute("transform", `rotate(${f22(fEclipse * 360 * CAM.wheel / 13)})`);
+      parts.follower.innerHTML = followerSVG(eot);
+      const daytime = sunShown >= 0.25 && sunShown < 0.75;
       parts.dayWindow.style.display = daytime ? "" : "none";
       parts.nightWindow.style.display = daytime ? "none" : "";
       const light2 = realignment(t);
@@ -25633,7 +25730,7 @@ ${engraving}${notches}
       parts.governor.innerHTML = governorSVG(governor, spin);
       parts.needle.innerHTML = needleSVG(governor);
       parts.lever.setAttribute("transform", `rotate(${f22(-leverAngle)} ${PIVOT} 0)`);
-      plaque == null ? void 0 : plaque.show(t, Math.sign(shown - lastShown), now2);
+      plaque == null ? void 0 : plaque.show(t, Math.sign(shown - lastShown), now2, sun === null ? fDay : sunShown);
     }
     function describeDate(t) {
       var _a3;

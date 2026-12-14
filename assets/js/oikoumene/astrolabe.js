@@ -12,9 +12,11 @@ import { eclipseSigns, solarMonths, yearDirections, yearEndDays } from "./sim/ca
 import {
   ROUND, RATES, NOTCH_MAX, RING_PERIOD, keepClock, mod, wrapCivil, clampNotch, rateForNotch, rateText, ringKeyTarget,
   dateParts, fullDate, realignment, governorLevel, needleAt, spinGoal, seenEclipse, seeds, disc,
+  sunTime, equationOfTime, camProfile,
 } from "./astrolabe-model.js"
 
 const SOLAR = 365, ECLIPSE = 260
+const SUN_FOLLOW_S = .35      // the sun hand swings to a new site's hour with this weight
 const FOLLOW_S = .09          // the damped follow of `shown` toward `target` (no momentum)
 const GOVERNOR_S = .45        // the governor's lift and spin follow the speed with this weight
 const LEVER_S = .035          // the lever settles into its notch
@@ -116,12 +118,77 @@ function dial() {
   o.push(`<circle cx="0" cy="118" r="23" fill="none" stroke="#e2c27e" stroke-width="1.5"/>`)
   return o.join("")
 }
-// The sun hand.
+// The steady hand: the clock's mean time, blued steel, a lozenge at its tip and a counterweight.
 function hand() {
-  const o = [`<line x1="0" y1="30" x2="0" y2="-168" stroke="#f0d79a" stroke-width="5" stroke-linecap="round"/>`,
-    `<circle cx="0" cy="-168" r="11" fill="#f6e3ac" stroke="#7c5a27" stroke-width="2"/>`]
-  for (let i = 0; i < 12; i++) { const [x0, y0] = pol(13, i * 30), [x1, y1] = pol(19, i * 30); o.push(`<line x1="${f2(x0)}" y1="${f2(-168 + y0)}" x2="${f2(x1)}" y2="${f2(-168 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`) }
+  return `<line x1="0" y1="34" x2="0" y2="-176" stroke="#0e1424" stroke-width="7" stroke-linecap="round"/>` +
+    `<line x1="0" y1="34" x2="0" y2="-176" stroke="#7d9bd0" stroke-width="3.6" stroke-linecap="round"/>` +
+    `<polygon points="0,-194 8,-178 0,-164 -8,-178" fill="#7d9bd0" stroke="#0e1424" stroke-width="1.6"/>` +
+    `<circle cx="0" cy="38" r="9" fill="#2a3d63" stroke="#0e1424" stroke-width="1.6"/>`
+}
+// The sun hand: the sun's own hour here, gilded and shorter, with the sun's disc at its tip.
+function sunHand() {
+  const o = [`<line x1="0" y1="22" x2="0" y2="-128" stroke="#5a3f17" stroke-width="6" stroke-linecap="round"/>`,
+    `<line x1="0" y1="22" x2="0" y2="-128" stroke="#f0d79a" stroke-width="3.4" stroke-linecap="round"/>`,
+    `<circle cx="0" cy="-136" r="11" fill="#f6e3ac" stroke="#7c5a27" stroke-width="2"/>`,
+    `<circle cx="0" cy="-136" r="5" fill="#ffcf5c"/>`]
+  for (let i = 0; i < 12; i++) { const [x0, y0] = pol(13, i * 30), [x1, y1] = pol(19, i * 30); o.push(`<line x1="${f2(x0)}" y1="${f2(-136 + y0)}" x2="${f2(x1)}" y2="${f2(-136 + y1)}" stroke="#f6e3ac" stroke-width="1.6"/>`) }
   return o.join("")
+}
+
+// ---- The cut-away in the dial: the equation cam. A brass wheel geared to the eclipse ring turns once an eclipse
+// year; on it a kidney cam whose edge is the sun's lead on the clock through the year; a roller rides the edge, and
+// its arm sets the sun hand ahead or behind. ----
+const CUT = { x: 0, y: -94, r: 56 }
+const CAM = { x: -12, y: -92, r: 22, k: 13 / .028, wheel: 38 }
+const ROLLER = 4.2
+const camRadius = eot => CAM.r + CAM.k * eot
+function gearPath(r, teeth, depth) {
+  const pts = []
+  for (let i = 0; i < teeth * 4; i++) {
+    const a = i / (teeth * 4) * 360, rr = (i % 4 === 1 || i % 4 === 2) ? r : r - depth
+    const [x, y] = pol(rr, a); pts.push(`${f2(x)},${f2(y)}`)
+  }
+  return `M${pts.join("L")}Z`
+}
+function wheel(r, teeth, spokes, fill) {
+  const o = [`<path d="${gearPath(r, teeth, 3.2)}" fill="${fill}" stroke="#2c1f0a" stroke-width="1"/>`,
+    `<circle r="${f2(r - 7)}" fill="#120d06"/>`]
+  for (let i = 0; i < spokes; i++) { const [x, y] = pol(r - 6, i * 360 / spokes); o.push(`<line x1="0" y1="0" x2="${f2(x)}" y2="${f2(y)}" stroke="${fill}" stroke-width="3.2"/>`) }
+  o.push(`<circle r="${f2(r * .22)}" fill="${fill}" stroke="#2c1f0a" stroke-width="1"/>`)
+  return o.join("")
+}
+function camShape() {
+  const profile = camProfile(120), n = profile.length
+  // A point at the cam's own angle φ sits under the roller (at 0°, to the right) at eclipse-year phase φ/360.
+  const pts = profile.map((eot, i) => { const [x, y] = pol(camRadius(eot), (i + .5) / n * 360); return `${f2(x)},${f2(y)}` })
+  return `<path d="M${pts.join("L")}Z" fill="${url("brass")}" stroke="#2c1f0a" stroke-width="1.4"/>` +
+    `<circle r="4" fill="#2c1f0a"/><circle r="2" fill="#e2c27e"/>`
+}
+function cutaway() {
+  const { x, y, r } = CUT
+  const pinion = [x + 33, y + 34], screw = (sx, sy) => `<circle cx="${sx}" cy="${sy}" r="3.4" fill="${url("brass")}" stroke="#2c1f0a" stroke-width=".8"/><line x1="${sx - 2.4}" y1="${sy}" x2="${sx + 2.4}" y2="${sy}" stroke="#2c1f0a" stroke-width="1"/>`
+  return `<clipPath id="${P}cut"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>` +
+    `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="#2c1f0a"/>` +
+    `<g clip-path="url(#${P}cut)">` +
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="#0b0906"/>` +
+    // the plate behind, with its jewel
+    `<circle cx="${x + 20}" cy="${y - 30}" r="5" fill="#8e1f3a" stroke="#c89a52" stroke-width="1.4"/>` +
+    `<g transform="translate(${pinion[0]} ${pinion[1]})"><g data-part="cam-pinion">${wheel(13, 10, 4, "#b8863e")}</g></g>` +
+    `<g transform="translate(${CAM.x} ${CAM.y})"><g data-part="cam-wheel">${wheel(CAM.wheel, 40, 6, "#9b7434")}${camShape()}</g></g>` +
+    // the follower: an arm from its pivot to the roller, which slides along the cam's radius at 0°
+    `<g data-part="follower"></g>` +
+    `</g>` +
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#e2c27e" stroke-width="2"/>` +
+    `<circle cx="${x}" cy="${y}" r="${r + 3}" fill="none" stroke="#7c5a27" stroke-width="1"/>` +
+    screw(x - r * .72, y + r * .72) + screw(x + r * .72, y - r * .72)
+}
+const PIVOT_F = [CAM.x + 44, CAM.y - 30]
+function followerSVG(eot) {
+  const rx = CAM.x + camRadius(eot) + ROLLER, ry = CAM.y
+  return `<line x1="${f2(PIVOT_F[0])}" y1="${f2(PIVOT_F[1])}" x2="${f2(rx)}" y2="${f2(ry)}" stroke="#c89a52" stroke-width="3.4" stroke-linecap="round"/>` +
+    `<line x1="${f2(PIVOT_F[0])}" y1="${f2(PIVOT_F[1])}" x2="${f2(PIVOT_F[0] - 26)}" y2="${f2(PIVOT_F[1] - 16)}" stroke="#c89a52" stroke-width="3" stroke-linecap="round"/>` +
+    `<circle cx="${f2(rx)}" cy="${f2(ry)}" r="${ROLLER}" fill="#f0d79a" stroke="#2c1f0a" stroke-width="1"/>` +
+    `<circle cx="${f2(PIVOT_F[0])}" cy="${f2(PIVOT_F[1])}" r="3.6" fill="#8e1f3a" stroke="#e2c27e" stroke-width="1.2"/>`
 }
 function bezel() {
   const o = [`<circle r="482" fill="#5a3f17"/><circle r="478" fill="${url("brass")}"/><circle r="462" fill="#3a2a10"/>`]
@@ -297,6 +364,7 @@ const pad2 = n => String(n).padStart(2, "0")
 const text = value => `<span>${value}</span>`
 const SIGN_HTML = eclipseSigns.map((name, i) => glyph(i + 1) + text(name))
 const BEARER_HTML = eclipseSigns.map((_, i) => glyph(i + 1))
+const SUN_MARK = `<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="4.2" fill="currentColor"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<line x1="${f2(6 * Math.cos(a))}" y1="${f2(6 * Math.sin(a))}" x2="${f2(8.8 * Math.cos(a))}" y2="${f2(8.8 * Math.sin(a))}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` }).join("")}</svg>`
 const DAY_HTML = range(0, 19).map(n => text(n) + glyph(Number(n), true))
 // [key, values (HTML)], or [mark, class] for engraved punctuation, or "gap".
 const FIELDS = [
@@ -304,11 +372,15 @@ const FIELDS = [
   ["bearer", BEARER_HTML], ["direction", yearDirections.map(text)], ["solarYear", range(1, 52).map(text)],
   ["·", "dot"], ["eclipseYear", range(1, 73).map(text)],
   "gap", ["hours", range(0, 23, pad2).map(text), "clock"], [":", "colon"], ["minutes", range(0, 59, pad2).map(text), "clock"],
+  // The sun's own hour here, on gilded tubes after an engraved sun.
+  "gap", [SUN_MARK, "sun"], ["sunHours", range(0, 23, pad2).map(text), "sun"], [":", "colon"], ["sunMinutes", range(0, 59, pad2).map(text), "sun"],
 ]
 // The drums' values for a civil time.
-function drumValues(civil) {
+function drumValues(civil, sun = mod(civil, 1)) {
   const p = dateParts(civil)
+  const sunMinutes = Math.floor(mod(sun, 1) * 1440 + 1e-6) % 1440
   return {
+    sunHours: text(pad2(Math.floor(sunMinutes / 60))), sunMinutes: text(pad2(sunMinutes % 60)),
     sign: SIGN_HTML[p.sign], day: p.day === null ? "" : DAY_HTML[p.day], month: text(p.month),
     bearer: BEARER_HTML[p.bearer], direction: text(p.direction), solarYear: text(p.solarYear),
     eclipseYear: text(p.eclipseYear), hours: text(p.hours), minutes: text(p.minutes),
@@ -366,8 +438,8 @@ function createPlaque(plaque) {
     incoming.onfinish = () => { drum.current.innerHTML = value; drum.next.style.visibility = "hidden" }
   }
   return {
-    show(civil, direction, now) {
-      const values = drumValues(civil)
+    show(civil, direction, now, sun) {
+      const values = drumValues(civil, sun)
       for (const key in drums) roll(drums[key], values[key], direction, now)
     },
     destroy() { for (const drum of Object.values(drums)) for (const animation of drum.animations) animation.cancel() },
@@ -389,6 +461,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
   let target = civil, shown = civil       // civil days, unwrapped; `shown` follows `target` with weight
   let lever = clampNotch(notch), resume = lever || 1
   let eclipses = null
+  let sunLead = 0                         // the sun hand's shown lead on the clock, days (follows the site's)
   let drag = null                         // a ring being dragged: { ring, angle, id, raw, clock } (raw: where the drag
                                           // alone would take the time; clock: the time of day it keeps, rings but the hand)
   let governor = 0, spin = 0, spinRate = 0, leverAngle = lever * NOTCH_DEGREES
@@ -451,7 +524,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
       ringGroup("round", `<g data-part="round">${roundRing()}</g>`) +
       ringGroup("solar", `<g data-part="solar">${solarRing()}</g>`) +
       ringGroup("eclipse", `<g data-part="eclipse">${eclipseRing()}</g>`) +
-      ringGroup("day", `${dial()}<g data-part="hand">${hand()}</g><g data-part="disc" pointer-events="none"></g>` +
+      ringGroup("day", `${dial()}<g aria-hidden="true">${cutaway()}</g><g data-part="sun-hand" pointer-events="none">${sunHand()}</g><g data-part="hand">${hand()}</g><g data-part="disc" pointer-events="none"></g>` +
         `<polygon points="0,-40 28,-28 40,0 28,28 0,40 -28,28 -40,0 -28,-28" fill="${url("crystal")}" stroke="#eafcff" stroke-width="1.2"/><polygon points="0,-40 28,-28 0,0" fill="#fff" opacity=".35"/><polygon points="40,0 28,28 0,0" fill="#6b5fc4" opacity=".25"/>` +
         focusMark(204)) +
       `<g pointer-events="none" aria-hidden="true">${index}${realignLine}</g>`
@@ -461,6 +534,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     parts = {
       svg,
       round: part("round"), solar: part("solar"), eclipse: part("eclipse"), hand: part("hand"),
+      sunHand: part("sun-hand"), camWheel: part("cam-wheel"), camPinion: part("cam-pinion"), follower: part("follower"),
       dayWindow: part("day-window"), nightWindow: part("night-window"),
       lenses: [0, 1, 2].map(k => part(`lens-glow-${k}`)), line: part("line"),
       seeds: part("seeds"), disc: part("disc"), governor: part("governor"), needle: part("needle"),
@@ -578,7 +652,18 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     parts.solar.setAttribute("transform", `rotate(${f2(-fSolar * 360)})`)
     parts.eclipse.setAttribute("transform", `rotate(${f2(-fEclipse * 360)})`)
     parts.hand.setAttribute("transform", `rotate(${f2(f12 * 360)})`)
-    const daytime = fDay >= .25 && fDay < .75
+    // The sun hand: the sun's hour here, its lead on the clock followed with weight so it swings when the site changes
+    // (at the pole, which has no hour of its own, it folds onto the steady hand).
+    const sun = sunTime(t, getSiteKey())
+    const lead = sun === null ? 0 : mod(sun - fDay + .5, 1) - .5
+    sunLead += (mod(lead - sunLead + .5, 1) - .5) * (1 - Math.exp(-dt / SUN_FOLLOW_S))
+    const sunShown = mod(fDay + sunLead, 1)
+    parts.sunHand.setAttribute("transform", `rotate(${f2(mod(sunShown, .5) / .5 * 360)})`)
+    const eot = equationOfTime(t)
+    parts.camWheel.setAttribute("transform", `rotate(${f2(-fEclipse * 360)})`)
+    parts.camPinion.setAttribute("transform", `rotate(${f2(fEclipse * 360 * CAM.wheel / 13)})`)
+    parts.follower.innerHTML = followerSVG(eot)
+    const daytime = sunShown >= .25 && sunShown < .75
     parts.dayWindow.style.display = daytime ? "" : "none"
     parts.nightWindow.style.display = daytime ? "none" : ""
     const light = realignment(t)
@@ -593,7 +678,7 @@ export function createAstrolabe(root, { civil = 0, notch = 1, onNotch = () => {}
     parts.governor.innerHTML = governorSVG(governor, spin)
     parts.needle.innerHTML = needleSVG(governor)
     parts.lever.setAttribute("transform", `rotate(${f2(-leverAngle)} ${PIVOT} 0)`)
-    plaque?.show(t, Math.sign(shown - lastShown), now)
+    plaque?.show(t, Math.sign(shown - lastShown), now, sun === null ? fDay : sunShown)
   }
 
   // The full date for screen readers: the hidden line under the plaque, and each ring's value (heard after a step).

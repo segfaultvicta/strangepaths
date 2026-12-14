@@ -8111,6 +8111,23 @@ a.library-folio-row-title:hover {
   color: var(--oik-brass);
 }
 
+.oikoumene-drum-sun {
+  color: #ffd46b;
+  text-shadow: 0 0 0.35em rgba(255, 186, 72, 0.45);
+}
+
+.oikoumene-readout-sun {
+  width: 0.9em;
+  height: 0.9em;
+  color: #ffd46b;
+  filter: drop-shadow(0 0 0.15em rgba(255, 186, 72, 0.6));
+}
+
+.oikoumene-readout-sun svg {
+  width: 100%;
+  height: 100%;
+}
+
 .oikoumene-drum-probe {
   position: absolute;
   visibility: hidden;
