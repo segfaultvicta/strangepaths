@@ -6,6 +6,8 @@
   data-catalogue={Routes.static_path(@socket, "/images/observatory/sky-catalogue.json")}
   data-nebula={Routes.static_path(@socket, "/images/observatory/nebula-atlas.png")}
   data-star-atlas={Routes.static_path(@socket, "/images/observatory/star-atlas.png")}
+  data-pole-sky={Routes.static_path(@socket, "/images/oikoumene/oikoumene-sky.json")}
+  data-pole-background={Routes.static_path(@socket, "/images/oikoumene/background-stars.bin")}
 >
   <canvas
     data-sky
@@ -17,8 +19,15 @@
 
   <aside class="observatory-instruments" aria-label="Observatory instruments">
     <button type="button" data-zenith class="observatory-zenith">Zenith</button>
-    <label for="observatory-veil">Nebular veil</label>
-    <input id="observatory-veil" data-veil type="range" min="0" max="4" step=".05" value="4" aria-label="Nebular visibility" />
+    <select class="observatory-skies" data-sky-choice aria-label="Sky">
+      <option value="annex" selected>The Known Sky</option>
+      <option value="north">Oikoumene - North Pole</option>
+      <option value="south">Oikoumene - South Pole</option>
+    </select>
+    <div data-veil-group>
+      <label for="observatory-veil">Nebular veil</label>
+      <input id="observatory-veil" data-veil type="range" min="0" max="4" step=".05" value="4" aria-label="Nebular visibility" />
+    </div>
   </aside>
 
   <div data-message class="observatory-message" role="status" hidden></div>

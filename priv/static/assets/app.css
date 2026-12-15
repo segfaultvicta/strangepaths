@@ -7714,6 +7714,30 @@ a.library-folio-row-title:hover {
   border-color: #a08c61;
 }
 
+.observatory-root .observatory-skies {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 8px;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #e5deca;
+  background: linear-gradient(140deg, rgba(36, 49, 55, 0.6), #111a24);
+  border: 1px solid #a08c61;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.observatory-root .observatory-skies option {
+  color: #e5deca;
+  background: #111a24;
+}
+
+[data-veil-group][hidden] {
+  display: none;
+}
+
 .observatory-message {
   position: absolute;
   bottom: 15px;

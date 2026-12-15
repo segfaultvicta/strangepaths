@@ -36,6 +36,17 @@ const HOME = { yaw: 0, alt: 90, fieldOfView: 180, roll: 0 }
 // Zenith press pulls out to the whole dome with a visible twist. alt must be >= FoV/2.
 const INITIAL = { yaw: 30, alt: 87.5, fieldOfView: 20, roll: 0 }
 
+// The pole skies (the world below the giant, seen from its poles): its own sky file, whose +Z is the north celestial
+// pole, turned so the chosen pole is this dome's apex (+Y). Both are proper rotations, so no figure is mirrored, and
+// the north one puts the figures this dome shares with that sky (the Stillness, the Song) exactly where they are here.
+// No nebulae, figure lines or labels there (user decision 2026-12-15), and they stay still like this dome.
+const POLE_TURN = { north: ([x, y, z]) => [x, z, -y], south: ([x, y, z]) => [x, -z, y] }
+const BACKGROUND_RECORD = 16
+// Background stars in the bake carry no sprite; these are the small round ones this dome's own background uses.
+const BACKGROUND_SPRITES = [0, 1, 2, 3]
+// The pole skies' background stars against their figures' stars (user's request 2026-12-15: dimmer than this dome's).
+const POLE_BACKGROUND = .4
+
 const rad = x => x * Math.PI / 180
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -56,7 +67,8 @@ function loadImage(url) {
 function createObservatory(root) {
   const q = sel => root.querySelector(sel)
   const canvas = q("[data-sky]"), overlay = q("[data-overlay]"), message = q("[data-message]")
-  const veil = q("[data-veil]"), zenithButton = q("[data-zenith]")
+  const veil = q("[data-veil]"), zenithButton = q("[data-zenith]"), veilGroup = q("[data-veil-group]")
+  const skyChoice = q("[data-sky-choice]")
   const ctx = overlay.getContext("2d")
   const showMessage = text => { message.textContent = text; message.hidden = !text }
 
@@ -77,6 +89,9 @@ function createObservatory(root) {
 
   const state = { backgroundBrightness: 4 / 3, constellationBrightness: 2, nebulaBrightness: 4, lines: true, ...INITIAL }
   let DATA = null, byId = null, starCount = 0
+  // Each sky's stars on the GPU: { buffer, count, nebula, lines }. "annex" is this dome's own; the poles load on demand.
+  const skies = { annex: null, north: null, south: null }
+  state.sky = "annex"
 
   function program(v, f) {
     function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s }
@@ -92,7 +107,6 @@ function createObservatory(root) {
   function buffer(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return b }
   const quad = buffer([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1])
   const corners = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]
-  let starBuffer = null
   const lineBuffer = buffer([])
 
   // Clip the true great-circle arc to the view cap and physical dome before projection.
@@ -360,19 +374,22 @@ function createObservatory(root) {
     basis = camera()
     gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND)
     uniforms(bg); gl.bindBuffer(gl.ARRAY_BUFFER, quad); attr(bg, "pos", 2, 0, 0)
-    gl.uniform1f(gl.getUniformLocation(bg, "brightness"), state.nebulaBrightness)
+    const sky = skies[state.sky]
+    gl.uniform1f(gl.getUniformLocation(bg, "brightness"), sky?.nebula === false ? 0 : state.nebulaBrightness)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture); gl.uniform1i(gl.getUniformLocation(bg, "tex"), 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)
-    if (starBuffer) {
+    if (sky) {
+      const starBuffer = sky.buffer, starCount = sky.count
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
       uniforms(stars); gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer)
       for (const [n, s, o] of [["pos", 3, 0], ["col", 3, 12], ["radius", 1, 24], ["intensity", 1, 28], ["group", 1, 32], ["corner", 2, 36], ["sprite", 1, 44]]) attr(stars, n, s, 48, o)
-      for (const n of ["backgroundBrightness", "constellationBrightness"]) gl.uniform1f(gl.getUniformLocation(stars, n), state[n])
+      gl.uniform1f(gl.getUniformLocation(stars, "backgroundBrightness"), state.backgroundBrightness * (sky.background ?? 1))
+      gl.uniform1f(gl.getUniformLocation(stars, "constellationBrightness"), state.constellationBrightness)
       gl.uniform1f(gl.getUniformLocation(stars, "scale"), d * Math.min(W, H) / 900 * 0.72 * Math.sqrt(180 / state.fieldOfView))
       gl.uniform2f(gl.getUniformLocation(stars, "viewport"), canvas.width, canvas.height)
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, starTexture); gl.uniform1i(gl.getUniformLocation(stars, "starAtlas"), 1)
       gl.drawArrays(gl.TRIANGLES, 0, starCount * 6)
-      if (state.lines) {
+      if (state.lines && sky.lines) {
         const vertices = []
         for (const c of DATA.constellations) clippedArcs(c, basis.F, rad(state.fieldOfView) / 2, vertices)
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
@@ -504,6 +521,54 @@ function createObservatory(root) {
     cleanups.push(() => playerResizer.disconnect())
   }
 
+  // ---- The pole skies ----
+  let poleData = null   // a promise of { sky, background } once asked for
+  function loadPoleData() {
+    poleData ??= Promise.all([
+      fetch(root.dataset.poleSky).then(r => { if (!r.ok) throw new Error(`Sky ${r.status}`); return r.json() }),
+      fetch(root.dataset.poleBackground).then(r => { if (!r.ok) throw new Error(`Background ${r.status}`); return r.arrayBuffer() }),
+    ]).then(([sky, background]) => ({ sky, background }))
+    poleData.catch(() => { poleData = null })
+    return poleData
+  }
+  function buildPoleSky(pole, { sky, background }) {
+    const turn = POLE_TURN[pole], out = []
+    const add = (direction, colour, radius, intensity, group, sprite) => {
+      const d = turn(direction)
+      if (d[1] < -.02) return   // below this pole's horizon: never seen
+      for (const c of corners) out.push(...d, ...colour, radius, intensity, group, ...c, sprite)
+    }
+    // Named stars (the pole star, the figures' stars, the small asterisms, the southern bright stars), as figure stars.
+    for (const star of sky.stars) add(star.direction, star.colour, star.radius, star.intensity, 0, star.sprite)
+    // The background (sky.js decodeBackground's format): f32 x, y, z; u8 radius·100; u8 palette << 5 | q.
+    const view = new DataView(background), palette = sky.background.palette
+    for (let i = 0, o = 0; o + BACKGROUND_RECORD <= background.byteLength; i++, o += BACKGROUND_RECORD) {
+      const packed = view.getUint8(o + 13), colour = palette[packed >> 5]
+      if (!colour) continue
+      add([view.getFloat32(o, true), view.getFloat32(o + 4, true), view.getFloat32(o + 8, true)], colour,
+        view.getUint8(o + 12) / 100, .25 + .75 * (packed & 31) / 31, -1, BACKGROUND_SPRITES[(i * 2654435761 >>> 0) % BACKGROUND_SPRITES.length])
+    }
+    return { buffer: buffer(out), count: out.length / 72, nebula: false, lines: false, background: POLE_BACKGROUND }
+  }
+  function chooseSky(key) {
+    if (!(key in skies) || destroyed) return
+    state.sky = key
+    if (skyChoice && skyChoice.value !== key) skyChoice.value = key
+    if (veilGroup) veilGroup.hidden = key !== "annex"
+    if (skies[key] || key === "annex") { draw(); return }
+    showMessage("Calibrating…")
+    loadPoleData()
+      .then(data => {
+        if (destroyed) return
+        skies[key] ??= buildPoleSky(key, data)
+        if (state.sky === key) showMessage("")
+        draw()
+      })
+      .catch(() => { if (!destroyed && state.sky === key) showMessage("That sky could not be read. Try again in a moment.") })
+    draw()
+  }
+  if (skyChoice) { skyChoice.value = state.sky; listen(skyChoice, "change", () => chooseSky(skyChoice.value)) }
+
   // ---- Load ----
   showMessage("Calibrating…")
   const { catalogue, nebula, starAtlas } = root.dataset
@@ -516,7 +581,7 @@ function createObservatory(root) {
       DATA = data
       byId = new Map(DATA.stars.map(s => [s.id, s]))
       starCount = DATA.stars.length
-      starBuffer = buffer(DATA.stars.flatMap(s => corners.flatMap(c => [...s.direction, ...s.colour, s.radius, s.intensity, s.group, ...c, s.sprite])))
+      skies.annex = { buffer: buffer(DATA.stars.flatMap(s => corners.flatMap(c => [...s.direction, ...s.colour, s.radius, s.intensity, s.group, ...c, s.sprite]))), count: starCount, nebula: true, lines: true }
       showMessage("")
       draw()
     })
